@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte'
 
-	import { Icon, Progress } from '@viamrobotics/prime-core'
+	import { Banner, Progress } from '@viamrobotics/prime-ui'
 	import { MachineConnectionEvent } from '@viamrobotics/sdk'
 	import { useConnectionStatus } from '@viamrobotics/svelte-sdk'
 
@@ -41,41 +41,66 @@
 		[MachineConnectionEvent.DISCONNECTED]: disconnected ?? offline,
 	})
 
-	const view = $derived(views[connectionStatus.current ?? MachineConnectionEvent.DISCONNECTED])
+	const status = $derived(connectionStatus.current ?? MachineConnectionEvent.DISCONNECTED)
+	const view = $derived(views[status])
+	const isConnected = $derived(status === MachineConnectionEvent.CONNECTED)
 </script>
 
 {#snippet loader()}
 	<div
-		class="bg-extralight text-disabled flex h-full min-h-40 w-full items-center justify-center gap-2"
+		class="bg-extralight text-subtle-2 flex h-full min-h-40 w-full flex-wrap items-center justify-center gap-2 px-4 text-center"
 	>
-		<Progress />
+		<Progress
+			label="Connection status"
+			class="w-24 shrink-0"
+		/>
 		<div class="capitalize">{connectionStatus.current}...</div>
 	</div>
 {/snippet}
 
 {#snippet failed()}
 	<div
-		class="bg-extralight text-disabled flex h-full min-h-40 w-full items-center justify-center gap-2"
+		class="bg-extralight flex h-full min-h-40 w-full items-center justify-center px-4 text-center"
 	>
-		<Icon
-			name="alert"
-			cx="text-danger-dark"
-			aria-hidden="true"
-		/>
-
-		Could not connect to the machine.
+		<!-- The persistent status region below announces it, so the banner stays silent. -->
+		<Banner
+			variant="danger"
+			role={null}
+		>
+			<Banner.Description>Could not connect to the machine.</Banner.Description>
+		</Banner>
 	</div>
 {/snippet}
 
 {#snippet offline()}
-	<div class="bg-extralight text-disabled flex h-full min-h-40 w-full items-center justify-center">
+	<div
+		class="bg-extralight text-subtle-2 flex h-full min-h-40 w-full items-center justify-center px-4 text-center"
+	>
 		This machine is offline
 	</div>
 {/snippet}
 
-{#key connectionStatus.current}
-	<!-- fallback outer boundary -->
-	<Boundary>
-		{@render view()}
-	</Boundary>
-{/key}
+{#snippet guarded()}
+	{#key status}
+		<!-- fallback outer boundary -->
+		<Boundary>
+			{@render view()}
+		</Boundary>
+	{/key}
+{/snippet}
+
+<!--
+	One region outlives every state, so a screen reader hears the change. It holds only the states
+	that are not the connected content, which should not be read out as a status.
+-->
+<div
+	role="status"
+	class="contents"
+>
+	{#if !isConnected}
+		{@render guarded()}
+	{/if}
+</div>
+{#if isConnected}
+	{@render guarded()}
+{/if}

@@ -11,6 +11,7 @@
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { type SectionQuery } from '#lib/components/Section/use-section-errors.svelte.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+	import { toError } from '#lib/to-error.js'
 
 	import Move from './Move.svelte'
 	import { type MoveInput, parseMoveArgs } from './parse-move-args'
@@ -53,30 +54,53 @@
 	// A mutation-shaped source, so a pose that fails to parse shows in the section's indicator.
 	const parseFailure = $derived({ error: parseError ?? null })
 
-	const executeMove = (input: MoveInput) => {
+	const MOVING = 'Moving'
+	const MOVE_FAILED = 'Move failed'
+	let statusText = $state('')
+
+	// `move` resolves to whether the motion succeeded. The pose is read again once the move settles,
+	// whatever its outcome, because a failed move can still have gone part of the way.
+	const executeMove = async (input: MoveInput) => {
+		let args: ReturnType<typeof parseMoveArgs>
 		try {
 			parseError = undefined
-			move.mutate(parseMoveArgs(frameName, input), {})
+			args = parseMoveArgs(frameName, input)
 		} catch (error) {
-			parseError = error instanceof Error ? error : new Error(String(error))
+			parseError = toError(error)
+			statusText = MOVE_FAILED
+			return
+		}
+		statusText = MOVING
+		try {
+			const isSuccess = await move.mutateAsync(args)
+			statusText = isSuccess ? 'Move succeeded' : 'Move returned false'
+		} catch {
+			statusText = MOVE_FAILED
+		} finally {
+			void poseQuery.refetch()
 		}
 	}
 </script>
 
 <ApiSection
-	class="grow flex-col gap-4"
+	class="grow flex-col gap-2"
 	method="Move"
 	api={ResourceTriplets.Motion}
 	queries={[...queries, poseQuery]}
 	mutations={[move, parseFailure]}
 >
-	<div class="flex min-w-0 flex-col gap-4">
-		{@render children?.()}
+	<div class="flex min-w-0 flex-col gap-3">
+		{#if children}
+			<div class="flex min-w-0 flex-col gap-2">
+				{@render children()}
+			</div>
+		{/if}
 		<Move
 			{frameName}
 			{destination}
 			{currentPose}
 			isPending={move.isPending}
+			{statusText}
 			storageKey={`${partID}/${resourceName}/motion-move`}
 			onExecute={executeMove}
 		/>

@@ -22,6 +22,26 @@ describe('movableFrameNames', () => {
 
 		expect(movableFrameNames(config)).toEqual(['arm'])
 	})
+
+	it('returns an empty list when the config is an empty array', () => {
+		expect(movableFrameNames([])).toEqual([])
+	})
+
+	it('keeps a frame name that appears twice', () => {
+		const config = [{ frame: { referenceFrame: 'arm' } }, { frame: { referenceFrame: 'arm' } }]
+
+		expect(movableFrameNames(config)).toEqual(['arm', 'arm'])
+	})
+
+	it('orders names by locale comparison, not by character code', () => {
+		const config = [
+			{ frame: { referenceFrame: 'Zed' } },
+			{ frame: { referenceFrame: 'alpha' } },
+			{ frame: { referenceFrame: 'Beta' } },
+		]
+
+		expect(movableFrameNames(config)).toEqual(['alpha', 'Beta', 'Zed'])
+	})
 })
 
 describe('parentFrame', () => {
@@ -45,6 +65,14 @@ describe('parentFrame', () => {
 
 	it("falls back to 'world' when the config is undefined", () => {
 		expect(parentFrame(undefined, 'arm')).toBe('world')
+	})
+
+	it("falls back to 'world' when the parent reference frame is an empty string", () => {
+		const emptyParent = [
+			{ frame: { referenceFrame: 'arm', poseInObserverFrame: { referenceFrame: '' } } },
+		]
+
+		expect(parentFrame(emptyParent, 'arm')).toBe('world')
 	})
 })
 

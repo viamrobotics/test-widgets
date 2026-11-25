@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ConnectionStatus from '../ConnectionStatus.svelte'
+	import ConnectionStatus from '../../ConnectionStatus.svelte'
 
 	const throwError = (): string => {
 		throw new Error('bad news bears')

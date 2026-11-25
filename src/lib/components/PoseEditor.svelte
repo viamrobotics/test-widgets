@@ -53,9 +53,9 @@
 	import type { FieldState } from '@viamrobotics/prime-ui'
 	import type { Snippet } from 'svelte'
 
-	import { mdiBackupRestore, mdiInformationOutline } from '@mdi/js'
+	import { mdiBackupRestore } from '@mdi/js'
 	import { type NumberFieldAction, Point, type PointValue } from '@viamrobotics/prime-controls'
-	import { Hint, Icon, Tooltip } from '@viamrobotics/prime-ui'
+	import { Hint } from '@viamrobotics/prime-ui'
 	import AngleUnitToggle from '#lib/components/AngleUnitToggle.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
 	import PasteButton from '#lib/components/PasteButton.svelte'
@@ -67,16 +67,14 @@
 		heading: Snippet
 		/** `changedKeys` lists every field the change set: one for a typed edit, all seven for a paste. */
 		onPoseChange: (pose: Pose, changedKeys: PoseKey[]) => void
-		description?: Snippet
 		fieldStatus?: (key: keyof Pose) => PoseFieldStatus
 		onFieldReset?: (key: keyof Pose) => void
 	}
 
-	const { pose, heading, description, fieldStatus, onFieldReset, onPoseChange }: Props = $props()
+	const { pose, heading, fieldStatus, onFieldReset, onPoseChange }: Props = $props()
 
 	const uid = $props.id()
 	const headingId = `${uid}-heading`
-	const aboutId = `${uid}-about`
 	const statusId = (key: PoseKey) => `${uid}-${key}-status`
 
 	let useRadians = $state(false)
@@ -223,33 +221,12 @@
 <div class="@container flex min-w-0 flex-col gap-2">
 	<!-- The controls wrap under the heading rather than cut it short, since it can name the pose's frame. -->
 	<div class="flex flex-wrap items-center gap-1">
-		<div class="flex min-w-0 grow items-center gap-1">
-			<span
-				id={headingId}
-				class="text-subtle-1 min-w-0 truncate text-xs"
-			>
-				{@render heading()}
-			</span>
-			{#if description}
-				<Tooltip>
-					<Tooltip.Trigger class="flex shrink-0">
-						<button
-							id={aboutId}
-							type="button"
-							aria-label="About"
-							aria-labelledby="{aboutId} {headingId}"
-							class="text-subtle-2 focus-ring hover:text-default flex min-h-6 min-w-6 items-center justify-center rounded-sm"
-						>
-							<Icon
-								icon={mdiInformationOutline}
-								size="sm"
-							/>
-						</button>
-					</Tooltip.Trigger>
-					<Tooltip.Content class="text-xs">{@render description()}</Tooltip.Content>
-				</Tooltip>
-			{/if}
-		</div>
+		<span
+			id={headingId}
+			class="text-subtle-1 min-w-0 grow truncate text-xs"
+		>
+			{@render heading()}
+		</span>
 		<div class="ml-auto flex items-center gap-1">
 			<AngleUnitToggle
 				{useRadians}

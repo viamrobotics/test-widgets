@@ -87,16 +87,6 @@ describe('PoseEditor', () => {
 		expect(screen.getByRole('spinbutton', { name: 'θ' })).toHaveAccessibleDescription('°')
 	})
 
-	it('shows the description in an info tooltip when provided', async () => {
-		renderSubject({ description: textSnippet('expressed in the reference frame') })
-
-		screen.getByRole('button', { name: 'About Pose' }).focus()
-
-		expect(
-			await screen.findByRole('tooltip', { name: /expressed in the reference frame/iu })
-		).toBeInTheDocument()
-	})
-
 	it('emits pose changes when a value is edited', async () => {
 		const { onPoseChange } = renderHoldingEdits()
 
@@ -314,12 +304,6 @@ describe('PoseEditor', () => {
 			expect(screen.getAllByText('Paste failed')[0]).toBeInTheDocument()
 		})
 		expect(onPoseChange).not.toHaveBeenCalled()
-	})
-
-	it('renders no About button without a description', () => {
-		renderSubject()
-
-		expect(screen.queryByRole('button', { name: /about/iu })).not.toBeInTheDocument()
 	})
 
 	it('warns how far the arm moved in millimeters', () => {
