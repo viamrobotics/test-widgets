@@ -4,29 +4,50 @@ import {
 	createResourceQuery,
 	createStreamClient,
 } from '@viamrobotics/svelte-sdk'
+import { toError } from '#lib/to-error.js'
 import { getContext, setContext } from 'svelte'
 
 const PIP_KEY = Symbol('pip-context')
 
+/** A camera that picture-in-picture can open its own feed for. */
+export interface PipCamera {
+	partID: string
+	resourceName: string
+}
+
+/** The pip key of a camera's feed, unique across parts. */
+export const cameraPipKey = ({ partID, resourceName }: PipCamera): string =>
+	JSON.stringify(['camera', partID, resourceName])
+
 interface PipContext {
-	/** Called by PictureInPictureButton to start or stop PiP. */
-	toggle(resourceName: string): Promise<void>
+	/**
+	 * Starts or stops PiP for `key`. It plays the stream registered under `key`. With none, it
+	 * opens `camera`'s own feed.
+	 */
+	toggle(key: string, camera?: PipCamera): Promise<void>
 
 	setRate(rate: 'live' | number | false): void
 
-	/** Register the media stream from the main camera view when its card is open. */
-	setStream(resourceName: string, stream: MediaStream | null): void
+	/** Registers a stream PiP plays for `key`. `null` removes it. */
+	setStream(key: string, stream: MediaStream | null): void
 
 	error: Error | undefined
 
 	/** Whether the PictureInPicture is active */
 	readyState: 'inactive' | 'loading' | 'active'
 
-	/** The current resource streamed */
-	resourceName: string | undefined
+	/** The key PiP is loading or playing. */
+	key: string | undefined
 }
 
-export function providePip(partID: () => string): PipContext {
+interface PipMedia {
+	video: HTMLVideoElement
+	canvas: HTMLCanvasElement
+	canvasStream: MediaStream
+	img: HTMLImageElement
+}
+
+const createPipMedia = (): PipMedia => {
 	const video = document.createElement('video')
 	video.muted = true
 	video.autoplay = true
@@ -36,77 +57,104 @@ export function providePip(partID: () => string): PipContext {
 	video.style = 'position:fixed; right: 0; bottom: 0; height: 1px; width: 1px; opacity: 0.01;'
 
 	const canvas = document.createElement('canvas')
-	const canvasCtx = canvas.getContext('2d')
-	const canvasStream = canvas.captureStream()
 
-	const img = document.createElement('img')
+	return { video, canvas, canvasStream: canvas.captureStream(), img: document.createElement('img') }
+}
 
+/**
+ * Mounts the page's one picture-in-picture player. `WidgetsProvider` calls it during setup. Its
+ * media elements are made on mount, so the call is safe where there is no `document`.
+ */
+export function providePip(): PipContext {
 	const externalStreams = new Map<string, MediaStream>()
 	let externalStreamVersion = $state(0)
 
+	let media = $state.raw<PipMedia>()
 	let error = $state<Error>()
 	let readyState = $state<'inactive' | 'loading' | 'active'>('inactive')
 	let rate = $state<'live' | number | false>('live')
-	let activeName = $state<string>()
+	let activeKey = $state<string>()
+	let activeCamera = $state.raw<PipCamera>()
 
 	const externalStream = $derived.by(() => {
 		void externalStreamVersion
-		return activeName ? externalStreams.get(activeName) : undefined
+		return activeKey ? externalStreams.get(activeKey) : undefined
 	})
 
-	const needsOwnedStream = $derived(activeName !== undefined && !externalStream)
+	const needsOwnedStream = $derived(activeCamera !== undefined && !externalStream)
 
 	const cameraClient = $derived(
-		needsOwnedStream && activeName
-			? createResourceClient(CameraClient, partID, () => activeName ?? '')
+		needsOwnedStream
+			? createResourceClient(
+					CameraClient,
+					() => activeCamera?.partID ?? '',
+					() => activeCamera?.resourceName ?? ''
+				)
 			: undefined
 	)
 	const streamClient = $derived(
-		needsOwnedStream && activeName ? createStreamClient(partID, () => activeName ?? '') : undefined
+		needsOwnedStream
+			? createStreamClient(
+					() => activeCamera?.partID ?? '',
+					() => activeCamera?.resourceName ?? ''
+				)
+			: undefined
 	)
 	const imageQuery = $derived(
 		cameraClient?.current
 			? createResourceQuery(cameraClient, 'getImages', () => ({
 					enabled: rate !== 'live',
 					refetchInterval: typeof rate === 'number' ? rate : false,
-					refetchIntervalInBackground: activeName === cameraClient?.current?.name,
+					refetchIntervalInBackground: activeCamera?.resourceName === cameraClient?.current?.name,
 				}))
 			: undefined
 	)
 
 	const ownedMediaStream = $derived<MediaStream | null>(
-		needsOwnedStream ? ((rate === 'live' ? streamClient?.mediaStream : canvasStream) ?? null) : null
+		needsOwnedStream
+			? ((rate === 'live' ? streamClient?.mediaStream : media?.canvasStream) ?? null)
+			: null
 	)
 
 	const playbackStream = $derived(externalStream ?? ownedMediaStream)
 
-	const setStream = (resourceName: string, stream: MediaStream | null) => {
+	const clearActive = () => {
+		readyState = 'inactive'
+		activeKey = undefined
+		activeCamera = undefined
+	}
+
+	const setStream = (key: string, stream: MediaStream | null) => {
 		if (stream) {
-			externalStreams.set(resourceName, stream)
+			externalStreams.set(key, stream)
 		} else {
-			externalStreams.delete(resourceName)
+			externalStreams.delete(key)
 		}
 		externalStreamVersion++
 	}
 
 	$effect(() => {
-		document.body.append(video)
+		const next = createPipMedia()
+		document.body.append(next.video)
+		media = next
 
 		const handleLeave = () => {
-			readyState = 'inactive'
-			activeName = undefined
+			clearActive()
 			error = undefined
 		}
 
-		video.addEventListener('leavepictureinpicture', handleLeave)
+		next.video.addEventListener('leavepictureinpicture', handleLeave)
 
 		return () => {
-			video.removeEventListener('leavepictureinpicture', handleLeave)
-			video.remove()
+			next.video.removeEventListener('leavepictureinpicture', handleLeave)
+			next.video.remove()
+			media = undefined
 		}
 	})
 
 	$effect(() => {
+		if (!media) return
+		const { video } = media
 		video.srcObject = playbackStream
 
 		return () => {
@@ -117,11 +165,13 @@ export function providePip(partID: () => string): PipContext {
 	$effect(() => {
 		const currentRate = rate
 
-		if (!needsOwnedStream || currentRate === 'live') return
+		if (!media || !needsOwnedStream || currentRate === 'live') return
 
 		const image = imageQuery?.data?.images[0]
 
 		if (!image) return
+
+		const { canvas, img } = media
 
 		if (img.src) URL.revokeObjectURL(img.src)
 
@@ -134,7 +184,7 @@ export function providePip(partID: () => string): PipContext {
 		const drawImage = () => {
 			canvas.width = img.naturalWidth
 			canvas.height = img.naturalHeight
-			canvasCtx?.drawImage(img, 0, 0)
+			canvas.getContext('2d')?.drawImage(img, 0, 0)
 		}
 
 		img.addEventListener('load', drawImage)
@@ -145,25 +195,27 @@ export function providePip(partID: () => string): PipContext {
 		}
 	})
 
-	const toggle = async (resourceName: string) => {
-		if (activeName === resourceName && document.pictureInPictureElement === video) {
+	const toggle = async (key: string, camera?: PipCamera) => {
+		if (!media) return
+		const { video } = media
+
+		if (activeKey === key && document.pictureInPictureElement === video) {
 			try {
 				await document.exitPictureInPicture()
-				activeName = undefined
-				readyState = 'inactive'
+				clearActive()
 				error = undefined
 			} catch (nextError) {
-				error = nextError as Error
+				error = toError(nextError)
 			}
 			return
 		}
 
-		activeName = resourceName
+		activeKey = key
+		activeCamera = camera
 		readyState = 'loading'
 
 		try {
-			const stream = ownedMediaStream
-			video.srcObject = stream
+			video.srcObject = playbackStream
 
 			// Wait for the stream's metadata to load before requesting PiP,
 			// otherwise the browser throws InvalidStateError.
@@ -177,9 +229,8 @@ export function providePip(partID: () => string): PipContext {
 			readyState = 'active'
 			error = undefined
 		} catch (nextError) {
-			readyState = 'inactive'
-			activeName = undefined
-			error = nextError as Error
+			clearActive()
+			error = toError(nextError)
 		}
 	}
 
@@ -199,8 +250,8 @@ export function providePip(partID: () => string): PipContext {
 			return readyState
 		},
 
-		get resourceName() {
-			return activeName
+		get key() {
+			return activeKey
 		},
 	}
 
@@ -209,12 +260,10 @@ export function providePip(partID: () => string): PipContext {
 	return context
 }
 
-export function usePip(): PipContext {
-	const ctx = getContext<PipContext | undefined>(PIP_KEY)
-
-	if (!ctx) {
-		throw new Error('usePipContext must be called after providePip()')
-	}
-
-	return ctx
+/**
+ * The page's picture-in-picture player, or `undefined` with no `WidgetsProvider` above the caller.
+ * Call it during component setup.
+ */
+export function usePip(): PipContext | undefined {
+	return getContext<PipContext | undefined>(PIP_KEY)
 }

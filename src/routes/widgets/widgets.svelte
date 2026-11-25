@@ -4,7 +4,6 @@
 	import { Checkbox, Field, Label } from '@viamrobotics/prime-ui'
 	import { MachineConnectionEvent } from '@viamrobotics/sdk'
 	import { useConnectionStatus, useMachineStatus } from '@viamrobotics/svelte-sdk'
-	import { providePip } from '#lib'
 	import OperationsAndSessionsView from '#lib/components/widgets/OperationsAndSessions/OperationsAndSessions.svelte'
 	import { getResourceAPI } from '#lib/get-resource-api.js'
 	import { getResourceKey } from '#lib/get-resource-key.js'
@@ -26,8 +25,6 @@
 	}
 
 	const { partID, urlHash, children }: Props = $props()
-
-	providePip(() => partID)
 
 	const machineStatus = useMachineStatus(() => partID)
 	const connectionStatus = useConnectionStatus(() => partID)

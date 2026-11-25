@@ -146,7 +146,7 @@
 	const pip = usePip()
 
 	const imagesErrors = useSectionErrors(() => ({
-		mutations: [{ error: exportScreenshotError }, { error: pip.error ?? null }],
+		mutations: [{ error: exportScreenshotError }, { error: pip?.error ?? null }],
 	}))
 
 	const pointcloudErrors = useSectionErrors(() => ({ queries: [pointcloudQuery] }))
@@ -278,8 +278,9 @@
 							Add to dataset
 						</Button>
 					{/if}
-					{#if !isFirefox}
+					{#if pip && !isFirefox}
 						<PictureInPictureButton
+							{partID}
 							{resourceName}
 							rate={refetchInterval.current}
 						/>

@@ -14,7 +14,7 @@
 
 	const { partID, resourceName, error }: Props = $props()
 
-	providePip(() => partID)
+	providePip()
 	const queryClient = new QueryClient()
 </script>
 

@@ -10,7 +10,7 @@
 	import { Section } from '#lib/components/Section/index.js'
 	import { formatNumeric } from '#lib/format.js'
 	import { useMeasureFps } from '#lib/fps.svelte.js'
-	import { usePip } from '#lib/pip/context.svelte.js'
+	import { cameraPipKey, usePip } from '#lib/pip/context.svelte.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { useResizeObserver } from 'runed'
 	import { untrack } from 'svelte'
@@ -56,7 +56,7 @@
 
 	const setMediaStream = (mediaStream: MediaStream | null) => {
 		if (mediaStream) {
-			pip.setStream(resourceName, mediaStream)
+			pip?.setStream(cameraPipKey({ partID, resourceName }), mediaStream)
 		}
 
 		if (videoElement) {
@@ -196,7 +196,7 @@
 		return () =>
 			untrack(() => {
 				disableStream().then(() => {
-					pip.setStream(resourceName, null)
+					pip?.setStream(cameraPipKey({ partID, resourceName }), null)
 					setMediaStream(null)
 				})
 			})

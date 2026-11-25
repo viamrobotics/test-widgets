@@ -12,7 +12,7 @@
 
 	const { partID, resourceName, autoplay }: Props = $props()
 
-	providePip(() => partID)
+	providePip()
 	const queryClient = new QueryClient()
 </script>
 
