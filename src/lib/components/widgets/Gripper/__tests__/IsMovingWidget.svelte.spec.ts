@@ -1,82 +1,54 @@
 import { render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
+import userEvent from '@testing-library/user-event'
+import { GripperClient } from '@viamrobotics/sdk'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import GripperStatusPill from '../GripperStatusPill.svelte'
 import Subject from '../IsMovingWidget.svelte'
 
-type QueryOptions = () => { refetchInterval: number | false }
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
-const { queryState } = vi.hoisted(() => {
-	const state: {
-		data: boolean | undefined
-		options: QueryOptions | undefined
-		refetch: () => Promise<{ isError: boolean }>
-	} = {
-		data: undefined,
-		options: undefined,
-		refetch: async () => ({ isError: false }),
-	}
-	return { queryState: state }
-})
-
-vi.mock('@viamrobotics/sdk', () => ({
-	GripperClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn((_client: unknown, _method: unknown, options: QueryOptions) => {
-		queryState.options = options
-		return {
-			data: queryState.data,
-			isLoading: queryState.data === undefined,
-			isSuccess: queryState.data !== undefined,
-			isError: false,
-			error: null,
-			refetch: queryState.refetch,
-		}
-	}),
-}))
-
-const renderSubject = () =>
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-gripper' },
-	})
-
-const latestRefetchInterval = () => queryState.options?.().refetchInterval
+const props = { partID: 'test-part', resourceName: 'test-gripper' }
 
 describe('Gripper IsMoving widget', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		queryState.data = undefined
-		vi.mocked(createResourceQuery).mockClear()
+		stageQuery(GripperClient, 'isMoving', { data: true })
 	})
 
-	it('renders the IsMoving section heading', () => {
-		renderSubject()
+	it('reads isMoving from its gripper and shows the answer', () => {
+		render(Subject, { props })
 
-		expect(screen.getByRole('heading', { name: 'IsMoving' })).toBeInTheDocument()
+		expect(queryRequest('isMoving')).toMatchObject({ name: 'test-gripper', partID: 'test-part' })
+		expect(screen.getByText('Moving')).toHaveRole('status')
 	})
 
-	it('shows the moving pill while the gripper reports motion', () => {
-		queryState.data = true
+	it('keeps a paused rate under gripper/isMoving, which the status pill reads on a remount', async () => {
+		const first = render(Subject, { props })
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		first.unmount()
 
-		renderSubject()
+		render(GripperStatusPill, { props })
 
-		expect(screen.getByText('Moving')).toBeInTheDocument()
+		expect(screen.getByText('Paused')).toBeInTheDocument()
 	})
+})
 
-	it('shows the idle pill while the gripper reports no motion', () => {
-		queryState.data = false
+describe('Gripper IsMoving widget in a 320 px pane', () => {
+	it('does not scroll horizontally while the gripper moves', async () => {
+		stageQuery(GripperClient, 'isMoving', { data: true })
 
-		renderSubject()
+		const { pane, root } = await renderInPane(Subject)
 
-		expect(screen.getByText('Idle')).toBeInTheDocument()
-	})
-
-	it('polls isMoving every second by default', () => {
-		renderSubject()
-
-		expect(latestRefetchInterval()).toBe(1000)
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

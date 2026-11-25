@@ -1,21 +1,28 @@
 <script lang="ts">
-	import { Button } from '@viamrobotics/prime-core'
-
-	import OpenGripperSvg from './OpenGripperSvg.svelte'
+	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	interface Props {
 		onOpen: () => void
+		/** True while a gripper move is in flight. The button reads disabled and says why. */
+		isBusy: boolean
 	}
 
-	const { onOpen }: Props = $props()
+	const BUSY_REASON = 'Wait for the gripper to finish moving.'
+
+	const { onOpen, isBusy }: Props = $props()
 </script>
 
-<Button
-	onclick={onOpen}
-	class="w-20 p-3 py-3"
->
-	<div class="flex flex-col gap-2">
-		<OpenGripperSvg />
-		<p class="font-roboto-mono text-xs uppercase">open</p>
-	</div>
-</Button>
+<HeldBack reason={isBusy ? BUSY_REASON : undefined}>
+	{#snippet children(heldBack)}
+		<button
+			type="button"
+			class="button button-dark button-compact"
+			{...heldBack}
+			onclick={() => {
+				if (!isBusy) onOpen()
+			}}
+		>
+			Open
+		</button>
+	{/snippet}
+</HeldBack>

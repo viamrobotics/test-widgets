@@ -1,14 +1,10 @@
 <script lang="ts">
-	import { Pill } from '@viamrobotics/prime-core'
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { Section } from '#lib/components/Section/index.js'
-	import StatusPill from '#lib/components/StatusPill.svelte'
+	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
-
-	import ClosedGripperSvg from './ClosedGripperSvg.svelte'
-	import OpenGripperSvg from './OpenGripperSvg.svelte'
 
 	interface Props {
 		partID: string
@@ -17,38 +13,46 @@
 
 	const { partID, resourceName }: Props = $props()
 
+	const refetchInterval = createRefetchIntervalStore(
+		() => partID,
+		() => resourceName,
+		'gripper/isHoldingSomething'
+	)
+
 	const client = createResourceClient(
 		GripperClient,
 		() => partID,
 		() => resourceName
 	)
 
-	const query = createResourceQuery(client, 'isHoldingSomething', {
-		refetchInterval: 500,
+	const query = createResourceQuery(client, 'isHoldingSomething', () => ({
+		refetchInterval: refetchInterval.current,
+	}))
+
+	const badgeTone = $derived(query.data ? 'badge-success' : 'badge-neutral')
+
+	const badgeText = $derived.by(() => {
+		if (query.data === undefined) return '-'
+		return query.data ? 'Holding' : 'Empty'
 	})
 </script>
 
 <ApiSection
 	method="IsHoldingSomething"
 	api={ResourceTriplets.Gripper}
-	class="grow flex-col gap-4"
+	class="grow flex-col gap-2"
 	queries={[query]}
 >
-	<div class="flex items-center gap-2">
-		{#if query.data !== undefined}
-			{#if query.data}
-				<ClosedGripperSvg />
-			{:else}
-				<OpenGripperSvg />
-			{/if}
-			<StatusPill
-				isActive={query.data}
-				activeText="Holding"
-				inactiveText="Empty"
-			/>
-		{:else}
-			<Pill value="Loading" />
-		{/if}
+	<span
+		role="status"
+		class={['badge w-fit', badgeTone]}
+	>
+		{badgeText}
+	</span>
+	<div class="mt-auto">
+		<RefetchController
+			{refetchInterval}
+			queries={[query]}
+		/>
 	</div>
-	<Section.Text class="mt-auto">Updates automatically</Section.Text>
 </ApiSection>
