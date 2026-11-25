@@ -2,9 +2,10 @@
 	import { BaseClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { Section } from '#lib/components/Section/index.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+	import { untrack } from 'svelte'
 
+	import { useBaseState } from './base-state.svelte'
 	import Spin from './Spin.svelte'
 
 	interface Props {
@@ -21,22 +22,19 @@
 	)
 
 	const spinMutation = createResourceMutation(client, 'spin')
+	const { motion } = untrack(() => useBaseState(partID, resourceName))
 </script>
 
 <ApiSection
-	class="flex-row flex-wrap gap-2"
+	class="grow flex-col gap-2"
 	method="Spin"
 	api={ResourceTriplets.Base}
 	mutations={[spinMutation]}
 >
-	{#snippet subheading()}
-		<Section.Text>Turn to a given angle at a given velocity</Section.Text>
-	{/snippet}
-	<div class="flex grow flex-wrap justify-between gap-2">
-		<Spin
-			spin={(angleDeg: number, degsPerSec: number) => {
-				spinMutation.mutate([angleDeg, degsPerSec], {})
-			}}
-		/>
-	</div>
+	<Spin
+		spin={(angleDeg: number, degsPerSec: number) => {
+			void motion.run(() => spinMutation.mutateAsync([angleDeg, degsPerSec]))
+		}}
+		isBusy={motion.isBusy}
+	/>
 </ApiSection>

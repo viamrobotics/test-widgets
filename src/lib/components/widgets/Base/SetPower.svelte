@@ -1,45 +1,66 @@
 <script lang="ts">
 	import type { Vector3 } from '@viamrobotics/sdk'
 
-	import { Button } from '@viamrobotics/prime-core'
+	import { mdiPlayCircleOutline } from '@mdi/js'
+	import { type PointValue } from '@viamrobotics/prime-controls'
+	import { Icon } from '@viamrobotics/prime-ui'
+	import HeldBack from '#lib/components/HeldBack.svelte'
 
-	import Vec3Builder from './Vec3Builder.svelte'
+	import { BASE_BUSY_REASON } from './base-state.svelte'
+	import PowerPoint from './PowerPoint.svelte'
 
 	interface Props {
 		setPower: (linear: Vector3, angular: Vector3) => void
+		/** True while another motion call is in flight, which holds back Execute. @default false */
+		isBusy?: boolean
 	}
 
-	const { setPower }: Props = $props()
+	const { setPower, isBusy = false }: Props = $props()
 
-	let linearPower = $state<Vector3>({ x: 0.5, y: 0, z: 0 })
-	let angularPower = $state<Vector3>({ x: 0, y: 0, z: 0.75 })
+	const LINEAR_HINT =
+		'The percentage of max power of the base’s linear propulsion, from –1.0 to 1.0, where 1.0 is 100% power. X is right when positive and left when negative. Y is forward when positive and backward when negative. Z is up when positive and down when negative.'
+	const ANGULAR_HINT =
+		'The percentage of max power of the base’s angular propulsion, from –1.0 to 1.0, where 1.0 is 100% power. Z is left when positive and right when negative.'
+
+	let linearPower = $state<PointValue>({ x: 0.5, y: 0, z: 0 })
+	let angularPower = $state<PointValue>({ x: 0, y: 0, z: 0.75 })
+
+	const heldBackReason = $derived(isBusy ? BASE_BUSY_REASON : undefined)
+
+	const toVector = (point: PointValue): Vector3 => ({
+		x: point.x,
+		y: point.y,
+		z: point.z ?? 0,
+	})
 </script>
 
-<div class="flex flex-wrap gap-4">
-	<Vec3Builder
-		titleTooltip="The percentage of max power of the base’s linear propulsion. In the range of –1.0 to 1.0, with 1.0 meaning 100% power."
-		xTooltip="+X is right, –X is left"
-		yTooltip="+Y is forward, –Y is backward"
-		zTooltip="+Z is up, –Z is down"
-		bind:vector={linearPower}
-	>
-		{#snippet title()}Linear power{/snippet}
-	</Vec3Builder>
-	<Vec3Builder
-		titleTooltip="The percentage of max power of the base’s angular propulsion. In the range of -1.0 to 1.0, with 1.0 meaning 100% power."
-		zTooltip="+Z is left, –Z is right"
-		bind:vector={angularPower}
-	>
-		{#snippet title()}Angular power{/snippet}
-	</Vec3Builder>
+<div class="flex w-full flex-col gap-2">
+	<PowerPoint
+		label="Linear"
+		hint={LINEAR_HINT}
+		bind:value={linearPower}
+	/>
+	<PowerPoint
+		label="Angular"
+		hint={ANGULAR_HINT}
+		bind:value={angularPower}
+	/>
+	<div class="flex justify-end">
+		<HeldBack reason={heldBackReason}>
+			{#snippet children(heldBack)}
+				<button
+					type="button"
+					class="button button-dark button-compact"
+					{...heldBack}
+					onclick={() => {
+						if (heldBackReason !== undefined) return
+						setPower(toVector(linearPower), toVector(angularPower))
+					}}
+				>
+					<Icon icon={mdiPlayCircleOutline} />
+					Execute
+				</button>
+			{/snippet}
+		</HeldBack>
+	</div>
 </div>
-
-<Button
-	class="mt-auto"
-	icon="play-circle-outline"
-	onclick={() => {
-		setPower(linearPower, angularPower)
-	}}
->
-	Execute
-</Button>
