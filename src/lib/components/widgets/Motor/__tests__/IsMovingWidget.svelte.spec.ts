@@ -1,28 +1,19 @@
 import { render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
+import userEvent from '@testing-library/user-event'
+import { MotorClient } from '@viamrobotics/sdk'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../IsMovingWidget.svelte'
 
-const { queryState } = vi.hoisted(() => {
-	const state: { data: boolean | undefined } = { data: undefined }
-	return { queryState: state }
-})
-
-vi.mock('@viamrobotics/sdk', () => ({
-	MotorClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn(() => ({
-		data: queryState.data,
-		isLoading: queryState.data === undefined,
-		isSuccess: queryState.data !== undefined,
-		isError: false,
-		error: null,
-	})),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
 const renderSubject = () =>
 	render(Subject, {
@@ -31,37 +22,41 @@ const renderSubject = () =>
 
 describe('Motor IsMoving widget', () => {
 	beforeEach(() => {
-		queryState.data = undefined
-		vi.mocked(createResourceQuery).mockClear()
+		localStorage.clear()
 	})
 
-	it('renders the IsMoving section heading', () => {
-		renderSubject()
-
-		expect(screen.getByRole('heading', { name: 'IsMoving' })).toBeInTheDocument()
-	})
-
-	it('shows the moving pill while the motor reports motion', () => {
-		queryState.data = true
-
-		renderSubject()
-
-		expect(screen.getByText('Moving...')).toBeInTheDocument()
-	})
-
-	it('shows the idle pill while the motor reports no motion', () => {
-		queryState.data = false
-
-		renderSubject()
-
-		expect(screen.getByText('Idle')).toBeInTheDocument()
-	})
-
-	it('polls isMoving every 500 ms', () => {
-		renderSubject()
-
-		expect(createResourceQuery).toHaveBeenCalledWith(expect.anything(), 'isMoving', {
-			refetchInterval: 500,
+	it('hands the IsMoving component the motor client, and keeps its poll rate under motor/isMoving across a remount', async () => {
+		stageQuery(MotorClient, 'isMoving', { data: false })
+		const first = renderSubject()
+		expect(queryRequest('isMoving'), 'the isMoving read').toMatchObject({
+			clientClass: MotorClient,
+			name: 'test-motor',
+			partID: 'test-part',
 		})
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		first.unmount()
+
+		renderSubject()
+
+		expect(queryRequest('isMoving').options.refetchInterval, 'the remounted query').toBe(false)
+		expect(
+			localStorage.getItem('control-card-refresh/test-part/test-motor/motor/isMoving'),
+			'the stored rate'
+		).toBe('false')
+	})
+})
+
+describe('Motor IsMoving widget in a 320 px pane', () => {
+	beforeEach(() => {
+		localStorage.clear()
+		stageQuery(MotorClient, 'isMoving', { data: true })
+	})
+
+	it('fits the Moving badge and the poll control without scrolling', async () => {
+		const { pane, root } = await renderInPane(Subject)
+
+		expect(screen.getByText('Moving')).toBeVisible()
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

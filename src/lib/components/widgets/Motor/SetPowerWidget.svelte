@@ -4,6 +4,7 @@
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
+	import { useMotorState } from './motor-state.svelte'
 	import SetPower from './SetPower.svelte'
 
 	interface Props {
@@ -20,17 +21,26 @@
 	)
 
 	const setPowerMutation = createResourceMutation(client, 'setPower')
+	// A change of part or resource swaps the guard with it.
+	const motionOf = useMotorState(
+		() => partID,
+		() => resourceName
+	)
+	const motion = $derived(motionOf().motion)
 
-	const setPower = (val: number) => setPowerMutation.mutate([val], {})
+	const setPower = (power: number) => {
+		void motion.run(() => setPowerMutation.mutateAsync([power]))
+	}
 </script>
 
 <ApiSection
-	class="flex-row flex-wrap gap-2"
+	class="grow flex-col gap-2"
 	method="SetPower"
 	api={ResourceTriplets.Motor}
 	mutations={[setPowerMutation]}
 >
-	<div class="flex grow flex-wrap justify-between gap-2">
-		<SetPower {setPower} />
-	</div>
+	<SetPower
+		{setPower}
+		isBusy={motion.isBusy}
+	/>
 </ApiSection>

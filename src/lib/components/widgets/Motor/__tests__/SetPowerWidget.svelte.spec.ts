@@ -1,61 +1,48 @@
-import { render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import { mutationCall } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../SetPowerWidget.svelte'
 
-const state = vi.hoisted((): { mutate: Mock; error: Error | null } => ({
-	mutate: vi.fn(),
-	error: null,
-}))
-
-vi.mock('@viamrobotics/sdk', () => ({
-	MotorClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceMutation: vi.fn(() => ({
-		mutate: state.mutate,
-		isPending: false,
-		get error() {
-			return state.error
-		},
-	})),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
 const renderSubject = () =>
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-motor' },
+	render(InWidgetsProvider, {
+		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-motor' } },
 	})
 
 describe('Motor SetPower widget', () => {
-	beforeEach(() => {
-		state.mutate = vi.fn()
-		state.error = null
-	})
-
 	it('renders the SetPower section heading', () => {
 		renderSubject()
 
 		expect(screen.getByRole('heading', { name: 'SetPower' })).toBeInTheDocument()
 	})
 
-	it('calls the setPower mutation when the form is submitted', async () => {
+	it('sends the typed value to setPower on the motor when the button is clicked', async () => {
 		renderSubject()
 
 		const numericInput = screen.getByRole('spinbutton')
 		await userEvent.clear(numericInput)
 		await userEvent.type(numericInput, '0.75')
-		await userEvent.click(screen.getByRole('button', { name: /execute/iu }))
+		await userEvent.click(screen.getByRole('button', { name: /^set power$/iu }))
 
-		expect(state.mutate).toHaveBeenCalledWith([0.75], {})
+		expect(mutationCall('setPower')).toMatchObject({
+			args: [0.75],
+			name: 'test-motor',
+			partID: 'test-part',
+		})
 	})
 
-	it("shows the mutation error in the section's error indicator", () => {
-		state.error = new Error('motor refused to move')
-
+	it("shows the mutation error in the section's error indicator", async () => {
 		renderSubject()
+		await fireEvent.click(screen.getByRole('button', { name: /^set power$/iu }))
+
+		await mutationCall('setPower').reject(new Error('motor refused to move'))
 
 		expect(
 			screen.getByRole('button', { name: 'SetPower: 1 error, copy to clipboard' })

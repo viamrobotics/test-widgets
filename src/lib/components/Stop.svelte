@@ -51,7 +51,7 @@
 </script>
 
 <ApiSection
-	class="grow flex-col gap-4"
+	class="grow flex-col gap-2"
 	method="Stop"
 	{api}
 	mutations={[stopMutation]}

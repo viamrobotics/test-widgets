@@ -5,6 +5,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import GoTo from './GoTo.svelte'
+	import { useMotorState } from './motor-state.svelte'
 
 	interface Props {
 		partID: string
@@ -20,19 +21,26 @@
 	)
 
 	const goToMutation = createResourceMutation(client, 'goTo')
+	// A change of part or resource swaps the guard with it.
+	const motionOf = useMotorState(
+		() => partID,
+		() => resourceName
+	)
+	const motion = $derived(motionOf().motion)
 
 	const goTo = (rpm: number, pos: number) => {
-		goToMutation.mutate([rpm, pos], {})
+		void motion.run(() => goToMutation.mutateAsync([rpm, pos]))
 	}
 </script>
 
 <ApiSection
-	class="flex-row flex-wrap gap-2"
+	class="grow flex-col gap-2"
 	method="GoTo"
 	api={ResourceTriplets.Motor}
 	mutations={[goToMutation]}
 >
-	<div class="flex grow flex-wrap justify-between gap-2">
-		<GoTo {goTo} />
-	</div>
+	<GoTo
+		{goTo}
+		isBusy={motion.isBusy}
+	/>
 </ApiSection>
