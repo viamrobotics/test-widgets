@@ -2,8 +2,9 @@
 	import { ServoClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { Section } from '#lib/components/Section/index.js'
-	import { formatNumeric } from '#lib/format.js'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
+	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	interface Props {
@@ -19,23 +20,36 @@
 		() => resourceName
 	)
 
-	const positionQuery = createResourceQuery(client, 'getPosition', {
-		refetchInterval: 500,
-	})
+	const refetchInterval = createRefetchIntervalStore(
+		() => partID,
+		() => resourceName,
+		'servo/getPosition'
+	)
+
+	const positionQuery = createResourceQuery(client, 'getPosition', () => ({
+		refetchInterval: refetchInterval.current,
+	}))
+
+	const positionText = $derived(
+		positionQuery.data === undefined ? undefined : String(Math.round(positionQuery.data))
+	)
 </script>
 
 <ApiSection
-	class="grow flex-col gap-4"
+	class="grow flex-col gap-2"
 	method="GetPosition"
 	api={ResourceTriplets.Servo}
 	queries={[positionQuery]}
 >
-	{#if positionQuery.data !== undefined}
-		<!-- span required to get unit closer to position reading -->
-		<span class="flex flex-row gap-1">
-			<span class="font-roboto-mono font-normal">{formatNumeric(positionQuery.data)}</span>
-			<abbr class="text-subtle-2">º</abbr>
-		</span>
-	{/if}
-	<Section.Text class="mt-auto">Updates automatically</Section.Text>
+	<ReadoutRow
+		label="Position"
+		value={positionText}
+		suffix="°"
+	/>
+	<div class="mt-auto">
+		<RefetchController
+			{refetchInterval}
+			queries={[positionQuery]}
+		/>
+	</div>
 </ApiSection>

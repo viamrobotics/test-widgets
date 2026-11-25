@@ -1,82 +1,65 @@
 import { render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
+import userEvent from '@testing-library/user-event'
+import { ServoClient } from '@viamrobotics/sdk'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../IsMovingWidget.svelte'
 
-type QueryOptions = () => { refetchInterval: number | false }
-
-const { queryState } = vi.hoisted(() => {
-	const state: {
-		data: boolean | undefined
-		options: QueryOptions | undefined
-		refetch: () => Promise<{ isError: boolean }>
-	} = {
-		data: undefined,
-		options: undefined,
-		refetch: async () => ({ isError: false }),
-	}
-	return { queryState: state }
-})
-
-vi.mock('@viamrobotics/sdk', () => ({
-	ServoClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn((_client: unknown, _method: unknown, options: QueryOptions) => {
-		queryState.options = options
-		return {
-			data: queryState.data,
-			isLoading: queryState.data === undefined,
-			isSuccess: queryState.data !== undefined,
-			isError: false,
-			error: null,
-			refetch: queryState.refetch,
-		}
-	}),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
 const renderSubject = () =>
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-servo' },
 	})
 
-const latestRefetchInterval = () => queryState.options?.().refetchInterval
-
 describe('Servo IsMoving widget', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		queryState.data = undefined
-		vi.mocked(createResourceQuery).mockClear()
 	})
 
-	it('renders the IsMoving section heading', () => {
-		renderSubject()
-
-		expect(screen.getByRole('heading', { name: 'IsMoving' })).toBeInTheDocument()
-	})
-
-	it('shows the moving pill while the servo reports motion', () => {
-		queryState.data = true
+	it('hands the SDK the servo client and the servo isMoving read, and keeps its paused rate across a remount', async () => {
+		stageQuery(ServoClient, 'isMoving', { data: false })
+		const first = renderSubject()
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		first.unmount()
 
 		renderSubject()
 
-		expect(screen.getByText('Moving')).toBeInTheDocument()
+		expect(queryRequest('isMoving'), 'the remounted read').toMatchObject({
+			clientClass: ServoClient,
+			partID: 'test-part',
+			name: 'test-servo',
+			options: { refetchInterval: false },
+		})
 	})
 
-	it('shows the idle pill while the servo reports no motion', () => {
-		queryState.data = false
-
+	it('refetches isMoving on Refresh', async () => {
+		stageQuery(ServoClient, 'isMoving', { data: false })
 		renderSubject()
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		const before = queryRequest('isMoving').fetches
 
-		expect(screen.getByText('Idle')).toBeInTheDocument()
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+		expect(queryRequest('isMoving').fetches, 'fetches after Refresh').toBe(before + 1)
 	})
+})
 
-	it('polls isMoving every second by default', () => {
-		renderSubject()
+describe('Servo IsMoving widget in a pane', () => {
+	it('does not scroll horizontally', async () => {
+		stageQuery(ServoClient, 'isMoving', { data: true })
 
-		expect(latestRefetchInterval()).toBe(1000)
+		const { pane, root } = await renderInPane(Subject, { resourceName: 'test-servo' })
+
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

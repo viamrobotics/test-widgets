@@ -1,98 +1,141 @@
 <script lang="ts">
-	import { Button, Icon, Label, NumericInput, Tooltip } from '@viamrobotics/prime-core'
-	import { numberValueFromEvent } from '#lib/event-handlers.js'
+	import { mdiBackupRestore, mdiPlayCircleOutline } from '@mdi/js'
+	import { NumberField } from '@viamrobotics/prime-controls'
+	import { type FieldState, Hint, Icon } from '@viamrobotics/prime-ui'
+	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	interface Props {
-		currentPosition: number
+		/** The live angle. Undefined until the first read, when the field starts empty. */
+		currentPosition: number | undefined
+		/** The lowest angle Execute sends. */
+		min: number
+		/** The highest angle Execute sends. */
+		max: number
 		moveTo: (angle: number) => void
+		/**
+		 * True while another servo move is in flight, which holds back Execute. Execute is also held
+		 * back, with the reason in a tooltip, while the angle is empty or not a whole number. A typed
+		 * angle outside `min` to `max` is set to the nearest limit.
+		 */
+		isBusy: boolean
 	}
 
-	const { currentPosition, moveTo }: Props = $props()
+	const EMPTY_MESSAGE = 'Enter a desired angle'
+	// The Servo API takes a whole number of degrees.
+	const FRACTION_MESSAGE = 'Desired angle must be a whole number of degrees'
+	const BUSY_REASON = 'Wait for the move in flight to finish.'
 
-	let desiredAngle = $state(0)
+	const { currentPosition, min, max, moveTo, isBusy }: Props = $props()
 
-	const desiredAngleErrorID = $props.id()
+	// Until the user edits, the field follows the live position. An emptied field is held as NaN,
+	// so it stays empty while typing and Execute waits.
+	let edited = $state<number | undefined>()
+	// What the field shows while it has focus. It differs from the stored angle while that was clamped.
+	let typed = $state<number | undefined>()
+
+	const desiredAngle = $derived(edited ?? currentPosition ?? Number.NaN)
+	const isEdited = $derived(edited !== undefined)
+	const isEmpty = $derived(Number.isNaN(desiredAngle))
+	const isOutOfRange = $derived(typed !== undefined && (typed < min || typed > max))
+
+	const rangeMessage = $derived(`Desired angle must be between ${min}° and ${max}°`)
+
+	const blockedReason = $derived.by(() => {
+		if (isEmpty) return EMPTY_MESSAGE
+		if (!Number.isInteger(desiredAngle)) return FRACTION_MESSAGE
+		return undefined
+	})
+	const fieldMessage = $derived(isOutOfRange ? rangeMessage : blockedReason)
+	const heldBackReason = $derived(isBusy ? BUSY_REASON : blockedReason)
+
+	const fieldState = $derived<FieldState | undefined>(
+		fieldMessage === undefined ? undefined : 'error'
+	)
+
+	const messageId = $props.id()
+
+	const execute = () => {
+		if (heldBackReason !== undefined) return
+		moveTo(desiredAngle)
+	}
+
+	const current = $derived(currentPosition === undefined ? undefined : `${currentPosition}°`)
+
+	const clamp = (angle: number) => Math.min(Math.max(angle, min), max)
+
+	const getField = () => (Number.isNaN(desiredAngle) ? undefined : desiredAngle)
+	// The field writes each typed number, so one outside the range is stored at the nearest limit.
+	const setField = (value: number | undefined) => {
+		if (value === undefined || !Number.isFinite(value)) {
+			edited = Number.NaN
+			return
+		}
+		edited = clamp(value)
+	}
+
+	// A typed number that matches the stored one writes nothing, so the draft is read from the input.
+	const readDraft = (event: Event & { currentTarget: HTMLInputElement }) => {
+		const { valueAsNumber } = event.currentTarget
+		typed = Number.isNaN(valueAsNumber) ? undefined : valueAsNumber
+	}
+	const clearDraft = () => {
+		typed = undefined
+	}
 </script>
 
-<div class="flex flex-col gap-5">
-	<Label cx="max-w-[100px]">
-		<div class="flex flex-col gap-1">
-			<p class="relative">
-				Desired angle
-				<abbr class="text-subtle-2">(º)</abbr>
-				<!-- absolute so that the tooltip can extend past the label width -->
-				<span class="absolute ml-1">
-					<Tooltip>
-						<Icon
-							name="information-outline"
-							cx="text-gray-6"
-						/>
-
-						<p
-							slot="description"
-							class="text-xs"
-						>
-							Accepts angles between 0-180 degrees
-						</p>
-					</Tooltip>
-				</span>
-			</p>
-			<NumericInput
-				type="integer"
-				value={desiredAngle}
-				on:change={(event) => {
-					desiredAngle = numberValueFromEvent(event) ?? 0
-				}}
+<div class="flex min-w-0 flex-col gap-1">
+	<div class="flex flex-wrap items-end gap-2">
+		<div class="flex min-w-40 flex-1 flex-col gap-1">
+			<NumberField
+				label="Desired angle"
+				hint="Accepts angles between {min}-{max} degrees"
+				suffix="°"
 				step={1}
-				aria-errormessage={desiredAngleErrorID}
+				{min}
+				{max}
+				state={fieldState}
+				aria-describedby={fieldMessage === undefined ? undefined : messageId}
+				oninput={(event) => {
+					readDraft(event)
+					if (event.currentTarget.value === '') setField(undefined)
+				}}
+				onblur={clearDraft}
+				action={{
+					icon: mdiBackupRestore,
+					label: `Reset desired angle to ${current ?? '-'}`,
+					disabled: !isEdited || current === undefined,
+					onclick: () => {
+						edited = undefined
+					},
+				}}
+				bind:value={getField, setField}
 			/>
+			{#if fieldMessage !== undefined}
+				<Hint
+					id={messageId}
+					state="error"
+				>
+					{fieldMessage}
+				</Hint>
+			{/if}
 		</div>
-	</Label>
-	{#if desiredAngle < 0}
-		<p
-			id={desiredAngleErrorID}
-			class="text-danger-dark text-xs"
-		>
-			Desired angle must be non-negative
-		</p>
-	{/if}
-	<div class="mb-2 flex flex-col gap-2">
-		<span class="flex flex-row gap-2">
-			<h4 class="text-xs font-semibold">Quick set</h4>
-			<Tooltip>
-				<Icon
-					name="information-outline"
-					cx="text-gray-6"
-				/>
-
-				<span slot="description">
-					Will update the "Desired angle" input value but will not execute
-				</span>
-			</Tooltip>
-		</span>
-		<div class="flex flex-row gap-2">
-			<Button
-				onclick={() => {
-					desiredAngle = 0
-				}}
-			>
-				Zero
-			</Button>
-			<Button
-				onclick={() => {
-					desiredAngle = currentPosition
-				}}
-			>
-				Current position
-			</Button>
+		<div class="ml-auto">
+			<HeldBack reason={heldBackReason}>
+				{#snippet children(heldBack)}
+					<button
+						type="button"
+						class="button button-dark button-compact"
+						{...heldBack}
+						onclick={execute}
+					>
+						<Icon
+							icon={mdiPlayCircleOutline}
+							size="sm"
+						/>
+						Execute
+					</button>
+				{/snippet}
+			</HeldBack>
 		</div>
 	</div>
-	<Button
-		class="w-fit"
-		icon="play-circle-outline"
-		variant="dark"
-		onclick={() => moveTo(desiredAngle)}
-	>
-		Execute
-	</Button>
 </div>

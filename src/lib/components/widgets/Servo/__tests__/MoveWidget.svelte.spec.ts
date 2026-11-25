@@ -1,71 +1,156 @@
-import { render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { ServoClient } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import {
+	mutationCall,
+	mutationCalls,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../MoveWidget.svelte'
+import QuickMoveWidget from '../QuickMoveWidget.svelte'
 
-const state = vi.hoisted((): { moveMutate: Mock; error: Error | null } => ({
-	moveMutate: vi.fn(),
-	error: null,
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
-vi.mock('@viamrobotics/sdk', () => ({
-	ServoClient: class {},
-}))
+const PROPS = { partID: 'test-part', resourceName: 'test-servo' }
 
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn(() => ({
-		data: 45,
-		isLoading: false,
-		isSuccess: true,
-		isError: false,
-		error: null,
-	})),
-	createResourceMutation: vi.fn(() => ({
-		mutate: state.moveMutate,
-		isPending: false,
-		get error() {
-			return state.error
+const renderSubject = (props: { minDegrees?: number; maxDegrees?: number } = {}) =>
+	render(InWidgetsProvider, {
+		props: {
+			component: Subject,
+			props: { ...PROPS, ...props },
 		},
-	})),
-}))
-
-const renderSubject = () =>
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-servo' },
 	})
+
+const angleField = () => screen.getByRole('spinbutton', { name: /desired angle/iu })
+const executeButton = () => screen.getByRole('button', { name: /execute/iu })
+
+const typeAngle = async (angle: string) => {
+	await userEvent.clear(angleField())
+	await userEvent.type(angleField(), `${angle}{Tab}`)
+}
+
+const executeAt = async (angle: string) => {
+	await typeAngle(angle)
+	await userEvent.click(executeButton())
+}
 
 describe('Servo Move widget', () => {
 	beforeEach(() => {
-		state.moveMutate = vi.fn()
-		state.error = null
+		stageQuery(ServoClient, 'getPosition', { data: 45 })
 	})
 
-	it('renders the Move section heading', () => {
+	it('sends a Move to the typed angle when Execute is pressed', async () => {
 		renderSubject()
 
-		expect(screen.getByRole('heading', { name: 'Move' })).toBeInTheDocument()
+		await executeAt('90')
+
+		expect(mutationCall('move')).toMatchObject({ args: [90], name: 'test-servo' })
 	})
 
-	it('calls the move mutation when the form is submitted', async () => {
+	it('sends 180° for a typed angle above it when the host gives no maximum', async () => {
 		renderSubject()
 
-		const numericInput = screen.getByRole('spinbutton')
-		await userEvent.clear(numericInput)
-		await userEvent.type(numericInput, '90')
-		await userEvent.click(screen.getByRole('button', { name: /execute/iu }))
+		await executeAt('200')
 
-		expect(state.moveMutate).toHaveBeenCalledWith([90], {})
+		expect(mutationCall('move').args).toEqual([180])
 	})
 
-	it("shows the move error in the section's error indicator", () => {
-		state.error = new Error('servo refused to move')
-
+	it('sends a Move typed before getPosition has returned', async () => {
+		stageQuery(ServoClient, 'getPosition', { error: new Error('servo position unavailable') })
 		renderSubject()
 
-		expect(
+		await userEvent.type(angleField(), '90{Tab}')
+		await userEvent.click(executeButton())
+
+		expect(mutationCall('move').args).toEqual([90])
+	})
+
+	it('sends a move above 180° up to the maximum the host gives', async () => {
+		renderSubject({ maxDegrees: 270 })
+
+		await executeAt('200')
+
+		expect(mutationCall('move').args).toEqual([200])
+	})
+
+	it('sends a move below the minimum the host gives at that minimum', async () => {
+		renderSubject({ minDegrees: 20 })
+
+		await executeAt('10')
+
+		expect(mutationCall('move').args).toEqual([20])
+	})
+
+	it('holds Execute back until the Move settles', async () => {
+		renderSubject()
+		await userEvent.click(executeButton())
+		await expect
+			.poll(() => executeButton().getAttribute('aria-disabled'), { message: 'busy Execute' })
+			.toBe('true')
+
+		await mutationCall('move').resolve()
+
+		await expect
+			.poll(() => executeButton().getAttribute('aria-disabled'), { message: 'idle Execute' })
+			.toBeNull()
+	})
+
+	it("starts the next QuickMove step from the read position after Move's Execute fails", async () => {
+		render(InWidgetsProvider, { props: { component: [Subject, QuickMoveWidget], props: PROPS } })
+		await executeAt('90')
+		await mutationCall('move').resolve()
+		await expect
+			.poll(() => executeButton().getAttribute('aria-disabled'), { message: 'idle Execute' })
+			.toBeNull()
+		await userEvent.clear(angleField())
+		await userEvent.type(angleField(), '70{Tab}')
+		await userEvent.click(executeButton())
+		await mutationCall('move').reject(new Error('servo refused to move'))
+		await expect
+			.poll(() => executeButton().getAttribute('aria-disabled'), { message: 'idle after fail' })
+			.toBeNull()
+
+		await userEvent.click(screen.getByRole('button', { name: /^\+5°,/u }))
+
+		await expect
+			.poll(() => mutationCalls().map((call) => call.args), {
+				message: 'the QuickMove step, sent once its debounce ends',
+			})
+			.toEqual([[90], [70], [50]])
+	})
+
+	it("shows the move error in the section's error indicator", async () => {
+		renderSubject()
+		await userEvent.click(executeButton())
+
+		await mutationCall('move').reject(new Error('servo refused to move'))
+		await fireEvent.focusIn(
 			screen.getByRole('button', { name: 'Move: 1 error, copy to clipboard' })
-		).toBeInTheDocument()
+		)
+
+		expect(screen.getByText(/servo refused to move/iu)).toBeInTheDocument()
+	})
+})
+
+describe('Servo Move widget in a pane', () => {
+	it('does not scroll horizontally while the longest hint shows', async () => {
+		stageQuery(ServoClient, 'getPosition', { data: 359 })
+		const { pane, root } = await renderInPane(Subject, { resourceName: 'test-servo' })
+		await userEvent.clear(angleField())
+		await userEvent.type(angleField(), '90.5{Tab}')
+		expect(
+			screen.getByText('Desired angle must be a whole number of degrees', { selector: 'p' }),
+			'the hint the widget shows in this state'
+		).toBeVisible()
+
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })
