@@ -1,82 +1,52 @@
 import { render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
+import userEvent from '@testing-library/user-event'
+import { GantryClient } from '@viamrobotics/sdk'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../IsMovingWidget.svelte'
 
-type QueryOptions = () => { refetchInterval: number | false }
-
-const { queryState } = vi.hoisted(() => {
-	const state: {
-		data: boolean | undefined
-		options: QueryOptions | undefined
-		refetch: () => Promise<{ isError: boolean }>
-	} = {
-		data: undefined,
-		options: undefined,
-		refetch: async () => ({ isError: false }),
-	}
-	return { queryState: state }
-})
-
-vi.mock('@viamrobotics/sdk', () => ({
-	GantryClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn((_client: unknown, _method: unknown, options: QueryOptions) => {
-		queryState.options = options
-		return {
-			data: queryState.data,
-			isLoading: queryState.data === undefined,
-			isSuccess: queryState.data !== undefined,
-			isError: false,
-			error: null,
-			refetch: queryState.refetch,
-		}
-	}),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
 const renderSubject = () =>
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-gantry' },
 	})
 
-const latestRefetchInterval = () => queryState.options?.().refetchInterval
-
 describe('Gantry IsMoving widget', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		queryState.data = undefined
-		vi.mocked(createResourceQuery).mockClear()
 	})
 
-	it('renders the IsMoving section heading', () => {
-		renderSubject()
-
-		expect(screen.getByRole('heading', { name: 'IsMoving' })).toBeInTheDocument()
-	})
-
-	it('shows the moving pill while the gantry reports motion', () => {
-		queryState.data = true
+	it('reads isMoving for its gantry and keeps a paused rate under gantry/isMoving across a remount', async () => {
+		stageQuery(GantryClient, 'isMoving', { data: true })
+		const first = renderSubject()
+		expect(queryRequest('isMoving')).toMatchObject({ partID: 'test-part', name: 'test-gantry' })
+		expect(screen.getByText('Moving')).toHaveRole('status')
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		first.unmount()
 
 		renderSubject()
 
-		expect(screen.getByText('Moving')).toBeInTheDocument()
+		expect(screen.getByText('Paused')).toBeInTheDocument()
+		expect(queryRequest('isMoving').options.refetchInterval, 'the remounted query').toBe(false)
 	})
+})
 
-	it('shows the idle pill while the gantry reports no motion', () => {
-		queryState.data = false
+describe('Gantry IsMoving widget in a 320 px pane', () => {
+	it('does not scroll horizontally while the gantry reports motion', async () => {
+		stageQuery(GantryClient, 'isMoving', { data: true })
 
-		renderSubject()
+		const { pane, root } = await renderInPane(Subject)
 
-		expect(screen.getByText('Idle')).toBeInTheDocument()
-	})
-
-	it('polls isMoving every second by default', () => {
-		renderSubject()
-
-		expect(latestRefetchInterval()).toBe(1000)
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

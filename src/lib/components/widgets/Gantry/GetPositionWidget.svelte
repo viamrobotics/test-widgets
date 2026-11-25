@@ -2,7 +2,8 @@
 	import { GantryClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { Section } from '#lib/components/Section/index.js'
+	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import PositionAndLengths from './PositionAndLengths.svelte'
@@ -20,24 +21,31 @@
 		() => resourceName
 	)
 
-	const options = { refetchInterval: 500 }
-	const positionQuery = createResourceQuery(client, 'getPosition', options)
-	const lengthsQuery = createResourceQuery(client, 'getLengths', options)
+	const refetchInterval = createRefetchIntervalStore(
+		() => partID,
+		() => resourceName,
+		'gantry/getPosition'
+	)
+
+	const positionQuery = createResourceQuery(client, 'getPosition', () => ({
+		refetchInterval: refetchInterval.current,
+	}))
 </script>
 
 <ApiSection
 	method="GetPosition"
 	api={ResourceTriplets.Gantry}
-	class="grow flex-col gap-4"
-	queries={[positionQuery, lengthsQuery]}
+	class="grow flex-col gap-2"
+	queries={[positionQuery]}
 >
 	{@const positions = positionQuery.data}
-	{@const lengths = lengthsQuery.data ?? []}
 	{#if positions !== undefined}
-		<PositionAndLengths
-			{positions}
-			{lengths}
-		/>
+		<PositionAndLengths {positions} />
 	{/if}
-	<Section.Text class="mt-auto">Updates automatically</Section.Text>
+	<div class="mt-auto">
+		<RefetchController
+			{refetchInterval}
+			queries={[positionQuery]}
+		/>
+	</div>
 </ApiSection>

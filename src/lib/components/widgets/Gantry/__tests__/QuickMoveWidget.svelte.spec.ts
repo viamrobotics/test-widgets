@@ -1,92 +1,542 @@
-import { render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { GantryClient } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import {
+	mutationCall,
+	mutationCalls,
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
+import { tick } from 'svelte'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../QuickMoveWidget.svelte'
 
-const state = vi.hoisted((): { moveMutate: Mock; error: Error | null } => ({
-	moveMutate: vi.fn(),
-	error: null,
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
-vi.mock('@viamrobotics/sdk', () => ({
-	GantryClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn(() => ({
-		data: [11, 22],
-		isLoading: false,
-		isSuccess: true,
-		isError: false,
-		error: null,
-	})),
-	createResourceMutation: vi.fn(() => ({
-		mutate: state.moveMutate,
-		isPending: false,
-		get error() {
-			return state.error
+const renderSubject = (extra: { axisNames?: string[]; defaultSpeedsMmPerSec?: number[] } = {}) =>
+	render(InWidgetsProvider, {
+		props: {
+			component: Subject,
+			props: { partID: 'test-part', resourceName: 'test-gantry', ...extra },
 		},
-	})),
-}))
-
-const renderSubject = () =>
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-gantry' },
 	})
 
-describe('Gantry QuickMove widget', () => {
+const stepper = (name: string) => screen.getByRole('button', { name })
+const statusLine = () => screen.getByTestId('status-line')
+const moveArgs = () => mutationCalls().map((call) => call.args)
+const axisSlider = (name: string) => screen.getByRole('slider', { name })
+const dragAxis = async (name: string, value: string) => {
+	await fireEvent.input(axisSlider(name), { target: { value } })
+}
+
+describe('Gantry QuickMove control', () => {
+	let user: ReturnType<typeof userEvent.setup>
+
 	beforeEach(() => {
-		state.moveMutate = vi.fn()
-		state.error = null
+		vi.useFakeTimers()
+		user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+		stageQuery(GantryClient, 'getPosition', { data: [11, 22] })
+		stageQuery(GantryClient, 'getLengths', { data: [1000, 600] })
 	})
 
-	it('renders a row for each axis from the current positions', () => {
-		renderSubject()
-
-		expect(screen.getAllByRole('button', { name: 'plus-ten-degrees' })).toHaveLength(2)
+	afterEach(() => {
+		vi.useRealTimers()
 	})
 
-	it('calls the moveToPosition mutation with the second axis moved up ten', async () => {
+	const settle = async () => {
+		await vi.advanceTimersByTimeAsync(0)
+		await tick()
+	}
+
+	const waitOutDebounce = async () => {
+		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
+		await tick()
+	}
+
+	const tap = async (name: string) => {
+		await user.click(stepper(name))
+		await waitOutDebounce()
+	}
+
+	const axisBadge = (name: string) =>
+		within(screen.getByRole('group', { name })).getByTestId('jog-move')
+
+	it('renders a jog row for each axis from the current positions', () => {
 		renderSubject()
 
-		await userEvent.click(screen.getAllByRole('button', { name: 'plus-ten-degrees' })[1]!)
+		expect(screen.getByRole('group', { name: 'Axis 0' })).toHaveTextContent('−10 mm +10 mm 11.00mm')
+		expect(screen.getByRole('group', { name: 'Axis 1' })).toHaveTextContent('−10 mm +10 mm 22.00mm')
+	})
 
-		expect(state.moveMutate).toHaveBeenCalledWith(
+	it.each([
+		{
+			name: 'second axis moved up ten',
+			button: '+10 mm, Axis 1',
+			goal: [11, 32],
+		},
+		{
+			name: 'first axis moved down to 1',
+			button: '−10 mm, Axis 0',
+			goal: [1, 22],
+		},
+	])(
+		'sends one MoveToPosition with the $name and every axis at 50 mm/s',
+		async ({ button, goal }) => {
+			renderSubject()
+
+			await tap(button)
+
+			expect(moveArgs()).toEqual([[goal, [50, 50]]])
+		}
+	)
+
+	it('steps by the picked Step', async () => {
+		renderSubject()
+		await user.click(screen.getByRole('combobox', { name: 'Step' }))
+		await user.click(await screen.findByRole('option', { name: '50 mm' }))
+
+		await tap('+50 mm, Axis 1')
+
+		expect(moveArgs()).toEqual([
 			[
-				[11, 32],
+				[11, 72],
 				[50, 50],
 			],
-			{}
-		)
+		])
 	})
 
-	it('calls the moveToPosition mutation with the first axis moved down ten', async () => {
+	it('sends every axis at the typed Speed', async () => {
+		renderSubject()
+		const speed = screen.getByRole('spinbutton', { name: 'Speed' })
+		await user.clear(speed)
+		await user.type(speed, '20')
+
+		await tap('+10 mm, Axis 0')
+
+		expect(moveArgs()).toEqual([
+			[
+				[21, 22],
+				[20, 20],
+			],
+		])
+	})
+
+	it('adds quick presses on an axis into one MoveToPosition', async () => {
 		renderSubject()
 
-		await userEvent.click(screen.getAllByRole('button', { name: 'minus-ten-degrees' })[0]!)
+		await user.click(stepper('+10 mm, Axis 1'))
+		await user.click(stepper('+10 mm, Axis 1'))
+		await user.click(stepper('+10 mm, Axis 1'))
+		await waitOutDebounce()
 
-		expect(state.moveMutate).toHaveBeenCalledWith(
+		expect(moveArgs()).toEqual([
 			[
-				[1, 22],
+				[11, 52],
 				[50, 50],
 			],
-			{}
+		])
+	})
+
+	it('badges the queued target and sends nothing until the presses go quiet', async () => {
+		renderSubject()
+
+		await user.click(stepper('+10 mm, Axis 1'))
+		await user.click(stepper('+10 mm, Axis 1'))
+
+		expect(axisBadge('Axis 1')).toHaveTextContent('42.00mm')
+		expect(moveArgs()).toEqual([])
+	})
+
+	it('keeps adding while a stepper is held and sends the total once after release', async () => {
+		renderSubject()
+
+		await user.pointer({ target: stepper('+10 mm, Axis 1'), keys: '[MouseLeft>]' })
+		await vi.advanceTimersByTimeAsync(
+			DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs + 2 * DEFAULT_JOG_QUEUE_TIMING.holdRepeatIntervalMs
 		)
+		await user.pointer({ keys: '[/MouseLeft]' })
+		await waitOutDebounce()
+
+		expect(moveArgs()).toEqual([
+			[
+				[11, 52],
+				[50, 50],
+			],
+		])
 	})
 
-	it('renders the Quick move section heading', () => {
+	it('stops a jog at the length GetLengths reports', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [11, 595] })
 		renderSubject()
 
-		expect(screen.getByRole('heading', { name: 'Quick move' })).toBeInTheDocument()
+		await tap('+10 mm, Axis 1')
+
+		expect(moveArgs()).toEqual([
+			[
+				[11, 600],
+				[50, 50],
+			],
+		])
 	})
 
-	it("shows the move error in the section's error indicator", () => {
-		state.error = new Error('gantry refused to move')
+	it('reads a 0 length as unclamped', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [11, 595] })
+		stageQuery(GantryClient, 'getLengths', { data: [1000, 0] })
+		renderSubject()
+
+		await tap('+10 mm, Axis 1')
+
+		expect(moveArgs()).toEqual([
+			[
+				[11, 605],
+				[50, 50],
+			],
+		])
+	})
+
+	it('stops a jog down at 0', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [3, 22] })
+		renderSubject()
+
+		await tap('−10 mm, Axis 0')
+
+		expect(moveArgs()).toEqual([
+			[
+				[0, 22],
+				[50, 50],
+			],
+		])
+	})
+
+	it('sends nothing while the Speed field is empty', async () => {
+		renderSubject()
+		await user.clear(screen.getByRole('spinbutton', { name: 'Speed' }))
+
+		await tap('+10 mm, Axis 0')
+
+		expect(mutationCalls()).toEqual([])
+	})
+
+	it('shows the speed error under the Speed field and names it as the field description', async () => {
+		renderSubject()
+
+		await user.clear(screen.getByRole('spinbutton', { name: 'Speed' }))
+
+		expect(screen.getByRole('spinbutton', { name: 'Speed' })).toHaveAccessibleDescription(
+			expect.stringContaining('Enter a speed above 0 mm/s.')
+		)
+		expect(screen.getByText('Enter a speed above 0 mm/s.')).toBeVisible()
+	})
+
+	it('describes each jog button with the reason while the Speed is invalid', async () => {
+		renderSubject()
+
+		await user.clear(screen.getByRole('spinbutton', { name: 'Speed' }))
+
+		const axis0 = stepper('+10 mm, Axis 0')
+		const axis1 = stepper('+10 mm, Axis 1')
+		expect(axis0).toBeDisabled()
+		expect(axis0).not.toHaveAttribute('disabled')
+		expect(axis0).not.toHaveAttribute('aria-busy')
+		expect(axis0).toHaveAccessibleDescription('Enter a speed above 0 mm/s to jog.')
+		expect(axis1).toBeDisabled()
+		expect(axis1).not.toHaveAttribute('disabled')
+		expect(axis1).not.toHaveAttribute('aria-busy')
+		expect(axis1).toHaveAccessibleDescription('Enter a speed above 0 mm/s to jog.')
+	})
+
+	it('draws the jog row held back under a busy loading bar while the lengths are still loading', () => {
+		stageQuery(GantryClient, 'getLengths', {})
 
 		renderSubject()
 
-		expect(screen.getByRole('button', { name: '1 error, copy to clipboard' })).toBeInTheDocument()
+		const bar = screen.getByRole('progressbar', { name: 'Loading' })
+		expect(bar.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+		const axis1 = stepper('+10 mm, Axis 1')
+		expect(axis1).toHaveAttribute('aria-disabled', 'true')
+		expect(axis1.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+	})
+
+	it('describes each jog button with the reason when the lengths fail to load', () => {
+		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
+
+		renderSubject()
+
+		const axis1 = stepper('+10 mm, Axis 1')
+		expect(axis1).toBeDisabled()
+		expect(axis1).not.toHaveAttribute('disabled')
+		expect(axis1).not.toHaveAttribute('aria-busy')
+		expect(axis1).toHaveAccessibleDescription('Axis lengths failed to load. Retry to jog.')
+	})
+
+	it('sends no jog when the lengths fail to load', async () => {
+		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
+		renderSubject()
+
+		await tap('+10 mm, Axis 1')
+
+		expect(mutationCalls()).toEqual([])
+	})
+
+	it('reads the lengths again from Retry when they fail to load', async () => {
+		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
+		renderSubject()
+		const before = queryRequest('getLengths').fetches
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+		expect(queryRequest('getLengths').fetches).toBe(before + 1)
+	})
+
+	it('offers no Retry while the lengths are fine', () => {
+		renderSubject()
+
+		expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+	})
+
+	it('reads the position once, with no timer', () => {
+		renderSubject()
+
+		expect(queryRequest('getPosition').options).toEqual({ refetchInterval: false })
+	})
+
+	it('reads the position again from Refresh, and not the lengths', async () => {
+		renderSubject()
+		const positionBefore = queryRequest('getPosition').fetches
+		const lengthsBefore = queryRequest('getLengths').fetches
+
+		await user.click(screen.getByRole('button', { name: 'Refresh position' }))
+
+		expect(queryRequest('getPosition').fetches).toBe(positionBefore + 1)
+		expect(queryRequest('getLengths').fetches).toBe(lengthsBefore)
+	})
+
+	it('reads the position again after a step', async () => {
+		renderSubject()
+		const before = queryRequest('getPosition').fetches
+		await tap('+10 mm, Axis 0')
+
+		await mutationCall('moveToPosition').resolve()
+
+		await settle()
+
+		expect(queryRequest('getPosition').fetches).toBe(before + 1)
+	})
+
+	it('writes "Move failed" to the status line after a step fails', async () => {
+		renderSubject()
+		await tap('+10 mm, Axis 0')
+
+		await mutationCall('moveToPosition').reject(new Error('gantry refused to move'))
+		await settle()
+
+		expect(statusLine()).toHaveTextContent('Move failed')
+	})
+
+	it('replaces "Move failed" with the next move once it is sent', async () => {
+		renderSubject()
+		await tap('+10 mm, Axis 0')
+		await mutationCall('moveToPosition').reject(new Error('gantry refused to move'))
+		await settle()
+
+		await tap('+10 mm, Axis 0')
+
+		expect(statusLine()).toHaveTextContent('Moving Axis 0 to 21.00 mm')
+	})
+
+	it('badges the axis with the target of the move in flight', async () => {
+		renderSubject()
+
+		await tap('+10 mm, Axis 1')
+
+		expect(axisBadge('Axis 1')).toHaveTextContent('32.00mm')
+	})
+
+	it('names the move in flight on the status line', async () => {
+		renderSubject()
+
+		await tap('+10 mm, Axis 1')
+
+		expect(statusLine()).toHaveTextContent('Moving Axis 1 to 32.00 mm')
+	})
+
+	it.each([
+		{
+			name: 'of the same length as the lengths',
+			axisNames: ['x', 'y'],
+			lengths: { data: [1000, 600] },
+			first: 'x',
+			second: 'y',
+		},
+		{
+			name: 'of the wrong length',
+			axisNames: ['x'],
+			lengths: { data: [1000, 600] },
+			first: 'Axis 0',
+			second: 'Axis 1',
+		},
+		{
+			name: 'given while the lengths are unavailable',
+			axisNames: ['x', 'y'],
+			lengths: { error: new Error('lengths unavailable') },
+			first: 'Axis 0',
+			second: 'Axis 1',
+		},
+	])('names the rows from axisNames $name', ({ axisNames, lengths, first, second }) => {
+		stageQuery(GantryClient, 'getLengths', lengths)
+
+		renderSubject({ axisNames })
+
+		expect(screen.getByRole('group', { name: first })).toBeInTheDocument()
+		expect(screen.getByRole('group', { name: second })).toBeInTheDocument()
+	})
+
+	it('names the jog buttons from axisNames', () => {
+		renderSubject({ axisNames: ['x', 'y'] })
+
+		expect(screen.getByRole('group', { name: 'x' })).toHaveTextContent('−10 mm +10 mm 11.00mm')
+		expect(stepper('+10 mm, y')).toBeInTheDocument()
+	})
+
+	it('names the axis in the status line from axisNames', async () => {
+		renderSubject({ axisNames: ['x', 'y'] })
+
+		await tap('+10 mm, y')
+
+		expect(statusLine()).toHaveTextContent('Moving y to 32.00 mm')
+	})
+
+	it.each([
+		{ name: 'the smallest valid default', speeds: [80, Number.NaN, 0, -5, 30, 60], seed: 30 },
+		{ name: 'empty', speeds: [], seed: 50 },
+		{ name: 'all invalid', speeds: [0, -1, Number.POSITIVE_INFINITY], seed: 50 },
+	])('seeds Speed at $seed when the default speeds are $name', ({ speeds, seed }) => {
+		renderSubject({ defaultSpeedsMmPerSec: speeds })
+
+		expect(screen.getByRole('spinbutton', { name: 'Speed' })).toHaveValue(seed)
+	})
+
+	it('holds the typed Speed over the seed', async () => {
+		renderSubject({ defaultSpeedsMmPerSec: [30] })
+		const speed = screen.getByRole('spinbutton', { name: 'Speed' })
+		await user.clear(speed)
+		await user.type(speed, '20')
+
+		await tap('+10 mm, Axis 0')
+
+		expect(moveArgs()).toEqual([
+			[
+				[21, 22],
+				[20, 20],
+			],
+		])
+	})
+
+	describe('an axis slider drag', () => {
+		it('badges the axis with the dragged target', async () => {
+			renderSubject()
+
+			await dragAxis('Axis 1', '300')
+
+			expect(axisBadge('Axis 1')).toHaveTextContent('300.00mm')
+		})
+
+		it('sends nothing while the drag holds on', async () => {
+			renderSubject()
+
+			await dragAxis('Axis 1', '300')
+			await waitOutDebounce()
+
+			expect(moveArgs()).toEqual([])
+		})
+
+		it('sends one MoveToPosition to the dragged target once the drag lets go', async () => {
+			renderSubject()
+
+			await dragAxis('Axis 1', '300')
+			await fireEvent.change(axisSlider('Axis 1'))
+			await waitOutDebounce()
+
+			expect(moveArgs()).toEqual([
+				[
+					[11, 300],
+					[50, 50],
+				],
+			])
+		})
+
+		it('sends nothing for a drag that comes back to the read position', async () => {
+			renderSubject()
+
+			await dragAxis('Axis 1', '300')
+			await dragAxis('Axis 1', '22')
+			await fireEvent.change(axisSlider('Axis 1'))
+			await waitOutDebounce()
+
+			expect(moveArgs()).toEqual([])
+		})
+	})
+
+	it('leaves the status line empty while idle', () => {
+		renderSubject()
+
+		expect(statusLine().textContent).toBe('')
+	})
+
+	it("shows the move error in the section's error indicator", async () => {
+		renderSubject()
+		await tap('+10 mm, Axis 0')
+
+		await mutationCall('moveToPosition').reject(new Error('gantry refused to move'))
+		await settle()
+
+		expect(
+			screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
+	})
+})
+
+describe('Gantry QuickMove control in a 320 px pane', () => {
+	it('does not scroll horizontally with three axes and the longest status line showing', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [412.5, 86, 1234.56] })
+		stageQuery(GantryClient, 'getLengths', { data: [1000, 600, 1500] })
+		const { pane, root } = await renderInPane(Subject)
+		expect(screen.getAllByRole('button', { name: /^[−+]10 mm, Axis \d$/u })).toHaveLength(6)
+		const user = userEvent.setup()
+
+		await user.click(stepper('+10 mm, Axis 2'))
+
+		await expect
+			.poll(() => statusLine().textContent, { message: 'the move, sent once its debounce ends' })
+			.toBe('Moving Axis 2 to 1244.56 mm')
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('starts the Step and Speed controls at one label column edge', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [11, 22] })
+		stageQuery(GantryClient, 'getLengths', { data: [1000, 600] })
+		await renderInPane(Subject)
+
+		const controlLefts = [
+			screen.getByRole('combobox', { name: 'Step' }),
+			screen.getByRole('spinbutton', { name: 'Speed' }),
+		].map((control) => {
+			const cell = control.closest('.field-row')?.lastElementChild
+			if (!cell)
+				throw new Error(`${control.getAttribute('role') ?? 'control'} sits in no field row`)
+			return Math.round(cell.getBoundingClientRect().left)
+		})
+
+		expect(new Set(controlLefts).size, `control cell left edges: ${controlLefts.join(', ')}`).toBe(
+			1
+		)
 	})
 })

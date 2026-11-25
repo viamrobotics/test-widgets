@@ -1,32 +1,24 @@
 <script lang="ts">
-	import Table from '#lib/components/Table.svelte'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
 	interface Props {
 		positions: number[]
-		lengths: number[]
 	}
 
-	const { positions, lengths }: Props = $props()
-
-	const maxLength = $derived(Math.max(positions.length, lengths.length))
+	const { positions }: Props = $props()
 </script>
 
-<Table>
-	<thead>
-		<tr>
-			<th> Axis </th>
-			<th> Position <abbr>(mm)</abbr> </th>
-			<th> Length <abbr>(mm)</abbr> </th>
-		</tr>
-	</thead>
-	<tbody>
-		{#each { length: maxLength }, index (index)}
-			<tr>
-				<th> {index} </th>
-				<th> {formatNumeric(positions[index])} </th>
-				<th> {formatNumeric(lengths[index])} </th>
-			</tr>
-		{/each}
-	</tbody>
-</Table>
+<div
+	role="group"
+	aria-label="Axis positions"
+	class="flex min-w-0 flex-col gap-1"
+>
+	{#each positions as position, index (index)}
+		<ReadoutRow
+			label="Axis {index}"
+			value={formatNumeric(position)}
+			suffix="mm"
+		/>
+	{/each}
+</div>

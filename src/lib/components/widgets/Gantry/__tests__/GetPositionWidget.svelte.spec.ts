@@ -1,38 +1,19 @@
-import { fireEvent, render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
+import { fireEvent, render, screen, within } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
+import { GantryClient } from '@viamrobotics/sdk'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../GetPositionWidget.svelte'
 
-const queryState = vi.hoisted(
-	(): {
-		positions: number[] | undefined
-		lengths: number[] | undefined
-		error: Error | null
-	} => ({
-		positions: undefined,
-		lengths: undefined,
-		error: null,
-	})
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
 )
-
-vi.mock('@viamrobotics/sdk', () => ({
-	GantryClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn((_client: unknown, method: string) => {
-		const data = method === 'getPosition' ? queryState.positions : queryState.lengths
-		return {
-			data,
-			isLoading: data === undefined && queryState.error === null,
-			isSuccess: data !== undefined,
-			isError: queryState.error !== null,
-			error: method === 'getPosition' ? queryState.error : null,
-		}
-	}),
-}))
 
 const renderSubject = () =>
 	render(Subject, {
@@ -41,56 +22,68 @@ const renderSubject = () =>
 
 describe('Gantry GetPosition widget', () => {
 	beforeEach(() => {
-		queryState.positions = undefined
-		queryState.lengths = undefined
-		queryState.error = null
-		vi.mocked(createResourceQuery).mockClear()
+		localStorage.clear()
 	})
 
-	it('renders the GetPosition section heading', () => {
-		renderSubject()
-
-		expect(screen.getByRole('heading', { name: 'GetPosition' })).toBeInTheDocument()
-	})
-
-	it('renders the axis positions rounded to two decimals', () => {
-		queryState.positions = [12.3456, 67.891]
-		queryState.lengths = [100.5, 200.25]
+	it('renders one row per axis, numbered from 0, with its position in mm', () => {
+		stageQuery(GantryClient, 'getPosition', { data: [12.35, 67.89] })
 
 		renderSubject()
 
-		expect(screen.getByRole('row', { name: /^0 12\.35 / })).toBeInTheDocument()
-		expect(screen.getByRole('row', { name: /^1 67\.89 / })).toBeInTheDocument()
+		const axes = within(screen.getByRole('group', { name: 'Axis positions' }))
+		expect(axes.getByRole('group', { name: 'Axis 0' })).toHaveTextContent('12.35 mm')
+		expect(axes.getByRole('group', { name: 'Axis 1' })).toHaveTextContent('67.89 mm')
+		expect(axes.queryByRole('group', { name: 'Axis 2' })).not.toBeInTheDocument()
 	})
 
-	it('renders the axis lengths rounded to two decimals', () => {
-		queryState.positions = [12.3456, 67.891]
-		queryState.lengths = [100.5, 200.25]
+	it('draws no rows while the position has not arrived', () => {
+		renderSubject()
+
+		expect(screen.queryByRole('group', { name: 'Axis positions' })).not.toBeInTheDocument()
+	})
+
+	it('polls getPosition every second by default', () => {
+		stageQuery(GantryClient, 'getPosition', { data: [1, 2] })
 
 		renderSubject()
 
-		expect(screen.getByRole('row', { name: / 100\.50$/ })).toBeInTheDocument()
-		expect(screen.getByRole('row', { name: / 200\.25$/ })).toBeInTheDocument()
+		expect(queryRequest('getPosition').options.refetchInterval).toBe(1000)
 	})
 
-	it('polls getPosition every 500 ms', () => {
+	it('stops polling after Pause', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [1, 2] })
 		renderSubject()
 
-		expect(createResourceQuery).toHaveBeenCalledWith(expect.anything(), 'getPosition', {
-			refetchInterval: 500,
-		})
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+
+		expect(queryRequest('getPosition').options.refetchInterval).toBe(false)
 	})
 
-	it('polls getLengths every 500 ms', () => {
+	it('refetches the position query on Refresh', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [1, 2] })
+		renderSubject()
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		const before = queryRequest('getPosition').fetches
+
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+		expect(queryRequest('getPosition').fetches).toBe(before + 1)
+	})
+
+	it('keeps a paused rate under gantry/getPosition across a remount', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [1, 2] })
+		const first = renderSubject()
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		first.unmount()
+
 		renderSubject()
 
-		expect(createResourceQuery).toHaveBeenCalledWith(expect.anything(), 'getLengths', {
-			refetchInterval: 500,
-		})
+		expect(screen.getByText('Paused')).toBeInTheDocument()
+		expect(queryRequest('getPosition').options.refetchInterval, 'the remounted query').toBe(false)
 	})
 
 	it("shows the query error in the section's error indicator", async () => {
-		queryState.error = new Error('gantry position unavailable')
+		stageQuery(GantryClient, 'getPosition', { error: new Error('gantry position unavailable') })
 
 		renderSubject()
 		await fireEvent.focusIn(
@@ -98,5 +91,16 @@ describe('Gantry GetPosition widget', () => {
 		)
 
 		expect(screen.getByText(/gantry position unavailable/iu)).toBeInTheDocument()
+	})
+})
+
+describe('Gantry GetPosition widget in a 320 px pane', () => {
+	it('does not scroll horizontally with four-digit positions', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [-1234.56, 8888.88, 1234.56] })
+
+		const { pane, root } = await renderInPane(Subject)
+
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

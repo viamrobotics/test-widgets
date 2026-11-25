@@ -1,10 +1,17 @@
 <script lang="ts">
-	import { Button } from '@viamrobotics/prime-core'
+	import { mdiHomeOutline } from '@mdi/js'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { GantryClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { Section } from '#lib/components/Section/index.js'
+	import HeldBack from '#lib/components/HeldBack.svelte'
+	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+	import { untrack } from 'svelte'
+
+	import { useGantryState } from './gantry-state.svelte'
+	import HomedReadout from './HomedReadout.svelte'
+	import { HOMING_STATUS } from './homing-status'
 
 	interface Props {
 		partID: string
@@ -20,24 +27,73 @@
 	)
 
 	const homeMutation = createResourceMutation(client, 'home')
+
+	const { motion, homing } = untrack(() => useGantryState(partID, resourceName))
+
+	// Another Home for the same gantry also writes the shared state, so this button tracks only its own call.
+	let isHoming = $state(false)
+	// Home's own failure line. The shared homing state keeps only the in-flight status other widgets read.
+	let failedText = $state('')
+	// The last successful result, kept through a later failure so the readout stays truthful.
+	let lastHomed = $state<boolean>()
+
+	const setHoming = (isInFlight: boolean) => {
+		isHoming = isInFlight
+		homing.isHoming = isInFlight
+		homing.busyStatus = isInFlight ? HOMING_STATUS : ''
+	}
+
+	const heldBackReason = $derived.by(() => {
+		if (isHoming) return 'Homing is in progress. Wait for it to finish.'
+		if (motion.isBusy) return 'Wait for the move in flight to finish.'
+		return undefined
+	})
+
+	const home = async () => {
+		const outcome = await motion.run(() => {
+			failedText = ''
+			setHoming(true)
+			return homeMutation.mutateAsync([]).then((isHomed) => {
+				lastHomed = isHomed
+			})
+		})
+		if (outcome === undefined) return
+		setHoming(false)
+		if (outcome === 'failed') failedText = 'Home failed'
+	}
 </script>
 
 <ApiSection
-	class="grow flex-col gap-4"
+	class="grow flex-col gap-2"
 	method="Home"
 	api={ResourceTriplets.Gantry}
 	mutations={[homeMutation]}
 >
-	{#snippet subheading()}
-		<Section.Text>Run the homing sequence</Section.Text>
-	{/snippet}
-	<Button
-		class="w-fit"
-		icon="play-circle-outline"
-		onclick={() => {
-			homeMutation.mutate([], {})
-		}}
-	>
-		Execute
-	</Button>
+	<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+		<HeldBack reason={heldBackReason}>
+			{#snippet children(heldBack)}
+				<button
+					type="button"
+					class="button button-dark button-compact"
+					{...heldBack}
+					onclick={home}
+				>
+					{#if isHoming}
+						<span
+							class="progress-dots"
+							aria-hidden="true"
+						></span>
+					{:else}
+						<Icon
+							icon={mdiHomeOutline}
+							size="sm"
+						/>
+					{/if}
+					Home
+				</button>
+			{/snippet}
+		</HeldBack>
+		<HomedReadout isHomed={lastHomed} />
+	</div>
+	<StatusLine text={failedText} />
 </ApiSection>
