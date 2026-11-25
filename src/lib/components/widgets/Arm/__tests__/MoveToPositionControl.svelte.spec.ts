@@ -1,298 +1,377 @@
-import type { Pose } from '@viamrobotics/sdk'
-
-import { render, screen, within } from '@testing-library/svelte'
+import { render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { MotionClient } from '@viamrobotics/sdk'
-import { createResourceClient, useResourceStatuses } from '@viamrobotics/svelte-sdk'
+import { armApi, ArmClient, commonApi } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import {
+	mutationCall,
+	mutationCalls,
+	queryRequest,
+	resourceStatus,
+	stageQuery,
+	stageResourceStatuses,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { FrameConfigEntry } from '../../Motion/frame-system-config'
-
 import Subject from '../MoveToPositionControl.svelte'
+import { stageFrameSystem, stageWorldPose } from './__fixtures__/stage-robot-frames'
 
-interface PollOptions {
-	enabled?: boolean
-	refetchInterval?: number
-}
-
-const { moveMutate, moveToPositionMutate, robotQueryOptions, properties, movePending } = vi.hoisted(
-	() => ({
-		moveMutate: vi.fn(),
-		moveToPositionMutate: vi.fn(),
-		// Mutable so a test can hold a move in flight.
-		movePending: { current: false },
-		robotQueryOptions: new Map<string, unknown>(),
-		// Mutable so a test can flip supportCartesianCommands; undefined by default
-		// so existing tests behave as before (Arm mode available).
-		properties: { current: undefined as { supportCartesianCommands: boolean } | undefined },
-	})
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
 )
 
-/** The pose the motion service reports in the world frame. */
-const worldPose: Pose = {
-	x: 1,
-	y: 2,
-	z: 3,
-	oX: 4,
-	oY: 5,
-	oZ: 6,
-	theta: 7,
+const worldPose = new commonApi.Pose({ x: 1, y: 2, z: 3, oX: 4, oY: 5, oZ: 6, theta: 7 })
+const armPose = new commonApi.Pose({ x: 11, y: 12, z: 13, oX: 14, oY: 15, oZ: 16, theta: 17 })
+
+const renderSubject = () =>
+	render(InWidgetsProvider, {
+		props: { component: Subject, props: { partID: 'part-1', resourceName: 'arm-1' } },
+	})
+
+const stageMotionServices = (names: string[]) => {
+	stageResourceStatuses(
+		names.map((name) => resourceStatus({ name, subtype: 'motion', type: 'service' }))
+	)
 }
 
-/** The pose the arm reports about its own origin, deliberately distinct from `worldPose`. */
-const armPose: Pose = {
-	x: 11,
-	y: 12,
-	z: 13,
-	oX: 14,
-	oY: 15,
-	oZ: 16,
-	theta: 17,
+const stageCartesianSupport = (isSupported: boolean) => {
+	stageQuery(ArmClient, 'getProperties', {
+		data: new armApi.GetPropertiesResponse({ supportCartesianCommands: isSupported }),
+	})
 }
 
-let frameSystem: FrameConfigEntry[] = []
+const poseInputValues = (): number[] =>
+	screen.getAllByRole('spinbutton').map((input) => {
+		if (!(input instanceof HTMLInputElement)) throw new Error('A spinbutton is not an input')
+		return input.valueAsNumber
+	})
 
-vi.mock('@viamrobotics/sdk', () => ({
-	ArmClient: class {},
-	MotionClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceMutation: vi.fn((_client: unknown, method: string) => {
-		if (method === 'move') {
-			return { error: null, isPending: movePending.current, mutate: moveMutate }
-		}
-		return { error: null, isPending: false, mutate: moveToPositionMutate }
-	}),
-	createResourceQuery: vi.fn((_client: unknown, method: string) => ({
-		data: method === 'getProperties' ? properties.current : armPose,
-		error: null,
-		isLoading: false,
-		isSuccess: true,
-	})),
-	createRobotQuery: vi.fn((_client: unknown, method: string, ...rest: unknown[]) => {
-		robotQueryOptions.set(method, rest.at(-1))
-		if (method === 'frameSystemConfig') {
-			return { data: frameSystem, error: null, isLoading: false, isSuccess: true }
-		}
-		return {
-			data: { pose: worldPose, referenceFrame: 'world' },
-			error: null,
-			isLoading: false,
-			isSuccess: true,
-		}
-	}),
-	useRobotClient: vi.fn(() => ({ current: {} })),
-	useResourceStatuses: vi.fn(() => ({ current: [] })),
-}))
-
-const mockMotionServiceNames = (names: string[]) => {
-	vi.mocked(useResourceStatuses).mockReturnValue({
-		current: names.map((name) => ({
-			name: { name, namespace: 'rdk', type: 'service', subtype: 'motion' },
-		})),
-	} as never)
+const chooseService = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+	await user.click(screen.getByRole('combobox', { name: 'Motion service name' }))
+	await user.click(await screen.findByRole('option', { name }))
 }
-
-const mockFrameSystem = (frameNames: string[]) => {
-	frameSystem = frameNames.map((referenceFrame) => ({ frame: { referenceFrame } }))
-}
-
-const currentMotionServiceName = (): string => {
-	const calls = vi.mocked(createResourceClient).mock.calls
-	const motionClientCall = calls.findLast(([resourceClient]) => resourceClient === MotionClient)
-	if (!motionClientCall) {
-		throw new Error('MotionClient was never created')
-	}
-	const nameGetter = motionClientCall[2]
-	return nameGetter()
-}
-
-const queryOptionsFor = (method: string): PollOptions => {
-	const options = robotQueryOptions.get(method)
-	return typeof options === 'function' ? (options() as PollOptions) : (options as PollOptions)
-}
-
-const poseInputValues = (): (number | null)[] =>
-	screen.getAllByRole('spinbutton').map((input) => (input as HTMLInputElement).valueAsNumber)
 
 describe('MoveToPositionControl', () => {
 	let user: ReturnType<typeof userEvent.setup>
 
 	beforeEach(() => {
 		user = userEvent.setup()
-		moveMutate.mockClear()
-		moveToPositionMutate.mockClear()
-		robotQueryOptions.clear()
-		properties.current = undefined
-		movePending.current = false
-		mockMotionServiceNames([])
-		mockFrameSystem(['arm-1'])
+		stageFrameSystem(['arm-1'])
+		stageWorldPose(worldPose)
+		stageMotionServices([])
+		stageCartesianSupport(true)
+		stageQuery(ArmClient, 'getEndPosition', { data: armPose })
+		stageQuery(ArmClient, 'isMoving', { data: false })
+	})
+
+	it('renders the MoveToPosition section heading', () => {
+		renderSubject()
+
+		expect(screen.getByRole('heading', { name: 'MoveToPosition' })).toBeInTheDocument()
+	})
+
+	it('names MoveToPosition in the error indicator when a move fails', async () => {
+		renderSubject()
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		await mutationCall('moveToPosition').reject(new Error('move failed'))
+
+		expect(
+			screen.getByRole('button', { name: 'MoveToPosition: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
 	})
 
 	it('defaults to motion mode when a motion service can plan for the arm', () => {
-		mockMotionServiceNames(['builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+		stageMotionServices(['builtin'])
+		renderSubject()
 
-		expect(screen.getByRole('button', { name: 'Motion service' })).toHaveAttribute(
-			'aria-pressed',
-			'true'
+		expect(screen.getByRole('radio', { name: 'Motion service' })).toBeChecked()
+		expect(screen.getByText(/motion planning avoids obstacles/iu)).toBeInTheDocument()
+	})
+
+	it('hides the toggle when no motion service exists', () => {
+		renderSubject()
+
+		expect(screen.queryByRole('radiogroup', { name: 'Control mode' })).not.toBeInTheDocument()
+	})
+
+	it('shows the danger banner when no motion service exists', () => {
+		renderSubject()
+
+		expect(screen.getByRole('alert')).toHaveTextContent(
+			'The arm will not avoid obstacles. Use with caution.'
 		)
-		expect(
-			screen.getByText(/movement goes through motion planning and attempts to avoid obstacles/iu)
-		).toBeInTheDocument()
 	})
 
-	it('hides the toggle and shows the danger banner when no motion service exists', () => {
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+	it('offers direct control only when the arm has no frame', () => {
+		stageMotionServices(['builtin'])
+		stageFrameSystem(['some-other-arm'])
+		renderSubject()
 
-		expect(screen.queryByRole('button', { name: 'Motion service' })).not.toBeInTheDocument()
-		expect(screen.queryByRole('button', { name: 'Arm' })).not.toBeInTheDocument()
-		expect(
-			screen.getByText(/the arm will not avoid obstacles when moving\. use with caution/iu)
-		).toBeInTheDocument()
+		expect(screen.queryByRole('radio', { name: 'Motion service' })).not.toBeInTheDocument()
 	})
 
-	it('offers direct control only, and says why, when the arm has no frame', () => {
-		mockMotionServiceNames(['builtin'])
-		mockFrameSystem(['some-other-arm'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+	it('says why when the arm has no frame', () => {
+		stageMotionServices(['builtin'])
+		stageFrameSystem(['some-other-arm'])
+		renderSubject()
 
-		expect(screen.queryByRole('button', { name: 'Motion service' })).not.toBeInTheDocument()
 		expect(
-			screen.getByText(/arm-1 has no frame, so the motion service cannot plan for it/iu)
+			screen.getByText(/arm-1 has no frame, so motion cannot plan for it/iu)
 		).toBeInTheDocument()
 	})
 
 	it('still renders the pose editor when the arm has no frame', () => {
-		mockMotionServiceNames(['builtin'])
-		mockFrameSystem([])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+		stageMotionServices(['builtin'])
+		stageFrameSystem([])
+		renderSubject()
 
 		expect(poseInputValues()).toEqual([11, 12, 13, 14, 15, 16, 17])
 	})
 
 	it('never asks for a world-frame pose the machine cannot resolve', () => {
-		mockMotionServiceNames(['builtin'])
-		mockFrameSystem([])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+		stageMotionServices(['builtin'])
+		stageFrameSystem([])
+		renderSubject()
 
-		expect(queryOptionsFor('getPose').enabled).toBe(false)
+		expect(queryRequest('getPose').options).toMatchObject({ enabled: false })
 	})
 
 	it('polls the world-frame pose so Current position does not go stale', () => {
-		mockMotionServiceNames(['builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+		stageMotionServices(['builtin'])
+		renderSubject()
 
-		expect(queryOptionsFor('getPose')).toMatchObject({ enabled: true, refetchInterval: 500 })
+		expect(queryRequest('getPose').options).toMatchObject({ enabled: true, refetchInterval: 500 })
 	})
 
-	it('polls faster and locks the editor while a move is in flight', () => {
-		mockMotionServiceNames(['builtin'])
-		movePending.current = true
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+	it('polls the frame system every 5 seconds', () => {
+		renderSubject()
 
-		expect(queryOptionsFor('getPose')).toMatchObject({ enabled: true, refetchInterval: 250 })
-		expect(screen.getByRole('button', { name: /execute/iu })).toBeDisabled()
-		expect(within(screen.getByRole('status')).getByText(/arm is moving/iu)).toBeInTheDocument()
+		expect(queryRequest('frameSystemConfig').options).toMatchObject({ refetchInterval: 5000 })
+	})
+
+	it('draws no banner while the frame system has not arrived', () => {
+		stageFrameSystem(undefined)
+		renderSubject()
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+	})
+
+	it('polls faster while a move is in flight', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
+
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		expect(queryRequest('getPose').options).toMatchObject({ enabled: true, refetchInterval: 250 })
+	})
+
+	it('holds Move arm back with a reason while a move is in flight', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
+
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		const moveButton = screen.getByRole('button', { name: /move arm/iu })
+		expect(moveButton).toHaveAttribute('aria-disabled', 'true')
+		expect(moveButton).toHaveAccessibleDescription('Wait for the arm to stop moving.')
+	})
+
+	it('says the arm is moving while a move is in flight', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
+
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		expect(screen.getAllByRole('status').map((status) => status.textContent.trim())).toContain(
+			'Arm is moving'
+		)
+	})
+
+	it('stops saying the arm is moving when the move fails', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		await mutationCall('move').reject(new Error('planner failed'))
+
+		await vi.waitFor(() => {
+			expect(
+				screen.getAllByRole('status').map((status) => status.textContent.trim())
+			).not.toContain('Arm is moving')
+		})
 	})
 
 	it('reseeds the pose editor from the newly active frame when the mode changes', async () => {
-		mockMotionServiceNames(['builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+		stageMotionServices(['builtin'])
+		renderSubject()
 
 		expect(poseInputValues()).toEqual([1, 2, 3, 4, 5, 6, 7])
 
-		await user.click(screen.getByRole('button', { name: 'Arm' }))
+		await user.click(screen.getByRole('radio', { name: 'Arm' }))
 
 		expect(poseInputValues()).toEqual([11, 12, 13, 14, 15, 16, 17])
 	})
 
-	it('shows the danger banner after toggling to direct mode', async () => {
-		mockMotionServiceNames(['builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+	it('names the pose fields for the world frame in motion mode', () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
 
-		await user.click(screen.getByRole('button', { name: 'Arm' }))
+		expect(screen.getByRole('group', { name: 'Pose in world frame' })).toBeInTheDocument()
+	})
+
+	it('names the pose fields for the arm frame after toggling to direct mode', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
+
+		await user.click(screen.getByRole('radio', { name: 'Arm' }))
+
+		expect(screen.getByRole('group', { name: 'Pose in arm frame' })).toBeInTheDocument()
+	})
+
+	it('shows the danger banner after toggling to direct mode', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
+
+		await user.click(screen.getByRole('radio', { name: 'Arm' }))
 
 		expect(
-			screen.getByText(/the arm will not avoid obstacles when moving\. use with caution/iu)
+			screen.getByText(/the arm will not avoid obstacles\. use with caution/iu)
 		).toBeInTheDocument()
 	})
 
-	it('routes Execute through the motion service in motion mode', async () => {
-		mockMotionServiceNames(['builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+	it('routes Move arm through the motion service in motion mode', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
 
-		await user.click(screen.getByRole('button', { name: /execute/iu }))
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
 
-		expect(moveMutate).toHaveBeenCalledWith(
-			[{ referenceFrame: 'world', pose: worldPose }, 'arm-1'],
-			{}
-		)
-		expect(moveToPositionMutate).not.toHaveBeenCalled()
+		expect(mutationCalls().map((call) => [call.method, call.args])).toEqual([
+			['move', [{ referenceFrame: 'world', pose: worldPose }, 'arm-1']],
+		])
 	})
 
-	it('locks the toggle to motion mode when the arm does not support cartesian commands', async () => {
-		properties.current = { supportCartesianCommands: false }
-		mockMotionServiceNames(['builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+	it('locks the toggle to motion mode when the arm does not support cartesian commands', () => {
+		stageCartesianSupport(false)
+		stageMotionServices(['builtin'])
+		renderSubject()
 
-		const armButton = screen.getByRole('button', { name: 'Arm' })
-		expect(armButton).toBeDisabled()
-		expect(screen.getByRole('button', { name: 'Motion service' })).toHaveAttribute(
-			'aria-pressed',
-			'true'
-		)
+		const armRadio = screen.getByRole('radio', { name: 'Arm' })
 
-		await user.click(screen.getByRole('button', { name: /execute/iu }))
-		expect(moveMutate).toHaveBeenCalledWith(
-			[{ referenceFrame: 'world', pose: worldPose }, 'arm-1'],
-			{}
-		)
-		expect(moveToPositionMutate).not.toHaveBeenCalled()
+		expect(armRadio).not.toHaveAttribute('disabled')
+		expect(armRadio).toHaveAttribute('aria-disabled', 'true')
+		expect(armRadio).toHaveAccessibleDescription('This arm reports no cartesian commands.')
+		expect(screen.getByRole('radio', { name: 'Motion service' })).toBeChecked()
 	})
 
-	it('routes Execute through the arm directly in direct mode', async () => {
-		mockMotionServiceNames(['builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+	it('keeps the held-back Arm item a direct child of its group, so the segments join', () => {
+		stageCartesianSupport(false)
+		stageMotionServices(['builtin'])
+		renderSubject()
 
-		await user.click(screen.getByRole('button', { name: 'Arm' }))
-		await user.click(screen.getByRole('button', { name: /execute/iu }))
+		const group = screen.getByRole('radiogroup', { name: 'Control mode' })
 
-		expect(moveToPositionMutate).toHaveBeenCalledWith([armPose], {})
-		expect(moveMutate).not.toHaveBeenCalled()
+		for (const radio of within(group).getAllByRole('radio')) expect(radio.parentElement).toBe(group)
 	})
 
-	it('routes Execute through the arm directly when no motion service exists', async () => {
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+	it('keeps the mode on motion when the held-back Arm item is clicked or Enter is pressed', async () => {
+		stageCartesianSupport(false)
+		stageMotionServices(['builtin'])
+		renderSubject()
+		const armRadio = screen.getByRole('radio', { name: 'Arm' })
 
-		await user.click(screen.getByRole('button', { name: /execute/iu }))
+		await user.click(armRadio)
+		armRadio.focus()
+		await user.keyboard('{Enter}')
 
-		expect(moveToPositionMutate).toHaveBeenCalledWith([armPose], {})
-		expect(moveMutate).not.toHaveBeenCalled()
+		expect(screen.getByRole('radio', { name: 'Motion service' })).toBeChecked()
+		expect(armRadio).not.toBeChecked()
+	})
+
+	it('reads the world pose with no toggle when the arm cannot take cartesian commands and no motion service exists', () => {
+		stageCartesianSupport(false)
+		renderSubject()
+
+		expect(screen.queryByRole('radiogroup', { name: 'Control mode' })).not.toBeInTheDocument()
+		expect(poseInputValues()).toEqual([1, 2, 3, 4, 5, 6, 7])
+	})
+
+	it('routes Move arm through the arm directly in direct mode', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
+
+		await user.click(screen.getByRole('radio', { name: 'Arm' }))
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		expect(mutationCalls().map((call) => [call.method, call.args])).toEqual([
+			['moveToPosition', [armPose]],
+		])
+	})
+
+	it('routes Move arm through the arm directly when no motion service exists', async () => {
+		renderSubject()
+
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		expect(mutationCalls().map((call) => [call.method, call.args])).toEqual([
+			['moveToPosition', [armPose]],
+		])
 	})
 
 	it('hides the motion service select when only one motion service exists', () => {
-		mockMotionServiceNames(['builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+		stageMotionServices(['builtin'])
+		renderSubject()
 
 		expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
 	})
 
 	it('shows the motion service select defaulting to builtin when multiple motion services exist', () => {
-		mockMotionServiceNames(['custom-motion', 'builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+		stageMotionServices(['custom-motion', 'builtin'])
+		renderSubject()
 
-		expect(screen.getByRole('combobox')).toHaveValue('builtin')
+		expect(screen.getByRole('combobox', { name: 'Motion service name' })).toHaveTextContent(
+			'builtin'
+		)
 	})
 
 	it('targets the motion client at the selected non-builtin service', async () => {
-		mockMotionServiceNames(['custom-motion', 'builtin'])
-		render(Subject, { props: { partID: 'part-1', resourceName: 'arm-1' } })
+		stageMotionServices(['custom-motion', 'builtin'])
+		renderSubject()
+		await chooseService(user, 'custom-motion')
 
-		await user.selectOptions(screen.getByRole('combobox'), 'custom-motion')
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
 
-		expect(currentMotionServiceName()).toBe('custom-motion')
+		expect(mutationCall('move').name).toBe('custom-motion')
+	})
+
+	it('falls back to the default service when the picked one leaves the list, and keeps it when the pick returns', async () => {
+		stageMotionServices(['custom-motion', 'builtin', 'other'])
+		renderSubject()
+		await chooseService(user, 'custom-motion')
+
+		stageMotionServices(['builtin', 'other'])
+		await waitFor(() => {
+			expect(screen.getByRole('combobox', { name: 'Motion service name' })).toHaveTextContent(
+				'builtin'
+			)
+		})
+
+		stageMotionServices(['custom-motion', 'builtin', 'other'])
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		expect(mutationCall('move').name).toBe('builtin')
+	})
+
+	it('keeps the selected service across a mode switch', async () => {
+		stageMotionServices(['custom-motion', 'builtin'])
+		renderSubject()
+		await chooseService(user, 'custom-motion')
+
+		await user.click(screen.getByRole('radio', { name: 'Arm' }))
+		await user.click(screen.getByRole('radio', { name: 'Motion service' }))
+
+		expect(screen.getByRole('combobox', { name: 'Motion service name' })).toHaveTextContent(
+			'custom-motion'
+		)
 	})
 })

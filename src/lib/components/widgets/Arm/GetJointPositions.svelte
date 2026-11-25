@@ -1,7 +1,7 @@
 <script lang="ts">
 	import AngleUnitToggle from '#lib/components/AngleUnitToggle.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
-	import Table from '#lib/components/Table.svelte'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { degreesToRadians, formatNumeric } from '#lib/format.js'
 
 	interface Props {
@@ -16,39 +16,40 @@
 		positions.map((pos) => (useRadians ? degreesToRadians(pos) : pos))
 	)
 
+	const labelId = $props.id()
+
 	const copyData = $derived(`[${displayPositions.join(', ')}]`)
 </script>
 
-<div class="flex min-w-0 flex-col gap-4">
-	<!-- Controls Header -->
-	<div class="flex items-center justify-between">
-		<span class="text-sm">Current Positions</span>
-		<div class="flex gap-1">
-			<AngleUnitToggle
-				{useRadians}
-				onToggle={() => {
-					useRadians = !useRadians
-				}}
-			/>
-			<CopyButton data={copyData} />
-		</div>
+<div class="flex min-w-0 flex-col gap-3">
+	<div class="flex items-center gap-1">
+		<span
+			id={labelId}
+			class="control-label min-w-0 flex-1 truncate"
+		>
+			Current Positions
+		</span>
+		<AngleUnitToggle
+			{useRadians}
+			onToggle={() => {
+				useRadians = !useRadians
+			}}
+		/>
+		<CopyButton data={copyData} />
 	</div>
 
-	<Table>
-		<thead>
-			<tr>
-				<th> Joint </th>
-				<th>Position ({useRadians ? 'radians' : 'degrees'})</th>
-			</tr>
-		</thead>
-		<tbody>
-			<!-- joint ids are just the index in the list of values, we need to use index for the key -->
-			{#each displayPositions as pos, index (index)}
-				<tr>
-					<th> {index} </th>
-					<th> {formatNumeric(pos)} </th>
-				</tr>
-			{/each}
-		</tbody>
-	</Table>
+	<div
+		role="group"
+		aria-labelledby={labelId}
+		class="flex flex-col gap-1"
+	>
+		<!-- joint ids are just the index in the list of values, we need to use index for the key -->
+		{#each displayPositions as pos, index (index)}
+			<ReadoutRow
+				label="Joint {index}"
+				value={formatNumeric(pos)}
+				suffix={useRadians ? 'rad' : '°'}
+			/>
+		{/each}
+	</div>
 </div>

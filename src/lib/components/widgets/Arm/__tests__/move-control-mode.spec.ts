@@ -12,12 +12,25 @@ describe('canPlanMotion', () => {
 		expect(canPlanMotion([], frameSystemOf('arm-1'), 'arm-1')).toBe(false)
 	})
 
-	it('is false when the arm has no frame in the frame system', () => {
-		expect(canPlanMotion(['builtin'], frameSystemOf('other-arm'), 'arm-1')).toBe(false)
+	it.each([
+		{ frameSystem: 'has only other frames', entries: frameSystemOf('other-arm') },
+		{ frameSystem: 'is empty', entries: [] },
+	])('is false when the arm has no frame and the frame system $frameSystem', ({ entries }) => {
+		expect(canPlanMotion(['builtin'], entries, 'arm-1')).toBe(false)
 	})
 
-	it('is false when the frame system is empty', () => {
-		expect(canPlanMotion(['builtin'], [], 'arm-1')).toBe(false)
+	it('is false when the arm name appears only as the parent of another frame', () => {
+		const frameSystem: FrameConfigEntry[] = [
+			{ frame: { referenceFrame: 'gripper', poseInObserverFrame: { referenceFrame: 'arm-1' } } },
+		]
+
+		expect(canPlanMotion(['builtin'], frameSystem, 'arm-1')).toBe(false)
+	})
+
+	it('is false when the only entries have no reference frame', () => {
+		const frameSystem: FrameConfigEntry[] = [{}, { frame: {} }]
+
+		expect(canPlanMotion(['builtin'], frameSystem, 'arm-1')).toBe(false)
 	})
 
 	it('is true when a motion service exists and the arm has a frame', () => {
@@ -34,12 +47,11 @@ describe('moveMotionServiceName', () => {
 		expect(moveMotionServiceName([])).toBeUndefined()
 	})
 
-	it('picks builtin when it is the only service', () => {
-		expect(moveMotionServiceName(['builtin'])).toBe('builtin')
-	})
-
-	it('picks builtin when it is among many services', () => {
-		expect(moveMotionServiceName(['custom-motion', 'builtin', 'another-motion'])).toBe('builtin')
+	it.each([
+		{ services: ['builtin'], situation: 'the only service' },
+		{ services: ['custom-motion', 'builtin', 'another-motion'], situation: 'among many services' },
+	])('picks builtin when it is $situation', ({ services }) => {
+		expect(moveMotionServiceName(services)).toBe('builtin')
 	})
 
 	it('falls back to the first discovered service when there is no builtin', () => {
@@ -60,6 +72,19 @@ describe('motionServiceOptions', () => {
 		expect(motionServiceOptions(['zebra-motion', 'apple-motion'])).toEqual([
 			'apple-motion',
 			'zebra-motion',
+		])
+	})
+
+	it('lists builtin alone when it is the only service', () => {
+		expect(motionServiceOptions(['builtin'])).toEqual(['builtin'])
+	})
+
+	it('sorts names that differ in case by letter, not by case', () => {
+		expect(motionServiceOptions(['Zebra', 'banana', 'builtin', 'Apple'])).toEqual([
+			'builtin',
+			'Apple',
+			'banana',
+			'Zebra',
 		])
 	})
 

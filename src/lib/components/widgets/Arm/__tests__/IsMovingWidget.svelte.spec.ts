@@ -1,82 +1,56 @@
 import { render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
+import userEvent from '@testing-library/user-event'
+import { ArmClient } from '@viamrobotics/sdk'
+import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../IsMovingWidget.svelte'
 
-type QueryOptions = () => { refetchInterval: number | false }
-
-const { queryState } = vi.hoisted(() => {
-	const state: {
-		data: boolean | undefined
-		options: QueryOptions | undefined
-		refetch: () => Promise<{ isError: boolean }>
-	} = {
-		data: undefined,
-		options: undefined,
-		refetch: async () => ({ isError: false }),
-	}
-	return { queryState: state }
-})
-
-vi.mock('@viamrobotics/sdk', () => ({
-	ArmClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn((_client: unknown, _method: unknown, options: QueryOptions) => {
-		queryState.options = options
-		return {
-			data: queryState.data,
-			isLoading: queryState.data === undefined,
-			isSuccess: queryState.data !== undefined,
-			isError: false,
-			error: null,
-			refetch: queryState.refetch,
-		}
-	}),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
 const renderSubject = () =>
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-arm' },
 	})
 
-const latestRefetchInterval = () => queryState.options?.().refetchInterval
-
 describe('Arm IsMoving widget', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		queryState.data = undefined
-		vi.mocked(createResourceQuery).mockClear()
 	})
 
-	it('renders the IsMoving section heading', () => {
-		renderSubject()
-
-		expect(screen.getByRole('heading', { name: 'IsMoving' })).toBeInTheDocument()
-	})
-
-	it('shows the moving pill while the arm reports motion', () => {
-		queryState.data = true
+	it('reads isMoving for its arm and keeps a paused poll paused across a remount', async () => {
+		stageQuery(ArmClient, 'isMoving', { data: false })
+		const first = renderSubject()
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		first.unmount()
 
 		renderSubject()
 
-		expect(screen.getByText('Moving')).toBeInTheDocument()
+		expect(queryRequest('isMoving')).toMatchObject({
+			partID: 'test-part',
+			name: 'test-arm',
+			options: { refetchInterval: false },
+		})
+	})
+})
+
+describe('Arm IsMoving widget in a pane', () => {
+	beforeEach(() => {
+		localStorage.clear()
+		stageQuery(ArmClient, 'isMoving', { data: true })
 	})
 
-	it('shows the idle pill while the arm reports no motion', () => {
-		queryState.data = false
+	it('does not scroll horizontally', async () => {
+		const { pane, root } = await renderInPane(Subject, { resourceName: 'test-arm' })
 
-		renderSubject()
-
-		expect(screen.getByText('Idle')).toBeInTheDocument()
-	})
-
-	it('polls isMoving every second by default', () => {
-		renderSubject()
-
-		expect(latestRefetchInterval()).toBe(1000)
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

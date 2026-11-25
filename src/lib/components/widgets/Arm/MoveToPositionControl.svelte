@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Banner, Icon, Label, Select, ToggleButtons, Tooltip } from '@viamrobotics/prime-core'
+	import { Select, ToggleButtons } from '@viamrobotics/prime-controls'
+	import { Banner } from '@viamrobotics/prime-ui'
 	import { ArmClient, MotionClient, type Pose, type RobotClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -11,7 +12,9 @@
 	} from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+	import { untrack } from 'svelte'
 
+	import { useArmState } from './arm-state.svelte'
 	import {
 		canPlanMotion,
 		motionServiceOptions,
@@ -29,6 +32,7 @@
 	const { partID, resourceName }: Props = $props()
 
 	const FRAME_SYSTEM_REFETCH_INTERVAL_MS = 5000
+	const DIRECT_UNSUPPORTED_REASON = 'This arm reports no cartesian commands.'
 
 	const motionServices = useResourceStatuses(() => partID, 'motion')
 	const motionServiceNames = $derived(
@@ -64,8 +68,17 @@
 	const mode = $derived<MoveControlMode>(cartesianUnsupported ? 'motion' : preferredMode)
 
 	let userServiceChoice = $state<string>()
+	const isPickListed = $derived(
+		userServiceChoice !== undefined && motionServiceNames.includes(userServiceChoice)
+	)
+	// A pick that left the list is dropped for good, so it does not retake the pick on return.
+	$effect(() => {
+		if (userServiceChoice !== undefined && !isPickListed) {
+			userServiceChoice = undefined
+		}
+	})
 	const activeMotionServiceName = $derived(
-		userServiceChoice ?? moveMotionServiceName(motionServiceNames)
+		isPickListed ? userServiceChoice : moveMotionServiceName(motionServiceNames)
 	)
 	const serviceOptions = $derived(motionServiceOptions(motionServiceNames))
 	const showServiceSelect = $derived(mode === 'motion' && serviceOptions.length > 1)
@@ -79,9 +92,11 @@
 	const moveMutation = createResourceMutation(motionClient, 'move')
 	const moveToPosMutation = createResourceMutation(armClient, 'moveToPosition')
 	const activeMutation = $derived(mode === 'motion' ? moveMutation : moveToPosMutation)
+	const { motion: motionGuard } = untrack(() => useArmState(partID, resourceName))
 
+	// A move from any widget in the motion group locks the editor, the same as this widget's own.
 	const motionTracking = useArmMotionTracking(armClient, {
-		isMovePending: () => moveMutation.isPending || moveToPosMutation.isPending,
+		isMovePending: () => motionGuard.isBusy,
 		refetchPosition: () => activeQuery.refetch(),
 	})
 	const refetchInterval = $derived(motionTracking.refetchInterval)
@@ -101,93 +116,91 @@
 	const activeQuery = $derived(mode === 'motion' ? poseQuery : endPositionQuery)
 	const endPosition = $derived(mode === 'motion' ? poseQuery.data?.pose : endPositionQuery.data)
 
-	const handleModeInput = (event: CustomEvent<string>) => {
-		userChoice = event.detail === 'Motion service' ? 'motion' : 'direct'
-	}
+	const directHeldBackReason = $derived(
+		cartesianUnsupported ? DIRECT_UNSUPPORTED_REASON : undefined
+	)
 
-	const handleServiceChange = (event: Event) => {
-		if (event.target instanceof HTMLSelectElement) {
-			userServiceChoice = event.target.value
+	const serviceItems = $derived(serviceOptions.map((name) => ({ value: name, label: name })))
+	const controlId = $props.id()
+	const directReasonId = `${controlId}-direct-reason`
+
+	const sendMove = (position: Pose) => {
+		if (mode === 'motion') {
+			return moveMutation.mutateAsync([{ referenceFrame: 'world', pose: position }, resourceName])
 		}
+		return moveToPosMutation.mutateAsync([position])
 	}
 
 	const moveToPosition = (position: Pose) => {
-		if (mode === 'motion') {
-			moveMutation.mutate([{ referenceFrame: 'world', pose: position }, resourceName], {})
-		} else {
-			moveToPosMutation.mutate([position], {})
-		}
+		void motionGuard.run(() => sendMove(position))
 	}
 </script>
-
-{#snippet description()}
-	{#if mode === 'motion'}
-		Pose is in the world frame, as required by the motion service.
-	{:else}
-		Pose is with respect to the arm origin and does not take into account the motion service or
-		frame system.
-	{/if}
-{/snippet}
 
 <ApiSection
 	method="MoveToPosition"
 	api={ResourceTriplets.Arm}
 	queries={[frameSystemQuery, activeQuery]}
 	mutations={[activeMutation]}
-	class="grow flex-col gap-4"
+	class="grow flex-col gap-3"
 >
-	{#if motionAvailable}
-		<Label position="top">
-			<span class="flex items-center gap-1 text-xs">
-				Control mode
-				<Tooltip>
-					<Icon
-						name="information-outline"
-						size="sm"
-					/>
-					<span slot="description">
-						Using a motion service will include motion planning and obstacle avoidance. Direct arm
-						control will move the arm without any planning and regardless of obstacles.
-					</span>
-				</Tooltip>
-			</span>
-
-			<ToggleButtons
-				slot="input"
-				options={['Motion service', 'Arm']}
-				selected={mode === 'motion' ? 'Motion service' : 'Arm'}
-				disabled={cartesianUnsupported}
-				on:input={handleModeInput}
-			/>
-		</Label>
-	{/if}
-	{#if showServiceSelect}
-		<Label>
-			Motion service name
-
-			<Select
-				slot="input"
-				value={activeMotionServiceName ?? ''}
-				on:change={handleServiceChange}
-			>
-				{#each serviceOptions as name (name)}
-					<option value={name}>{name}</option>
-				{/each}
-			</Select>
-		</Label>
+	{#if motionAvailable || showServiceSelect}
+		<div class="field-grid gap-y-3">
+			{#if motionAvailable}
+				<ToggleButtons
+					label="Control mode"
+					hint="Using a motion service will include motion planning and obstacle avoidance. Direct arm control will move the arm without any planning and regardless of obstacles."
+					bind:value={
+						() => mode,
+						(next) => {
+							if (next === 'direct' && cartesianUnsupported) return
+							userChoice = next === 'motion' ? 'motion' : 'direct'
+						}
+					}
+				>
+					<ToggleButtons.Item value="motion">Motion service</ToggleButtons.Item>
+					<!-- No HeldBack here: its tooltip wrapper would split the segmented group. -->
+					<ToggleButtons.Item
+						value="direct"
+						aria-disabled={directHeldBackReason === undefined ? undefined : true}
+						aria-describedby={directHeldBackReason === undefined ? undefined : directReasonId}
+					>
+						Arm
+					</ToggleButtons.Item>
+				</ToggleButtons>
+				{#if directHeldBackReason !== undefined}
+					<span
+						id={directReasonId}
+						class="sr-only">{directHeldBackReason}</span
+					>
+				{/if}
+			{/if}
+			{#if showServiceSelect}
+				<Select
+					items={serviceItems}
+					label="Motion service name"
+					bind:value={
+						() => activeMotionServiceName ?? '',
+						(next: string) => {
+							userServiceChoice = next
+						}
+					}
+				/>
+			{/if}
+		</div>
 	{/if}
 	{#if frameSystem !== undefined}
+		<!-- The compact banner holds one line at card width. The no-frame case names the arm, so it takes the stacked layout. -->
 		<Banner variant={mode === 'motion' ? 'info' : 'danger'}>
-			{#snippet subtitle()}
-				{#if mode === 'motion'}
-					Movement goes through motion planning and attempts to avoid obstacles.
-				{:else if hasMotionService && !motionAvailable}
-					{resourceName} has no frame, so the motion service cannot plan for it. The arm will not avoid
-					obstacles when moving. Use with caution.
-				{:else}
-					The arm will not avoid obstacles when moving. Use with caution.
-				{/if}
-			{/snippet}
+			{#if mode === 'motion'}
+				<Banner.Description>Motion planning avoids obstacles.</Banner.Description>
+			{:else if hasMotionService && !motionAvailable}
+				<Banner.Title>No obstacle avoidance</Banner.Title>
+				<Banner.Description
+					>{resourceName} has no frame, so motion cannot plan for it.</Banner.Description
+				>
+			{:else}
+				<Banner.Description>The arm will not avoid obstacles. Use with caution.</Banner.Description>
+			{/if}
 		</Banner>
 	{/if}
 	<!-- Re-seed the editor on a mode change: the two modes report the pose in different frames. -->
@@ -197,7 +210,7 @@
 				{endPosition}
 				{moveToPosition}
 				isMoving={motionTracking.isTracking}
-				{description}
+				poseHeading={mode === 'motion' ? 'Pose in world frame' : 'Pose in arm frame'}
 			/>
 		{/if}
 	{/key}

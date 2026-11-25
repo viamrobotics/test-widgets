@@ -1,57 +1,67 @@
-import { render, screen } from '@testing-library/svelte'
-import { createResourceMutation, createResourceQuery } from '@viamrobotics/svelte-sdk'
-import { describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte'
+import { armApi, ArmClient } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import {
+	mutationCall,
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../ManualModeWidget.svelte'
+import SetManualModeWidget from '../SetManualModeWidget.svelte'
 
-vi.mock('@viamrobotics/sdk', () => ({
-	ArmClient: class {},
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn(() => ({
-		data: undefined,
-		isLoading: false,
-		isError: false,
-		error: null,
-	})),
-	createResourceMutation: vi.fn(() => ({ mutate: vi.fn(), error: null })),
-}))
-
-const queryResult = (data: unknown) =>
-	({ data, isLoading: false, isError: false, error: null }) as never
-
-const mockQueries = ({ supportManualMode = true, manualMode = false } = {}) => {
-	vi.mocked(createResourceQuery).mockImplementation(((_client: unknown, method: string) =>
-		method === 'getProperties'
-			? queryResult({ supportManualMode, supportCartesianCommands: false })
-			: queryResult(manualMode)) as never)
+const stageManualMode = ({
+	supportManualMode = true,
+	manualMode = false,
+}: { supportManualMode?: boolean; manualMode?: boolean } = {}) => {
+	stageQuery(ArmClient, 'getProperties', {
+		data: new armApi.GetPropertiesResponse({ supportManualMode }),
+	})
+	stageQuery(ArmClient, 'getManualMode', { data: manualMode })
 }
 
 const renderSubject = () =>
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-arm' },
+	render(InWidgetsProvider, {
+		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-arm' } },
 	})
 
-const getManualModeOptions = () => {
-	const call = vi
-		.mocked(createResourceQuery)
-		.mock.calls.find(([, method]) => (method as string) === 'getManualMode')
-	return (call?.[2] as () => { refetchInterval: number; enabled: boolean })()
-}
+const enableAfterField = () => screen.getByRole('spinbutton', { name: 'Enable after, seconds' })
+const enabledForField = () => screen.getByRole('spinbutton', { name: 'Enable for, seconds' })
 
-describe('Arm SetManualMode widget', () => {
+describe('Arm ManualModeWidget', () => {
+	beforeEach(() => {
+		localStorage.clear()
+		vi.useFakeTimers()
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
+	})
+
 	it('renders nothing when the arm does not support manual mode', () => {
-		mockQueries({ supportManualMode: false })
+		stageManualMode({ supportManualMode: false })
 
 		renderSubject()
 
-		expect(screen.queryByText('SetManualMode')).not.toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: 'Enter' })).not.toBeInTheDocument()
+	})
+
+	it('renders nothing while the properties are loading', () => {
+		renderSubject()
+
+		expect(screen.queryByRole('button', { name: 'Enter' })).not.toBeInTheDocument()
 	})
 
 	it('renders the manual mode controls when the arm supports it', () => {
-		mockQueries()
+		stageManualMode()
 
 		renderSubject()
 
@@ -59,47 +69,211 @@ describe('Arm SetManualMode widget', () => {
 		expect(screen.getByRole('button', { name: 'Enter' })).toBeInTheDocument()
 	})
 
-	it('renders an inline ManualMode title instead of a section title in band mode', () => {
-		mockQueries()
-
-		render(Subject, {
-			props: { partID: 'test-part', resourceName: 'test-arm', band: true },
+	it('holds back Enter and Exit while a SetManualMode call for the same arm is in flight', async () => {
+		stageManualMode({ manualMode: true })
+		render(InWidgetsProvider, {
+			props: {
+				component: [Subject, SetManualModeWidget],
+				props: { partID: 'test-part', resourceName: 'test-arm' },
+			},
 		})
 
-		expect(screen.getByRole('heading', { name: 'ManualMode' })).toBeInTheDocument()
-		expect(screen.queryByText('SetManualMode')).not.toBeInTheDocument()
+		await fireEvent.click(screen.getByRole('button', { name: 'Set manual mode' }))
+
+		const reason = 'Wait for the manual mode change in flight to finish.'
+		expect(screen.getByRole('button', { name: 'Exit' })).toHaveAttribute('aria-disabled', 'true')
+		expect(screen.getByRole('button', { name: 'Exit' })).toHaveAccessibleDescription(reason)
+		expect(screen.getByRole('button', { name: 'Enter' })).toHaveAttribute('aria-disabled', 'true')
+		expect(screen.getByRole('button', { name: 'Enter' })).toHaveAccessibleDescription(reason)
 	})
 
-	it('polls getManualMode every second while manual mode is supported', () => {
-		mockQueries()
+	it.each([
+		{ isSupported: true, enabled: true, fetches: 4 },
+		{ isSupported: false, enabled: false, fetches: 0 },
+	])(
+		'asks getManualMode with enabled $enabled and refetchInterval 1000 when supported is $isSupported',
+		async ({ isSupported, enabled, fetches }) => {
+			stageManualMode({ supportManualMode: isSupported })
+
+			renderSubject()
+			await vi.advanceTimersByTimeAsync(3000)
+
+			expect(queryRequest('getManualMode').options).toMatchObject({
+				refetchInterval: 1000,
+				enabled,
+			})
+			expect(queryRequest('getManualMode').fetches).toBe(fetches)
+		}
+	)
+
+	it('stops polling getManualMode on Pause', async () => {
+		stageManualMode()
+		renderSubject()
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		const fetchesAtPause = queryRequest('getManualMode').fetches
+		await vi.advanceTimersByTimeAsync(3000)
+
+		expect(queryRequest('getManualMode').options.refetchInterval).toBe(false)
+		expect(queryRequest('getManualMode').fetches).toBe(fetchesAtPause)
+	})
+
+	it('refetches getManualMode on Refresh', async () => {
+		stageManualMode()
+		renderSubject()
+		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		const fetchesBeforeRefresh = queryRequest('getManualMode').fetches
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+		expect(queryRequest('getManualMode').fetches).toBe(fetchesBeforeRefresh + 1)
+	})
+
+	it('sends setManualMode(true, 90) when Enter counts down to 0', async () => {
+		stageManualMode()
+		renderSubject()
+
+		await fireEvent.input(enableAfterField(), { target: { value: '0' } })
+		await fireEvent.click(screen.getByRole('button', { name: 'Enter' }))
+
+		expect(mutationCall('setManualMode').args).toEqual([true, 90])
+	})
+
+	it('sends setManualMode(false, 0) when Exit is pressed in manual mode', async () => {
+		stageManualMode({ manualMode: true })
+		renderSubject()
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+
+		expect(mutationCall('setManualMode').args).toEqual([false, 0])
+	})
+
+	it('shows the failure in the section error indicator when setManualMode fails', async () => {
+		stageManualMode({ manualMode: true })
+		renderSubject()
+		await fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+
+		await mutationCall('setManualMode').reject(new Error('arm refused manual mode'))
+
+		expect(
+			screen.getByRole('button', { name: 'SetManualMode: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
+	})
+
+	it('writes "Set manual mode failed" to the status line when setManualMode rejects', async () => {
+		stageManualMode({ manualMode: true })
+		renderSubject()
+		await fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+
+		await mutationCall('setManualMode').reject(new Error('arm refused manual mode'))
+		// The guard reports the outcome a few microtasks after the rejection.
+		await tick()
+
+		expect(screen.getByTestId('status-line').textContent?.trim()).toBe('Set manual mode failed')
+	})
+
+	it('shows manual mode on from the polled state', () => {
+		stageManualMode({ manualMode: true })
 
 		renderSubject()
 
-		expect(createResourceQuery).toHaveBeenCalledWith(expect.anything(), 'getProperties')
-		expect(getManualModeOptions()).toEqual({ refetchInterval: 1000, enabled: true })
+		expect(screen.getByText('Manual mode')).toBeInTheDocument()
+	})
+})
+
+describe('Arm ManualModeWidget layout', () => {
+	const WIDE_PANE_WIDTH_PX = 640
+	const CONTAINER_THRESHOLD_PX = 584
+	const MIDLINE_TOLERANCE_PX = 2
+	const LONGEST_SECONDS = '3600'
+
+	const enterWidestState = async () => {
+		await fireEvent.input(enabledForField(), { target: { value: LONGEST_SECONDS } })
+		await fireEvent.input(enableAfterField(), { target: { value: LONGEST_SECONDS } })
+		await fireEvent.click(screen.getByRole('button', { name: 'Enter' }))
+	}
+
+	const middle = (element: HTMLElement) => {
+		const { top, height } = element.getBoundingClientRect()
+		return top + height / 2
+	}
+
+	const containerOf = (root: HTMLElement) => {
+		const container = root.querySelector(String.raw`.\@container`)
+		if (!(container instanceof HTMLElement)) throw new Error('The widget drew no container')
+		return container
+	}
+
+	const renderAtContainerWidth = async (paneWidthFor: (paddingPx: number) => number) => {
+		stageManualMode()
+		const probe = await renderInPane(Subject, { width: WIDE_PANE_WIDTH_PX })
+		const paddingPx = probe.pane.clientWidth - containerOf(probe.root).clientWidth
+		cleanup()
+		const rendered = await renderInPane(Subject, { width: paneWidthFor(paddingPx) })
+		await enterWidestState()
+		return { ...rendered, container: containerOf(rendered.root) }
+	}
+
+	it('does not scroll horizontally in a 320 px pane', async () => {
+		stageManualMode()
+		const { pane, root } = await renderInPane(Subject)
+		await enterWidestState()
+
+		expect(screen.getByRole('button', { name: /Enabling in/u })).toBeInTheDocument()
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 
-	it('disables the getManualMode query when manual mode is unsupported', () => {
-		mockQueries({ supportManualMode: false })
+	it('draws Enter, Exit, the timing group, and the status in one row at the container breakpoint', async () => {
+		stageManualMode()
+		await renderInPane(Subject, { width: WIDE_PANE_WIDTH_PX })
 
-		renderSubject()
+		const enter = screen.getByRole('button', { name: 'Enter' })
+		const timing = screen.getByRole('group', { name: 'Manual mode timing' })
+		const status = screen.getByText('Disabled')
 
-		expect(getManualModeOptions()).toEqual({ refetchInterval: 1000, enabled: false })
+		await expect
+			.poll(() => Math.abs(middle(timing) - middle(enter)), {
+				message: 'timing midline against Enter',
+			})
+			.toBeLessThan(MIDLINE_TOLERANCE_PX)
+		expect(Math.abs(middle(status) - middle(enter)), 'status midline against Enter').toBeLessThan(
+			MIDLINE_TOLERANCE_PX
+		)
 	})
 
-	it('creates a setManualMode mutation', () => {
-		mockQueries()
+	it.each([
+		{ description: 'a 640 px pane', paneWidthFor: () => WIDE_PANE_WIDTH_PX },
+		{
+			description: 'a container of exactly the 584 px breakpoint',
+			paneWidthFor: (paddingPx: number) => CONTAINER_THRESHOLD_PX + paddingPx,
+		},
+	])('does not scroll horizontally in $description', async ({ paneWidthFor }) => {
+		const { pane, root, container } = await renderAtContainerWidth(paneWidthFor)
 
-		renderSubject()
-
-		expect(createResourceMutation).toHaveBeenCalledWith(expect.anything(), 'setManualMode')
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+		expect(container.scrollWidth, 'container').toBeLessThanOrEqual(container.clientWidth)
 	})
 
-	it('shows the enabled pill from the polled manual mode state', () => {
-		mockQueries({ manualMode: true })
+	it('measures the breakpoint pane at exactly the 584 px container', async () => {
+		const { container } = await renderAtContainerWidth(
+			(paddingPx) => CONTAINER_THRESHOLD_PX + paddingPx
+		)
 
-		renderSubject()
+		expect(container.clientWidth, 'the @[584px] breakpoint in ManualMode.svelte').toBe(
+			CONTAINER_THRESHOLD_PX
+		)
+	})
 
-		expect(screen.getByText('Enabled')).toBeInTheDocument()
+	it('shows the longest allowed duration in full', async () => {
+		stageManualMode()
+		await renderInPane(Subject, { width: WIDE_PANE_WIDTH_PX })
+		const field = enabledForField()
+
+		await fireEvent.input(field, { target: { value: LONGEST_SECONDS } })
+
+		expect(field).toHaveValue(Number(LONGEST_SECONDS))
+		expect(field.scrollWidth, 'input text').toBeLessThanOrEqual(field.clientWidth)
 	})
 })

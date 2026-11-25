@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Icon, Tooltip } from '@viamrobotics/prime-core'
+	import { ToggleButtons } from '@viamrobotics/prime-controls'
 
 	interface Props {
 		useRadians: boolean
@@ -7,18 +7,25 @@
 	}
 
 	const { useRadians, onToggle }: Props = $props()
+
+	type AngleUnit = 'degrees' | 'radians'
+
+	const ITEMS = [
+		{ value: 'degrees', label: 'Degrees' },
+		{ value: 'radians', label: 'Radians' },
+	]
+
+	const unit = $derived<AngleUnit>(useRadians ? 'radians' : 'degrees')
+
+	const selectUnit = (next: string | undefined) => {
+		if (next !== undefined && next !== '' && next !== unit) {
+			onToggle()
+		}
+	}
 </script>
 
-<Tooltip>
-	<button
-		onclick={onToggle}
-		aria-label={useRadians ? 'Switch to Degrees' : 'Switch to Radians'}
-		class="text-gray-6 hover:border-medium hover:bg-medium active:bg-gray-2 justify-items-end p-0.5"
-	>
-		<Icon name="sync" />
-	</button>
-
-	<span slot="description">
-		{useRadians ? 'Switch to Degrees' : 'Switch to Radians'}
-	</span>
-</Tooltip>
+<ToggleButtons
+	aria-label="Angle unit"
+	items={ITEMS}
+	bind:value={() => unit, selectUnit}
+/>

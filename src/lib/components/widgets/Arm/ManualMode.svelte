@@ -1,37 +1,90 @@
 <script lang="ts">
-	import { Button, Icon, Label, NumericInput, Tooltip } from '@viamrobotics/prime-core'
-	import StatusPill from '#lib/components/StatusPill.svelte'
-	import { numberValueFromEvent } from '#lib/event-handlers.js'
+	import { NumberField } from '@viamrobotics/prime-controls'
+	import { Hint } from '@viamrobotics/prime-ui'
+	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	import { useCountdown } from './use-countdown.svelte'
+	import { useRangeField } from './use-range-field.svelte'
 
 	interface Props {
-		/** Inline heading at the start of the row, for hosts that render no section title. */
-		title?: string
 		isManualMode: boolean
 		isPending: boolean
 		setManualMode: (manualMode: boolean, enabledFor: number) => void
 	}
 
-	const { title, isManualMode, isPending, setManualMode }: Props = $props()
+	const { isManualMode, isPending, setManualMode }: Props = $props()
 
-	let enabledFor = $state(90)
-	let enableAfter = $state(5)
+	// An emptied field reads as 0: no time limit for Enable for, no delay for Enable after.
+	const EMPTY_FIELD_SECONDS = 0
+	const MIN_SECONDS = 0
+	const MAX_SECONDS = 3600
+	const RANGE_HINT = `Enter ${MIN_SECONDS} to ${MAX_SECONDS} seconds.`
+	const BUSY_REASON = 'Wait for the manual mode change in flight to finish.'
+
+	let enabledFor = $state<number | undefined>(90)
+	let enableAfter = $state<number | undefined>(5)
 	let lastAction = $state<'enter' | 'exit' | undefined>()
 
 	const countdown = useCountdown(() => {
-		setManualMode(true, enabledFor)
+		setManualMode(true, enabledFor ?? EMPTY_FIELD_SECONDS)
 	})
+
+	const enabledForField = useRangeField({
+		min: MIN_SECONDS,
+		max: MAX_SECONDS,
+		read: () => enabledFor,
+		write: (seconds) => {
+			enabledFor = seconds
+		},
+		clear: () => {
+			enabledFor = undefined
+		},
+	})
+	const enableAfterField = useRangeField({
+		min: MIN_SECONDS,
+		max: MAX_SECONDS,
+		read: () => enableAfter,
+		write: (seconds) => {
+			enableAfter = seconds
+		},
+		clear: () => {
+			enableAfter = undefined
+		},
+	})
+
+	const instanceId = $props.id()
+	const enabledForHintId = `${instanceId}-enabled-for`
+	const enableAfterHintId = `${instanceId}-enable-after`
+	const noTimeLimitHintId = `${instanceId}-no-time-limit`
+	const enabledForDescribedBy = $derived(
+		enabledForField.isOutOfRange ? `${noTimeLimitHintId} ${enabledForHintId}` : noTimeLimitHintId
+	)
 
 	const isEntering = $derived(countdown.isCounting || (isPending && lastAction === 'enter'))
 	const isExiting = $derived(isPending && lastAction === 'exit')
+	const pendingAnnouncement = $derived.by(() => {
+		if (isEntering) return 'Entering manual mode'
+		if (isExiting) return 'Exiting manual mode'
+		return ''
+	})
+	const statusText = $derived(isManualMode ? 'Manual mode' : 'Disabled')
+
+	const enterReason = $derived.by(() => {
+		if (isPending) return BUSY_REASON
+		if (countdown.isCounting) return 'Manual mode is about to start. Press Exit to cancel.'
+		if (isManualMode) return 'Manual mode is already on. Press Exit to leave it.'
+		return undefined
+	})
+	const exitReason = $derived(isPending ? BUSY_REASON : undefined)
 
 	const enter = () => {
+		if (enterReason !== undefined) return
 		lastAction = 'enter'
-		countdown.start(enableAfter)
+		countdown.start(enableAfter ?? EMPTY_FIELD_SECONDS)
 	}
 
 	const exit = () => {
+		if (exitReason !== undefined) return
 		if (countdown.isCounting) {
 			countdown.cancel()
 			return
@@ -43,105 +96,111 @@
 	}
 </script>
 
-<div class="flex min-w-0 flex-col gap-2">
-	<div class="flex flex-wrap items-center gap-3">
-		{#if title}
-			<h3 class="font-mono text-sm font-semibold">{title}</h3>
-		{/if}
-		<Button
-			variant="dark"
-			disabled={isPending || countdown.isCounting}
-			progress={isEntering ? 'indeterminate' : undefined}
-			onclick={enter}
-		>
-			Enter
-		</Button>
-		<Button
-			variant="dark"
-			disabled={isPending}
-			progress={isExiting ? 'indeterminate' : undefined}
-			onclick={exit}
-		>
-			Exit
-		</Button>
-		{#if countdown.isCounting}
-			<span class="text-subtle-2 text-xs">Enabling in {countdown.secondsRemaining}s</span>
-		{/if}
-		<Label
-			position="left"
-			cx="max-w-fit gap-1 text-xs"
-		>
-			<span class="flex flex-row items-center gap-1 whitespace-nowrap">
-				Enabled for (s)
-				<Tooltip>
-					<Icon
-						name="information-outline"
-						cx="text-gray-6"
-					/>
-
-					<p
-						slot="description"
-						class="text-xs"
+<!-- Two rows in a narrow pane. From a 584 px container it is one row: Enter, Exit, the timing sentence, then the status. -->
+<div class="@container flex min-w-0 grow flex-col gap-1.5">
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-3 @[584px]:flex-nowrap">
+		<div class="order-1 flex items-center gap-2">
+			<HeldBack reason={enterReason}>
+				{#snippet children(heldBack)}
+					<button
+						type="button"
+						class="button button-dark button-xs"
+						{...heldBack}
+						onclick={enter}
 					>
-						How long manual mode stays enabled, in seconds. 0 means no time limit.
-					</p>
-				</Tooltip>
-			</span>
-
-			<span
-				slot="input"
-				class="w-20"
-			>
-				<NumericInput
-					value={enabledFor}
-					on:change={(event) => {
-						enabledFor = numberValueFromEvent(event) ?? 0
-					}}
-				/>
-			</span>
-		</Label>
-		<Label
-			position="left"
-			cx="max-w-fit gap-1 text-xs"
-		>
-			<span class="flex flex-row items-center gap-1 whitespace-nowrap">
-				Enable after (s)
-				<Tooltip>
-					<Icon
-						name="information-outline"
-						cx="text-gray-6"
-					/>
-
-					<p
-						slot="description"
-						class="text-xs"
+						{#if isEntering}
+							<span
+								class="progress-dots"
+								aria-hidden="true"
+							></span>
+						{/if}
+						{#if countdown.isCounting}
+							<span>Enabling in {countdown.secondsRemaining}s</span>
+						{:else}
+							Enter
+						{/if}
+					</button>
+				{/snippet}
+			</HeldBack>
+			<HeldBack reason={exitReason}>
+				{#snippet children(heldBack)}
+					<button
+						type="button"
+						class="button button-dark button-xs"
+						{...heldBack}
+						onclick={exit}
 					>
-						Countdown before manual mode is entered, in seconds. 0 enters immediately.
-					</p>
-				</Tooltip>
-			</span>
-
-			<span
-				slot="input"
-				class="w-20"
-			>
-				<NumericInput
-					value={enableAfter}
-					on:change={(event) => {
-						enableAfter = numberValueFromEvent(event) ?? 0
-					}}
-				/>
-			</span>
-		</Label>
-		<StatusPill
-			isActive={isManualMode}
-			activeText="Enabled"
-			inactiveText="Disabled"
-		/>
+						{#if isExiting}
+							<span
+								class="progress-dots"
+								aria-hidden="true"
+							></span>
+						{/if}
+						Exit
+					</button>
+				{/snippet}
+			</HeldBack>
+		</div>
+		<span
+			class="sr-only"
+			role="status"
+		>
+			{pendingAnnouncement}
+		</span>
+		<span
+			class={[
+				'badge order-2 ml-auto whitespace-nowrap @[584px]:order-3',
+				isManualMode && 'badge-success',
+			]}
+		>
+			{statusText}
+		</span>
+		<div
+			role="group"
+			aria-label="Manual mode timing"
+			class="order-3 flex w-full min-w-0 flex-wrap items-center gap-1.5 text-xs @[584px]:order-2 @[584px]:w-auto @[584px]:flex-nowrap"
+		>
+			<span>Enable for</span>
+			<NumberField
+				aria-label="Enable for, seconds"
+				suffix="s"
+				min={enabledForField.min}
+				max={enabledForField.max}
+				state={enabledForField.state}
+				aria-describedby={enabledForDescribedBy}
+				class="min-w-16 flex-1 @[584px]:w-20 @[584px]:flex-none"
+				{...enabledForField.attributes}
+				bind:value={enabledForField.getValue, enabledForField.setValue}
+			/>
+			<span>after</span>
+			<NumberField
+				aria-label="Enable after, seconds"
+				suffix="s"
+				min={enableAfterField.min}
+				max={enableAfterField.max}
+				state={enableAfterField.state}
+				aria-describedby={enableAfterField.isOutOfRange ? enableAfterHintId : undefined}
+				class="min-w-16 flex-1 @[584px]:w-20 @[584px]:flex-none"
+				{...enableAfterField.attributes}
+				bind:value={enableAfterField.getValue, enableAfterField.setValue}
+			/>
+		</div>
 	</div>
-
-	<p class="text-subtle-2 text-xs">
-		Manual mode puts the arm into gravity compensation or servo release mode so the arm can be moved
-		by hand.
-	</p>
+	<Hint id={noTimeLimitHintId}>Enable for 0 s means no time limit.</Hint>
+	{#if enabledForField.isOutOfRange}
+		<Hint
+			id={enabledForHintId}
+			state="error"
+		>
+			Enable for: {RANGE_HINT}
+		</Hint>
+	{/if}
+	{#if enableAfterField.isOutOfRange}
+		<Hint
+			id={enableAfterHintId}
+			state="error"
+		>
+			Enable after: {RANGE_HINT}
+		</Hint>
+	{/if}
 </div>

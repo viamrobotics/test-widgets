@@ -1,54 +1,195 @@
-import { render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
-import { describe, expect, it, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
+import { ArmClient, ArmJointPositions } from '@viamrobotics/sdk'
+import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetJointPositionsWidget.svelte'
 
-vi.mock('@viamrobotics/sdk', () => ({
-	ArmClient: class {},
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn(() => ({
-		data: undefined,
-		isLoading: true,
-		isError: false,
-		error: null,
-	})),
-}))
+const stageValues = (values: number[]) => {
+	stageQuery(ArmClient, 'getJointPositions', { data: new ArmJointPositions({ values }) })
+}
+
+const renderWidget = () =>
+	render(Subject, { props: { partID: 'test-part', resourceName: 'test-arm' } })
+
+const positionsGroup = () => within(screen.getByRole('group', { name: 'Current Positions' }))
 
 describe('Arm GetJointPositions widget', () => {
-	it('renders the joint positions returned by the query', () => {
-		vi.mocked(createResourceQuery).mockReturnValue({
-			data: { values: [10, 20, 30] },
-			isLoading: false,
-			isError: false,
-			error: null,
-		} as never)
-
-		render(Subject, {
-			props: { partID: 'test-part', resourceName: 'test-arm' },
-		})
-
-		expect(screen.getByText('GetJointPositions')).toBeInTheDocument()
-		expect(screen.getByText('Current Positions')).toBeInTheDocument()
+	beforeEach(() => {
+		localStorage.clear()
 	})
 
-	it('creates a resource query for getJointPositions with polling', () => {
-		vi.mocked(createResourceQuery).mockReturnValue({
-			data: { values: [] },
-			isLoading: false,
-			isError: false,
-			error: null,
-		} as never)
+	it.each([
+		{ label: 'Joint 0', text: /^10\.00\s*°$/u },
+		{ label: 'Joint 1', text: /^20\.00\s*°$/u },
+		{ label: 'Joint 2', text: /^30\.00\s*°$/u },
+	])('draws $label in degrees from the query', ({ label, text }) => {
+		stageValues([10, 20, 30])
+		renderWidget()
 
-		render(Subject, {
-			props: { partID: 'test-part', resourceName: 'test-arm' },
-		})
+		expect(positionsGroup().getByRole('group', { name: label }).textContent).toMatch(text)
+	})
 
-		expect(createResourceQuery).toHaveBeenCalledWith(expect.anything(), 'getJointPositions', {
-			refetchInterval: 500,
-		})
+	it.each([
+		{ label: 'Joint 0', text: /^0\.17\s*rad$/u },
+		{ label: 'Joint 1', text: /^0\.35\s*rad$/u },
+		{ label: 'Joint 2', text: /^0\.52\s*rad$/u },
+	])('draws $label in radians after the unit toggle', async ({ label, text }) => {
+		stageValues([10, 20, 30])
+		renderWidget()
+
+		await userEvent.click(screen.getByRole('radio', { name: 'Radians' }))
+
+		expect(positionsGroup().getByRole('group', { name: label }).textContent).toMatch(text)
+	})
+
+	it('draws degrees again after the unit toggles back', async () => {
+		stageValues([10, 20, 30])
+		renderWidget()
+		await userEvent.click(screen.getByRole('radio', { name: 'Radians' }))
+
+		await userEvent.click(screen.getByRole('radio', { name: 'Degrees' }))
+
+		expect(positionsGroup().getByRole('group', { name: 'Joint 0' }).textContent).toMatch(
+			/^10\.00\s*°$/u
+		)
+	})
+
+	it('draws no joint rows for an empty list', () => {
+		stageValues([])
+		renderWidget()
+
+		expect(positionsGroup().queryAllByRole('group')).toHaveLength(0)
+	})
+
+	it('draws the loading bar and no positions while the first read is in flight', () => {
+		renderWidget()
+
+		expect(screen.getByRole('progressbar')).toHaveAccessibleName('Loading')
+		expect(screen.queryByRole('group', { name: 'Current Positions' })).toBeNull()
+	})
+
+	it('copies the positions in degrees', async () => {
+		stageValues([10, 20, 30])
+		const writeText = vi.spyOn(globalThis.navigator.clipboard, 'writeText')
+		writeText.mockResolvedValue()
+		renderWidget()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }))
+
+		expect(writeText).toHaveBeenCalledExactlyOnceWith('[10, 20, 30]')
+	})
+
+	it('copies the positions in radians when the toggle is on', async () => {
+		stageValues([10, 20, 30])
+		const writeText = vi.spyOn(globalThis.navigator.clipboard, 'writeText')
+		writeText.mockResolvedValue()
+		renderWidget()
+		await userEvent.click(screen.getByRole('radio', { name: 'Radians' }))
+
+		await userEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }))
+
+		expect(writeText).toHaveBeenCalledExactlyOnceWith(
+			'[0.17453292519943295, 0.3490658503988659, 0.5235987755982988]'
+		)
+	})
+
+	it('shows the query error in the section indicator', () => {
+		stageQuery(ArmClient, 'getJointPositions', { error: new Error('arm unreachable') })
+		renderWidget()
+
+		expect(
+			screen.getByRole('button', { name: 'GetJointPositions: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
+	})
+
+	it('polls getJointPositions every second by default', () => {
+		stageValues([])
+		renderWidget()
+
+		expect(queryRequest('getJointPositions').options.refetchInterval).toBe(1000)
+		expect(screen.queryByText('Updates automatically')).not.toBeInTheDocument()
+	})
+
+	it('stops polling on Pause', async () => {
+		stageValues([1])
+		renderWidget()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+
+		expect(queryRequest('getJointPositions').options.refetchInterval).toBe(false)
+	})
+
+	it('refetches getJointPositions on Refresh', async () => {
+		stageValues([1])
+		renderWidget()
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		const fetchesBefore = queryRequest('getJointPositions').fetches
+
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+		expect(queryRequest('getJointPositions').fetches).toBe(fetchesBefore + 1)
+	})
+
+	it('keeps a paused poll paused across a remount', async () => {
+		stageValues([1])
+		const first = renderWidget()
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		first.unmount()
+
+		renderWidget()
+
+		expect(queryRequest('getJointPositions').options.refetchInterval).toBe(false)
+		expect(screen.getByText('Paused')).toBeInTheDocument()
+	})
+})
+
+describe('Arm GetJointPositions widget in a pane', () => {
+	const JOINT_LABELS = ['Joint 0', 'Joint 1', 'Joint 2', 'Joint 3', 'Joint 4', 'Joint 5', 'Joint 6']
+
+	beforeEach(() => {
+		localStorage.clear()
+		stageValues([-1234.56, -179.99, -360, 359.99, -90, 0, 1234.56])
+	})
+
+	it.each(['Degrees', 'Radians'])('does not scroll horizontally in %s', async (unit) => {
+		const { pane, root } = await renderInPane(Subject, { resourceName: 'test-arm' })
+
+		await userEvent.click(screen.getByRole('radio', { name: unit }))
+
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it.each(['Degrees', 'Radians'])('shows every value in full in %s', async (unit) => {
+		const { root } = await renderInPane(Subject, { resourceName: 'test-arm' })
+
+		await userEvent.click(screen.getByRole('radio', { name: unit }))
+
+		for (const label of JOINT_LABELS) {
+			const row = within(root).getByRole('group', { name: label })
+			expect(row.clientWidth, `${label} has a box`).toBeGreaterThan(0)
+			expect(row.scrollWidth, label).toBeLessThanOrEqual(row.clientWidth)
+		}
+	})
+
+	it('keeps the unit toggle and the copy button inside the pane', async () => {
+		const { pane } = await renderInPane(Subject, { resourceName: 'test-arm' })
+
+		const paneRight = pane.getBoundingClientRect().right
+		const toggle = screen.getByRole('radiogroup', { name: 'Angle unit' })
+		const copy = screen.getByRole('button', { name: /copy/iu })
+		expect(toggle.getBoundingClientRect().right).toBeLessThanOrEqual(paneRight)
+		expect(copy.getBoundingClientRect().right).toBeLessThanOrEqual(paneRight)
 	})
 })

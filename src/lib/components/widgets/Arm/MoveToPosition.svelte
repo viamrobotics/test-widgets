@@ -21,27 +21,21 @@
 </script>
 
 <script lang="ts">
-	import type { Snippet } from 'svelte'
-
-	import { Button, Icon, Tooltip } from '@viamrobotics/prime-core'
+	import { mdiPlayCircleOutline } from '@mdi/js'
+	import { Icon } from '@viamrobotics/prime-ui'
+	import HeldBack from '#lib/components/HeldBack.svelte'
 	import PoseEditor from '#lib/components/PoseEditor.svelte'
-	import StatusPill from '#lib/components/StatusPill.svelte'
-
-	import { useEditedTargets } from './use-edited-targets.svelte'
+	import { useEditedTargets } from '#lib/components/use-edited-targets.svelte.js'
 
 	interface Props {
 		endPosition: Pose
 		moveToPosition: (position: Pose) => void
 		isMoving?: boolean
-		description?: Snippet
+		/** Names the frame the pose is in, such as "Pose in arm frame". */
+		poseHeading: string
 	}
 
-	const {
-		endPosition,
-		moveToPosition,
-		isMoving = false,
-		description: customDescription,
-	}: Props = $props()
+	const { endPosition, moveToPosition, isMoving = false, poseHeading }: Props = $props()
 
 	const targets = useEditedTargets<PoseKey>(
 		(key) => endPosition[key],
@@ -58,13 +52,23 @@
 		theta: targets.target('theta'),
 	})
 
-	const handlePoseChange = (next: Pose) => {
-		for (const key of POSE_KEYS) {
-			if (next[key] !== desiredPosition[key]) {
-				targets.edit(key, next[key])
-			}
+	const MOVING_REASON = 'Wait for the arm to stop moving.'
+	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
+
+	// The editor names every field the change set, so a paste pins all of them, including one equal to
+	// the live value, and a typed edit pins only its own.
+	const handlePoseChange = (next: Pose, changedKeys: PoseKey[]) => {
+		for (const key of changedKeys) {
+			targets.edit(key, next[key])
 		}
 	}
+
+	const move = () => {
+		if (movingReason !== undefined) return
+		moveToPosition(desiredPosition)
+	}
+
+	const quickSetId = $props.id()
 
 	const resetToZero = () => {
 		for (const key of POSE_KEYS) {
@@ -73,12 +77,7 @@
 	}
 </script>
 
-{#snippet poseDescription()}
-	Pose is with respect to the arm origin and does not take into account the motion service or frame
-	system.
-{/snippet}
-
-<div class="flex min-w-0 flex-col gap-4">
+<div class="flex min-w-0 flex-col gap-3">
 	<PoseEditor
 		pose={desiredPosition}
 		onPoseChange={handlePoseChange}
@@ -91,50 +90,60 @@
 		onFieldReset={(key) => {
 			targets.reset(key)
 		}}
-		description={customDescription ?? poseDescription}
 	>
-		{#snippet heading()}Pose Values{/snippet}
+		{#snippet heading()}{poseHeading}{/snippet}
 	</PoseEditor>
 
-	<div class="mb-2 flex flex-col gap-2">
-		<span class="flex flex-row gap-2">
-			<h4 class="text-xs font-semibold">Quick set</h4>
-			<Tooltip>
-				<Icon
-					name="information-outline"
-					cx="text-gray-6"
-				/>
-
-				<span slot="description"> Will update the pose values but will not execute </span>
-			</Tooltip>
+	<div class="flex flex-col gap-1">
+		<span
+			id={quickSetId}
+			class="control-label"
+		>
+			Quick set
 		</span>
-		<div class="flex flex-col gap-2 sm:flex-row">
-			<Button onclick={resetToZero}>Zero</Button>
-			<Button
+		<div
+			role="group"
+			aria-labelledby={quickSetId}
+			class="flex flex-wrap gap-2"
+		>
+			<button
+				type="button"
+				class="button button-xs"
+				onclick={resetToZero}
+			>
+				Set fields to 0
+			</button>
+			<button
+				type="button"
+				class="button button-xs"
 				onclick={() => {
 					targets.resetAll()
 				}}
 			>
-				Current position
-			</Button>
+				Set fields to current
+			</button>
 		</div>
 	</div>
 	<div class="mt-auto flex items-center gap-2">
-		<Button
-			class="w-fit"
-			icon="play-circle-outline"
-			variant="dark"
-			disabled={isMoving}
-			onclick={() => moveToPosition(desiredPosition)}
-		>
-			Execute
-		</Button>
+		<HeldBack reason={movingReason}>
+			{#snippet children(heldBack)}
+				<button
+					type="button"
+					class="button button-dark button-compact"
+					{...heldBack}
+					onclick={move}
+				>
+					<Icon
+						icon={mdiPlayCircleOutline}
+						size="sm"
+					/>
+					Move arm
+				</button>
+			{/snippet}
+		</HeldBack>
 		<span role="status">
 			{#if isMoving}
-				<StatusPill
-					isActive
-					activeText="Arm is moving"
-				/>
+				<span class="badge badge-success">Arm is moving</span>
 			{/if}
 		</span>
 	</div>

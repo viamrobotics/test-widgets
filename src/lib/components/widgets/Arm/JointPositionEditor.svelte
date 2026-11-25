@@ -1,12 +1,15 @@
 <script lang="ts">
-	import { Button, Icon, IconButton, Tooltip } from '@viamrobotics/prime-core'
-	import StatusPill from '#lib/components/StatusPill.svelte'
-	import Table from '#lib/components/Table.svelte'
+	import type { EditedTargets } from '#lib/components/use-edited-targets.svelte.js'
+
+	import { mdiPlayCircleOutline } from '@mdi/js'
+	import { type FieldState, FieldStates, Icon, Tooltip } from '@viamrobotics/prime-ui'
+	import HeldBack from '#lib/components/HeldBack.svelte'
+	import ResetToCurrentButton from '#lib/components/ResetToCurrentButton.svelte'
+	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { degreesToRadians, formatNumeric } from '#lib/format.js'
+	import { SvelteSet } from 'svelte/reactivity'
 
-	import type { EditedTargets } from './use-edited-targets.svelte'
-
-	import { type JointLimit } from './joint-position-limits'
+	import { isOutsideJointLimit, type JointLimit } from './joint-position-limits'
 	import JointPositionSlider from './JointPositionSlider.svelte'
 
 	interface Props {
@@ -27,36 +30,71 @@
 		isMoving = false,
 	}: Props = $props()
 
+	const DEFAULT_LIMIT_DEGREES = 180
+
 	interface StatusIndicator {
-		status: 'info' | 'warn'
+		state: FieldState
 		message: string
 	}
 
-	const getSliderMin = (index: number): number => jointLimitsDegrees[index]?.minDegrees ?? -180
-	const getSliderMax = (index: number): number => jointLimitsDegrees[index]?.maxDegrees ?? 180
+	const instanceId = $props.id()
+	const quickSetLabelId = `${instanceId}-quick-set`
+	const messageId = (index: number) => `${instanceId}-joint-${index}-message`
+
+	const MOVING_REASON = 'Wait for the arm to stop moving.'
+	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
+
+	// Which joints' tooltips are open. An open tooltip describes the slider itself, so the hidden copy of its message goes while it is open.
+	const openTooltips = new SvelteSet<number>()
+
+	const getSliderMin = (index: number): number =>
+		jointLimitsDegrees[index]?.minDegrees ?? -DEFAULT_LIMIT_DEGREES
+	const getSliderMax = (index: number): number =>
+		jointLimitsDegrees[index]?.maxDegrees ?? DEFAULT_LIMIT_DEGREES
 
 	const formatAngle = (degrees: number) =>
 		useRadians ? `${formatNumeric(degreesToRadians(degrees))} rad` : `${formatNumeric(degrees)}°`
 
+	// A typed target is never clamped, so a joint with known limits says so before Execute sends it.
+	const limitIndicator = (index: number): StatusIndicator | undefined => {
+		const limit = jointLimitsDegrees[index]
+		if (!limit) return undefined
+		if (!isOutsideJointLimit(targets.target(index), limit.minDegrees, limit.maxDegrees)) {
+			return undefined
+		}
+		return {
+			state: FieldStates.Error,
+			message: `Joint ${index} is outside its limits, ${formatAngle(limit.minDegrees)} to ${formatAngle(limit.maxDegrees)}.`,
+		}
+	}
+
 	const statusIndicator = (index: number): StatusIndicator | undefined => {
+		const outsideLimit = limitIndicator(index)
+		if (outsideLimit) return outsideLimit
+
 		const drift = targets.drift(index)
 		if (drift !== undefined) {
 			return {
-				status: 'warn',
+				state: FieldStates.Warn,
 				message: `Arm moved ${formatAngle(drift)} since you edited joint ${index}.`,
 			}
 		}
 		if (isMoving && targets.isEdited(index)) {
-			return { status: 'info', message: 'The arm is moving. Your edit is kept.' }
+			return { state: FieldStates.Info, message: 'The arm is moving. Your edit is kept.' }
 		}
 		return undefined
 	}
 
+	let statusText = $state('')
+
 	const execute = async () => {
+		if (movingReason !== undefined) return
+		statusText = ''
 		try {
 			await moveToJointPositions(positions.map((_, index) => targets.target(index)))
 		} catch {
-			// The parent renders the failure from the mutation's error state.
+			// The section's error indicator carries the error itself.
+			statusText = 'Move failed'
 		}
 	}
 
@@ -67,105 +105,110 @@
 	}
 </script>
 
-<Table>
-	<thead>
-		<tr>
-			<th>Joint</th>
-			<th>Position ({useRadians ? 'radians' : 'degrees'})</th>
-		</tr>
-	</thead>
-	<tbody>
-		{#each [...positions.keys()] as index (index)}
-			{@const indicator = statusIndicator(index)}
-			<tr>
-				<th scope="row">{index}</th>
-				<th>
-					<div class="flex flex-col gap-0.5">
-						<div class="flex items-center gap-1">
-							<div class="min-w-0 grow">
-								<JointPositionSlider
-									value={targets.target(index)}
-									onValueChange={(degrees) => {
-										targets.edit(index, degrees)
-									}}
-									minDegrees={getSliderMin(index)}
-									maxDegrees={getSliderMax(index)}
-									{useRadians}
-								/>
-							</div>
-							{#if indicator}
-								<Tooltip>
-									<Icon
-										name={indicator.status === 'warn' ? 'alert' : 'information'}
-										cx={indicator.status === 'warn' ? 'text-warning-bright' : 'text-info-dark'}
-									/>
-									<span slot="description">{indicator.message}</span>
-								</Tooltip>
-								<!-- The tweakpane slider takes no aria-describedby, so screen readers get the message here. -->
-								<span class="sr-only">{indicator.message}</span>
-							{/if}
-							{#if targets.isEdited(index)}
-								<Tooltip>
-									<IconButton
-										icon="backup-restore"
-										label="Reset joint {index} to current"
-										onclick={() => {
-											targets.reset(index)
-										}}
-									/>
-									<span slot="description">Reset joint {index} to its current value</span>
-								</Tooltip>
-							{/if}
-						</div>
-						<span class="text-subtle-2 font-roboto-mono text-xs font-normal">
-							Current {formatAngle(positions[index] ?? 0)}
-						</span>
-					</div>
-				</th>
-			</tr>
-		{/each}
-	</tbody>
-</Table>
-
-<div class="mb-2 flex flex-col gap-2">
-	<span class="flex flex-row gap-2">
-		<h4 class="text-xs font-semibold">Quick set</h4>
-		<Tooltip>
-			<Icon
-				name="information-outline"
-				cx="text-gray-6"
+<div class="flex flex-col gap-2">
+	{#each [...positions.keys()] as index (index)}
+		{@const indicator = statusIndicator(index)}
+		{@const current = formatAngle(positions[index] ?? 0)}
+		{@const isTooltipOpen = openTooltips.has(index)}
+		<div class="flex items-center gap-1">
+			<!-- The tooltip anchors on the slider alone. The reset button beside it has its own tooltip. -->
+			<Tooltip
+				disabled={!indicator}
+				bind:open={
+					() => isTooltipOpen,
+					(open) => {
+						if (open) openTooltips.add(index)
+						else openTooltips.delete(index)
+					}
+				}
+			>
+				<Tooltip.Trigger class="block min-w-0 flex-1">
+					<JointPositionSlider
+						label="Joint {index}"
+						value={targets.target(index)}
+						onValueChange={(degrees) => {
+							targets.edit(index, degrees)
+						}}
+						minDegrees={getSliderMin(index)}
+						maxDegrees={getSliderMax(index)}
+						{useRadians}
+						state={indicator?.state}
+						describedBy={indicator && !isTooltipOpen ? messageId(index) : undefined}
+					/>
+				</Tooltip.Trigger>
+				<Tooltip.Content>{indicator?.message}</Tooltip.Content>
+			</Tooltip>
+			<ResetToCurrentButton
+				label="joint {index}"
+				{current}
+				isEdited={targets.isEdited(index)}
+				onreset={() => {
+					targets.reset(index)
+				}}
 			/>
-			<span slot="description">Will update the slider values but will not execute</span>
-		</Tooltip>
+			{#if indicator && !isTooltipOpen}
+				<!-- The tooltip is not in the page until it opens, so the slider is described by this copy until then. -->
+				<span
+					id={messageId(index)}
+					class="sr-only">{indicator.message}</span
+				>
+			{/if}
+		</div>
+	{/each}
+</div>
+
+<div class="flex flex-col gap-1">
+	<span
+		id={quickSetLabelId}
+		class="control-label"
+	>
+		Quick set
 	</span>
-	<div class="flex flex-col gap-2 sm:flex-row">
-		<Button onclick={resetToZero}>Zero</Button>
-		<Button
+	<div
+		role="group"
+		aria-labelledby={quickSetLabelId}
+		class="flex flex-wrap gap-2"
+	>
+		<button
+			type="button"
+			class="button button-xs"
+			onclick={resetToZero}
+		>
+			Set fields to 0
+		</button>
+		<button
+			type="button"
+			class="button button-xs"
 			onclick={() => {
 				targets.resetAll()
 			}}
 		>
-			Current position
-		</Button>
+			Set fields to current
+		</button>
 	</div>
 </div>
 
-<div class="mt-auto flex items-center gap-2">
-	<Button
-		class="w-fit"
-		icon="play-circle-outline"
-		variant="dark"
-		disabled={isMoving}
-		onclick={execute}
-	>
-		Execute
-	</Button>
+<div class="flex items-center gap-2">
+	<HeldBack reason={movingReason}>
+		{#snippet children(heldBack)}
+			<button
+				type="button"
+				class="button button-dark button-compact"
+				{...heldBack}
+				onclick={execute}
+			>
+				<Icon
+					icon={mdiPlayCircleOutline}
+					size="sm"
+				/>
+				Move arm
+			</button>
+		{/snippet}
+	</HeldBack>
 	<span role="status">
 		{#if isMoving}
-			<StatusPill
-				isActive
-				activeText="Arm is moving"
-			/>
+			<span class="badge badge-success">Arm is moving</span>
 		{/if}
 	</span>
 </div>
+<StatusLine text={statusText} />

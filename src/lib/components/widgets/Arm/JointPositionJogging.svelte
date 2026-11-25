@@ -1,42 +1,25 @@
 <script lang="ts">
+	import type { JogDirection } from '#lib/components/jog-move.js'
+
+	import { Select } from '@viamrobotics/prime-controls'
+	import JogRow from '#lib/components/JogRow.svelte'
 	import {
-		Badge,
-		Button,
-		Icon,
-		type IconName,
-		Label,
-		Select,
-		Tooltip,
-	} from '@viamrobotics/prime-core'
+		type JogQueueEntry,
+		type JogRange,
+		queuedTarget,
+		useJogQueue,
+	} from '#lib/components/useJogQueue.svelte.js'
 	import { degreesToRadians, formatNumeric } from '#lib/format.js'
 
 	import type { JointLimit } from './joint-position-limits'
 
-	import {
-		type JogJointRange,
-		type JogQueueEntry,
-		type JogQueueStatus,
-		jogTargetDegrees,
-		useJogQueue,
-	} from './useJogQueue.svelte'
-
 	const JOG_STEP_OPTIONS_DEGREES = [1, 5, 10, 15] as const
 	type JogStepDegrees = (typeof JOG_STEP_OPTIONS_DEGREES)[number]
 	const DEFAULT_JOG_STEP_DEGREES: JogStepDegrees = 5
-
-	type JogDirection = 'decrease' | 'increase'
-
-	interface StatusBadge {
-		variant: 'pending' | 'progress' | 'success' | 'danger'
-		icon?: IconName
-	}
-
-	const STATUS_BADGES: Record<JogQueueStatus, StatusBadge> = {
-		queuing: { variant: 'pending' },
-		sending: { variant: 'progress' },
-		sent: { variant: 'success' },
-		failed: { variant: 'danger' },
-	}
+	const JOG_STEP_ITEMS = JOG_STEP_OPTIONS_DEGREES.map((step) => ({
+		value: String(step),
+		label: `${step}°`,
+	}))
 
 	interface Props {
 		positions: number[]
@@ -53,7 +36,7 @@
 
 	let jogStepDegrees = $state<JogStepDegrees>(DEFAULT_JOG_STEP_DEGREES)
 
-	const queue = useJogQueue({
+	const queue = useJogQueue<number>({
 		send: (targetsByJoint) =>
 			moveToJointPositions(
 				positions.map((position, index) => targetsByJoint.get(index) ?? position)
@@ -62,59 +45,65 @@
 
 	$effect(() => queue.dispose)
 
-	const isJointDisabled = (jointIndex: number) =>
-		isMoving || queue.entryFor(jointIndex)?.status === 'sending'
+	const MOVING_REASON = 'Wait for the arm to stop moving.'
+
+	const heldBackReason = (jointIndex: number) => {
+		if (isMoving) return MOVING_REASON
+		if (queue.entryFor(jointIndex)?.status === 'sending') {
+			return `Wait for the move of joint ${jointIndex} to finish.`
+		}
+		return undefined
+	}
+
+	const angleSuffix = $derived(useRadians ? 'rad' : '°')
+
+	const formatAngleValue = (degrees: number) =>
+		formatNumeric(useRadians ? degreesToRadians(degrees) : degrees)
 
 	const formatAngle = (degrees: number) =>
-		useRadians ? `${formatNumeric(degreesToRadians(degrees))} rad` : `${formatNumeric(degrees)}°`
+		`${formatAngleValue(degrees)}${useRadians ? ` ${angleSuffix}` : angleSuffix}`
 
-	const rangeFor = (jointIndex: number): JogJointRange => ({
-		startDegrees: positions[jointIndex] ?? 0,
-		minDegrees: jointLimitsDegrees[jointIndex]?.minDegrees ?? Number.NEGATIVE_INFINITY,
-		maxDegrees: jointLimitsDegrees[jointIndex]?.maxDegrees ?? Number.POSITIVE_INFINITY,
+	const rangeFor = (jointIndex: number): JogRange => ({
+		start: positions[jointIndex] ?? 0,
+		min: jointLimitsDegrees[jointIndex]?.minDegrees ?? Number.NEGATIVE_INFINITY,
+		max: jointLimitsDegrees[jointIndex]?.maxDegrees ?? Number.POSITIVE_INFINITY,
 	})
 
 	const stepFor = (direction: JogDirection) =>
 		direction === 'decrease' ? -jogStepDegrees : jogStepDegrees
 
-	const handleStepChange = (event: Event) => {
-		if (!(event.target instanceof HTMLSelectElement)) return
-
-		const selected = Number(event.target.value)
+	const selectStep = (next: string | undefined) => {
+		const selected = Number(next)
 		const step = JOG_STEP_OPTIONS_DEGREES.find((option) => option === selected)
 		if (step !== undefined) jogStepDegrees = step
 	}
 
-	const handlePointerDown = (event: PointerEvent, jointIndex: number, direction: JogDirection) => {
-		if (isJointDisabled(jointIndex) || event.button !== 0) return
-
+	const pressJoint = (jointIndex: number, direction: JogDirection) => {
+		if (heldBackReason(jointIndex) !== undefined) return
 		queue.beginHold(jointIndex, stepFor(direction), rangeFor(jointIndex))
 	}
 
-	// Keyboard and assistive-technology activation arrive as a click with `detail` 0. Pointer
-	// clicks are already counted by the pointer handlers, so they are skipped here.
-	const handleClick = (event: MouseEvent, jointIndex: number, direction: JogDirection) => {
-		if (isJointDisabled(jointIndex) || event.detail !== 0) return
-
-		queue.tap(jointIndex, stepFor(direction), rangeFor(jointIndex))
+	const seekJoint = (jointIndex: number, target: number) => {
+		if (heldBackReason(jointIndex) !== undefined) return
+		queue.seek(jointIndex, target, rangeFor(jointIndex))
 	}
 
-	const formatTarget = (entry: JogQueueEntry) => formatAngle(jogTargetDegrees(entry))
+	const formatTarget = (entry: JogQueueEntry<number>) => formatAngle(queuedTarget(entry))
 
-	const describeEntry = (entry: JogQueueEntry) => {
+	const describeEntry = (entry: JogQueueEntry<number>) => {
 		const target = formatTarget(entry)
 		switch (entry.status) {
 			case 'queuing': {
-				return `Joint ${entry.jointIndex} will move to ${target}`
+				return `Joint ${entry.key} will move to ${target}`
 			}
 			case 'sending': {
-				return `Moving joint ${entry.jointIndex} to ${target}`
+				return `Moving joint ${entry.key} to ${target}`
 			}
 			case 'sent': {
-				return `Joint ${entry.jointIndex} moved to ${target}`
+				return `Joint ${entry.key} moved to ${target}`
 			}
 			case 'failed': {
-				return `Move of joint ${entry.jointIndex} to ${target} failed`
+				return `Move of joint ${entry.key} to ${target} failed`
 			}
 			default: {
 				const exhaustive: never = entry.status
@@ -124,92 +113,47 @@
 	}
 </script>
 
-{#snippet jogButton(jointIndex: number, direction: JogDirection)}
-	<Tooltip
-		hoverDelayMS={400}
-		targetClass="inline-flex"
-	>
-		<Button
-			aria-label="{direction === 'decrease'
-				? 'Decrease'
-				: 'Increase'} joint {jointIndex} by {jogStepDegrees} degrees"
-			disabled={isJointDisabled(jointIndex)}
-			onpointerdown={(event) => handlePointerDown(event, jointIndex, direction)}
-			onpointerup={queue.endHold}
-			onpointerleave={queue.endHold}
-			onpointercancel={queue.endHold}
-			onclick={(event) => handleClick(event, jointIndex, direction)}
-		>
-			{direction === 'decrease' ? '−' : '+'}{jogStepDegrees}°
-		</Button>
-		<span slot="description">
-			Tap or hold to {direction === 'decrease' ? 'subtract' : 'add'}
-			{jogStepDegrees}°
-		</span>
-	</Tooltip>
-{/snippet}
-
-<div class="flex flex-col gap-x-4 gap-y-2">
-	<Label position="left">
-		<span class="w-12"> Jog step</span>
-		<Select
-			slot="input"
-			value={String(jogStepDegrees)}
-			on:change={handleStepChange}
-		>
-			{#each JOG_STEP_OPTIONS_DEGREES as step (step)}
-				<option value={String(step)}>{step}°</option>
-			{/each}
-		</Select>
-	</Label>
-	<Tooltip>
-		<span class="flex items-center gap-1 text-xs text-amber-600">
-			<Icon
-				name="alert"
-				size="sm"
-				cx="text-amber-600"
-			/>
-			Jogging executes immediately on release
-		</span>
-		<span slot="description">
-			Jog buttons send a move to the arm as soon as you release them. There is no confirm step.
-			Buttons are disabled while the arm is moving.
-		</span>
-	</Tooltip>
-</div>
-
-<ul class="flex flex-col divide-y">
+<div class="field-grid gap-y-1">
+	<Select
+		items={JOG_STEP_ITEMS}
+		bind:value={() => String(jogStepDegrees), selectStep}
+		label="Jog step"
+		class="max-w-20"
+	/>
 	{#each positions as position, index (index)}
 		{@const entry = queue.entryFor(index)}
-		<!-- flex-wrap with a stepper that keeps its min-content width: it drops under the label only when the row is too narrow for both. -->
-		<li class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1.5">
-			<span class="font-roboto-mono text-subtle-1 w-14 shrink-0 text-xs">Joint {index}</span>
-			<div class="flex flex-1 items-center gap-1.5">
-				{@render jogButton(index, 'decrease')}
-				<!-- The badge overlays the readout so the row keeps one width in the narrow three-column card. -->
-				<span class="grid min-w-20 flex-1 items-center justify-center">
-					{#if entry}
-						<span
-							role="status"
-							class="row-start-1l col-start-1"
-						>
-							<span aria-hidden="true">
-								<Badge
-									label={formatTarget(entry)}
-									cx="font-roboto-mono tabular-nums"
-									{...STATUS_BADGES[entry.status]}
-								/>
-							</span>
-							<span class="sr-only">{describeEntry(entry)}</span>
-						</span>
-					{:else}
-						<span class="font-roboto-mono col-start-1 row-start-1 text-xs tabular-nums">
-							{formatAngle(position)}
-						</span>
-					{/if}
-				</span>
-				{@render jogButton(index, 'increase')}
-			</div>
-		</li>
+		{@const reason = heldBackReason(index)}
+		<JogRow
+			label="Joint {index}"
+			value={position}
+			formatValue={formatAngleValue}
+			unit={angleSuffix}
+			step={jogStepDegrees}
+			stepUnit="°"
+			min={jointLimitsDegrees[index]?.minDegrees}
+			max={jointLimitsDegrees[index]?.maxDegrees}
+			isBusy={reason !== undefined}
+			blockedReason={reason}
+			move={entry && { target: queuedTarget(entry), status: entry.status }}
+			onPress={(direction) => {
+				pressJoint(index, direction)
+			}}
+			onRelease={queue.endHold}
+			onSeek={(target) => {
+				seekJoint(index, target)
+			}}
+			onSeekEnd={() => {
+				queue.endSeek(index)
+			}}
+		/>
+		<!-- Mounted for every joint, empty while idle, so a screen reader is already watching it when a step starts. Absolute, so it takes no grid row. -->
+		<span
+			role="status"
+			class="sr-only"
+		>
+			{#if entry}
+				{describeEntry(entry)}
+			{/if}
+		</span>
 	{/each}
-</ul>
+</div>

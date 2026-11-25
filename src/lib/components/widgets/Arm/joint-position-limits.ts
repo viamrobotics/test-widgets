@@ -1,3 +1,5 @@
+import type { GetKinematicsResult, KinematicsData } from '@viamrobotics/sdk'
+
 export type JointLimit = {
 	minDegrees: number
 	maxDegrees: number
@@ -34,9 +36,16 @@ export const getOutOfBoundsSide = (
 	return null
 }
 
+const isSVAKinematics = (kinematics: KinematicsJSON): kinematics is SVAKinematicsJSON =>
+	kinematics.kinematic_param_type === 'SVA'
+
+/** The kinematics in a `getKinematics` result, from the legacy shape or the one that carries meshes. */
+export const kinematicsOf = (result: GetKinematicsResult): KinematicsData =>
+	'kinematicsData' in result ? result.kinematicsData : result
+
 export const getJointPositionLimits = (kinematics: KinematicsJSON): JointLimit[] => {
-	if (kinematics.kinematic_param_type === 'SVA') {
-		return parseSVAKinematics(kinematics as SVAKinematicsJSON)
+	if (isSVAKinematics(kinematics)) {
+		return parseSVAKinematics(kinematics)
 	}
 	return []
 }

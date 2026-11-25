@@ -2,7 +2,8 @@
 	import { ArmClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { Section } from '#lib/components/Section/index.js'
+	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import GetJointPositions from './GetJointPositions.svelte'
@@ -20,17 +21,30 @@
 		() => resourceName
 	)
 
-	const query = createResourceQuery(client, 'getJointPositions', { refetchInterval: 500 })
+	const refetchInterval = createRefetchIntervalStore(
+		() => partID,
+		() => resourceName,
+		'arm/getJointPositions'
+	)
+
+	const query = createResourceQuery(client, 'getJointPositions', () => ({
+		refetchInterval: refetchInterval.current,
+	}))
 </script>
 
 <ApiSection
 	method="GetJointPositions"
 	api={ResourceTriplets.Arm}
 	queries={[query]}
-	class="grow flex-col gap-4"
+	class="grow flex-col gap-2"
 >
 	{#if query.data}
 		<GetJointPositions positions={query.data.values} />
 	{/if}
-	<Section.Text class="mt-auto">Updates automatically</Section.Text>
+	<div class="mt-auto">
+		<RefetchController
+			{refetchInterval}
+			queries={[query]}
+		/>
+	</div>
 </ApiSection>
