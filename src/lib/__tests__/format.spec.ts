@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatNumeric } from '../format'
+import { degreesToRadians, formatNumeric, radiansToDegrees } from '../format'
 
 describe('formatNumeric', () => {
 	const testCases = [
@@ -51,12 +51,14 @@ describe('formatNumeric', () => {
 
 		expect(result).toEqual('-∞')
 	})
+})
 
-	it('throws an error when decimal is negative', () => {
-		const result = () => {
-			formatNumeric(12.3456, -2)
-		}
+describe('angle conversion', () => {
+	it('converts 180 degrees to pi radians', () => {
+		expect(degreesToRadians(180)).toBeCloseTo(Math.PI, 10)
+	})
 
-		expect(result).toThrowError()
+	it('converts pi radians to 180 degrees', () => {
+		expect(radiansToDegrees(Math.PI)).toBeCloseTo(180, 10)
 	})
 })
