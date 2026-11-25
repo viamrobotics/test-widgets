@@ -3,11 +3,16 @@
 
 	interface Props {
 		error?: Error
+		recovers?: boolean
 	}
 
-	const { error = new Error('test error') }: Props = $props()
+	const { error = new Error('test error'), recovers = false }: Props = $props()
+
+	let attempts = 0
 
 	const throwError = (): string => {
+		attempts += 1
+		if (recovers && attempts > 1) return 'recovered'
 		throw error
 	}
 </script>

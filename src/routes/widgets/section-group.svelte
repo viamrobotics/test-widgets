@@ -6,8 +6,7 @@ A group of sections in a card. For example, "test" or "do command"
 <script lang="ts">
 	import type { Snippet } from 'svelte'
 
-	import { Icon } from '@viamrobotics/prime-core'
-	import { slide } from 'svelte/transition'
+	import { Collapsible } from '@viamrobotics/prime-ui'
 
 	interface Props {
 		/** Title for the group. */
@@ -22,50 +21,35 @@ A group of sections in a card. For example, "test" or "do command"
 	const { title, isCollapsed, toggleIsCollapsed, children }: Props = $props()
 
 	const id = $props.id()
-	const collapseID = `section-group-collapse-${id}`
 	const headingID = `section-group-heading-${id}`
-	const toggleLabelID = `section-group-toggle-label-${id}`
 </script>
 
 <section
 	class="flex flex-col"
 	aria-labelledby={headingID}
 >
-	<header class={['border-gray-3 bg-light hover:bg-medium h-7', !isCollapsed && 'border-b']}>
-		<button
-			class="group flex h-full w-full flex-row items-center gap-2 px-2.75"
-			aria-controls={collapseID}
-			aria-expanded={!isCollapsed}
-			aria-labelledby={`${toggleLabelID} ${headingID}`}
-			onclick={toggleIsCollapsed}
+	<Collapsible
+		bind:open={
+			() => !isCollapsed,
+			(open) => {
+				if (open === isCollapsed) {
+					toggleIsCollapsed()
+				}
+			}
+		}
+	>
+		<h3
+			id={headingID}
+			class="m-0"
 		>
-			<Icon
-				name={isCollapsed ? 'unfold-more-horizontal' : 'unfold-less-horizontal'}
-				cx="group-hover:text-gray-7 text-[#AEAEB5]"
-			/>
-
-			<span
-				id={toggleLabelID}
-				class="sr-only"
-			>
-				{isCollapsed ? 'expand' : 'collapse'}
-			</span>
-			<h2
-				id={headingID}
-				class="font-roboto-mono text-subtle-2 m-0 text-left text-xs tracking-[0.06em] uppercase"
+			<Collapsible.Trigger
+				class="border-gray-3 bg-light hover:bg-medium font-roboto-mono text-subtle-2 px-2.75 py-1.5 text-xs tracking-wider uppercase data-[state=open]:border-b"
 			>
 				{@render title()}
-			</h2>
-		</button>
-	</header>
-	{#if !isCollapsed}
-		<div
-			id={collapseID}
-			role="region"
-			class="divide-y"
-			transition:slide={{ duration: 150 }}
-		>
+			</Collapsible.Trigger>
+		</h3>
+		<Collapsible.Content class="divide-light divide-y">
 			{@render children?.()}
-		</div>
-	{/if}
+		</Collapsible.Content>
+	</Collapsible>
 </section>

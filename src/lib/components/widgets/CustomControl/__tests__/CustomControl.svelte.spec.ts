@@ -141,14 +141,27 @@ describe('CustomControl', () => {
 			expect(screen.getByTestId('sibling')).toBeInTheDocument()
 		})
 
-		it('falls back to the repo error display', () => {
+		it('reports the guest error to the indicator and leaves the box empty', async () => {
 			failToStart()
 
 			renderSubject()
 
-			expect(
-				within(screen.getByRole('alert')).getByText(/Error: no contentWindow/u)
-			).toBeInTheDocument()
+			const indicator = screen.getByRole('button', { name: /1 error/u })
+			expect(indicator).toBeInTheDocument()
+			expect(screen.getByRole('alert').children).toHaveLength(0)
+			expect(screen.getByRole('alert').textContent).toBe('')
+		})
+
+		it('does not report to the indicator when the error snippet renders', () => {
+			failToStart()
+			const error = createRawSnippet<[{ failure: Error; reset: () => void }]>(() => ({
+				render: () => '<p>Host failure</p>',
+			}))
+
+			renderSubject({ error })
+
+			expect(within(screen.getByRole('alert')).getByText('Host failure')).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: 'No errors' })).toBeInTheDocument()
 		})
 	})
 })

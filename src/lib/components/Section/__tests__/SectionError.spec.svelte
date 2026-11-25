@@ -14,7 +14,7 @@
 </script>
 
 <ApiSection
-	class="flex-col gap-4"
+	class="flex-col gap-2"
 	method="Open"
 	api={ResourceTriplets.Gripper}
 	mutations={[{ error: mutationError }]}

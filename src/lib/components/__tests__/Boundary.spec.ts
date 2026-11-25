@@ -1,8 +1,11 @@
+import * as Sentry from '@sentry/svelte'
 import { getDefaultNormalizer, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from './BoundaryError.spec.svelte'
+
+vi.mock('@sentry/svelte')
 
 const keepLineBreaks = getDefaultNormalizer({ collapseWhitespace: false })
 
@@ -16,22 +19,26 @@ describe('<Boundary>', () => {
 	it('shows an error fallback when a child throws', () => {
 		render(Subject)
 
-		expect(screen.getByText(/something went wrong/iu)).toBeInTheDocument()
+		expect(screen.getByRole('alert').textContent).toMatch(/something went wrong/iu)
 		expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
-		expect(screen.getByRole('button', { name: /show error/iu })).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: /error details/iu })).toBeInTheDocument()
 	})
 
-	it('reveals the error and sets aria-expanded when "Show error" is clicked', async () => {
+	it('reveals the error when "Error details" is clicked', async () => {
 		render(Subject)
+		expect(screen.queryByText(/test error/u)).not.toBeInTheDocument()
 
-		const toggle = screen.getByRole('button', { name: /show error/iu })
-		expect(toggle).toHaveAttribute('aria-expanded', 'false')
+		await user.click(screen.getByRole('button', { name: /error details/iu }))
 
-		await user.click(toggle)
+		expect(screen.getByText(/test error/u)).toBeVisible()
+	})
 
-		const hideToggle = screen.getByRole('button', { name: /hide error/iu })
-		expect(hideToggle).toHaveAttribute('aria-expanded', 'true')
-		expect(screen.getByText(/test error/u)).toBeInTheDocument()
+	it('reports the error to Sentry', () => {
+		const error = new Error('test error')
+
+		render(Subject, { error })
+
+		expect(Sentry.captureException).toHaveBeenCalledWith(error)
 	})
 
 	it.each([
@@ -53,16 +60,28 @@ describe('<Boundary>', () => {
 	])('shows the message once for $shape', async ({ stack, shown }) => {
 		render(Subject, { error: Object.assign(new Error('test error'), { stack }) })
 
-		await user.click(screen.getByRole('button', { name: /show error/iu }))
+		await user.click(screen.getByRole('button', { name: /error details/iu }))
 
 		expect(screen.getByText(shown, { normalizer: keepLineBreaks })).toBeInTheDocument()
 	})
 
 	it('remounts children when "Try again" is clicked', async () => {
-		render(Subject)
+		render(Subject, { recovers: true })
 
 		await user.click(screen.getByRole('button', { name: 'Try again' }))
 
-		expect(screen.getByText(/something went wrong/iu)).toBeInTheDocument()
+		expect(screen.getByText('recovered')).toBeInTheDocument()
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+	})
+
+	it('closes the error details again on "Try again"', async () => {
+		render(Subject)
+		await user.click(screen.getByRole('button', { name: /error details/iu }))
+		expect(screen.getByText(/test error/u)).toBeVisible()
+
+		await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+		expect(screen.getByText(/something went wrong/iu)).toBeVisible()
+		expect(screen.queryByText(/test error/u)).not.toBeInTheDocument()
 	})
 })

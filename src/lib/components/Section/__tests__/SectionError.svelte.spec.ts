@@ -1,28 +1,33 @@
-import { render, screen, waitFor } from '@testing-library/svelte'
+import { mdiCheck, mdiContentCopy } from '@mdi/js'
+import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SectionError from '../SectionError.svelte'
+import { namedError } from './__fixtures__/section-errors'
 import Subject from './SectionError.spec.svelte'
 
-const notPowered = () => {
-	const error = new Error('gripper is not powered')
-	error.name = 'RpcError'
-	return error
-}
+const notPowered = () => namedError('RpcError', 'gripper is not powered')
 
 const indicator = (name: string) => screen.getByRole('button', { name })
 
-// The inline line outside a section. The indicator's tooltip also renders the error text, so the
-// line is told apart by its copy button.
 const inlineLine = () => screen.queryByRole('button', { name: 'Copy error' })
+
+const copyIconPath = () =>
+	screen.getByRole('button', { name: 'Copy error' }).querySelector('path')?.getAttribute('d')
 
 describe('<Section.Error>', () => {
 	it("adds an inner form's error to the section's indicator instead of rendering it inline", () => {
 		render(Subject, { error: notPowered() })
 
-		expect(indicator('1 error, copy to clipboard')).toBeInTheDocument()
+		expect(indicator('Open: 1 error, copy to clipboard')).toBeInTheDocument()
 		expect(inlineLine()).not.toBeInTheDocument()
+	})
+
+	it("announces an inner form's error through the section's live region", () => {
+		render(Subject, { error: notPowered() })
+
+		expect(document.querySelector('[aria-live="polite"]')).not.toBeEmptyDOMElement()
 	})
 
 	it('clears from the indicator when the error clears', async () => {
@@ -30,7 +35,7 @@ describe('<Section.Error>', () => {
 
 		await rerender({ error: null })
 
-		expect(indicator('No errors')).toBeInTheDocument()
+		expect(indicator('Open: No errors')).toBeInTheDocument()
 	})
 
 	it('clears from the indicator when the form unmounts', async () => {
@@ -38,19 +43,19 @@ describe('<Section.Error>', () => {
 
 		await rerender({ error: notPowered(), showForm: false })
 
-		expect(indicator('No errors')).toBeInTheDocument()
+		expect(indicator('Open: No errors')).toBeInTheDocument()
 	})
 
 	it("counts once when the section's own mutation fails the same way", () => {
 		render(Subject, { error: notPowered(), mutationError: notPowered() })
 
-		expect(indicator('1 error, copy to clipboard')).toBeInTheDocument()
+		expect(indicator('Open: 1 error, copy to clipboard')).toBeInTheDocument()
 	})
 
 	it('renders the error inline outside a section', () => {
 		render(SectionError, { error: notPowered() })
 
-		expect(screen.getByText('RpcError: gripper is not powered')).toBeInTheDocument()
+		expect(screen.getByRole('alert')).toHaveTextContent('RpcError: gripper is not powered')
 		expect(inlineLine()).toBeInTheDocument()
 	})
 
@@ -83,17 +88,45 @@ describe('<Section.Error>', () => {
 		expect(writeText).toHaveBeenCalledWith('RpcError: gripper is not powered')
 	})
 
-	it('shows a check after a copy, then restores the copy icon', async () => {
-		vi.useFakeTimers()
-		const timerUser = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) })
-		vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+	it('logs the failure and keeps the copy icon when the clipboard rejects', async () => {
+		const failure = new Error('clipboard denied')
+		const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+		vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(failure) } })
 		render(SectionError, { error: notPowered() })
 
-		await timerUser.click(screen.getByRole('button', { name: 'Copy error' }))
+		await fireEvent.click(screen.getByRole('button', { name: 'Copy error' }))
 
-		await waitFor(() => expect(screen.getByTestId('icon-check')).toBeInTheDocument())
-		vi.runAllTimers()
-		await waitFor(() => expect(screen.getByTestId('icon-content-copy')).toBeInTheDocument())
-		vi.useRealTimers()
+		expect(logError).toHaveBeenCalledWith('Failed to copy error to clipboard', failure)
+		expect(copyIconPath()).toBe(mdiContentCopy)
+	})
+
+	describe('after a copy', () => {
+		beforeEach(() => {
+			vi.useFakeTimers()
+			vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+		})
+
+		afterEach(() => {
+			vi.useRealTimers()
+		})
+
+		it('shows a check', async () => {
+			render(SectionError, { error: notPowered() })
+
+			await fireEvent.click(screen.getByRole('button', { name: 'Copy error' }))
+			await vi.advanceTimersByTimeAsync(0)
+
+			expect(copyIconPath()).toBe(mdiCheck)
+		})
+
+		it('restores the copy icon', async () => {
+			render(SectionError, { error: notPowered() })
+			await fireEvent.click(screen.getByRole('button', { name: 'Copy error' }))
+			await vi.advanceTimersByTimeAsync(0)
+
+			await vi.advanceTimersByTimeAsync(750)
+
+			expect(copyIconPath()).toBe(mdiContentCopy)
+		})
 	})
 })

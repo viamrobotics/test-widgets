@@ -178,11 +178,6 @@
 								queries={[isPoweredQuery]}
 								class="grow flex-col gap-3 p-0!"
 							>
-								{#snippet tooltip()}
-									Returns whether or not the motor is running and the current portion of max power.
-									Stepper motors will report ”true” if they are being powered while holding a
-									position and while they are turning.
-								{/snippet}
 								{#if isPoweredQuery.data !== undefined}
 									{@const [isPowered, powerPct] = isPoweredQuery.data}
 									<span class="font-roboto-mono flex flex-row gap-1 text-xs">
@@ -201,9 +196,6 @@
 									queries={[positionQuery]}
 									class="grow flex-col gap-3 p-0!"
 								>
-									{#snippet tooltip()}
-										Reports the position of an encoded motor in revolutions from zero/home.
-									{/snippet}
 									{#if positionQuery.data !== undefined}
 										<p class="font-roboto-mono text-default text-xs">
 											{formatNumeric(positionQuery.data, 4)}

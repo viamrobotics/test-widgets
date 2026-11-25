@@ -12,7 +12,7 @@
 </script>
 
 <ApiSection
-	class="flex-col gap-4"
+	class="flex-col gap-2"
 	method="IsMoving"
 	api={ResourceTriplets.Servo}
 	mutations={[idle]}
@@ -22,7 +22,7 @@
 </ApiSection>
 
 <ApiSection
-	class="flex-col gap-4"
+	class="flex-col gap-2"
 	method="Stop"
 	api={ResourceTriplets.Servo}
 	mutations={[idle]}
@@ -31,13 +31,12 @@
 </ApiSection>
 
 <ApiSection
-	class="flex-col gap-4"
+	class="flex-col gap-2"
 	method="GetPosition"
 	api={ResourceTriplets.Servo}
 	mutations={[idle]}
 >
 	{#snippet subheading()}<Section.Text>Where the servo is</Section.Text>{/snippet}
-	{#snippet tooltip()}Degrees from zero{/snippet}
 	<p>42.5</p>
 	<Section.Text class="mt-auto">Updates automatically</Section.Text>
 </ApiSection>

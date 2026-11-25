@@ -68,9 +68,6 @@
 					queries={[propertiesQuery, positionQuery]}
 					class="grow flex-col gap-3"
 				>
-					{#snippet tooltip()}
-						Relative encoders return ticks since last zeroing. Absolute encoders return degrees.
-					{/snippet}
 					{#if positionQuery.data !== undefined}
 						{@const [position, encoderPositionType] = positionQuery.data}
 						<div class="font-roboto-mono flex flex-col gap-2 text-sm">

@@ -1,41 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { describe, expect, it } from 'vitest'
 
-import type { SectionQuery } from '../Section/use-section-errors.svelte'
-
+import {
+	disabledQuery,
+	failedQuery,
+	loadingQuery,
+	namedError,
+	notFound,
+	successQuery,
+} from '../Section/__tests__/__fixtures__/section-errors'
 import Subject from './ApiSectionError.spec.svelte'
 import Queried from './ApiSectionQueries.spec.svelte'
-import Skeleton from './ApiSectionSkeleton.spec.svelte'
 
-const errorQuery = (name: string, message: string): SectionQuery => {
-	const error = new Error(message)
-	error.name = name
-	return { error, fetchStatus: 'idle', isLoading: false, isSuccess: false }
-}
-
-const successQuery = (): SectionQuery => ({
-	error: null,
-	fetchStatus: 'idle',
-	isLoading: false,
-	isSuccess: true,
-})
-
-const loadingQuery = (): SectionQuery => ({
-	error: null,
-	fetchStatus: 'fetching',
-	isLoading: true,
-	isSuccess: false,
-})
-
-// An `enabled: false` query never fetches, so it never succeeds.
-const disabledQuery = (): SectionQuery => ({
-	error: null,
-	fetchStatus: 'idle',
-	isLoading: false,
-	isSuccess: false,
-})
-
-const notFound = () => errorQuery('ConnectionError', 'Resource not found')
+const notFoundQuery = () => failedQuery(notFound())
 
 const indicator = (name: string) => screen.getByRole('button', { name })
 
@@ -55,35 +32,37 @@ describe('<ApiSection>', () => {
 		expect(screen.getByRole('heading', { name: 'GetPosition' })).toBeInTheDocument()
 		expect(screen.getByRole('link', { name: 'GetPosition' })).toHaveAttribute(
 			'href',
-			expect.stringContaining('servo')
+			'https://docs.viam.com/reference/apis/components/servo/#getposition'
 		)
+		expect(screen.getByRole('button', { name: 'GetPosition: No errors' })).toBeInTheDocument()
+		expect(screen.queryByRole('link', { name: 'GetPosition docs' })).not.toBeInTheDocument()
 		expect(screen.getByText('Where the servo is')).toBeInTheDocument()
 		expect(screen.getByText('Updates automatically')).toBeInTheDocument()
 	})
 
+	it('spreads extra props onto its section element', () => {
+		render(Queried, { queries: [successQuery()] })
+
+		expect(screen.getByTestId('section').tagName).toBe('SECTION')
+	})
+
 	it('keeps the content and raises the indicator when a query fails', async () => {
-		render(Queried, { queries: [notFound()] })
+		render(Queried, { queries: [notFoundQuery()] })
 
 		expect(screen.getByText('content')).toBeInTheDocument()
 		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 
-		await fireEvent.focus(indicator('1 error, copy to clipboard'))
+		await fireEvent.focusIn(indicator('GetPosition: 1 error, copy to clipboard'))
 
 		expect(screen.getByText('ConnectionError: Resource not found')).toBeInTheDocument()
 	})
 
-	it('counts one error when two queries fail the same way', () => {
-		render(Queried, { queries: [notFound(), notFound()] })
-
-		expect(indicator('1 error, copy to clipboard')).toBeInTheDocument()
-	})
-
 	it('lists every distinct error when queries fail differently', async () => {
 		render(Queried, {
-			queries: [notFound(), errorQuery('ConnectionError', 'Resource unhealthy')],
+			queries: [notFoundQuery(), failedQuery(namedError('ConnectionError', 'Resource unhealthy'))],
 		})
 
-		await fireEvent.focus(indicator('2 errors, copy to clipboard'))
+		await fireEvent.focusIn(indicator('GetPosition: 2 errors, copy to clipboard'))
 
 		expect(screen.getByText('ConnectionError: Resource not found')).toBeInTheDocument()
 		expect(screen.getByText('ConnectionError: Resource unhealthy')).toBeInTheDocument()
@@ -94,69 +73,51 @@ describe('<ApiSection>', () => {
 		lastError.name = 'RpcError'
 		render(Queried, { queries: [successQuery()], lastError })
 
-		await fireEvent.focus(indicator('1 error, copy to clipboard'))
+		await fireEvent.focusIn(indicator('GetPosition: 1 error, copy to clipboard'))
 
 		expect(screen.getByText('RpcError: base is not powered')).toBeInTheDocument()
 	})
 
-	it('shows the placeholder instead of the content while a query is on its first load', () => {
+	it('keeps the content drawn under the progress bar while a query is on its first load', () => {
 		render(Queried, { queries: [loadingQuery(), successQuery()] })
 
 		expect(screen.getByRole('progressbar')).toBeInTheDocument()
-		expect(screen.queryByText('content')).not.toBeInTheDocument()
+		expect(screen.getByText('content').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+	})
+
+	it('keeps the content and marks it busy during the first load with skeleton', () => {
+		render(Queried, { queries: [loadingQuery()], skeleton: true })
+
+		expect(screen.getByText('content').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 	})
 
 	it('holds the error, not the placeholder, while a query that never succeeded refetches', async () => {
-		const { rerender } = render(Queried, { queries: [notFound()] })
+		const { rerender } = render(Queried, { queries: [notFoundQuery()] })
 
 		await rerender({ queries: [loadingQuery()] })
 
-		expect(indicator('1 error, copy to clipboard')).toBeInTheDocument()
+		expect(indicator('GetPosition: 1 error, copy to clipboard')).toBeInTheDocument()
 		expect(screen.getByText('content')).toBeInTheDocument()
 		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 	})
 
 	it('clears the error once every query succeeds', async () => {
-		const { rerender } = render(Queried, { queries: [notFound(), successQuery()] })
-		expect(indicator('1 error, copy to clipboard')).toBeInTheDocument()
+		const { rerender } = render(Queried, { queries: [notFoundQuery(), successQuery()] })
+		expect(indicator('GetPosition: 1 error, copy to clipboard')).toBeInTheDocument()
 
 		await rerender({ queries: [successQuery(), successQuery()] })
 
-		expect(indicator('No errors')).toBeInTheDocument()
+		expect(indicator('GetPosition: No errors')).toBeInTheDocument()
 		expect(screen.getByText('content')).toBeInTheDocument()
 	})
 
 	it('clears the error once the failing query recovers, even beside a disabled query', async () => {
-		const { rerender } = render(Queried, { queries: [notFound(), disabledQuery()] })
-		expect(indicator('1 error, copy to clipboard')).toBeInTheDocument()
+		const { rerender } = render(Queried, { queries: [notFoundQuery(), disabledQuery()] })
+		expect(indicator('GetPosition: 1 error, copy to clipboard')).toBeInTheDocument()
 
 		await rerender({ queries: [successQuery(), disabledQuery()] })
 
-		expect(indicator('No errors')).toBeInTheDocument()
-	})
-})
-
-describe('<ApiSection skeleton>', () => {
-	const loadingBar = () => screen.queryByTestId('section-placeholder-loading')
-
-	it('pulses the placeholder while a query is on its first load', () => {
-		render(Skeleton, { queries: [loadingQuery()] })
-
-		expect(loadingBar()).toBeInTheDocument()
-		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-	})
-
-	it('reads "No data" without a pulse when the first load failed', () => {
-		render(Skeleton, { queries: [notFound()] })
-
-		expect(loadingBar()).not.toBeInTheDocument()
-		expect(screen.getByText('No data')).toBeInTheDocument()
-	})
-
-	it('never pulses for a disabled query, which has no data and is not loading', () => {
-		render(Skeleton, { queries: [disabledQuery()] })
-
-		expect(loadingBar()).not.toBeInTheDocument()
-		expect(screen.getByText('No data')).toBeInTheDocument()
+		expect(indicator('GetPosition: No errors')).toBeInTheDocument()
 	})
 })

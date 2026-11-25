@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TooltipContainer, TooltipTarget, TooltipText } from '@viamrobotics/prime-core'
+	import { Progress, Tooltip } from '@viamrobotics/prime-ui'
 	import ResourceIcon from '#lib/components/ResourceIcon.svelte'
 	import { Section } from '#lib/components/Section/index.js'
 	import { getResourceKey } from '#lib/get-resource-key.js'
@@ -46,10 +46,10 @@
 
 <div class="flex flex-col gap-2 overflow-y-auto py-3">
 	{#if isLoading}
-		<div
-			class="bg-medium mx-4 h-4 animate-pulse"
-			role="progressbar"
-		></div>
+		<Progress
+			label="Loading resources"
+			class="mx-4"
+		/>
 	{:else if error}
 		<Section.Error {error} />
 	{:else if resources.length > 0}
@@ -58,34 +58,30 @@
 				{@const { name, type } = resource.name}
 				{@const key = getResourceKey(resource.name)}
 				<li>
-					<a
-						href={`#${encodeURIComponent(name)}`}
-						class="flex min-w-0 items-center gap-1.5 py-1 pr-3 pl-8.5 sm:pr-5 sm:pl-10.5
-							{singleCardMode && selectedResourceKey === key
-							? 'bg-ghost-medium'
-							: 'hover:bg-ghost-light focus:bg-ghost-light active:bg-ghost-medium'}"
-						onclick={(event) => handleClick(event, resource)}
-					>
-						<ResourceIcon {type} />
-						<TooltipContainer hoverDelayMS={250}>
-							<TooltipTarget class="min-w-0">
+					<Tooltip openDelay={250}>
+						<Tooltip.Trigger class="block">
+							<a
+								href={`#${encodeURIComponent(name)}`}
+								class="flex min-w-0 items-center gap-1.5 py-1 pr-3 pl-8.5 sm:pr-5 sm:pl-10.5
+									{singleCardMode && selectedResourceKey === key
+									? 'bg-ghost-medium'
+									: 'hover:bg-ghost-light focus:bg-ghost-light active:bg-ghost-medium'}"
+								aria-current={singleCardMode && selectedResourceKey === key ? 'true' : undefined}
+								onclick={(event) => handleClick(event, resource)}
+							>
+								<ResourceIcon {type} />
 								<div
 									use:observeTruncation={name}
-									class="w-full truncate text-sm"
+									class="min-w-0 grow truncate text-sm"
 								>
 									{name}
 								</div>
-							</TooltipTarget>
-							{#if truncatedStates[name]}
-								<TooltipText
-									location="top-start"
-									cx="!max-w-min"
-								>
-									{name}
-								</TooltipText>
-							{/if}
-						</TooltipContainer>
-					</a>
+							</a>
+						</Tooltip.Trigger>
+						{#if truncatedStates[name]}
+							<Tooltip.Content class="max-w-min!">{name}</Tooltip.Content>
+						{/if}
+					</Tooltip>
 				</li>
 			{/each}
 		</ul>

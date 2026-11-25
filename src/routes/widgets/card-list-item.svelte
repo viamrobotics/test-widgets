@@ -31,7 +31,7 @@
 </script>
 
 <script lang="ts">
-	import { Breadcrumbs } from '@viamrobotics/prime-core'
+	import { Progress } from '@viamrobotics/prime-ui'
 	import { robotApi } from '@viamrobotics/sdk'
 	import ResourceIcon from '#lib/components/ResourceIcon.svelte'
 	import DoCommandWidget from '#lib/components/widgets/DoCommand/DoCommand.svelte'
@@ -119,7 +119,7 @@
 	{id}
 	class={[
 		'-mx-0.5 w-full scroll-m-4 border-2 transition duration-300 ease-in-out',
-		isActive ? 'border-[#CADAF7]' : 'border-transparent',
+		isActive ? 'border-info-medium' : 'border-transparent',
 	]}
 	aria-label={resourceName}
 	use:scrollIntoView
@@ -128,18 +128,17 @@
 		<header class="border-light relative flex items-center gap-3 border-b px-3 py-2.5">
 			<ResourceIcon {type} />
 			<div class="flex min-w-0 grow flex-wrap items-center gap-x-3 gap-y-1.5">
-				<span class="min-w-0 text-sm font-semibold wrap-break-word">{resourceName}</span>
-				<Breadcrumbs
-					crumbs={[namespace, type, subtype]}
-					cx="max-w-full shrink-0"
-				/>
+				<h2 class="m-0 min-w-0 text-sm font-semibold wrap-break-word">{resourceName}</h2>
+				<span class="text-subtle-1 max-w-full shrink-0 text-xs">
+					{namespace} / {type} / {subtype}
+				</span>
 			</div>
 			<div class="shrink-0">
 				<ResourceStatus {resource} />
 			</div>
 		</header>
 		{#if resource.state === robotApi.ResourceStatus_State.READY}
-			<div class="flex flex-col divide-y">
+			<div class="divide-light flex flex-col divide-y">
 				{#if widgets.length > 0}
 					<SectionGroup
 						isCollapsed={isTestCollapsed.current ?? false}
@@ -177,10 +176,11 @@
 				{/if}
 			</div>
 		{:else}
-			<div
-				class="bg-medium flex h-10 animate-pulse items-center justify-center"
-				role="progressbar"
-			>
+			<div class="flex h-10 items-center justify-center gap-3">
+				<Progress
+					label="Resource status"
+					class="w-24 shrink-0"
+				/>
 				<p class="text-heading">
 					Resource is {ResourceStatusText[resource.state]}...
 				</p>

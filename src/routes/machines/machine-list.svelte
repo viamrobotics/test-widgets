@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Button, Icon, IconButton } from '@viamrobotics/prime-core'
+	import { mdiCheck, mdiRobotOutline, mdiTrashCanOutline } from '@mdi/js'
+	import { Field, Hint, Icon, Label, Textarea } from '@viamrobotics/prime-ui'
 
 	import { resolve } from '$app/paths'
 
@@ -13,10 +14,6 @@
 	}
 
 	const { machines, selectedName }: Props = $props()
-	const id = $props.id()
-	const textID = `machine-config-text-${id}`
-	const helpID = `machine-config-help-${id}`
-	const errorID = `machine-config-error-${id}`
 	let pastedText = $state('')
 	let hasError = $state(false)
 	const machineQuery = (name: string) => new URLSearchParams({ machine: name }).toString()
@@ -48,25 +45,31 @@
 				class="focus:bg-ghost-light active:bg-ghost-medium flex min-w-0 grow items-center gap-1.5 px-3 py-1 text-sm sm:px-5"
 			>
 				<Icon
-					name="check"
+					icon={mdiCheck}
 					aria-hidden="true"
-					cx={['text-gray-6', { 'opacity-0': name !== selectedName }]}
+					class={['text-gray-6', name !== selectedName && 'opacity-0']}
 				/>
 				<Icon
-					name="robot-outline"
+					icon={mdiRobotOutline}
 					aria-hidden="true"
-					cx="text-gray-6"
+					class="text-gray-6"
 				/>
 				<span class="truncate overflow-auto">
 					{name}
 				</span>
 			</a>
 			{#if !machines.isEnvConfig(name)}
-				<IconButton
-					icon="trash-can-outline"
-					label={`Remove ${name}`}
+				<button
+					type="button"
+					class="icon-button"
+					aria-label={`Remove ${name}`}
 					onclick={() => machines.remove(name)}
-				/>
+				>
+					<Icon
+						icon={mdiTrashCanOutline}
+						aria-hidden="true"
+					/>
+				</button>
 			{/if}
 		</li>
 	{/each}
@@ -81,41 +84,30 @@
 		class="flex flex-col gap-2 pt-2"
 		onsubmit={handleSubmit}
 	>
-		<label
-			for={textID}
-			class="text-subtle-1 text-xs"
+		<Field
+			label="Machine config JSON"
+			state={hasError ? 'error' : 'none'}
+			class="flex flex-col gap-1"
 		>
-			Machine config JSON
-		</label>
-		<textarea
-			id={textID}
-			bind:value={pastedText}
-			rows="6"
-			spellcheck="false"
-			aria-invalid={hasError}
-			aria-describedby={hasError ? `${helpID} ${errorID}` : helpID}
-			class={[
-				'text-default font-roboto-mono w-full appearance-none border px-2 py-1 text-xs leading-tight outline-none',
-				hasError
-					? 'border-danger-dark focus:outline-danger-dark focus:outline-[1.5px] focus:-outline-offset-1'
-					: 'border-light hover:border-gray-6 focus:border-gray-9 bg-white',
-			]}
-		></textarea>
-		<p
-			id={helpID}
-			class="text-subtle-2 text-xs"
-		>
-			Paste one machine config with a name, or a whole VITE_PLAYGROUND_ROBOTS value.
-		</p>
-		{#if hasError}
-			<p
-				id={errorID}
-				role="alert"
-				class="text-danger-dark text-xs"
+			<Label class="text-xs" />
+			<Textarea
+				bind:value={pastedText}
+				rows={6}
+				spellcheck="false"
+				class="font-roboto-mono text-xs"
+			/>
+			<Hint state="none"
+				>Paste one machine config with a name, or a whole VITE_PLAYGROUND_ROBOTS value.</Hint
 			>
-				That text is not a valid machine config.
-			</p>
-		{/if}
-		<Button type="submit">Add machine</Button>
+			{#if hasError}
+				<Hint role="alert">That text is not a valid machine config.</Hint>
+			{/if}
+		</Field>
+		<button
+			type="submit"
+			class="button"
+		>
+			Add machine
+		</button>
 	</form>
 </details>

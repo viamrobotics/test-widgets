@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Progress } from '@viamrobotics/prime-ui'
 	import { Section } from '#lib/components/Section/index.js'
 	import { getResourceKey } from '#lib/get-resource-key.js'
 	import { type NamedResourceStatus } from '#lib/resource.js'
@@ -19,10 +20,11 @@
 
 <div class="p-6">
 	{#if isLoading}
-		<div
-			class="bg-medium flex h-10 animate-pulse items-center justify-center"
-			role="progressbar"
-		>
+		<div class="flex h-10 items-center justify-center gap-3">
+			<Progress
+				label="Connecting to machine"
+				class="w-24 shrink-0"
+			/>
 			<p class="text-heading">Connecting to machine...</p>
 		</div>
 	{:else if error}

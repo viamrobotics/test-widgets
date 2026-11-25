@@ -15,8 +15,12 @@
 	provideSectionErrorReporter(() => errorReporter)
 </script>
 
+<!--
+	A widget draws flush to its box. An `sr-only` span is a 1 px box with a -1 px margin, so at the end
+	edge it pokes 1 px past the box and the host scrolls. Pinned to the left, it stays inside.
+-->
 <section
-	class={['flex p-4', className]}
+	class={['relative flex [&_.sr-only]:left-0', className]}
 	{...rest}
 >
 	{@render children()}
