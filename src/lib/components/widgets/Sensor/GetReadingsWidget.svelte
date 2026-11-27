@@ -3,6 +3,7 @@
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
+	import CopyButton from '#lib/components/CopyButton.svelte'
 	import ReadingsList from '#lib/components/ReadingsList.svelte'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
@@ -18,7 +19,7 @@
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
 		() => resourceName,
-		'sensor'
+		'sensor/getReadings'
 	)
 
 	const client = createResourceClient(
@@ -34,22 +35,30 @@
 
 <ConnectionStatus {partID}>
 	{#snippet connected()}
-		<div class="p-4 pb-3">
-			<RefetchController
-				{refetchInterval}
-				queries={[readingsQuery]}
-			/>
-		</div>
-
 		<ApiSection
 			queries={[readingsQuery]}
 			method="GetReadings"
 			api={ResourceTriplets.Sensor}
-			class="relative grow flex-col gap-4"
+			class="relative grow flex-col gap-2"
 		>
 			{#if readingsQuery.data !== undefined}
-				<ReadingsList data={readingsQuery.data} />
+				<div class="flex justify-end">
+					<CopyButton
+						data={JSON.stringify(readingsQuery.data, null, 2)}
+						ariaLabel="Copy JSON"
+					/>
+				</div>
+				<ReadingsList
+					data={readingsQuery.data}
+					showCopy={false}
+				/>
 			{/if}
+			<div class="mt-auto">
+				<RefetchController
+					{refetchInterval}
+					queries={[readingsQuery]}
+				/>
+			</div>
 		</ApiSection>
 	{/snippet}
 </ConnectionStatus>
