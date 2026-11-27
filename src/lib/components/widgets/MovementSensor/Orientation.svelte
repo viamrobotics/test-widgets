@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Orientation } from '@viamrobotics/sdk'
 
+	import AxisReadout from '#lib/components/AxisReadout.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
 	interface Props {
@@ -8,36 +9,27 @@
 	}
 
 	const { data }: Props = $props()
+
+	const formatOrUndefined = (value: number | undefined) =>
+		value === undefined ? undefined : formatNumeric(value)
+
+	const cells = $derived([
+		{ tag: 'OX', value: formatOrUndefined(data.oX), suffix: undefined },
+		{ tag: 'OY', value: formatOrUndefined(data.oY), suffix: undefined },
+		{ tag: 'OZ', value: formatOrUndefined(data.oZ), suffix: undefined },
+		{ tag: 'θ', value: formatOrUndefined(data.theta), suffix: '°' },
+	])
 </script>
 
-<dl class="flex flex-col gap-2">
-	<div class="flex flex-wrap gap-x-4 gap-y-2 font-mono">
-		<div>
-			<dt class="text-subtle-2 inline-block uppercase">x</dt>
-			<dd class="inline-block">
-				{formatNumeric(data.oX)}
-			</dd>
-		</div>
-
-		<div>
-			<dt class="text-subtle-2 inline-block uppercase">y</dt>
-			<dd class="inline-block">
-				{formatNumeric(data.oY)}
-			</dd>
-		</div>
-
-		<div>
-			<dt class="text-subtle-2 inline-block uppercase">z</dt>
-			<dd class="inline-block">
-				{formatNumeric(data.oZ)}
-			</dd>
-		</div>
-
-		<div>
-			<dt class="text-subtle-2 inline-block italic">θ</dt>
-			<dd class="inline-block">
-				{formatNumeric(data.theta)}
-			</dd>
-		</div>
+<!-- One box a line until all four fit side by side with "-0.71" and "-179.99 °", so no value is cut short. -->
+<div class="@container min-w-0">
+	<div class="grid grid-cols-1 gap-x-2 gap-y-1 @min-[21.5rem]:grid-cols-[1fr_1fr_1fr_1.25fr]">
+		{#each cells as cell (cell.tag)}
+			<AxisReadout
+				label={cell.tag}
+				value={cell.value}
+				suffix={cell.suffix}
+			/>
+		{/each}
 	</div>
-</dl>
+</div>
