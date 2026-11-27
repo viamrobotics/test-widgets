@@ -12,38 +12,28 @@ interface ContainerSizeOptions {
 	maxWidth: number
 }
 
-const twoThirds = 2 / 3
-
-export const getImageSize = (
-	img: HTMLImageElement,
-	container: HTMLElement | ContainerSizeOptions
-): Size => {
-	const aspectRatio = img.naturalWidth / img.naturalHeight
+export const getImageSize = (image: HTMLImageElement, container: ContainerSizeOptions): Size => {
+	const aspectRatio = image.naturalWidth / image.naturalHeight
 
 	/**
 	 * Portrait images
 	 */
-	if (img.naturalHeight > img.naturalWidth) {
-		// Allow a maximum height of 2/3 of the browser window or up to an arbitrarily specified height
-		const maxHeight =
-			'maxHeight' in container ? container.maxHeight : window.innerHeight * twoThirds
-		const heightNumber = Math.min(maxHeight, img.naturalHeight)
+	if (image.naturalHeight > image.naturalWidth) {
+		const heightNumber = Math.min(container.maxHeight, image.naturalHeight)
 		return {
 			width: heightNumber * aspectRatio,
 			height: heightNumber,
-			factor: 1 - (img.naturalHeight - heightNumber) / img.naturalHeight,
+			factor: 1 - (image.naturalHeight - heightNumber) / image.naturalHeight,
 		}
 	}
 
 	/**
 	 * Landscape images
 	 */
-	// Allow a maximum width of 2/3 of the container's width or up to an arbitrarily specified width
-	const maxWidth = 'maxWidth' in container ? container.maxWidth : container.clientWidth * twoThirds
-	const widthNumber = Math.min(maxWidth, img.naturalWidth)
+	const widthNumber = Math.min(container.maxWidth, image.naturalWidth)
 	return {
 		width: widthNumber,
 		height: widthNumber * (1 / aspectRatio),
-		factor: 1 - (img.naturalWidth - widthNumber) / img.naturalWidth,
+		factor: 1 - (image.naturalWidth - widthNumber) / image.naturalWidth,
 	}
 }

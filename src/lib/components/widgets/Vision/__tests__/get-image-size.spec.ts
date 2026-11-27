@@ -1,53 +1,60 @@
 import { describe, expect, it } from 'vitest'
 
 import { getImageSize } from '../get-image-size.ts'
+import { encodeImage } from './__fixtures__/encode-image'
+
+const decodeImage = async (width: number, height: number) => {
+	const bytes = await encodeImage(width, height)
+	const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/png' }))
+	try {
+		const image = new Image()
+		image.src = url
+		await image.decode()
+		return image
+	} finally {
+		URL.revokeObjectURL(url)
+	}
+}
 
 describe('getImageSize', () => {
-	it('returns the best fit size for a landscape photo that is larger than the container', () => {
-		const img = { naturalWidth: 1800, naturalHeight: 1200 } as HTMLImageElement
-		const node = { clientWidth: 1024, clientHeight: 768 } as HTMLElement
-		const size = getImageSize(img, node)
-		expect(size.width / size.height).toBeCloseTo(img.naturalWidth / img.naturalHeight)
-		expect(size.width).toBeCloseTo((node.clientWidth * 2) / 3)
-	})
+	it.each([
+		{
+			name: 'a landscape image wider than maxWidth shrinks to maxWidth',
+			natural: { width: 1800, height: 1200 },
+			max: { maxWidth: 768, maxHeight: 1024 },
+			expected: { width: 768, height: 512, factor: 0.4267 },
+		},
+		{
+			name: 'a portrait image taller than maxHeight shrinks to maxHeight',
+			natural: { width: 1200, height: 1800 },
+			max: { maxWidth: 768, maxHeight: 1024 },
+			expected: { width: 682.6667, height: 1024, factor: 0.5689 },
+		},
+		{
+			name: 'a landscape image under maxWidth keeps its natural size',
+			natural: { width: 400, height: 300 },
+			max: { maxWidth: 800, maxHeight: 800 },
+			expected: { width: 400, height: 300, factor: 1 },
+		},
+		{
+			name: 'a portrait image under maxHeight keeps its natural size',
+			natural: { width: 300, height: 400 },
+			max: { maxWidth: 800, maxHeight: 800 },
+			expected: { width: 300, height: 400, factor: 1 },
+		},
+		{
+			name: 'a square image is sized by maxWidth, not maxHeight',
+			natural: { width: 600, height: 600 },
+			max: { maxWidth: 300, maxHeight: 1000 },
+			expected: { width: 300, height: 300, factor: 0.5 },
+		},
+	])('sizes $name', async ({ natural, max, expected }) => {
+		const image = await decodeImage(natural.width, natural.height)
 
-	it('returns the best fit size for a landscape photo that is smaller than the container', () => {
-		const img = { naturalWidth: 1800, naturalHeight: 1200 } as HTMLImageElement
-		const node = { clientWidth: 3600, clientHeight: 2400 } as HTMLElement
-		const size = getImageSize(img, node)
-		expect(size.width / size.height).toBeCloseTo(img.naturalWidth / img.naturalHeight)
-		expect(size.width).toBe(img.naturalWidth)
-	})
+		const size = getImageSize(image, max)
 
-	it('returns the best fit size for a portrait photo that is larger than the container', () => {
-		const img = { naturalWidth: 1600, naturalHeight: 2400 } as HTMLImageElement
-		const node = { clientWidth: 1200, clientHeight: 800 } as HTMLElement
-		const size = getImageSize(img, node)
-		expect(size.width / size.height).toBeCloseTo(img.naturalWidth / img.naturalHeight)
-		expect(size.height).toBeCloseTo((window.innerHeight * 2) / 3)
-	})
-
-	it('returns the best fit size for a portrait photo that is smaller than the container', () => {
-		const img = { naturalWidth: 1600, naturalHeight: 2400 } as HTMLImageElement
-		const node = { clientWidth: 3600, clientHeight: 3000 } as HTMLElement
-		const size = getImageSize(img, node)
-		expect(size.width / size.height).toBeCloseTo(img.naturalWidth / img.naturalHeight)
-		expect(size.height).toBeCloseTo((window.innerHeight * 2) / 3)
-	})
-
-	it('returns the best fit size for a landscape photo that is larger than a specified max width', () => {
-		const img = { naturalWidth: 1800, naturalHeight: 1200 } as HTMLImageElement
-		const maxDimensions = { maxHeight: 1024, maxWidth: 768 }
-		const size = getImageSize(img, maxDimensions)
-		expect(size.width / size.height).toBeCloseTo(img.naturalWidth / img.naturalHeight)
-		expect(size.width).toBeCloseTo(maxDimensions.maxWidth)
-	})
-
-	it('returns the best fit size for a landscape photo that is larger than a specified max height', () => {
-		const img = { naturalWidth: 1200, naturalHeight: 1800 } as HTMLImageElement
-		const maxDimensions = { maxHeight: 1024, maxWidth: 768 }
-		const size = getImageSize(img, maxDimensions)
-		expect(size.width / size.height).toBeCloseTo(img.naturalWidth / img.naturalHeight)
-		expect(size.height).toBeCloseTo(maxDimensions.maxHeight)
+		expect(size.width).toBeCloseTo(expected.width, 3)
+		expect(size.height).toBeCloseTo(expected.height, 3)
+		expect(size.factor).toBeCloseTo(expected.factor, 3)
 	})
 })

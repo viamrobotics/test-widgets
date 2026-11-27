@@ -1,91 +1,178 @@
+<!--
+@component
+Draws the objects a vision service segmented in one scene: every object's point cloud with its
+geometries over it, on the camera's whole cloud when the host has it. The View select shows one
+object alone, and All objects brings the rest back. The objects' values are listed below the scene.
+-->
 <script lang="ts">
 	import type { PointCloudObject } from '@viamrobotics/sdk'
+	import type { MediaFrameCapture } from '#lib/components/MediaFrame/media-frame-capture.js'
+	import type { Snippet } from 'svelte'
+	import type { Vector3Tuple } from 'three'
 
-	import { Canvas } from '@threlte/core'
-	import { View } from '@threlte/extras'
+	import { Select } from '@viamrobotics/prime-controls'
+	import { Banner } from '@viamrobotics/prime-ui'
+	import { MediaFrame } from '#lib/components/MediaFrame/index.js'
 
-	import GeometryDetails from './GeometryDetails.svelte'
-	import ObjectPointCloudScene from './ObjectPointCloudScene.svelte'
+	import ObjectList from './ObjectList.svelte'
+	import ObjectScene, { DEFAULT_POINT_SIZE_M, DEFAULT_UP_AXIS } from './ObjectScene.svelte'
 
 	interface Props {
-		objects: PointCloudObject[]
+		/** `undefined` before the first response, which draws `placeholder` in the frame. */
+		objects: PointCloudObject[] | undefined
+		/** The bytes of the PCD the objects were cut from, drawn dimmed behind them. */
+		backdrop?: Uint8Array
+		/** Names the frame, such as the host section's heading. */
+		label: string
+		/** Picks the camera. Drawn first under the media. */
+		source?: Snippet
+		/** Host controls placed in the frame's controls, after the View select. */
+		children?: Snippet
+		/** Bind it to show the frame's `Start feed automatically` checkbox. */
+		startAutomatically?: boolean
+		/** With `onStart` set, `false` shows the frame's splash and draws no scene. */
+		running?: boolean
+		onStart?: () => void
+		startLabel?: string
+		/** Drawn in place of the scene until the first response, such as a progress bar. */
+		placeholder?: Snippet
 	}
 
-	const { objects }: Props = $props()
+	let {
+		objects,
+		backdrop,
+		label,
+		source,
+		children,
+		startAutomatically = $bindable(),
+		running = true,
+		onStart,
+		startLabel,
+		placeholder,
+	}: Props = $props()
 
-	const hashPointCloud = (data: Uint8Array): string => {
-		const len = data.length
-		if (len === 0) return '0'
+	const ALL_OBJECTS = 'all'
 
-		// Sample bytes from start, middle, and end
-		const samples = [
-			data[0],
-			data[Math.floor(len / 4)],
-			data[Math.floor(len / 2)],
-			data[Math.floor((3 * len) / 4)],
-			data[len - 1],
-		]
+	const objectName = (index: number) => `Object ${String(index + 1)}`
 
-		return `${len}-${samples.join('-')}`
+	// Kept here, so the choices outlast the scene, which unmounts while the frame shows its splash.
+	let up: Vector3Tuple = $state([...DEFAULT_UP_AXIS])
+	let pointSize = $state(DEFAULT_POINT_SIZE_M)
+
+	let pickedIndex = $state<number>()
+	// A refetch can return fewer objects than the one in focus.
+	const focusedIndex = $derived(
+		pickedIndex !== undefined && pickedIndex < (objects?.length ?? 0) ? pickedIndex : undefined
+	)
+
+	const viewItems = $derived([
+		{ value: ALL_OBJECTS, label: 'All objects' },
+		...(objects ?? []).map((_, index) => ({ value: String(index), label: objectName(index) })),
+	])
+
+	const getView = () => (focusedIndex === undefined ? ALL_OBJECTS : String(focusedIndex))
+	const setView = (next: string | undefined) => {
+		if (next === undefined) return
+		pickedIndex = next === ALL_OBJECTS ? undefined : Number(next)
 	}
 
-	interface Item {
-		id: string
-		object: PointCloudObject
-		dom: HTMLElement | undefined
+	let capture = $state<() => Promise<MediaFrameCapture>>()
+
+	const screenshot = async () => {
+		if (!capture) throw new Error('The object point clouds have no canvas to capture')
+		return capture()
 	}
 
-	const items: Item[] = $state([])
+	const hasObjects = $derived(objects !== undefined && objects.length > 0)
 
-	$effect.pre(() => {
-		const itemsToRemove = new Set(items.map((item) => item.id))
-		for (const object of objects) {
-			const id = hashPointCloud(new Uint8Array(object.pointCloud))
-			const existingItem = items.find((item) => item.id === id)
-			if (existingItem) {
-				existingItem.object = object
-			} else {
-				items.push({ id, object, dom: undefined })
-			}
+	// The scene draws every object at one origin, so objects reported in different frames overlap.
+	const hasMixedFrames = $derived(
+		new Set(
+			(objects ?? []).flatMap(({ geometries }) => (geometries ? [geometries.referenceFrame] : []))
+		).size > 1
+	)
 
-			itemsToRemove.delete(id)
-		}
-
-		for (const id of itemsToRemove) {
-			const index = items.findIndex((item) => item.id === id)
-			if (index !== -1) {
-				items.splice(index, 1)
-			}
-		}
-	})
+	const id = $props.id()
 </script>
 
-<div class="relative h-[600px] max-h-[80vh] bg-white">
-	<div class="relative z-10 h-full overflow-x-auto overflow-y-scroll p-4">
-		<div class="grid grid-cols-[repeat(auto-fit,320px)] justify-center gap-4">
-			{#each items as item (item.id)}
-				<div class="w-[320px] shadow-sm">
-					<div
-						bind:this={item.dom}
-						class="h-[320px] w-[320px]"
-					></div>
-					<div class="bg-white p-2">
-						{#if item.object.geometries}
-							<GeometryDetails geometries={item.object.geometries} />
-						{/if}
-					</div>
-				</div>
-			{/each}
-		</div>
-	</div>
-
+{#snippet media()}
 	<div class="absolute inset-0">
-		<Canvas>
-			{#each items as item (item.id)}
-				<View dom={item.dom}>
-					<ObjectPointCloudScene object={item.object} />
-				</View>
-			{/each}
-		</Canvas>
+		{#if objects !== undefined && objects.length > 0 && running}
+			<ObjectScene
+				{objects}
+				{focusedIndex}
+				{backdrop}
+				bind:pointSize
+				bind:up
+				bind:capture
+			/>
+		{:else if objects === undefined}
+			{@render placeholder?.()}
+		{:else if running}
+			<p class="text-subtle-2 grid size-full place-content-center p-2 text-xs">
+				The service returned no objects.
+			</p>
+		{/if}
 	</div>
+{/snippet}
+
+<div class="flex min-w-0 flex-col gap-2">
+	<MediaFrame
+		{label}
+		{media}
+		aspectRatio="1 / 1"
+		{running}
+		{onStart}
+		{startLabel}
+		{source}
+	>
+		<MediaFrame.Actions>
+			<MediaFrame.Screenshot {screenshot} />
+		</MediaFrame.Actions>
+		{#if startAutomatically !== undefined}
+			<MediaFrame.Options>
+				<MediaFrame.StartAutomatically
+					bind:checked={
+						() => startAutomatically ?? false,
+						(checked) => {
+							startAutomatically = checked
+						}
+					}
+				/>
+			</MediaFrame.Options>
+		{/if}
+		{#if hasObjects}
+			<div class="flex max-w-60 items-center gap-2">
+				<span
+					id="{id}-view"
+					class="control-label shrink-0"
+				>
+					View
+				</span>
+				<Select
+					items={viewItems}
+					aria-labelledby="{id}-view"
+					bind:value={getView, setView}
+				/>
+			</div>
+		{/if}
+		{@render children?.()}
+	</MediaFrame>
+
+	{#if hasMixedFrames}
+		<div class="px-2">
+			<Banner variant="warning">
+				<Banner.Title>Objects are in different frames and are drawn at one origin.</Banner.Title>
+			</Banner>
+		</div>
+	{/if}
+
+	{#if objects !== undefined && objects.length > 0}
+		<div class="px-2">
+			<ObjectList
+				{objects}
+				withPreview={false}
+			/>
+		</div>
+	{/if}
 </div>
