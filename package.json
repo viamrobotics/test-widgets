@@ -237,7 +237,7 @@
 		"@viamrobotics/visualization": ">=4",
 		"@viamrobotics/tailwind-config": ">=1.15",
 		"lodash-es": ">=4",
-		"maplibre-gl": ">=6",
+		"maplibre-gl": "^6",
 		"runed": ">=0.28",
 		"svelte": ">=5",
 		"three": ">=0.185",
