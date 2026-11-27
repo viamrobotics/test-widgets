@@ -1,30 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
+import userEvent from '@testing-library/user-event'
+import { PowerSensorClient } from '@viamrobotics/sdk'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../GetVoltageWidget.svelte'
 
-const { queryState } = vi.hoisted(() => {
-	const state: { data: unknown; error: Error | null } = {
-		data: undefined,
-		error: null,
-	}
-	return { queryState: state }
-})
-
-vi.mock('@viamrobotics/sdk', () => ({
-	PowerSensorClient: class {},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn(() => ({
-		data: queryState.data,
-		isLoading: queryState.data === undefined && queryState.error === null,
-		isError: queryState.error !== null,
-		error: queryState.error,
-	})),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
 const renderSubject = () =>
 	render(Subject, {
@@ -33,58 +22,46 @@ const renderSubject = () =>
 
 describe('PowerSensor GetVoltage widget', () => {
 	beforeEach(() => {
-		queryState.data = undefined
-		queryState.error = null
-		vi.mocked(createResourceQuery).mockClear()
-	})
-
-	it('renders the GetVoltage section heading', () => {
-		renderSubject()
-
-		expect(screen.getByRole('heading', { name: 'GetVoltage' })).toBeInTheDocument()
-	})
-
-	it('renders the voltage rounded to four decimals', () => {
-		queryState.data = [12.34567, true]
-
-		renderSubject()
-
-		expect(screen.getByText('12.3457')).toBeInTheDocument()
-	})
-
-	it('renders the voltage unit', () => {
-		queryState.data = [12.34567, true]
-
-		renderSubject()
-
-		expect(screen.getByText('V')).toBeInTheDocument()
+		localStorage.clear()
 	})
 
 	it('labels an AC reading', () => {
-		queryState.data = [12.34567, true]
+		stageQuery(PowerSensorClient, 'getVoltage', { data: [12.34567, true] })
 
 		renderSubject()
 
-		expect(screen.getByText('(AC)')).toBeInTheDocument()
+		expect(screen.getByRole('group', { name: 'Voltage' })).toHaveTextContent('12.3457 V AC')
 	})
 
 	it('labels a DC reading', () => {
-		queryState.data = [12.34567, false]
+		stageQuery(PowerSensorClient, 'getVoltage', { data: [12.34567, false] })
 
 		renderSubject()
 
-		expect(screen.getByText('(DC)')).toBeInTheDocument()
+		expect(screen.getByRole('group', { name: 'Voltage' })).toHaveTextContent('12.3457 V DC')
 	})
-	it('polls getVoltage every 500 ms', () => {
+
+	it('reads a dash while the query has failed and no value arrived', () => {
+		stageQuery(PowerSensorClient, 'getVoltage', { error: new Error('unavailable') })
+
 		renderSubject()
 
-		expect(createResourceQuery).toHaveBeenCalledWith(expect.anything(), 'getVoltage', {
-			refetchInterval: 500,
-		})
+		expect(screen.getByRole('group', { name: 'Voltage' })).toHaveTextContent('-')
+	})
+
+	it('polls getVoltage every second until Pause is pressed', async () => {
+		stageQuery(PowerSensorClient, 'getVoltage', { data: [12.34567, true] })
+		renderSubject()
+
+		expect(queryRequest('getVoltage').options.refetchInterval).toBe(1000)
+
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+
+		expect(queryRequest('getVoltage').options.refetchInterval).toBe(false)
 	})
 
 	it("shows the query error in the section's error indicator", async () => {
-		queryState.error = new Error('voltage unavailable')
+		stageQuery(PowerSensorClient, 'getVoltage', { error: new Error('voltage unavailable') })
 
 		renderSubject()
 		await fireEvent.focusIn(
@@ -92,5 +69,20 @@ describe('PowerSensor GetVoltage widget', () => {
 		)
 
 		expect(screen.getByText(/voltage unavailable/iu)).toBeInTheDocument()
+	})
+})
+
+describe('PowerSensor GetVoltage widget in a 320 px pane', () => {
+	beforeEach(() => {
+		localStorage.clear()
+	})
+
+	it('does not scroll horizontally', async () => {
+		stageQuery(PowerSensorClient, 'getVoltage', { data: [-1234567.891234, false] })
+		const { pane, root } = await renderInPane(Subject)
+
+		expect(screen.getByRole('group', { name: 'Voltage' })).toBeVisible()
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })
