@@ -20,7 +20,7 @@ Prefer library components over hand-rolled ones. Reach for `@viamrobotics/prime-
 
 ## Color and tokens
 
-Use the semantic Tailwind tokens from `@viamrobotics/tailwind-config`, imported once in `src/app.css`. Never hardcode hex for UI chrome.
+Use the semantic Tailwind tokens from `@viamrobotics/tailwind-config`, which the prime-ui and prime-controls stylesheets import. Never hardcode hex for UI chrome.
 
 - Text: `text-heading`, `text-default`, `text-subtle-1`, `text-subtle-2`, `text-disabled`, `text-link`.
 - Surfaces: `bg-extralight`, `bg-light`, `bg-medium`, `bg-dark`. Hover fills `ghost-light` and `ghost-medium`.
@@ -29,7 +29,7 @@ Use the semantic Tailwind tokens from `@viamrobotics/tailwind-config`, imported 
 
 WebGL and canvas drawing (shaders, Three.js materials, `<canvas>` fills, MapLibre markers and layers) cannot take a class. Read the token there with `themeColor('--color-<name>')`, imported from `@viamrobotics/tailwind-config/theme-color`, with the whole variable name written as a literal, because Tailwind emits a theme variable only when a scanned source names it in full. A literal hex is legitimate only where no tailwind-config token has that value.
 
-`src/app.css` also carries a Tailwind v3 border-color compatibility block (`@layer base` setting `border-color: var(--color-gray-200, currentcolor)`). It stays until every element sets an explicit border color. Do not "clean it up".
+Tailwind v4's default border color is `currentcolor`, and `src/app.css` carries no compatibility block for the v3 gray. Every element that draws a border or a `divide-*` rule sets an explicit color class such as `border-light`.
 
 ## Typography
 
@@ -47,6 +47,16 @@ A control is not done until every state is handled. Missing states is the most c
 - loading and empty states for any async or list view (a placeholder, not a blank box). Async loading and errors belong to the section: pass queries to `ApiSection` as `queries` (and mutations as `mutations`), or to a `Section` control's `useSectionErrors` call with `Section.Body` taking `isLoading`. Children guard only what they read, e.g. `{#if query.data}`.
 - Prefer `aria-disabled` over `disabled` when the element must stay focusable.
 - Lean on library components for correct states instead of re-deriving them.
+
+### Button variants
+
+The fill tells a user whether a button does something to the machine.
+
+- A button that runs a query or a mutation takes `button-dark`. Execute, Get, Move, and Retry are examples.
+- A press-and-hold or on/off button takes plain `button` at rest, even though it calls the machine. Jog steppers, hold-to-move arrows, Hold to talk, Listen, and Keyboard control are examples. One that shows its held or on state adds `button-dark` only while held or on. A dense row of dark steppers reads heavier than the controls around it.
+- A button that only changes the form takes plain `button`. Setting fields, adding or removing a draft row, Cancel, copy, paste, and a download of data already loaded are examples.
+- A stop or a confirmed destructive action keeps `button-danger`.
+- `icon-button` keeps its own fill. Header controls such as Refresh and Pause stay `icon-button`.
 
 ## Motion
 

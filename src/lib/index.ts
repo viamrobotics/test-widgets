@@ -31,12 +31,7 @@ export {
 export { useMapLibreThreeRaycast, useMapLibreThreeRenderer } from '@viamrobotics/prime-map/three'
 
 export { getResourceAPI } from './get-resource-api'
-export {
-	isKnownResource,
-	// TODO: Delete `hasWidget`
-	/** @deprecated use `isKnownResource` instead. Will be deleted in the next release  */
-	isKnownResource as hasWidget,
-} from './is-known-resource'
+export { isKnownResource } from './is-known-resource'
 export { ResourceTriplets } from './resource-triplet'
 export type { ResourceTriplet } from './resource-triplet'
 export type {
