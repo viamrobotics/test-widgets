@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../pane-playground.svelte'
 import { machineResources, resourceStatus } from './__fixtures__/machine-resources.svelte'
-import { flatText, paneHeader, paneHeaderGlyph, resourceBranch } from './__fixtures__/pane-header'
+import { flatText, paneHeader, paneHeaderGlyph } from './__fixtures__/pane-header'
+import { pickWidget, resourceRow, resourceWidgets } from './__fixtures__/pane-sidebar'
 
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
@@ -40,7 +41,7 @@ const pick = async (
 	resourceName: string,
 	title: string
 ) => {
-	await user.click(resourceBranch(resourceName).getByRole('treeitem', { name: title }))
+	await pickWidget(user, resourceName, title)
 	await tick()
 }
 
@@ -133,7 +134,7 @@ describe('Pane playground', () => {
 		).toBeVisible()
 	})
 
-	it('shows a stacked pane picked from the tree and focuses its move trigger', async () => {
+	it('shows a stacked pane picked from the sidebar and focuses its move trigger', async () => {
 		const user = userEvent.setup()
 		renderSubject()
 
@@ -190,14 +191,40 @@ describe('Pane playground', () => {
 		).toBeGreaterThan(Number(getComputedStyle(stack).zIndex))
 	})
 
-	it('lists a branch for each resource that has widgets and none for one that has not', () => {
+	it('lists a row for each resource that has widgets and none for one that has not', () => {
 		renderSubject()
 
-		const tree = within(screen.getByRole('tree', { name: 'Resources' }))
-		const branches = tree
-			.getAllByRole('button', { name: /^(?!Collapse |Expand )/u })
-			.map((branch) => flatText(branch))
-		expect(branches).toEqual(['motor-1', 'motor-2', 'arm-1', 'motion-1'])
+		const rows = screen
+			.getByRole('navigation', { name: 'Resources' })
+			.querySelectorAll('button[aria-expanded]')
+		expect([...rows].map((row) => flatText(row))).toEqual([
+			'arm-1 arm',
+			'motor-1 motor',
+			'motor-2 motor',
+			'motion-1 motion',
+		])
+	})
+
+	it("lists the opening motor's widgets under Controls and Methods", () => {
+		renderSubject()
+		const titles = (list: string) =>
+			within(resourceWidgets('motor-1').getByRole('list', { name: list }))
+				.getAllByRole('button')
+				.map((row) => flatText(row))
+
+		expect(resourceRow('motor-1')).toHaveAttribute('aria-expanded', 'true')
+		expect(titles('Controls')).toEqual(['QuickMove'])
+		expect(titles('Methods')).toEqual(['SetPower', 'SetRPM', 'GoFor', 'GoTo', 'IsMoving'])
+	})
+
+	it('moves the widget list to the resource picked in the sidebar', async () => {
+		const user = userEvent.setup()
+		renderSubject()
+
+		await user.click(resourceRow('arm-1'))
+
+		expect(screen.queryByRole('group', { name: 'motor-1 widgets' })).toBeNull()
+		expect(resourceWidgets('arm-1').getByRole('button', { name: 'Jog' })).toBeVisible()
 	})
 
 	it.each([
@@ -218,7 +245,7 @@ describe('Pane playground', () => {
 
 		renderSubject()
 
-		expect(screen.getByText("Could not load this machine's resources.")).toBeVisible()
+		expect(screen.getByText(/unreachable/u)).toBeVisible()
 	})
 
 	it('says the resources are loading before the machine status arrives', () => {
@@ -234,7 +261,7 @@ describe('Pane playground', () => {
 
 		renderSubject()
 
-		expect(screen.getByText('This machine has no resources the playground hosts.')).toBeVisible()
+		expect(screen.getByText('No resources on this machine.')).toBeVisible()
 	})
 
 	it('says there are no panes when the first resource has no widgets', () => {

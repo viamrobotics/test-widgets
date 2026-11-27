@@ -11,73 +11,69 @@
 	} from '@viamrobotics/prime-panes'
 	import { useMachineStatus } from '@viamrobotics/svelte-sdk'
 	import { getResourceAPI } from '#lib/get-resource-api.js'
+	import { getResourceKey } from '#lib/get-resource-key.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+	import { type NamedResourceStatus } from '#lib/resource.js'
 	import WidgetsProvider from '#lib/WidgetsProvider.svelte'
 	import { tick, untrack } from 'svelte'
 
+	import ResourceSidebar from '../resources/resource-sidebar.svelte'
+	import { sidebarGroups } from '../resources/sidebar-groups'
 	import { dropDepartedPanes } from './drop-departed-panes'
 	import { initialMotorLayout } from './initial-motor-layout'
 	import { layoutMinimum } from './layout-minimum'
 	import { layoutPanes } from './layout-panes'
 	import { floatEntryHolding, hasPane } from './pane-location'
+	import PaneWidgetList from './pane-widget-list.svelte'
 	import { type ResourcePane, resourcePaneLabel, resourcePanes } from './resource-pane'
 	import ResourcePaneFrame from './resource-pane-frame.svelte'
 	import { resourcePaneMinimum } from './resource-pane-minimums'
-	import ResourceTree from './resource-tree.svelte'
 	import { snapSplitRatios, splitRatiosKey } from './snap-split-ratios'
 
 	interface Props {
 		partID: string
+		/**
+		 * The key of the resource whose widgets the sidebar lists. Bindable, so the page can keep it
+		 * in the URL. Unset or unknown lists the resource the layout opens on.
+		 */
+		selectedKey?: string
 	}
 
-	const { partID }: Props = $props()
+	let { partID, selectedKey = $bindable() }: Props = $props()
 
 	const machineStatus = useMachineStatus(() => partID)
+	const error = $derived(machineStatus.query.error ?? null)
 
-	// The camera widget reads picture-in-picture from context, as the widgets view provides it.
-
-	// Motors first so the first motor still opens the layout, then arms, motion services, bases,
-	// gantries, servos, grippers, boards, switches, buttons, sensors, movement sensors, power sensors,
-	// encoders, input controllers, cameras, vision services, SLAM services, audio
-	// inputs, audio outputs, discovery services, and ML model services.
-	const HOSTED_APIS = [
-		ResourceTriplets.Motor,
-		ResourceTriplets.Arm,
-		ResourceTriplets.Motion,
-		ResourceTriplets.Base,
-		ResourceTriplets.Gantry,
-		ResourceTriplets.Servo,
-		ResourceTriplets.Gripper,
-		ResourceTriplets.Board,
-		ResourceTriplets.Switch,
-		ResourceTriplets.Button,
-		ResourceTriplets.Sensor,
-		ResourceTriplets.MovementSensor,
-		ResourceTriplets.PowerSensor,
-		ResourceTriplets.Encoder,
-		ResourceTriplets.InputController,
-		ResourceTriplets.Camera,
-		ResourceTriplets.Vision,
-		ResourceTriplets.Slam,
-		ResourceTriplets.AudioInput,
-		ResourceTriplets.AudioOutput,
-		ResourceTriplets.Discovery,
-		ResourceTriplets.MLModel,
-	]
-	const resources = $derived(
-		HOSTED_APIS.flatMap((api) =>
-			(machineStatus.current?.resources ?? []).flatMap(({ name }) =>
-				name && getResourceAPI(name) === api ? [name] : []
-			)
+	// Only the resources with a widget to host. The camera widget reads picture-in-picture from
+	// context, as WidgetsProvider provides it.
+	const statuses = $derived(
+		(error ? [] : (machineStatus.current?.resources ?? [])).flatMap(
+			(resource): NamedResourceStatus[] => {
+				const { name } = resource
+				return name && resourcePanes(name).length > 0 ? [{ ...resource, name }] : []
+			}
 		)
 	)
+	const sidebarOrder = $derived(sidebarGroups(statuses).flatMap((group) => group.resources))
+	const resources = $derived(statuses.map(({ name }) => name))
 
-	// Keyed on the name, so a status poll that returns equal resources keeps the same layout.
-	const firstResourceName = $derived(resources.at(0)?.name)
+	// The layout opens on the first motor, or on the first resource in the sidebar.
+	const openingResource = $derived(
+		sidebarOrder.find(({ name }) => getResourceAPI(name) === ResourceTriplets.Motor) ??
+			sidebarOrder.at(0)
+	)
+	const shownKey = $derived(
+		statuses.some(({ name }) => getResourceKey(name) === selectedKey)
+			? selectedKey
+			: openingResource && getResourceKey(openingResource.name)
+	)
+
+	// Keyed on the key, so a status poll that returns equal resources keeps the same layout.
+	const openingKey = $derived(openingResource && getResourceKey(openingResource.name))
 	const openingLayout = $derived.by(() => {
-		if (firstResourceName === undefined) return undefined
+		if (openingKey === undefined) return undefined
 		return untrack(() => {
-			const first = resources.find(({ name }) => name === firstResourceName)
+			const first = resources.find((name) => getResourceKey(name) === openingKey)
 			if (!first) return undefined
 			return getResourceAPI(first) === ResourceTriplets.Motor
 				? initialMotorLayout(first)
@@ -114,7 +110,7 @@
 	})
 
 	let host = $state<HTMLElement>()
-	let tree = $state<HTMLElement>()
+	let sidebar = $state<HTMLElement>()
 	let selectedPaneId = $state<string>()
 	let addedSplits = 0
 
@@ -133,6 +129,7 @@
 	const selectedShownPaneId = $derived(
 		layoutPanes(layout).find(({ pane, isShown }) => isShown && pane.id === selectedPaneId)?.pane.id
 	)
+	const openPaneIds = $derived(new Set(layoutPanes(layout).map(({ pane }) => pane.id)))
 
 	/**
 	 * Every layout change passes through here, so each split snaps to its panes' minimums. A
@@ -175,7 +172,7 @@
 
 	/**
 	 * Removes one pane, wherever it sits, then moves focus where it can carry on: the pane that took
-	 * the closed one's place in tree order, or the closed pane's row in the tree when none is left.
+	 * the closed one's place in layout order, or the closed pane's row in the sidebar when none is left.
 	 */
 	const closePane = async (paneId: string) => {
 		const index = layoutPanes(layout).findIndex(({ pane }) => pane.id === paneId)
@@ -189,66 +186,68 @@
 				remaining.indexOf(a) - remaining.indexOf(b)
 		)
 		if (nearest.some((id) => focusPane(id))) return
-		tree
-			?.querySelector<HTMLElement>(`[role="treeitem"][data-value="${CSS.escape(paneId)}"]`)
-			?.focus()
+		sidebar?.querySelector<HTMLElement>(`[data-pane-row="${CSS.escape(paneId)}"]`)?.focus()
 	}
 </script>
 
 <WidgetsProvider>
-	<div class="flex min-h-0 flex-1">
-		<nav
-			bind:this={tree}
-			aria-label="Resources"
-			class="border-light w-60 shrink-0 overflow-auto border-r bg-white p-1"
-		>
-			{#if machineStatus.query.error}
-				<p class="text-danger-dark p-2 text-sm">Could not load this machine's resources.</p>
-			{:else if machineStatus.current === undefined}
-				<p class="text-subtle-2 p-2 text-sm">Loading resources...</p>
-			{:else if resources.length === 0}
-				<p class="text-subtle-2 p-2 text-sm">This machine has no resources the playground hosts.</p>
-			{:else}
-				<ResourceTree
-					{resources}
-					selected={selectedShownPaneId}
-					onpick={pick}
-				/>
-			{/if}
-		</nav>
-		<main
-			bind:this={host}
-			class="min-h-0 min-w-0 flex-1 p-2"
-		>
-			<!-- The padding stays on the main, so this box is the one the Panes fill. -->
+	<div class="@container flex min-h-0 flex-1 flex-col">
+		<div class="flex min-h-0 flex-1 flex-col @xl:flex-row">
 			<div
-				bind:clientWidth={measuredWidth}
-				bind:clientHeight={measuredHeight}
-				class="size-full"
+				bind:this={sidebar}
+				class="contents"
 			>
-				<Panes
-					bind:layout={() => layout, setLayout}
-					paneLabel={(node) => resourcePaneLabel(node.data)}
-					floatMinSize={(entry) => layoutMinimum(entry.content, resourcePaneMinimum)}
-					class="size-full"
+				<ResourceSidebar
+					resources={statuses}
+					isLoading={machineStatus.current === undefined && error === null}
+					{error}
+					selectedKey={shownKey}
+					onselect={(key) => (selectedKey = key)}
 				>
-					{#snippet pane(node: PaneNode<ResourcePane>, paneState: PaneState)}
-						<ResourcePaneFrame
-							{node}
-							{paneState}
-							{partID}
-							onremove={() => closePane(node.id)}
+					{#snippet selectedContent(resource)}
+						<PaneWidgetList
+							resource={resource.name}
+							{openPaneIds}
+							shownPaneId={selectedShownPaneId}
+							onpick={pick}
 						/>
 					{/snippet}
-					{#snippet empty()}
-						<div
-							class="border-light text-subtle-2 flex size-full items-center justify-center border text-sm"
-						>
-							No panes. Pick one of a resource's widgets to add one.
-						</div>
-					{/snippet}
-				</Panes>
+				</ResourceSidebar>
 			</div>
-		</main>
+			<main
+				bind:this={host}
+				class="min-h-0 min-w-0 flex-1 p-2"
+			>
+				<!-- The padding stays on the main, so this box is the one the Panes fill. -->
+				<div
+					bind:clientWidth={measuredWidth}
+					bind:clientHeight={measuredHeight}
+					class="size-full"
+				>
+					<Panes
+						bind:layout={() => layout, setLayout}
+						paneLabel={(node) => resourcePaneLabel(node.data)}
+						floatMinSize={(entry) => layoutMinimum(entry.content, resourcePaneMinimum)}
+						class="size-full"
+					>
+						{#snippet pane(node: PaneNode<ResourcePane>, paneState: PaneState)}
+							<ResourcePaneFrame
+								{node}
+								{paneState}
+								{partID}
+								onremove={() => closePane(node.id)}
+							/>
+						{/snippet}
+						{#snippet empty()}
+							<div
+								class="border-light text-subtle-2 flex size-full items-center justify-center border text-sm"
+							>
+								No panes. Pick one of a resource's widgets to add one.
+							</div>
+						{/snippet}
+					</Panes>
+				</div>
+			</main>
+		</div>
 	</div>
 </WidgetsProvider>

@@ -3,6 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { svelteTesting } from '@testing-library/svelte/vite'
 import { playwright } from '@vitest/browser-playwright'
+import { fileURLToPath } from 'node:url'
 import devtoolsJson from 'vite-plugin-devtools-json'
 import { defineConfig } from 'vitest/config'
 
@@ -50,6 +51,14 @@ export default defineConfig({
 	resolve: {
 		// three is a peer of this package and of the visualizer. Two copies break `instanceof`.
 		dedupe: ['three'],
+		// The playground's recipes import the package by name, as the docs print them.
+		// tsconfig.json maps the same name for types.
+		alias: [
+			{
+				find: /^@viamrobotics\/test-widgets$/u,
+				replacement: fileURLToPath(new URL('src/lib/index.ts', import.meta.url)),
+			},
+		],
 	},
 	plugins: [
 		tailwindcss(),

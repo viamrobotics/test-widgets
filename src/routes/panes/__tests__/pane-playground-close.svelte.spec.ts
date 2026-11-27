@@ -4,7 +4,8 @@ import { tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../pane-playground.svelte'
-import { paneHeader, resourceBranch } from './__fixtures__/pane-header'
+import { paneHeader } from './__fixtures__/pane-header'
+import { resourceWidgets } from './__fixtures__/pane-sidebar'
 
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
@@ -90,14 +91,14 @@ describe('Pane playground closing', () => {
 		})
 	})
 
-	it('focuses the tree row of the last pane closed when no pane is left', async () => {
+	it('focuses the sidebar row of the last pane closed when no pane is left', async () => {
 		const user = userEvent.setup()
 		renderSubject()
 
 		await closeEveryPane(user)
 
 		await waitFor(() => {
-			expect(resourceBranch('motor-1').getByRole('treeitem', { name: 'IsMoving' })).toHaveFocus()
+			expect(resourceWidgets('motor-1').getByRole('button', { name: 'IsMoving' })).toHaveFocus()
 		})
 	})
 
@@ -122,13 +123,10 @@ describe('Pane playground closing', () => {
 	it('deselects the row of a closed pane', async () => {
 		const user = userEvent.setup()
 		renderSubject()
-		const goFor = () => resourceBranch('motor-1').getByRole('treeitem', { name: 'GoFor' })
+		const goFor = () => resourceWidgets('motor-1').getByRole('button', { name: 'GoFor' })
 		await user.click(goFor())
 		await tick()
-		expect(goFor(), 'the GoFor row is selected by the pick').toHaveAttribute(
-			'aria-selected',
-			'true'
-		)
+		expect(goFor(), 'the GoFor row is selected by the pick').toHaveAttribute('aria-current', 'true')
 
 		await user.click(
 			paneHeader('rdk:component:motor/motor-1::goFor').getByRole('button', {
@@ -137,9 +135,8 @@ describe('Pane playground closing', () => {
 		)
 
 		await waitFor(() => {
-			expect(goFor(), 'the GoFor row is deselected by the close').toHaveAttribute(
-				'aria-selected',
-				'false'
+			expect(goFor(), 'the GoFor row is deselected by the close').not.toHaveAttribute(
+				'aria-current'
 			)
 		})
 	})
@@ -147,7 +144,7 @@ describe('Pane playground closing', () => {
 	it('opens a closed pane again on a second pick of its row', async () => {
 		const user = userEvent.setup()
 		renderSubject()
-		const goFor = () => resourceBranch('motor-1').getByRole('treeitem', { name: 'GoFor' })
+		const goFor = () => resourceWidgets('motor-1').getByRole('button', { name: 'GoFor' })
 		await user.click(goFor())
 		await user.click(
 			paneHeader('rdk:component:motor/motor-1::goFor').getByRole('button', {
@@ -155,9 +152,8 @@ describe('Pane playground closing', () => {
 			})
 		)
 		await waitFor(() => {
-			expect(goFor(), 'the GoFor row is deselected by the close').toHaveAttribute(
-				'aria-selected',
-				'false'
+			expect(goFor(), 'the GoFor row is deselected by the close').not.toHaveAttribute(
+				'aria-current'
 			)
 		})
 
@@ -176,20 +172,16 @@ describe('Pane playground closing', () => {
 	it('deselects the row of a stacked pane that another tab hides', async () => {
 		const user = userEvent.setup()
 		renderSubject()
-		const goFor = () => resourceBranch('motor-1').getByRole('treeitem', { name: 'GoFor' })
+		const goFor = () => resourceWidgets('motor-1').getByRole('button', { name: 'GoFor' })
 		await user.click(goFor())
 		await tick()
-		expect(goFor(), 'the GoFor row is selected by the pick').toHaveAttribute(
-			'aria-selected',
-			'true'
-		)
+		expect(goFor(), 'the GoFor row is selected by the pick').toHaveAttribute('aria-current', 'true')
 
 		await user.click(screen.getByRole('tab', { name: /SetRPM/u }))
 
 		await waitFor(() => {
-			expect(goFor(), 'the SetRPM tab hides GoFor and deselects its row').toHaveAttribute(
-				'aria-selected',
-				'false'
+			expect(goFor(), 'the SetRPM tab hides GoFor and deselects its row').not.toHaveAttribute(
+				'aria-current'
 			)
 		})
 	})
@@ -197,7 +189,7 @@ describe('Pane playground closing', () => {
 	it('shows a hidden stacked pane again on a pick of its row', async () => {
 		const user = userEvent.setup()
 		renderSubject()
-		const goFor = () => resourceBranch('motor-1').getByRole('treeitem', { name: 'GoFor' })
+		const goFor = () => resourceWidgets('motor-1').getByRole('button', { name: 'GoFor' })
 		expect(
 			screen.getByRole('tab', { name: /GoFor/u }),
 			'GoFor starts hidden behind SetRPM'

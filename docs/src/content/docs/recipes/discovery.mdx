@@ -1,0 +1,36 @@
+---
+title: Discovery
+description: Compose the discovery widget into a test card or a control interface.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/discovery/test-card.svelte?raw'
+import controlInterface from '$recipes/discovery/control-interface.svelte?raw'
+
+This page shows how to lay out the `Discovery` widgets on one page as a test card or a control interface.
+
+Each recipe wraps its widgets in one `<WidgetsProvider>`. The widgets for one discovery service find each other through it by `partID` and `resourceName`. `DiscoverResources` and `ResourcePreview` are both queries, so no conflict group exists and both stay live.
+
+The recipes follow the same three-layer order. A discovery service has no glance row and no mutators, so each recipe is the query layer alone.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+## Test card
+
+The section is headed by the API method it calls.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+## Control interface
+
+`ResourcePreview` groups the discovered configs by name, with a picker for the variants of one resource. Each result has buttons to copy its resource config or its attributes. An optional `onAddComponent` handler adds an Add to config button that receives the chosen config. An optional `componentPreview` snippet draws a preview of the chosen variant from the service's `preview` DoCommand. It reads on demand by default. Its refresh row starts paused with Resume and Refresh buttons, and offers the rate picker once resumed.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>

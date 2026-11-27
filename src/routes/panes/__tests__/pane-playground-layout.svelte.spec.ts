@@ -10,7 +10,7 @@ import {
 	DEFAULT_RESOURCE_STATUSES,
 	machineResources,
 } from './__fixtures__/machine-resources.svelte'
-import { resourceBranch } from './__fixtures__/pane-header'
+import { pickWidget } from './__fixtures__/pane-sidebar'
 
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
@@ -171,7 +171,7 @@ describe('Pane playground layout', () => {
 	it('drops the panes of a resource that leaves the machine and keeps the rest', async () => {
 		const user = userEvent.setup()
 		await renderSettledAt(1200)
-		await user.click(resourceBranch('motor-2').getByRole('treeitem', { name: 'QuickMove' }))
+		await pickWidget(user, 'motor-2', 'QuickMove')
 		await waitFor(() => {
 			expect(paneIds()).toContain('rdk:component:motor/motor-2::quickMove')
 		})

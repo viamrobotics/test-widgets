@@ -1,0 +1,34 @@
+<script lang="ts">
+	import { Gripper, WidgetsProvider } from '@viamrobotics/test-widgets'
+
+	interface Props {
+		partID: string
+		resourceName: string
+	}
+
+	const { partID, resourceName }: Props = $props()
+</script>
+
+<WidgetsProvider>
+	<div class="@container flex min-w-0 flex-col gap-2 p-2">
+		<div
+			role="group"
+			aria-label="At a glance"
+			class="flex flex-wrap items-start justify-between gap-2"
+		>
+			<Gripper.Status
+				{partID}
+				{resourceName}
+			/>
+			<Gripper.Stop
+				{partID}
+				{resourceName}
+			/>
+		</div>
+
+		<Gripper.OpenGrab
+			{partID}
+			{resourceName}
+		/>
+	</div>
+</WidgetsProvider>

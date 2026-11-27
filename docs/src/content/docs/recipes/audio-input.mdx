@@ -1,0 +1,40 @@
+---
+title: Audio input
+description: Compose the audio input widgets into a test card or a control interface.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/audio-input/test-card.svelte?raw'
+import controlInterface from '$recipes/audio-input/control-interface.svelte?raw'
+
+This page shows two ways to lay out the `AudioInput` widgets on one page: a test card that exercises each API method, and a control interface for checking what the microphone hears.
+
+Both recipes wrap their widgets in one `<WidgetsProvider>`, as every recipe does. The audio input widgets share no state, so no prop wires one widget to another, and no widget disables another. `GetAudio` streams chunks for the set duration from one press of Start capture, or until Stop when the duration is 0, and reads out the last chunk. `Listen` plays the microphone through the browser while it runs, draws a level meter for each channel, and its Record button records that playback for download.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row. Audio input has no widget that reads a single value, so the recipes have none.
+2. The mutators. Audio input has none, because capturing audio changes nothing on the device.
+3. The queries, `GetAudio` and `GetProperties`, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+## Test card
+
+Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+## Control interface
+
+`Listen` first, for hearing the microphone live, then the same two widgets, stacked, for a narrow pane. `GetProperties` shows the sample rate, channels, and codecs the device reports. The codecs are the choices `GetAudio` offers.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>

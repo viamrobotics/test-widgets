@@ -1,0 +1,40 @@
+---
+title: Arm
+description: Compose the arm widgets into a test card or a control interface.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/arm/test-card.svelte?raw'
+import controlInterface from '$recipes/arm/control-interface.svelte?raw'
+
+This page shows two ways to lay out the `Arm` widgets on one page: a test card that exercises each API method, and a control interface for moving the arm by hand.
+
+Both recipes wrap their widgets in one `<WidgetsProvider>`. The widgets for one arm find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. Every widget that moves the arm shares one conflict group, so while one move is in flight the others are disabled and a press is dropped, never queued. `ManualMode` and `SetManualMode` share a second group. `Stop` joins no group and always sends. It also ends any hold in progress in `Jog` or `Joints`, wherever they render.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with `IsMoving` and `Stop`, the arm's state and the one action that always works.
+2. The mutators, the widgets that move the arm or change its mode.
+3. The queries, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+## Test card
+
+Each section is headed by the API method it calls. The two move widgets sit side by side from a 672 px container, and so do the two position readouts.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+## Control interface
+
+Jog moves the end effector and Joints moves one joint at a time. They read the same step sizes and share the motion group, so a hold in one disables the other. Joints needs the builtin motion service, and ManualMode renders nothing for an arm without manual mode.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
