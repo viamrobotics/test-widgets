@@ -1,22 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { getXmpJsonFromImageBytes } from '../get-xmp-json-from-image'
-
-const buildJpegWithXmp = (xmpXml: string): Uint8Array => {
-	const identifier = new TextEncoder().encode('http://ns.adobe.com/xap/1.0/\0')
-	const xmpBytes = new TextEncoder().encode(xmpXml)
-	const app1Length = 2 + identifier.length + xmpBytes.length
-	const app1Segment = new Uint8Array(2 + app1Length)
-
-	app1Segment[0] = 0xff
-	app1Segment[1] = 0xe1
-	app1Segment[2] = (app1Length >> 8) & 0xff
-	app1Segment[3] = app1Length & 0xff
-	app1Segment.set(identifier, 4)
-	app1Segment.set(xmpBytes, 4 + identifier.length)
-
-	return new Uint8Array([0xff, 0xd8, ...app1Segment, 0xff, 0xd9])
-}
+import {
+	buildJpegWithXmp,
+	buildPngWithXmp,
+	EQUIRECTANGULAR_XMP,
+} from './__fixtures__/jpeg-with-xmp'
 
 describe('getXmpJsonFromImageBytes', () => {
 	it('returns null when the image has no XMP segment', () => {
@@ -25,28 +14,16 @@ describe('getXmpJsonFromImageBytes', () => {
 		expect(getXmpJsonFromImageBytes(jpeg)).toBeNull()
 	})
 
-	it('parses viam:is360 from a JPEG XMP packet', () => {
-		const xmpXml = `<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
-<x:xmpmeta xmlns:x="adobe:ns:meta/">
-  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-    <rdf:Description
-      rdf:about=""
-      xmlns:viam="https://www.viam.com/"
-      viam:is360="true"
-    />
-  </rdf:RDF>
-</x:xmpmeta>
-<?xpacket end="w"?>`
+	it('parses a viam attribute from a JPEG XMP packet', () => {
+		const xmpJson = getXmpJsonFromImageBytes(buildJpegWithXmp(EQUIRECTANGULAR_XMP), 'image/jpeg')
 
-		const jpeg = buildJpegWithXmp(xmpXml)
-		const xmpJson = getXmpJsonFromImageBytes(jpeg, 'image/jpeg')
+		expect(xmpJson).toMatchObject({ 'viam:equirectangular': 'true' })
+	})
 
-		expect(xmpJson).toEqual({
-			'viam:is360': 'true',
-			'xmlns:rdf': 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
-			'xmlns:viam': 'https://www.viam.com/',
-			'xmlns:x': 'adobe:ns:meta/',
-		})
+	it('drops rdf:about from the parsed XMP', () => {
+		const xmpJson = getXmpJsonFromImageBytes(buildJpegWithXmp(EQUIRECTANGULAR_XMP), 'image/jpeg')
+
+		expect(xmpJson).not.toHaveProperty('rdf:about')
 	})
 
 	it('parses GPano child-element fields from a JPEG XMP packet', () => {
@@ -80,5 +57,55 @@ describe('getXmpJsonFromImageBytes', () => {
 			'GPano:CroppedAreaLeftPixels': '0',
 			'GPano:CroppedAreaTopPixels': '227',
 		})
+	})
+
+	it('parses a viam attribute from a PNG iTXt chunk after its header chunk', () => {
+		const png = buildPngWithXmp(EQUIRECTANGULAR_XMP)
+
+		expect(getXmpJsonFromImageBytes(png, 'image/png')).toMatchObject({
+			'viam:equirectangular': 'true',
+		})
+	})
+
+	it('returns null for a PNG iTXt chunk under another keyword', () => {
+		const png = buildPngWithXmp(EQUIRECTANGULAR_XMP, 'Comment')
+
+		expect(getXmpJsonFromImageBytes(png, 'image/png')).toBeNull()
+	})
+
+	it('returns null for PNG bytes that lack the PNG signature', () => {
+		const png = buildPngWithXmp(EQUIRECTANGULAR_XMP)
+
+		expect(getXmpJsonFromImageBytes(png.subarray(1), 'image/png')).toBeNull()
+	})
+
+	it('returns null when the XMP is not well-formed XML', () => {
+		const jpeg = buildJpegWithXmp('<x:xmpmeta><rdf:RDF></x:xmpmeta>')
+
+		expect(getXmpJsonFromImageBytes(jpeg, 'image/jpeg')).toBeNull()
+	})
+
+	it('skips an APP1 segment that is not XMP and reads the one after it', () => {
+		const exifSegment = [0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00]
+		const xmpJpeg = buildJpegWithXmp(EQUIRECTANGULAR_XMP)
+		const jpeg = new Uint8Array([0xff, 0xd8, ...exifSegment, ...xmpJpeg.subarray(2)])
+
+		expect(getXmpJsonFromImageBytes(jpeg, 'image/jpeg')).toMatchObject({
+			'viam:equirectangular': 'true',
+		})
+	})
+
+	it('stops reading at a segment whose length runs past the end of the image', () => {
+		const truncatedSegment = [0xff, 0xe0, 0xff, 0xff]
+		const xmpJpeg = buildJpegWithXmp(EQUIRECTANGULAR_XMP)
+		const jpeg = new Uint8Array([0xff, 0xd8, ...truncatedSegment, ...xmpJpeg.subarray(2)])
+
+		expect(getXmpJsonFromImageBytes(jpeg, 'image/jpeg')).toBeNull()
+	})
+
+	it('returns null for an XMP document with no attributes or text', () => {
+		const jpeg = buildJpegWithXmp('<root/>')
+
+		expect(getXmpJsonFromImageBytes(jpeg, 'image/jpeg')).toBeNull()
 	})
 })

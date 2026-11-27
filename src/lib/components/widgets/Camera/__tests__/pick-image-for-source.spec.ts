@@ -24,11 +24,10 @@ describe('pickImageForSource', () => {
 		expect(pickImageForSource(images, '')).toBe(images[0])
 	})
 
-	it('returns undefined when there are no images', () => {
-		expect(pickImageForSource([], 'color')).toBeUndefined()
-	})
-
-	it('returns undefined when images is undefined', () => {
-		expect(pickImageForSource(undefined, 'color')).toBeUndefined()
+	it.each([
+		{ name: 'an empty list', images: [] },
+		{ name: 'no list', images: undefined },
+	])('returns undefined for $name', ({ images }) => {
+		expect(pickImageForSource(images, 'color')).toBeUndefined()
 	})
 })

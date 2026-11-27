@@ -8,18 +8,17 @@ describe('getSourceNames', () => {
 		expect(getSourceNames(images)).toEqual(['color', 'depth'])
 	})
 
-	it('filters out empty source names', () => {
-		const images = [{ sourceName: '' }, { sourceName: 'color' }, { sourceName: '' }]
-		expect(getSourceNames(images)).toEqual(['color'])
+	it.each([
+		{ name: 'some names are empty', names: ['', 'color', ''], expected: ['color'] },
+		{ name: 'every name is empty', names: ['', ''], expected: [] },
+	])('filters out empty source names when $name', ({ names, expected }) => {
+		const images = names.map((sourceName) => ({ sourceName }))
+
+		expect(getSourceNames(images)).toEqual(expected)
 	})
 
 	it('returns an empty array when there are no images', () => {
 		expect(getSourceNames([])).toEqual([])
-	})
-
-	it('returns an empty array when all source names are empty', () => {
-		const images = [{ sourceName: '' }, { sourceName: '' }]
-		expect(getSourceNames(images)).toEqual([])
 	})
 
 	it('preserves the order of first occurrence', () => {
@@ -30,10 +29,5 @@ describe('getSourceNames', () => {
 			{ sourceName: 'ir' },
 		]
 		expect(getSourceNames(images)).toEqual(['depth', 'color', 'ir'])
-	})
-
-	it('handles a single image', () => {
-		const images = [{ sourceName: 'color' }]
-		expect(getSourceNames(images)).toEqual(['color'])
 	})
 })

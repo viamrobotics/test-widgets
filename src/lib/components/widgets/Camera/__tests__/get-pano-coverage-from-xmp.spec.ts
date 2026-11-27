@@ -2,6 +2,25 @@ import { describe, expect, it } from 'vitest'
 
 import { getPanoCoverageFromXmp } from '../get-pano-coverage-from-xmp'
 
+const FULL_SPHERE = {
+	kind: 'gpano',
+	phiStart: 0,
+	phiLength: 6.283_185_307_179_586,
+	thetaStart: 0,
+	thetaLength: 3.141_592_653_589_793,
+}
+
+const gpano = (overrides: Record<string, string | undefined> = {}) => ({
+	'GPano:ProjectionType': 'equirectangular',
+	'GPano:FullPanoWidthPixels': '1920',
+	'GPano:FullPanoHeightPixels': '645',
+	'GPano:CroppedAreaImageWidthPixels': '1920',
+	'GPano:CroppedAreaImageHeightPixels': '190',
+	'GPano:CroppedAreaLeftPixels': '0',
+	'GPano:CroppedAreaTopPixels': '227',
+	...overrides,
+})
+
 describe('getPanoCoverageFromXmp', () => {
 	it('returns null when there is no XMP', () => {
 		expect(getPanoCoverageFromXmp(null)).toBeNull()
@@ -13,116 +32,66 @@ describe('getPanoCoverageFromXmp', () => {
 
 	it('maps viam:equirectangular to a full sphere', () => {
 		expect(getPanoCoverageFromXmp({ 'viam:equirectangular': 'true' })).toEqual({
+			...FULL_SPHERE,
 			kind: 'equirectangular',
-			phiStart: 0,
-			phiLength: Math.PI * 2,
-			thetaStart: 0,
-			thetaLength: Math.PI,
 		})
 	})
 
-	it('maps a GPano equatorial band to a partial sphere (JVCU360 360°×53°)', () => {
-		// 1920×190 image inside a full 1920×645 pano, centered vertically (top = 227).
-		const coverage = getPanoCoverageFromXmp({
-			'GPano:ProjectionType': 'equirectangular',
-			'GPano:FullPanoWidthPixels': '1920',
-			'GPano:FullPanoHeightPixels': '645',
-			'GPano:CroppedAreaImageWidthPixels': '1920',
-			'GPano:CroppedAreaImageHeightPixels': '190',
-			'GPano:CroppedAreaLeftPixels': '0',
-			'GPano:CroppedAreaTopPixels': '227',
-		})
-
-		expect(coverage?.kind).toBe('gpano')
-		// Full horizontal sweep, no azimuth offset → unchanged longitude.
-		expect(coverage?.phiStart).toBe(0)
-		expect(coverage?.phiLength).toBeCloseTo(Math.PI * 2)
-		// A band around the equator, not stretched pole-to-pole.
-		expect(coverage?.thetaStart).toBeCloseTo((Math.PI * 227) / 645)
-		expect(coverage?.thetaLength).toBeCloseTo((Math.PI * 190) / 645)
-	})
-
-	it('maps a horizontally cropped GPano region', () => {
-		const coverage = getPanoCoverageFromXmp({
-			'GPano:ProjectionType': 'equirectangular',
-			'GPano:FullPanoWidthPixels': '4000',
-			'GPano:FullPanoHeightPixels': '2000',
-			'GPano:CroppedAreaImageWidthPixels': '1000',
-			'GPano:CroppedAreaImageHeightPixels': '500',
-			'GPano:CroppedAreaLeftPixels': '1000',
-			'GPano:CroppedAreaTopPixels': '750',
-		})
-
-		expect(coverage).toEqual({
-			kind: 'gpano',
-			phiStart: (Math.PI * 2 * 1000) / 4000,
-			phiLength: (Math.PI * 2 * 1000) / 4000,
-			thetaStart: (Math.PI * 750) / 2000,
-			thetaLength: (Math.PI * 500) / 2000,
+	it('prefers viam:equirectangular over GPano fields', () => {
+		expect(getPanoCoverageFromXmp({ ...gpano(), 'viam:equirectangular': 'true' })).toEqual({
+			...FULL_SPHERE,
+			kind: 'equirectangular',
 		})
 	})
 
-	it('falls back to a full sphere when cropped area dimensions are zero', () => {
-		const fullSphere = {
-			kind: 'gpano',
-			phiStart: 0,
-			phiLength: Math.PI * 2,
-			thetaStart: 0,
-			thetaLength: Math.PI,
-		}
-
-		expect(
-			getPanoCoverageFromXmp({
-				'GPano:ProjectionType': 'equirectangular',
-				'GPano:FullPanoWidthPixels': '1920',
-				'GPano:FullPanoHeightPixels': '645',
-				'GPano:CroppedAreaImageWidthPixels': '0',
-				'GPano:CroppedAreaImageHeightPixels': '190',
-				'GPano:CroppedAreaLeftPixels': '0',
-				'GPano:CroppedAreaTopPixels': '0',
-			})
-		).toEqual(fullSphere)
-
-		expect(
-			getPanoCoverageFromXmp({
-				'GPano:ProjectionType': 'equirectangular',
-				'GPano:FullPanoWidthPixels': '1920',
-				'GPano:FullPanoHeightPixels': '645',
-				'GPano:CroppedAreaImageWidthPixels': '1920',
-				'GPano:CroppedAreaImageHeightPixels': '0',
-				'GPano:CroppedAreaLeftPixels': '0',
-				'GPano:CroppedAreaTopPixels': '0',
-			})
-		).toEqual(fullSphere)
+	it('returns null for a GPano projection that is not equirectangular', () => {
+		expect(getPanoCoverageFromXmp(gpano({ 'GPano:ProjectionType': 'cylindrical' }))).toBeNull()
 	})
 
-	it('falls back to a full sphere when GPano dimensions are missing or zero', () => {
-		const fullSphere = {
-			kind: 'gpano',
-			phiStart: 0,
-			phiLength: Math.PI * 2,
-			thetaStart: 0,
-			thetaLength: Math.PI,
-		}
+	it.each([
+		{
+			name: 'an equatorial band',
+			xmp: gpano(),
+			expected: {
+				phiStart: 0,
+				phiLength: 6.283_185_307_179_586,
+				thetaStart: 1.105_645_786_612_221_8,
+				thetaLength: 0.925_430_394_080_714_4,
+			},
+		},
+		{
+			name: 'a horizontally cropped region',
+			xmp: gpano({
+				'GPano:FullPanoWidthPixels': '4000',
+				'GPano:FullPanoHeightPixels': '2000',
+				'GPano:CroppedAreaImageWidthPixels': '1000',
+				'GPano:CroppedAreaImageHeightPixels': '500',
+				'GPano:CroppedAreaLeftPixels': '1000',
+				'GPano:CroppedAreaTopPixels': '750',
+			}),
+			expected: {
+				phiStart: 1.570_796_326_794_896_6,
+				phiLength: 1.570_796_326_794_896_6,
+				thetaStart: 1.178_097_245_096_172_4,
+				thetaLength: 0.785_398_163_397_448_3,
+			},
+		},
+	])('maps $name of the sphere', ({ xmp, expected }) => {
+		expect(getPanoCoverageFromXmp(xmp)).toEqual({ kind: 'gpano', ...expected })
+	})
 
-		expect(
-			getPanoCoverageFromXmp({
-				'GPano:ProjectionType': 'equirectangular',
-				'GPano:CroppedAreaImageWidthPixels': '1920',
-				'GPano:CroppedAreaImageHeightPixels': '190',
-			})
-		).toEqual(fullSphere)
-
-		expect(
-			getPanoCoverageFromXmp({
-				'GPano:ProjectionType': 'equirectangular',
-				'GPano:FullPanoWidthPixels': '0',
-				'GPano:FullPanoHeightPixels': '645',
-				'GPano:CroppedAreaImageWidthPixels': '1920',
-				'GPano:CroppedAreaImageHeightPixels': '190',
-				'GPano:CroppedAreaLeftPixels': '0',
-				'GPano:CroppedAreaTopPixels': '227',
-			})
-		).toEqual(fullSphere)
+	it.each([
+		{ name: 'cropped width is 0', overrides: { 'GPano:CroppedAreaImageWidthPixels': '0' } },
+		{ name: 'cropped height is 0', overrides: { 'GPano:CroppedAreaImageHeightPixels': '0' } },
+		{ name: 'full width is missing', overrides: { 'GPano:FullPanoWidthPixels': undefined } },
+		{ name: 'full height is missing', overrides: { 'GPano:FullPanoHeightPixels': undefined } },
+		{ name: 'full width is 0', overrides: { 'GPano:FullPanoWidthPixels': '0' } },
+		{ name: 'full height is 0', overrides: { 'GPano:FullPanoHeightPixels': '0' } },
+		{ name: 'cropped left is missing', overrides: { 'GPano:CroppedAreaLeftPixels': undefined } },
+		{ name: 'cropped left is not a number', overrides: { 'GPano:CroppedAreaLeftPixels': 'left' } },
+		{ name: 'cropped top is missing', overrides: { 'GPano:CroppedAreaTopPixels': undefined } },
+		{ name: 'cropped top is not a number', overrides: { 'GPano:CroppedAreaTopPixels': 'top' } },
+	])('falls back to a full sphere when the $name', ({ overrides }) => {
+		expect(getPanoCoverageFromXmp(gpano(overrides))).toEqual(FULL_SPHERE)
 	})
 })

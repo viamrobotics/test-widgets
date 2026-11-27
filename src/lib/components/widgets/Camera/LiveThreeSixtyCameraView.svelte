@@ -40,7 +40,11 @@
 		}
 
 		video.srcObject = mediaStream
-		void video.play()
+		// Pausing in the cleanup rejects a pending play() with an AbortError, which is expected.
+		video.play().catch((error: unknown) => {
+			if (error instanceof DOMException && error.name === 'AbortError') return
+			console.error('Could not play the 360 camera stream', error)
+		})
 
 		const texture = new VideoTexture(video)
 		texture.colorSpace = renderer.outputColorSpace
