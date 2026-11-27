@@ -5,9 +5,17 @@
 -->
 <script lang="ts">
 	import { Grid } from '@threlte/extras'
+	import { themeColor } from '@viamrobotics/tailwind-config/theme-color'
 
 	import { AxesHelper } from '../../Three'
+	import { MAP_COLOR_TOKENS } from './map-color-tokens'
 	import { renderOrder } from './render-order'
+
+	const axesColors: [x: string, y: string, z: string] = [
+		themeColor(MAP_COLOR_TOKENS.xAxis) ?? '',
+		themeColor(MAP_COLOR_TOKENS.yAxis) ?? '',
+		themeColor(MAP_COLOR_TOKENS.zAxis) ?? '',
+	]
 </script>
 
 <Grid
@@ -15,15 +23,19 @@
 	fadeDistance={150}
 	renderOrder={renderOrder.grid}
 	rotation.x={Math.PI / 2}
-	cellColor="#ddd"
-	sectionColor="#ccc"
+	cellColor={themeColor(MAP_COLOR_TOKENS.gridCell)}
+	sectionColor={themeColor(MAP_COLOR_TOKENS.gridSection)}
 	sectionThickness={1.5}
 	position.z={-0.1}
 />
 
-<AxesHelper length={10_000} />
+<AxesHelper
+	length={10_000}
+	{axesColors}
+/>
 
 <AxesHelper
 	rotation.z={Math.PI}
 	length={10_000}
+	{axesColors}
 />

@@ -1,37 +1,51 @@
 import { Vector2 } from 'three'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { normalizeDeviceCoordinates } from '../normalize-device-coordinates'
 
 describe('normalizeDeviceCoordinates', () => {
-	const target = new Vector2()
-	const mockElement = {
-		clientWidth: 100,
-		clientHeight: 100,
-		getBoundingClientRect() {
-			return { x: 50, y: 100 } as DOMRect
-		},
-	} as HTMLElement
+	let element: HTMLDivElement
 
-	it('should translate a pointer position on an offset element to NDC space', () => {
-		// Click near top left
-		normalizeDeviceCoordinates(mockElement, 51, 101, target)
-		expect(target.x).toBeCloseTo(-0.98)
-		expect(target.y).toBeCloseTo(0.98)
+	beforeEach(() => {
+		element = document.createElement('div')
+		element.style.position = 'fixed'
+		element.style.left = '50px'
+		element.style.top = '100px'
+		element.style.width = '100px'
+		element.style.height = '100px'
+		document.body.append(element)
+	})
 
-		// Click near top right
-		normalizeDeviceCoordinates(mockElement, 149, 101, target)
-		expect(target.x).toBeCloseTo(0.98)
-		expect(target.y).toBeCloseTo(0.98)
+	afterEach(() => {
+		element.remove()
+	})
 
-		// Click near bottom left
-		normalizeDeviceCoordinates(mockElement, 51, 199, target)
-		expect(target.x).toBeCloseTo(-0.98)
-		expect(target.y).toBeCloseTo(-0.98)
+	it.each([
+		{ corner: 'top left', clientX: 51, clientY: 101, x: -0.98, y: 0.98 },
+		{ corner: 'top right', clientX: 149, clientY: 101, x: 0.98, y: 0.98 },
+		{ corner: 'bottom left', clientX: 51, clientY: 199, x: -0.98, y: -0.98 },
+		{ corner: 'bottom right', clientX: 149, clientY: 199, x: 0.98, y: -0.98 },
+	])(
+		'puts a pointer near the $corner of an offset element at ($x, $y)',
+		({ clientX, clientY, x, y }) => {
+			const target = new Vector2()
 
-		// Click near bottom right
-		normalizeDeviceCoordinates(mockElement, 149, 199, target)
-		expect(target.x).toBeCloseTo(0.98)
-		expect(target.y).toBeCloseTo(-0.98)
+			normalizeDeviceCoordinates(element, clientX, clientY, target)
+
+			expect(target.x).toBeCloseTo(x, 5)
+			expect(target.y).toBeCloseTo(y, 5)
+		}
+	)
+
+	it.each([
+		{ shape: 'no width', width: '0px', height: '100px' },
+		{ shape: 'no height', width: '100px', height: '0px' },
+	])('throws for an element with $shape', ({ width, height }) => {
+		element.style.width = width
+		element.style.height = height
+
+		expect(() => {
+			normalizeDeviceCoordinates(element, 60, 110, new Vector2())
+		}).toThrow('normalizeDeviceCoordinates cannot operate on a dimensionless element')
 	})
 })
