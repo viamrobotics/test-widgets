@@ -1,160 +1,177 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import { createResourceQuery } from '@viamrobotics/svelte-sdk'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { EncoderClient, EncoderPositionType, EncoderProperties } from '@viamrobotics/sdk'
+import {
+	queryRequest,
+	stageQuery,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../GetPositionWidget.svelte'
 
-interface Properties {
-	ticksCountSupported: boolean
-	angleDegreesSupported: boolean
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
+
+interface PositionRow {
+	name: string
+	position: [number, EncoderPositionType] | undefined
+	text: string
 }
 
-const { state } = vi.hoisted(() => {
-	const hoisted: {
-		properties: Properties | undefined
-		position: [number, number] | undefined
-		positionError: Error | null
-	} = {
-		properties: undefined,
-		position: undefined,
-		positionError: null,
-	}
-	return { state: hoisted }
-})
+const supports = (angleDegreesSupported: boolean, ticksCountSupported: boolean) =>
+	new EncoderProperties({ angleDegreesSupported, ticksCountSupported })
 
-vi.mock('@viamrobotics/sdk', () => ({
-	EncoderClient: class {},
-	EncoderPositionType: { UNSPECIFIED: 0, TICKS_COUNT: 1, ANGLE_DEGREES: 2 },
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	createResourceClient: vi.fn(() => ({ current: {} })),
-	createResourceQuery: vi.fn((_client: unknown, method: string) =>
-		method === 'getProperties'
-			? {
-					data: state.properties,
-					isLoading: false,
-					isError: false,
-					error: null,
-				}
-			: {
-					data: state.position,
-					isLoading: false,
-					isError: state.positionError !== null,
-					error: state.positionError,
-				}
-	),
-}))
+const stageSupported = (angleDegreesSupported: boolean, ticksCountSupported: boolean) => {
+	stageQuery(EncoderClient, 'getProperties', {
+		data: supports(angleDegreesSupported, ticksCountSupported),
+	})
+	stageQuery(EncoderClient, 'getPosition', {
+		data: [0, EncoderPositionType.UNSPECIFIED],
+	})
+}
 
 const renderSubject = () =>
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-encoder' },
 	})
 
-const positionCall = () => {
-	const call = vi
-		.mocked(createResourceQuery)
-		.mock.calls.find(([, method]: readonly unknown[]) => method === 'getPosition')
-	if (!call) {
-		throw new Error('getPosition query was not created')
-	}
-	return call
+const positionTypeField = () => screen.getByRole('combobox', { name: 'Position type' })
+
+const pickPositionType = async (name: string) => {
+	await userEvent.click(positionTypeField())
+	await userEvent.click(await screen.findByRole('option', { name }))
 }
 
-const positionOptions = () => {
-	const options = positionCall()[3]
-	if (typeof options !== 'function') {
-		throw new TypeError('getPosition options are not a function')
-	}
-	return options()
-}
-
-const positionArgs = () => {
-	const args = positionCall()[2]
-	if (typeof args !== 'function') {
-		throw new TypeError('getPosition args are not a function')
-	}
-	return args()
-}
+const readoutText = () =>
+	screen.getByRole('group', { name: 'Position' }).textContent.replaceAll(/\s+/gu, ' ').trim()
 
 describe('Encoder GetPosition widget', () => {
 	beforeEach(() => {
-		state.properties = undefined
-		state.position = undefined
-		state.positionError = null
-		vi.mocked(createResourceQuery).mockClear()
+		localStorage.clear()
 	})
 
-	it('renders the GetPosition section heading', () => {
+	it('reads getProperties once, with no poll', () => {
 		renderSubject()
 
-		expect(screen.getByRole('heading', { name: 'GetPosition' })).toBeInTheDocument()
+		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('renders an angle position in degrees with one decimal', () => {
-		state.position = [123.456, 2]
+	it.each<PositionRow>([
+		{
+			name: 'an angle in degrees with one decimal',
+			position: [123.456, EncoderPositionType.ANGLE_DEGREES],
+			text: '123.5 °',
+		},
+		{
+			name: 'ticks with two decimals and a ticks unit',
+			position: [987.654, EncoderPositionType.TICKS_COUNT],
+			text: '987.65 ticks',
+		},
+		{
+			name: 'an unspecified type with two decimals and no unit',
+			position: [987.654, EncoderPositionType.UNSPECIFIED],
+			text: '987.65',
+		},
+	])('reads $name in the Position readout', ({ position, text }) => {
+		stageQuery(EncoderClient, 'getProperties', { data: supports(true, true) })
+		stageQuery(EncoderClient, 'getPosition', { data: position })
 
 		renderSubject()
 
-		expect(screen.getByText('123.5')).toBeInTheDocument()
-		expect(screen.getByText('º')).toBeInTheDocument()
+		expect(readoutText()).toBe(text)
 	})
 
-	it('renders a ticks position with two decimals and a ticks unit', () => {
-		state.position = [987.654, 1]
-
-		renderSubject()
-
-		expect(screen.getByText('987.65')).toBeInTheDocument()
-		expect(screen.getByText('ticks')).toBeInTheDocument()
-	})
-
-	it('polls getProperties every 500 ms', () => {
-		renderSubject()
-
-		expect(createResourceQuery).toHaveBeenCalledWith(expect.anything(), 'getProperties', {
-			refetchInterval: 500,
+	it('polls getPosition at the stored rate and stops when Pause is pressed', async () => {
+		vi.useFakeTimers()
+		onTestFinished(() => {
+			vi.useRealTimers()
 		})
-	})
-
-	it('polls getPosition every 500 ms', () => {
+		stageSupported(false, true)
 		renderSubject()
 
-		expect(positionOptions().refetchInterval).toBe(500)
+		vi.advanceTimersByTime(3000)
+		expect(queryRequest('getPosition').fetches, 'fetches while polling').toBe(4)
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		vi.advanceTimersByTime(3000)
+
+		expect(queryRequest('getPosition').fetches, 'fetches after Pause').toBe(4)
 	})
 
-	it('keeps getPosition disabled until properties have loaded', () => {
+	it('fetches the position again when Refresh is pressed while paused', async () => {
+		stageSupported(false, true)
 		renderSubject()
+		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		const fetchesBefore = queryRequest('getPosition').fetches
 
-		expect(positionOptions().enabled).toBe(false)
+		await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+		expect(queryRequest('getPosition').fetches).toBe(fetchesBefore + 1)
 	})
 
-	it('enables getPosition once properties have loaded', () => {
-		state.properties = { ticksCountSupported: true, angleDegreesSupported: false }
-
-		renderSubject()
-
-		expect(positionOptions().enabled).toBe(true)
-	})
-
-	it('requests degrees when the encoder supports angle degrees', () => {
-		state.properties = { ticksCountSupported: true, angleDegreesSupported: true }
-
-		renderSubject()
-
-		expect(positionArgs()).toEqual([2])
-	})
-
-	it('requests ticks when the encoder supports only ticks', () => {
-		state.properties = { ticksCountSupported: true, angleDegreesSupported: false }
+	it('shows the type the properties picked in the Position type field', () => {
+		stageSupported(false, true)
 
 		renderSubject()
 
-		expect(positionArgs()).toEqual([1])
+		expect(positionTypeField()).toHaveTextContent('Ticks count')
+	})
+
+	it('requests the type the person picks, over the one the properties picked', async () => {
+		stageSupported(true, true)
+		renderSubject()
+		expect(queryRequest('getPosition').args).toEqual([EncoderPositionType.ANGLE_DEGREES])
+
+		await pickPositionType('Ticks count')
+
+		expect(queryRequest('getPosition').args).toEqual([EncoderPositionType.TICKS_COUNT])
+	})
+
+	it('requests the unspecified type after the person picks Unspecified', async () => {
+		stageSupported(true, true)
+		renderSubject()
+
+		await pickPositionType('Unspecified')
+
+		expect(queryRequest('getPosition').args).toEqual([EncoderPositionType.UNSPECIFIED])
+	})
+
+	it('requests the unspecified type the field shows when the properties fail to load', () => {
+		stageQuery(EncoderClient, 'getProperties', { error: new Error('unimplemented') })
+
+		renderSubject()
+
+		expect(positionTypeField()).toHaveTextContent('Unspecified')
+		expect(queryRequest('getPosition').args).toEqual([EncoderPositionType.UNSPECIFIED])
+		expect(queryRequest('getPosition').fetches).toBe(1)
+	})
+
+	it('requests a picked type when the properties fail to load', async () => {
+		stageQuery(EncoderClient, 'getProperties', { error: new Error('unimplemented') })
+		renderSubject()
+
+		await pickPositionType('Angle degrees')
+
+		expect(queryRequest('getPosition').args).toEqual([EncoderPositionType.ANGLE_DEGREES])
+	})
+
+	it.each([
+		{ name: 'before the properties load', properties: undefined, fetches: 0 },
+		{ name: 'once the properties load', properties: supports(false, true), fetches: 1 },
+	])('fetches the position $fetches times $name', ({ properties, fetches }) => {
+		if (properties !== undefined) stageQuery(EncoderClient, 'getProperties', { data: properties })
+
+		renderSubject()
+
+		expect(queryRequest('getPosition').fetches).toBe(fetches)
 	})
 
 	it("shows the query error in the section's error indicator", async () => {
-		state.positionError = new Error('encoder position unavailable')
+		stageQuery(EncoderClient, 'getProperties', { data: supports(false, true) })
+		stageQuery(EncoderClient, 'getPosition', { error: new Error('encoder position unavailable') })
 
 		renderSubject()
 		await fireEvent.focusIn(
@@ -162,5 +179,19 @@ describe('Encoder GetPosition widget', () => {
 		)
 
 		expect(screen.getByText(/encoder position unavailable/iu)).toBeInTheDocument()
+	})
+})
+
+describe('Encoder GetPosition widget in a 320 px pane', () => {
+	it('does not scroll horizontally for a long position of an unspecified type', async () => {
+		stageQuery(EncoderClient, 'getProperties', { data: supports(true, true) })
+		stageQuery(EncoderClient, 'getPosition', {
+			data: [123456789012.345, EncoderPositionType.UNSPECIFIED],
+		})
+		const { pane, root } = await renderInPane(Subject)
+		await screen.findByRole('group', { name: 'Position' })
+
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

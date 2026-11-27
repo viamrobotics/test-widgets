@@ -1,25 +1,38 @@
 <script lang="ts">
 	import { EncoderPositionType } from '@viamrobotics/sdk'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
 	interface Props {
-		position: number
-		encoderPositionType: EncoderPositionType
+		data: readonly [number, EncoderPositionType] | undefined
+		/** The readout's label, "Position" unless two readouts share a pane. */
+		label?: string
 	}
 
-	const { position, encoderPositionType }: Props = $props()
+	const { data, label = 'Position' }: Props = $props()
+
+	const DEGREES_SUFFIX = '°'
+	const TICKS_SUFFIX = 'ticks'
+	const DEGREES_DECIMALS = 1
+	const TICKS_DECIMALS = 2
+
+	const decimalsFor = (type: EncoderPositionType) =>
+		type === EncoderPositionType.ANGLE_DEGREES ? DEGREES_DECIMALS : TICKS_DECIMALS
+
+	const suffixFor = (type: EncoderPositionType) => {
+		if (type === EncoderPositionType.ANGLE_DEGREES) return DEGREES_SUFFIX
+		if (type === EncoderPositionType.TICKS_COUNT) return TICKS_SUFFIX
+		return undefined
+	}
+
+	const valueText = $derived(
+		data === undefined ? undefined : formatNumeric(data[0], decimalsFor(data[1]))
+	)
+	const suffix = $derived(data === undefined ? undefined : suffixFor(data[1]))
 </script>
 
-{#if encoderPositionType === EncoderPositionType.ANGLE_DEGREES}
-	<span class=" flex flex-row gap-0.5">
-		{formatNumeric(position, 1)}
-		<abbr class="text-subtle-2">º</abbr>
-	</span>
-{:else if encoderPositionType === EncoderPositionType.TICKS_COUNT}
-	<span class=" flex flex-row gap-1">
-		{formatNumeric(position, 2)}
-		<abbr class="text-subtle-2">ticks</abbr>
-	</span>
-{:else}
-	{formatNumeric(position, 2)}
-{/if}
+<ReadoutRow
+	{label}
+	value={valueText}
+	{suffix}
+/>
