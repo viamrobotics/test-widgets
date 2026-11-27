@@ -11,6 +11,7 @@
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import SlamMap2D from '#lib/components/Slam/map2d/index.svelte'
+	import { WIDTH_CLASS_PX } from '#lib/widget-size.js'
 	import { untrack } from 'svelte'
 	import { Vector2, type Vector3 } from 'three'
 
@@ -60,8 +61,8 @@
 	const MM_PER_M = 1000
 	const BASE_COMPONENT_NAME_PREFIX = 'rdk:component:base/'
 	const CLICK_PRECISION_DIGITS = 5
-	// The registry's 2xl container width. From here up the legend starts collapsed.
-	const LEGEND_COLLAPSE_MIN_WIDTH_PX = 672
+	// From the registry's 2xl container width up, the legend starts collapsed.
+	const LEGEND_COLLAPSE_MIN_WIDTH_PX = WIDTH_CLASS_PX['2xl']
 
 	// The base and motion service MoveOnMap names, and the destination a click sets for it.
 	const { moveTarget } = untrack(() => useSlamState(partID, resourceName))

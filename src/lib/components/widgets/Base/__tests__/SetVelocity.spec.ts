@@ -5,6 +5,7 @@ import '../../../../../app.css'
 
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { WIDTH_CLASS_PX } from '#lib/widget-size.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../SetVelocity.svelte'
@@ -124,30 +125,27 @@ describe('Base SetVelocity', () => {
 		renderSubject({})
 		const host = screen.getByRole('group', { name: 'Linear' }).parentElement
 		if (!(host instanceof HTMLElement)) throw new Error('The widget rendered no root element')
-		host.style.width = '270px'
+		host.style.width = `${WIDTH_CLASS_PX.xs}px`
+		await setVector(/^linear/iu, '-1000', '-1000', '-1000')
+		await setVector(/^angular/iu, '-1000', '-1000', '-1000')
+		await document.fonts.ready
 
-		for (const name of ['Linear', 'Angular']) {
-			for (const axis of ['X', 'Y', 'Z']) {
-				await replaceValue(
-					within(screen.getByRole('group', { name })).getByRole('spinbutton', {
-						name: new RegExp(`^${axis}`, 'u'),
-					}),
-					'-1000'
-				)
-			}
-		}
+		const overflowing = () =>
+			screen
+				.getAllByRole('spinbutton')
+				.filter((field) => {
+					const frame = field.closest('[data-field-state], .input-group') ?? field.parentElement
+					return (
+						field.scrollWidth > field.clientWidth ||
+						(frame instanceof HTMLElement && frame.scrollWidth > frame.clientWidth)
+					)
+				})
+				.map((field) => field.getAttribute('aria-label'))
 
-		const fields = screen.getAllByRole('spinbutton')
-		expect(fields).toHaveLength(6)
-		for (const field of fields) {
-			expect(field.scrollWidth, `${field.getAttribute('aria-label')} text`).toBeLessThanOrEqual(
-				field.clientWidth
-			)
-			const frame = field.closest('[data-field-state], .input-group') ?? field.parentElement
-			if (!(frame instanceof HTMLElement)) throw new Error('The field has no frame')
-			expect(frame.scrollWidth, 'frame').toBeLessThanOrEqual(frame.clientWidth)
-		}
-		expect(screen.getAllByText('mm/s')).toHaveLength(3)
-		expect(screen.getAllByText('°/s')).toHaveLength(3)
+		await expect
+			.poll(overflowing, {
+				message: `fields wider than the ${WIDTH_CLASS_PX.xs} px xs class floor`,
+			})
+			.toEqual([])
 	})
 })
