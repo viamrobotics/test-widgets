@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { AudioOutClient } from '@viamrobotics/sdk'
-	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
-	import ApiSection from '#lib/components/ApiSection.svelte'
-	import Properties from '#lib/components/AudioProperties.svelte'
-	import { Section } from '#lib/components/Section/index.js'
+	import { createResourceClient } from '@viamrobotics/svelte-sdk'
+	import AudioProperties from '#lib/components/AudioProperties.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	interface Props {
@@ -18,24 +16,11 @@
 		() => partID,
 		() => resourceName
 	)
-
-	const query = createResourceQuery(client, 'getProperties', { refetchInterval: 500 })
 </script>
 
-<ApiSection
-	method="GetProperties"
+<AudioProperties
+	{partID}
+	{resourceName}
+	{client}
 	api={ResourceTriplets.AudioOutput}
-	queries={[query]}
-	class="grow flex-col gap-4"
->
-	{#snippet subheading()}
-		<Section.Text>Audio output properties</Section.Text>
-	{/snippet}
-	{#if query.data !== undefined}
-		<Properties
-			supportedCodecs={query.data.supportedCodecs}
-			sampleRateHz={query.data.sampleRateHz}
-			numChannels={query.data.numChannels}
-		/>
-	{/if}
-</ApiSection>
+/>

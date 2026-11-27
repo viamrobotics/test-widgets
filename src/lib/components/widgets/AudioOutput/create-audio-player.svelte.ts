@@ -1,8 +1,11 @@
 import { AudioOutClient, commonApi } from '@viamrobotics/sdk'
+import { toError } from '#lib/to-error.js'
 
 type PlayStatus = 'idle' | 'playing' | 'done' | 'error'
 
-export const createAudioPlayer = (client: { current: AudioOutClient | undefined }) => {
+type AudioSink = Pick<AudioOutClient, 'play'>
+
+export const createAudioPlayer = (client: { current: AudioSink | undefined }) => {
 	let playStatus = $state<PlayStatus>('idle')
 	let playError = $state<Error | null>(null)
 
@@ -26,7 +29,7 @@ export const createAudioPlayer = (client: { current: AudioOutClient | undefined 
 			playStatus = 'done'
 		} catch (error) {
 			playStatus = 'error'
-			playError = error instanceof Error ? error : new Error(String(error))
+			playError = toError(error)
 		}
 	}
 
