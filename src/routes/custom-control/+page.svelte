@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '@viamrobotics/prime-core'
+	import { Field, Hint, Label, Textarea } from '@viamrobotics/prime-ui'
 	import { ViamProvider } from '@viamrobotics/svelte-sdk'
 	import CustomControl from '#lib/components/widgets/CustomControl/CustomControl.svelte'
 
@@ -22,16 +22,11 @@
 	let draft = $derived(createDefaultArtifact(resourceName))
 	let applied = $state<string>()
 	const html = $derived(applied ?? createDefaultArtifact(resourceName))
-
-	const textareaID = 'custom-control-html'
 </script>
 
-<!--
-	The root layout renders this page outside its ViamProvider, so the page brings its own and
-	covers the layout's machine view.
--->
-<main class="bg-extralight fixed inset-0 z-50 overflow-auto p-6">
-	<div class="mx-auto flex max-w-3xl flex-col gap-4">
+<!-- The root layout brings no ViamProvider, so the page brings its own. -->
+<main class="bg-extralight min-h-dvh p-6">
+	<div class="mx-auto flex max-w-3xl flex-col gap-2">
 		<h1 class="text-heading text-lg">Custom control</h1>
 
 		<dl class="text-subtle-1 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
@@ -42,20 +37,26 @@
 		</dl>
 
 		<div class="flex flex-col gap-2">
-			<label
-				for={textareaID}
-				class="text-subtle-1 text-xs"
+			<Field
+				label="Control HTML"
+				class="flex flex-col gap-1"
 			>
-				Control HTML
-			</label>
-			<textarea
-				id={textareaID}
-				bind:value={draft}
-				spellcheck="false"
-				class="border-medium text-default font-roboto-mono h-48 w-full rounded border bg-white p-2 text-xs"
-			></textarea>
+				<Label />
+				<Textarea
+					bind:value={draft}
+					spellcheck="false"
+					class="font-roboto-mono h-48 w-full text-xs"
+				/>
+				<Hint>Apply loads this HTML into the sandboxed frame below.</Hint>
+			</Field>
 			<div>
-				<Button onclick={() => (applied = draft)}>Apply</Button>
+				<button
+					type="button"
+					class="button"
+					onclick={() => (applied = draft)}
+				>
+					Apply
+				</button>
 			</div>
 		</div>
 

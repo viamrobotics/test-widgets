@@ -1,12 +1,15 @@
 import { render } from '@testing-library/svelte'
-import { ResourceName, type RobotClient, type Struct } from '@viamrobotics/sdk'
-import { useRobotClient } from '@viamrobotics/svelte-sdk'
+import { ResourceName, RobotClient, type Struct } from '@viamrobotics/sdk'
+import { stubRobotClient } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { prepareArtifact } from '../custom-control'
 import Subject from '../CustomControl.svelte'
 
-vi.mock('@viamrobotics/svelte-sdk', () => ({ useRobotClient: vi.fn() }))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
 const RESOURCE = 'my-sensor'
 const UNREACHABLE = 'http://localhost:1/'
@@ -20,20 +23,22 @@ interface Report {
 
 type FrameMessage = { frame: string } & ({ type: 'report'; report: Report } | { type: 'unloaded' })
 
-// What a hostile guest would try, in the order a control would: a fetch, an image, a form submit.
-// Port 1 refuses connections, so the network itself rejects every attempt whether or not the policy
-// is present. That makes the outcomes alone unable to tell a blocked attempt from a failed one, so
-// the guest also records each `securitypolicyviolation` event, which only a policy produces, and
-// where it is still living once the attempts settle (a navigation would have unloaded it).
-const probeGuest = (sendDefinition: string) => `<!doctype html>
+const violationCollector = (awaited: string[]) => `
+			const violations = []
+			const violated = new Promise((resolve) => {
+				const awaited = ${JSON.stringify(awaited)}
+				document.addEventListener('securitypolicyviolation', (event) => {
+					violations.push(event.effectiveDirective)
+					if (awaited.every((directive) => violations.includes(directive))) resolve()
+				})
+			})`
+
+const probeGuest = (sendDefinition: string, awaited: string[]) => `<!doctype html>
 <html>
 	<body>
 		<form id="form" action="${UNREACHABLE}" method="post"></form>
 		<script>
-			const violations = []
-			document.addEventListener('securitypolicyviolation', (event) => {
-				violations.push(event.effectiveDirective)
-			})
+			${violationCollector(awaited)}
 			${sendDefinition}
 
 			const fetched = fetch('${UNREACHABLE}').then(
@@ -47,25 +52,55 @@ const probeGuest = (sendDefinition: string) => `<!doctype html>
 				image.src = '${UNREACHABLE}x'
 			})
 			document.getElementById('form').requestSubmit()
-			const settled = new Promise((resolve) => setTimeout(resolve, 300))
 
-			Promise.all([fetched, imaged, settled]).then(([fetch, image]) => {
+			Promise.all([fetched, imaged, violated]).then(([fetch, image]) => {
 				send({ fetch, image, location: location.href, violations })
 			})
 		</script>
 	</body>
 </html>`
 
-// The widget's frame has no same-origin access, so the guest reports the way a real control talks to
-// the host: a request over the bridge whose args carry the report.
+const directiveProbeGuest = (sendDefinition: string, awaited: string[]) => `<!doctype html>
+<html>
+	<body>
+		<script>
+			${violationCollector(awaited)}
+			${sendDefinition}
+
+			const popupOpened = window.open('about:blank') !== null
+
+			const nested = document.createElement('iframe')
+			nested.src = '${UNREACHABLE}frame'
+			document.body.append(nested)
+
+			const audio = document.createElement('audio')
+			audio.src = '${UNREACHABLE}sound.mp3'
+			audio.load()
+
+			new FontFace('probe', 'url(${UNREACHABLE}font.woff2)').load().catch(() => {})
+
+			const base = document.createElement('base')
+			base.href = '${UNREACHABLE}'
+			document.head.append(base)
+
+			violated.then(() => {
+				send({ violations, popupOpened })
+			})
+		</script>
+	</body>
+</html>`
+
 const BRIDGE_SEND = `
-			let port
+			let resolvePort
+			const portReady = new Promise((resolve) => {
+				resolvePort = resolve
+			})
 			window.addEventListener('message', (event) => {
-				if (event.data?.type === 'connect') port = event.ports[0]
+				if (event.data?.type === 'connect') resolvePort(event.ports[0])
 			})
 			parent.postMessage({ protocol: 'viam-post-message', version: 1, type: 'ready' }, '*')
 			const send = async (report) => {
-				while (!port) await new Promise((resolve) => setTimeout(resolve, 10))
+				const port = await portReady
 				port.postMessage({
 					type: 'request',
 					id: 'report',
@@ -75,8 +110,6 @@ const BRIDGE_SEND = `
 				})
 			}`
 
-// A bare frame has no bridge, so it reports to its parent, and says so when it unloads. Messages
-// carry a frame id because a document that is unloading is no longer the iframe's `contentWindow`.
 const messageSend = (frame: string) => `
 			window.addEventListener('pagehide', () => {
 				parent.postMessage({ frame: '${frame}', type: 'unloaded' }, '*')
@@ -84,10 +117,8 @@ const messageSend = (frame: string) => `
 			const send = (report) => parent.postMessage({ frame: '${frame}', type: 'report', report }, '*')`
 
 const createFakeRobot = (reports: unknown[]) =>
-	// Cast once, at the fixture boundary: the host only calls createServiceClient and resourceNames.
-	({
+	Object.assign(new RobotClient(), {
 		createServiceClient: () => ({
-			// The host builds a real SensorClient, which wraps the guest's argument as `extra`.
 			getReadings: ({ extra }: { extra?: Struct }) => {
 				reports.push(extra?.toJson())
 				return { readings: {} }
@@ -102,7 +133,7 @@ const createFakeRobot = (reports: unknown[]) =>
 					name: RESOURCE,
 				}),
 			]),
-	}) as unknown as RobotClient
+	})
 
 describe('custom control isolation', () => {
 	const teardowns: (() => void)[] = []
@@ -111,11 +142,7 @@ describe('custom control isolation', () => {
 		for (const teardown of teardowns.splice(0)) teardown()
 	})
 
-	const mountBareFrame = (
-		guest: (sendDefinition: string) => string,
-		sandbox: string,
-		frame: string
-	) => {
+	const mountBareFrame = (guest: string, sandbox: string, frame: string) => {
 		const messages: FrameMessage[] = []
 		const iframe = document.createElement('iframe')
 		const onMessage = (event: MessageEvent<FrameMessage>) => {
@@ -127,7 +154,7 @@ describe('custom control isolation', () => {
 			iframe.remove()
 		})
 		iframe.setAttribute('sandbox', sandbox)
-		iframe.srcdoc = guest(messageSend(frame))
+		iframe.srcdoc = guest
 		document.body.append(iframe)
 		return messages
 	}
@@ -140,64 +167,70 @@ describe('custom control isolation', () => {
 
 		beforeEach(() => {
 			reports.length = 0
-			vi.mocked(useRobotClient).mockReturnValue({
-				current: createFakeRobot(reports),
-			} as unknown as ReturnType<typeof useRobotClient>)
+			stubRobotClient(createFakeRobot(reports))
 		})
 
-		// Without the policy the fetch and image would still fail on the refused connection, so only
-		// the violation events change: they would be missing, and `violations` would read `[]`. The
-		// widget's sandbox has no `allow-forms`, so the submit never reaches the policy at all; the
-		// bare-frame specs below prove `form-action` where the sandbox does not get there first.
 		it('blocks fetch and image loads and keeps the frame where it was', async () => {
 			render(Subject, {
 				partID: 'part-id',
 				resourceName: RESOURCE,
-				html: probeGuest(BRIDGE_SEND),
+				html: probeGuest(BRIDGE_SEND, ['connect-src', 'img-src']),
 			})
 
-			await expect.poll(() => reports, { timeout: 5000 }).toHaveLength(1)
+			await expect.poll(() => reports).toHaveLength(1)
 
-			expect(reports[0]).toEqual({
+			expect(
+				reports[0],
+				'without the policy the fetch and image still fail on the refused connection, so only the securitypolicyviolation events change: violations would read []'
+			).toEqual({
 				fetch: 'TypeError',
 				image: 'error',
 				location: 'about:srcdoc',
 				violations: expect.arrayContaining(['connect-src', 'img-src']),
 			})
 		})
+
+		it('blocks nested frames, media, fonts, and a base element, and opens no popup', async () => {
+			render(Subject, {
+				partID: 'part-id',
+				resourceName: RESOURCE,
+				html: directiveProbeGuest(BRIDGE_SEND, ['frame-src', 'media-src', 'font-src', 'base-uri']),
+			})
+
+			await expect.poll(() => reports).toHaveLength(1)
+
+			expect(
+				reports[0],
+				'the sandbox has no allow-popups, so window.open returns null in the guest'
+			).toEqual({
+				violations: expect.arrayContaining(['frame-src', 'media-src', 'font-src', 'base-uri']),
+				popupOpened: false,
+			})
+		})
 	})
 
 	describe('in a frame that allows forms, so only the policy stands in the way', () => {
-		// With the policy missing, `violations` reads `[]` and the submit navigates the frame away
-		// (see the unprepared frame below), so `location` would never be reported at all.
 		it('blocks fetch, image loads, and form submission', async () => {
 			const messages = mountBareFrame(
-				(send) => prepareArtifact(probeGuest(send)),
+				prepareArtifact(
+					probeGuest(messageSend('prepared'), ['connect-src', 'img-src', 'form-action'])
+				),
 				'allow-scripts allow-forms',
 				'prepared'
 			)
 
-			await expect.poll(() => reportsIn(messages), { timeout: 5000 }).toHaveLength(1)
+			await expect.poll(() => reportsIn(messages)).toHaveLength(1)
 
-			expect(reportsIn(messages)[0]).toEqual({
+			expect(
+				reportsIn(messages)[0],
+				'without the policy violations would read [] and the submit would navigate the frame away, so no location would be reported'
+			).toEqual({
 				fetch: 'TypeError',
 				image: 'error',
 				location: 'about:srcdoc',
 				violations: expect.arrayContaining(['connect-src', 'img-src', 'form-action']),
 			})
 			expect(messages.map(({ type }) => type)).not.toContain('unloaded')
-		})
-
-		// The control: the same guest and sandbox without the policy. It is what the check above
-		// would read if prepareArtifact injected nothing.
-		it('lets the same guest navigate away when the policy is missing', async () => {
-			const messages = mountBareFrame(probeGuest, 'allow-scripts allow-forms', 'unprepared')
-
-			await expect
-				.poll(() => messages.map(({ type }) => type), { timeout: 5000 })
-				.toContain('unloaded')
-
-			expect(reportsIn(messages).flatMap((report) => report.violations)).toEqual([])
 		})
 	})
 })

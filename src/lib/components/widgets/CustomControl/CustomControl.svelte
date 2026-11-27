@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte'
+	import type { GuestLayout } from '@viamrobotics/post-message-sdk/host'
 
 	import { Section } from '#lib/components/Section/index.js'
 	import {
@@ -7,7 +7,8 @@
 		createSectionScope,
 		provideSectionScope,
 	} from '#lib/components/Section/section-scope-context.svelte.js'
-	import { untrack } from 'svelte'
+	import { toError } from '#lib/to-error.js'
+	import { type Snippet, untrack } from 'svelte'
 
 	import ControlFrame from './ControlFrame.svelte'
 
@@ -17,12 +18,17 @@
 		html: string
 		loading?: Snippet
 		error?: Snippet<[{ failure: Error; reset: () => void }]>
+		/**
+		 * Receives the guest's stated layout once per connect, bounded: `minWidth` is capped at 320,
+		 * and each ideal is at least its minimum. Never called for a guest that states no layout.
+		 * The frame applies the bounded minimums as its own `min-width` and `min-height`.
+		 *
+		 * A guest that never reports a size keeps the frame at its 160 px class height.
+		 */
+		onLayout?: (layout: GuestLayout) => void
 	}
 
-	const { partID, resourceName, html, loading, error }: Props = $props()
-
-	const toError = (thrown: unknown) =>
-		thrown instanceof Error ? thrown : new Error(String(thrown))
+	const { partID, resourceName, html, loading, error, onLayout }: Props = $props()
 
 	// Inside a host's scope the host's header carries the indicator. Bare, the widget scopes itself.
 	const hostScope = claimSectionHostScope()
@@ -48,13 +54,14 @@
 			{resourceName}
 			{html}
 			{loading}
+			{onLayout}
 		/>
 
 		{#snippet failed(thrown, reset)}
 			{@const failure = toError(thrown)}
 			<div
 				role="alert"
-				class="bg-extralight flex min-h-40 w-full items-center justify-center p-4"
+				class="bg-extralight flex min-h-40 w-full items-center justify-center p-2"
 			>
 				{#if error}
 					{@render error({ failure, reset })}

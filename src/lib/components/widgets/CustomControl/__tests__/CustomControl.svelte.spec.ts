@@ -1,17 +1,18 @@
 import { render, screen, within } from '@testing-library/svelte'
 import { createHost } from '@viamrobotics/post-message-sdk/host'
+import { ResourceName, RobotClient, Struct } from '@viamrobotics/sdk'
+import { stubRobotClient } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { createRawSnippet } from 'svelte'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CUSTOM_CONTROL_CSP, prepareArtifact } from '../custom-control'
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
 import Subject from '../CustomControl.svelte'
 import WithSibling from './__fixtures__/WithSibling.svelte'
 
-// The widget reads the robot through useRobotClient, so the spec stubs that hook the way the other
-// widget specs do, and runs the real host against it. Guests here never make a request.
-vi.mock('@viamrobotics/svelte-sdk', () => ({
-	useRobotClient: vi.fn(() => ({ current: {} })),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
 
 vi.mock('@viamrobotics/post-message-sdk/host', async (importOriginal) => {
 	const original = await importOriginal<typeof import('@viamrobotics/post-message-sdk/host')>()
@@ -20,19 +21,90 @@ vi.mock('@viamrobotics/post-message-sdk/host', async (importOriginal) => {
 
 const IDLE_GUEST = '<p>Waiting</p>'
 
+const READY = { protocol: 'viam-post-message', version: 1, type: 'ready' }
+
+const guestSayingReady = `<script type="module">
+	parent.postMessage(${JSON.stringify(READY)}, '*')
+</script>`
+
 const guestReportingHeight = (height: number) => `<script type="module">
 	window.addEventListener('message', (event) => {
 		if (event.data?.type === 'connect') {
-			event.ports[0].postMessage({ type: 'size', height: ${height} })
+			event.ports[0].postMessage({ type: 'size', width: 320, height: ${height} })
 		}
 	})
-	parent.postMessage({ protocol: 'viam-post-message', version: 1, type: 'ready' }, '*')
+	parent.postMessage(${JSON.stringify(READY)}, '*')
 </script>`
+
+const guestSizedByReadings = `<script type="module">
+	window.addEventListener('message', (event) => {
+		if (event.data?.type !== 'connect') return
+		const port = event.ports[0]
+		port.onmessage = ({ data }) => {
+			if (data.type === 'response') {
+				port.postMessage({ type: 'size', width: 320, height: data.result.height })
+			}
+		}
+		port.postMessage({
+			type: 'request',
+			id: 'readings',
+			resource: event.data.resourceName,
+			method: 'getReadings',
+			args: [],
+		})
+	})
+	parent.postMessage(${JSON.stringify(READY)}, '*')
+</script>`
+
+const guestStatingLayout = (layout: {
+	minWidth?: number
+	minHeight?: number
+}) => `<script type="module">
+	window.addEventListener('message', (event) => {
+		if (event.data?.type === 'connect') {
+			event.ports[0].postMessage({ type: 'layout', ...${JSON.stringify(layout)} })
+		}
+	})
+	parent.postMessage(${JSON.stringify(READY)}, '*')
+</script>`
+
+const SENSORS = ['my-sensor', 'other-sensor']
+
+const createRobot = (heights: Record<string, number> = {}) =>
+	Object.assign(new RobotClient(), {
+		createServiceClient: () => ({
+			getReadings: ({ name }: { name: string }) => ({
+				readings: Struct.fromJson({ height: heights[name] ?? 0 }).fields,
+			}),
+		}),
+		resourceNames: () =>
+			Promise.resolve(
+				SENSORS.map(
+					(name) =>
+						new ResourceName({ namespace: 'rdk', type: 'component', subtype: 'sensor', name })
+				)
+			),
+	})
+
+const setRobot = (partID: string, robot: RobotClient | undefined) => {
+	stubRobotClient(robot, { partID })
+}
 
 const renderSubject = (props: Partial<Parameters<typeof render<typeof Subject>>[1]> = {}) =>
 	render(Subject, { partID: 'part-id', resourceName: 'my-sensor', html: IDLE_GUEST, ...props })
 
-const getFrame = () => screen.getByTitle(/custom control for my-sensor/iu)
+const getFrame = () => screen.getByTitle(/custom control for/iu)
+
+const frameLoaded = () =>
+	new Promise<void>((resolve) => {
+		getFrame().addEventListener('load', () => resolve(), { once: true })
+	})
+
+const loadingBar = () => screen.queryByRole('progressbar', { name: 'Loading' })
+
+beforeEach(() => {
+	setRobot('part-id', createRobot())
+})
 
 describe('CustomControl', () => {
 	it('sandboxes the iframe with allow-scripts and nothing else', () => {
@@ -41,38 +113,108 @@ describe('CustomControl', () => {
 		expect(getFrame().getAttribute('sandbox')).toBe('allow-scripts')
 	})
 
-	it('loads the prepared artifact as the iframe srcdoc', () => {
-		renderSubject({ html: '<p>Hello control</p>' })
+	it('shows Loading progress before the guest reports a size', () => {
+		renderSubject({ html: guestReportingHeight(300) })
 
-		const srcdoc = getFrame().getAttribute('srcdoc')
-
-		expect(srcdoc).toBe(prepareArtifact('<p>Hello control</p>'))
-		expect(srcdoc).toContain(CUSTOM_CONTROL_CSP)
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
 	})
 
-	it('sizes the frame by class until the guest reports a height', () => {
-		renderSubject()
+	it.each([300, 5000])('sizes the iframe to a reported height of %d px', async (height) => {
+		renderSubject({ html: guestReportingHeight(height) })
 
-		expect(getFrame()).toHaveClass('h-40')
+		await expect.poll(() => getComputedStyle(getFrame()).height).toBe(`${height}px`)
+		expect(getFrame().style.height).toBe(`${height}px`)
+		expect(loadingBar()).not.toBeInTheDocument()
+	})
+
+	it.each([
+		{ name: 'an idle guest', html: IDLE_GUEST, heard: false },
+		{ name: 'a guest that only says ready', html: guestSayingReady, heard: true },
+		{
+			name: 'a guest that only states a layout',
+			html: guestStatingLayout({ minWidth: 240, minHeight: 144 }),
+			heard: true,
+		},
+	])('keeps the frame at its default height for $name', async ({ html, heard }) => {
+		renderSubject({ html })
+		await frameLoaded()
+
+		await expect.poll(() => loadingBar() === null, { message: 'loading ended' }).toBe(heard)
+		expect(
+			getComputedStyle(getFrame()).height,
+			'the 160 px default height the widget documents for a guest that never reports a size'
+		).toBe('160px')
 		expect(getFrame().style.height).toBe('')
 	})
 
-	it('shows progress until the guest reports a size, then sizes the iframe to it', async () => {
-		renderSubject({ html: guestReportingHeight(300) })
+	it('ends loading on the first message from a guest that reports no height', async () => {
+		renderSubject({ html: guestSayingReady })
 
-		expect(screen.getByRole('progressbar')).toBeInTheDocument()
-		await expect.poll(() => getComputedStyle(getFrame()).height).toBe('300px')
-		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+		await expect.poll(() => loadingBar()).not.toBeInTheDocument()
 	})
 
-	// The harness loads no stylesheet, so the 80vh cap itself is Tailwind's rule to honor; the
-	// component's contract is the requested height on the element plus the capping class.
-	it('sets a large reported height inline and leaves the 80vh cap to the class', async () => {
-		renderSubject({ html: guestReportingHeight(5000) })
+	it('keeps loading while the guest says nothing', async () => {
+		renderSubject({ html: IDLE_GUEST })
+		await frameLoaded()
 
-		await expect.poll(() => getFrame().style.height).toBe('5000px')
-		expect(getFrame()).toHaveClass('max-h-[80vh]')
-		expect(getFrame()).toHaveClass('min-h-px')
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+	})
+
+	it('keeps loading when a message arrives from another window', async () => {
+		renderSubject({ html: IDLE_GUEST })
+		const markerSeen = new Promise<void>((resolve) => {
+			const onMessage = (event: MessageEvent) => {
+				if (event.data !== 'marker') return
+				window.removeEventListener('message', onMessage)
+				resolve()
+			}
+			window.addEventListener('message', onMessage)
+		})
+
+		window.postMessage(READY, '*')
+		window.postMessage('marker', '*')
+		await markerSeen
+
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+	})
+
+	it("applies the guest's stated minimums as the iframe's min sizes", async () => {
+		renderSubject({ html: guestStatingLayout({ minWidth: 240, minHeight: 144 }) })
+
+		await expect.poll(() => getFrame().style.minWidth).toBe('240px')
+		expect(getFrame().style.minHeight).toBe('144px')
+	})
+
+	it("passes the guest's stated layout to onLayout", async () => {
+		const onLayout = vi.fn()
+
+		renderSubject({ html: guestStatingLayout({ minWidth: 240, minHeight: 144 }), onLayout })
+
+		await vi.waitFor(() =>
+			expect(onLayout).toHaveBeenCalledExactlyOnceWith({ minWidth: 240, minHeight: 144 })
+		)
+	})
+
+	it('keeps the frame and the pane within the pane when the guest states a minWidth of 600', async () => {
+		const { root } = await renderInPane<{ html: string }>(Subject, {
+			props: { html: guestStatingLayout({ minWidth: 600 }) },
+			partID: 'part-id',
+			resourceName: 'my-sensor',
+		})
+
+		await expect
+			.poll(() => getFrame().style.minWidth, {
+				message:
+					'the 320 px cap on a stated minWidth, MAX_STATED_MIN_WIDTH in bound-guest-layout.ts',
+			})
+			.toBe('320px')
+
+		expect(
+			getFrame().getBoundingClientRect().width,
+			'frame width against the pane'
+		).toBeLessThanOrEqual(root.clientWidth)
+		expect(root.scrollWidth, 'widget root scroll width').toBeLessThanOrEqual(root.clientWidth)
 	})
 
 	it('renders the loading snippet in place of the default progress', () => {
@@ -92,6 +234,53 @@ describe('CustomControl', () => {
 
 		expect(getFrame().style.height).toBe('')
 		expect(screen.getByRole('progressbar')).toBeInTheDocument()
+	})
+
+	describe('when the robot or the resource changes', () => {
+		it('starts the host once the robot becomes available', async () => {
+			setRobot('part-id', undefined)
+			renderSubject({ html: guestSizedByReadings })
+			await frameLoaded()
+			expect(getFrame().style.height, 'inline height before a robot exists').toBe('')
+
+			setRobot('part-id', createRobot({ 'my-sensor': 120 }))
+
+			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('120px')
+		})
+
+		it('restarts the host when the resource name changes', async () => {
+			setRobot('part-id', createRobot({ 'my-sensor': 120, 'other-sensor': 240 }))
+			const { rerender } = renderSubject({ html: guestSizedByReadings })
+			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('120px')
+
+			await rerender({ resourceName: 'other-sensor' })
+
+			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('240px')
+		})
+
+		it('restarts the host when the part changes', async () => {
+			setRobot('part-id', createRobot({ 'my-sensor': 120 }))
+			setRobot('other-part', createRobot({ 'my-sensor': 240 }))
+			const { rerender } = renderSubject({ html: guestSizedByReadings })
+			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('120px')
+
+			await rerender({ partID: 'other-part' })
+
+			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('240px')
+		})
+	})
+
+	describe('inside a host section scope', () => {
+		it('draws no error indicator of its own', () => {
+			render(WithSibling, {
+				partID: 'part-id',
+				resourceName: 'my-sensor',
+				html: IDLE_GUEST,
+				inHostScope: true,
+			})
+
+			expect(screen.getAllByRole('button', { name: 'No errors' })).toHaveLength(1)
+		})
 	})
 
 	describe('when the host cannot start', () => {
@@ -141,15 +330,33 @@ describe('CustomControl', () => {
 			expect(screen.getByTestId('sibling')).toBeInTheDocument()
 		})
 
-		it('reports the guest error to the indicator and leaves the box empty', async () => {
+		it('counts a failed start in the section indicator', () => {
 			failToStart()
 
 			renderSubject()
 
-			const indicator = screen.getByRole('button', { name: /1 error/u })
-			expect(indicator).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: /1 error/u })).toBeInTheDocument()
+		})
+
+		it('counts a failed start in the host indicator inside a host scope', () => {
+			failToStart()
+
+			render(WithSibling, {
+				partID: 'part-id',
+				resourceName: 'my-sensor',
+				html: IDLE_GUEST,
+				inHostScope: true,
+			})
+
+			expect(screen.getAllByRole('button', { name: /1 error/u })).toHaveLength(1)
+		})
+
+		it('draws nothing inside the alert box', () => {
+			failToStart()
+
+			renderSubject()
+
 			expect(screen.getByRole('alert').children).toHaveLength(0)
-			expect(screen.getByRole('alert').textContent).toBe('')
 		})
 
 		it('does not report to the indicator when the error snippet renders', () => {

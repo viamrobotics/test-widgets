@@ -1,15 +1,11 @@
-import { ResourceName, type RobotClient, Struct } from '@viamrobotics/sdk'
+import { ResourceName, RobotClient, Struct } from '@viamrobotics/sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createControlHost } from '../create-control-host.svelte'
+import { createControlHost, createSizeHandler } from '../create-control-host.svelte'
 
 const RESOURCE = 'my-sensor'
 const OTHER_RESOURCE = 'other-resource'
 
-// The handshake written out by hand, since a guest document imports nothing. It records everything
-// it receives in document.title, which the same-origin srcdoc iframe lets the spec read, and posts
-// whatever the spec tells it to over the port. It never posts `ready`: the spec starts the host only
-// after the title shows the listener is installed, so the first `connect` always lands.
 const GUEST = `<!doctype html>
 <html>
 	<body>
@@ -29,6 +25,8 @@ const GUEST = `<!doctype html>
 					record({ connect: { ports: event.ports.length, resourceName: data.resourceName } })
 				} else if (data?.command === 'send') {
 					port.postMessage(data.message)
+				} else if (data?.command === 'mark') {
+					record({ mark: data.id })
 				}
 			})
 		</script>
@@ -40,9 +38,7 @@ const sensorService = {
 }
 
 const createFakeRobot = () =>
-	// Cast once, at the fixture boundary: the host only calls createServiceClient and
-	// resourceNames, and a real RobotClient needs a live connection.
-	({
+	Object.assign(new RobotClient(), {
 		createServiceClient: () => sensorService,
 		resourceNames: () =>
 			Promise.resolve(
@@ -51,7 +47,7 @@ const createFakeRobot = () =>
 						new ResourceName({ namespace: 'rdk', type: 'component', subtype: 'sensor', name })
 				)
 			),
-	}) as unknown as RobotClient
+	})
 
 const readingsRequest = (id: string, resource = RESOURCE) => ({
 	type: 'request',
@@ -69,7 +65,11 @@ const readLog = (iframe: HTMLIFrameElement): unknown => {
 const sendFromGuest = (iframe: HTMLIFrameElement, message: unknown) =>
 	iframe.contentWindow?.postMessage({ command: 'send', message }, '*')
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const markInGuest = (iframe: HTMLIFrameElement, id: string) =>
+	iframe.contentWindow?.postMessage({ command: 'mark', id }, '*')
+
+const CONNECT = { connect: { ports: 1, resourceName: RESOURCE } }
+const DISCONNECT = { port: { type: 'disconnect' } }
 
 describe('createControlHost', () => {
 	const teardowns: (() => void)[] = []
@@ -78,7 +78,7 @@ describe('createControlHost', () => {
 		for (const teardown of teardowns.splice(0)) teardown()
 	})
 
-	const setup = async ({ withRobot = true } = {}) => {
+	const setup = async ({ withRobot = true, withIframe = true } = {}) => {
 		const iframe = document.createElement('iframe')
 		iframe.srcdoc = GUEST
 		document.body.append(iframe)
@@ -86,24 +86,22 @@ describe('createControlHost', () => {
 
 		const robot = withRobot ? createFakeRobot() : undefined
 		const onHeight = vi.fn()
+		const onLayout = vi.fn()
 		const controlHost = createControlHost({
 			getRobot: () => robot,
-			getIframe: () => iframe,
+			getIframe: () => (withIframe ? iframe : undefined),
 			resourceName: () => RESOURCE,
 			onHeight,
+			onLayout,
 		})
 		teardowns.push(controlHost.stop, () => iframe.remove())
 
 		const startAndConnect = async () => {
 			controlHost.start()
-			await expect
-				.poll(() => readLog(iframe))
-				.toContainEqual({
-					connect: { ports: 1, resourceName: RESOURCE },
-				})
+			await expect.poll(() => readLog(iframe)).toContainEqual(CONNECT)
 		}
 
-		return { iframe, onHeight, controlHost, startAndConnect }
+		return { iframe, onHeight, onLayout, controlHost, startAndConnect }
 	}
 
 	it('posts connect to the iframe with one MessagePort and the resource name when started', async () => {
@@ -111,31 +109,36 @@ describe('createControlHost', () => {
 
 		controlHost.start()
 
-		await expect
-			.poll(() => readLog(iframe))
-			.toEqual([{ connect: { ports: 1, resourceName: RESOURCE } }])
+		await expect.poll(() => readLog(iframe)).toEqual([CONNECT])
 	})
 
-	it('does nothing without a robot', async () => {
+	it('posts no connect without a robot', async () => {
 		const { iframe, controlHost } = await setup({ withRobot: false })
 
 		controlHost.start()
-		await wait(50)
+		markInGuest(iframe, 'after-start')
 
-		expect(readLog(iframe)).toEqual([])
+		await expect.poll(() => readLog(iframe)).toEqual([{ mark: 'after-start' }])
 	})
 
-	it('answers the guest with readings and reports its height', async () => {
-		const { iframe, onHeight, startAndConnect } = await setup()
+	it('posts no connect without an iframe', async () => {
+		const { iframe, controlHost } = await setup({ withIframe: false })
+
+		controlHost.start()
+		markInGuest(iframe, 'after-start')
+
+		await expect.poll(() => readLog(iframe)).toEqual([{ mark: 'after-start' }])
+	})
+
+	it('answers the guest with readings', async () => {
+		const { iframe, startAndConnect } = await setup()
 		await startAndConnect()
 
 		sendFromGuest(iframe, readingsRequest('1'))
-		sendFromGuest(iframe, { type: 'size', height: 300 })
 
 		await expect
 			.poll(() => readLog(iframe))
 			.toContainEqual({ port: { type: 'response', id: '1', result: { temperature: 21.5 } } })
-		await vi.waitFor(() => expect(onHeight).toHaveBeenCalledExactlyOnceWith(300))
 	})
 
 	it('rejects a request for another resource as not-allowed', async () => {
@@ -155,20 +158,34 @@ describe('createControlHost', () => {
 		const { iframe, onHeight, startAndConnect } = await setup()
 		await startAndConnect()
 
-		sendFromGuest(iframe, { type: 'size', height: 5000 })
+		sendFromGuest(iframe, { type: 'size', width: 320, height: 5000 })
 
 		await vi.waitFor(() => expect(onHeight).toHaveBeenCalledExactlyOnceWith(5000))
 	})
 
-	it('ignores a reported height that is not finite', async () => {
-		const { iframe, onHeight, startAndConnect } = await setup()
+	it('passes a stated layout to the layout callback once, bounded', async () => {
+		const { iframe, onLayout, startAndConnect } = await setup()
 		await startAndConnect()
 
-		sendFromGuest(iframe, { type: 'size', height: Number.NaN })
-		sendFromGuest(iframe, { type: 'size', height: Number.POSITIVE_INFINITY })
-		sendFromGuest(iframe, { type: 'size', height: 300 })
+		sendFromGuest(iframe, { type: 'layout', minWidth: 240, minHeight: 144, idealHeight: 100 })
+
+		await vi.waitFor(() =>
+			expect(onLayout).toHaveBeenCalledExactlyOnceWith({
+				minWidth: 240,
+				minHeight: 144,
+				idealHeight: 144,
+			})
+		)
+	})
+
+	it('never calls the layout callback for a guest that states no layout, while its size arrives', async () => {
+		const { iframe, onHeight, onLayout, startAndConnect } = await setup()
+		await startAndConnect()
+
+		sendFromGuest(iframe, { type: 'size', width: 320, height: 300 })
 
 		await vi.waitFor(() => expect(onHeight).toHaveBeenCalledExactlyOnceWith(300))
+		expect(onLayout).not.toHaveBeenCalled()
 	})
 
 	it('replaces the running host when started again', async () => {
@@ -177,25 +194,89 @@ describe('createControlHost', () => {
 
 		controlHost.start()
 
-		await expect.poll(() => readLog(iframe)).toHaveLength(3)
-		expect(readLog(iframe)).toContainEqual({ port: { type: 'disconnect' } })
+		await expect.poll(() => readLog(iframe)).toEqual([CONNECT, DISCONNECT, CONNECT])
 	})
 
-	it('sends disconnect when stopped and answers nothing afterwards', async () => {
+	it('tells the guest it was disconnected on stop', async () => {
 		const { iframe, controlHost, startAndConnect } = await setup()
 		await startAndConnect()
-		sendFromGuest(iframe, readingsRequest('early'))
-		await expect
-			.poll(() => readLog(iframe))
-			.toContainEqual(expect.objectContaining({ port: expect.objectContaining({ id: 'early' }) }))
 
 		controlHost.stop()
-		await expect.poll(() => readLog(iframe)).toContainEqual({ port: { type: 'disconnect' } })
-		sendFromGuest(iframe, readingsRequest('late'))
-		await wait(50)
 
+		await expect.poll(() => readLog(iframe)).toContainEqual(DISCONNECT)
+	})
+
+	it('answers no request after stop', async () => {
+		const { iframe, controlHost, startAndConnect } = await setup()
+		await startAndConnect()
+		controlHost.stop()
+		await expect.poll(() => readLog(iframe)).toContainEqual(DISCONNECT)
+
+		sendFromGuest(iframe, readingsRequest('late'))
+		await startAndConnectAgain(iframe, controlHost)
+		sendFromGuest(iframe, readingsRequest('probe'))
+
+		await expect
+			.poll(() => readLog(iframe))
+			.toContainEqual({ port: { type: 'response', id: 'probe', result: { temperature: 21.5 } } })
 		expect(readLog(iframe)).not.toContainEqual(
 			expect.objectContaining({ port: expect.objectContaining({ id: 'late' }) })
 		)
+	})
+
+	it('is safe to stop when nothing is running', async () => {
+		const { controlHost } = await setup()
+
+		expect(() => {
+			controlHost.stop()
+			controlHost.stop()
+		}).not.toThrow()
+	})
+})
+
+const startAndConnectAgain = async (
+	iframe: HTMLIFrameElement,
+	controlHost: ReturnType<typeof createControlHost>
+) => {
+	controlHost.start()
+	await expect
+		.poll(() => {
+			const log = readLog(iframe)
+			return Array.isArray(log) ? log.filter((entry) => 'connect' in entry).length : 0
+		})
+		.toBe(2)
+}
+
+describe('createSizeHandler', () => {
+	it('passes the height of a report with no width, as a guest on SDK 0.3.0 or older sends under SDK 0.4.1', () => {
+		const onHeight = vi.fn()
+
+		createSizeHandler(onHeight)({ height: 300 })
+
+		expect(onHeight).toHaveBeenCalledExactlyOnceWith(300)
+	})
+
+	it('passes a height of zero', () => {
+		const onHeight = vi.fn()
+
+		createSizeHandler(onHeight)({ width: 320, height: 0 })
+
+		expect(onHeight).toHaveBeenCalledExactlyOnceWith(0)
+	})
+
+	it('clamps a negative height to zero', () => {
+		const onHeight = vi.fn()
+
+		createSizeHandler(onHeight)({ width: 320, height: -12 })
+
+		expect(onHeight).toHaveBeenCalledExactlyOnceWith(0)
+	})
+
+	it.each([Number.NaN, Number.POSITIVE_INFINITY])('drops a height of %s', (height) => {
+		const onHeight = vi.fn()
+
+		createSizeHandler(onHeight)({ width: 320, height })
+
+		expect(onHeight).not.toHaveBeenCalled()
 	})
 })
