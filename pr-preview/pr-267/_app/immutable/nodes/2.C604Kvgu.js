@@ -1,0 +1,1 @@
+import"../chunks/CgiKCFLu.js";function e(e){}export{e as component};
