@@ -14,13 +14,12 @@
 		provideSectionScope,
 	} from '#lib/components/Section/section-scope-context.svelte.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
+	import { createCommonMethodClient } from '#lib/create-common-method-client.svelte.js'
 	import { getResourceAPI } from '#lib/get-resource-api.js'
 	import { getResourceKey } from '#lib/get-resource-key.js'
 	import { toError } from '#lib/to-error.js'
 	import { PersistedState } from 'runed'
 	import { untrack } from 'svelte'
-
-	import { createDoCommandClient } from './create-do-command-client.svelte'
 
 	interface Props {
 		partID: string
@@ -34,11 +33,13 @@
 		 * editor cannot freeze.
 		 */
 		input?: string
+		/** Called with the input text on every edit. */
+		onInputChange?: (input: string) => void
 	}
 
-	let { partID, resource, header, input = $bindable() }: Props = $props()
+	let { partID, resource, header, input = $bindable(), onInputChange }: Props = $props()
 
-	const client = createDoCommandClient(
+	const client = createCommonMethodClient(
 		() => resource,
 		() => partID,
 		() => resource.name
@@ -74,6 +75,7 @@
 	const updateInput = (value: string) => {
 		input = value
 		persisted.current = value
+		onInputChange?.(value)
 		// Fixing the input ends the failed press, so breaking it again waits for the next press.
 		if (getParseError(value) === null) pressedInvalidInput = undefined
 	}

@@ -2,6 +2,7 @@ import type { ResourceName } from '@viamrobotics/sdk'
 
 import type { ResourceWidgetDefinition, ResourceWidgetsEntry } from './resource-widget-types.ts'
 
+import { commonWidgets, isCommonWidgetKey } from './common-widgets.ts'
 import * as Arm from './components/widgets/Arm/index.ts'
 import * as AudioInput from './components/widgets/AudioInput/index.ts'
 import * as AudioOutput from './components/widgets/AudioOutput/index.ts'
@@ -918,3 +919,24 @@ export const widgetsForResource = (resource: ResourceName): ResourceWidgetsEntry
 	const api = getResourceAPI(resource)
 	return hasEntry(api) ? resourceWidgets[api] : undefined
 }
+
+/**
+ * Returns the widget a host saved by key, from the resource's own entry or from `commonWidgets`, or
+ * `undefined` when neither holds the key. A common key resolves for any resource, one with no entry
+ * in `resourceWidgets` included.
+ *
+ * @example
+ * resolveResourceWidget(armResourceName, 'jog') // the arm's Jog definition
+ * resolveResourceWidget(genericResourceName, 'doCommand') // commonWidgets.widgets.doCommand
+ */
+export const resolveResourceWidget = (
+	resource: ResourceName,
+	key: string
+): ResourceWidgetDefinition | undefined => {
+	const ownWidgets = widgetsForResource(resource)?.widgets
+	if (ownWidgets && Object.hasOwn(ownWidgets, key)) return ownWidgets[key]
+	return isCommonWidgetKey(key) ? commonWidgets.widgets[key] : undefined
+}
+
+export { commonWidgets, type CommonWidgetKey } from './common-widgets.ts'
+export { widgetKeyFromLegacyId } from './legacy-widget-ids.ts'

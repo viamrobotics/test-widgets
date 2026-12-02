@@ -383,6 +383,9 @@ export const WIDGET_DATA_OVERRIDES: Record<string, () => ResourceReads> = {
 		getProperties: { positionReporting: false },
 	}),
 	[`${ResourceTriplets.Camera}.getImages`]: cameraIdleData,
+	[`${ResourceTriplets.Camera}.getStatus`]: () => ({
+		getStatus: { state: 'streaming', frames: { delivered: 1240, dropped: 3 } },
+	}),
 	[`${ResourceTriplets.Camera}.getPointCloud`]: cameraIdleData,
 	[`${ResourceTriplets.Vision}.captureAllFromCamera`]: visionIdleData,
 	[`${ResourceTriplets.Vision}.getObjectPointClouds`]: visionIdleData,

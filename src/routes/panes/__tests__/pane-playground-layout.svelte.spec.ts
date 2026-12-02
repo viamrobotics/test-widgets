@@ -12,6 +12,7 @@ import {
 } from './__fixtures__/machine-resources.svelte'
 import { pickWidget } from './__fixtures__/pane-sidebar'
 
+vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
 	return { widgetsForResource: stubWidgetsForResource }

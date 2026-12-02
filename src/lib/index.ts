@@ -35,6 +35,7 @@ export { isKnownResource } from './is-known-resource'
 export { ResourceTriplets } from './resource-triplet'
 export type { ResourceTriplet } from './resource-triplet'
 export type {
+	DoCommandWidgetProps,
 	ResourceWidget,
 	ResourceWidgetDefinition,
 	ResourceWidgetKind,

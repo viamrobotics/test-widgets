@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { initialMotorLayout } from '../initial-motor-layout'
 import { resourcePanes } from '../resource-pane'
 
+vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
 	return { widgetsForResource: stubWidgetsForResource }

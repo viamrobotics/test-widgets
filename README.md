@@ -34,11 +34,20 @@ Mount one `WidgetsProvider` per page. Widgets for the same `partID` and `resourc
 If you resolve widgets at runtime from a resource, import the catalog. A control panel that lists every widget of every resource on a scanned machine is the typical host.
 
 ```ts
-import { resourceWidgets, widgetsForResource } from '@viamrobotics/test-widgets/widgets'
+import {
+	commonWidgets,
+	resolveResourceWidget,
+	resourceWidgets,
+	widgetKeyFromLegacyId,
+	widgetsForResource,
+} from '@viamrobotics/test-widgets/widgets'
 ```
 
 - **`resourceWidgets`** is every resource's widgets, keyed by API triplet. A resource whose widgets are not single-purpose yet has an empty entry.
 - **`widgetsForResource(resource)`** returns the entry for a `ResourceName`, or `undefined` for a resource with no widgets.
+- **`commonWidgets`** holds `doCommand` and `getStatus`, the widgets for the methods every resource API shares. They apply to every resource, including generic components and services, pose trackers, data managers, and APIs a module defines, none of which has an entry.
+- **`resolveResourceWidget(resource, key)`** returns the widget for a saved key. It checks the resource's own entry, then `commonWidgets`, so `doCommand` and `getStatus` resolve for any resource. It returns `undefined` when neither holds the key.
+- **`widgetKeyFromLegacyId(api, id)`** converts an id saved against 0.20.0 to its key. See [Keys and kinds](#keys-and-kinds).
 
 An entry holds `widgets`, keyed by id. Each widget has a `component`, a `kind`, and a `size`:
 
@@ -49,13 +58,43 @@ widgetsForResource(armResourceName)?.widgets.jog
 
 Render a `component` with the `partID` and `resourceName` props every widget takes, inside the same `WidgetsProvider`.
 
+`commonWidgets.widgets.doCommand` also takes `initialInput`, the input text to start from, and `onInputChange`, called with the text on every edit, so a host can save the input with the widget. A resource whose client the UI does not hold, such as an ML model service or an API a module defines, draws a notice that the method is not supported in the UI.
+
+```svelte
+<script lang="ts">
+	import { commonWidgets } from '@viamrobotics/test-widgets/widgets'
+
+	interface Props {
+		partID: string
+		savedInput: string | undefined
+		onsave: (input: string) => void
+	}
+
+	const { partID, savedInput, onsave }: Props = $props()
+
+	const DoCommand = commonWidgets.widgets.doCommand.component
+</script>
+
+<DoCommand
+	{partID}
+	resourceName="generic-1"
+	initialInput={savedInput}
+	onInputChange={onsave}
+/>
+```
+
 The catalog is a separate entry because it references every widget. Importing it pulls **all** widgets into your build. Keeping it out of the root is what lets the root stay tree-shakeable.
 
 #### Keys and kinds
 
 A widget's key is its namespace member in camelCase, such as `moveToJointPositions` for `Arm.MoveToJointPositions`. A key is safe to persist as a widget id. The keys list in declared order, which a menu can keep.
 
-If you persisted the old kebab slugs, convert each one once, for example `move-to-joint-positions` to `moveToJointPositions`.
+If you persisted the 0.20.0 kebab ids, convert each one once with `widgetKeyFromLegacyId(api, id)`. Most ids only change case, such as `move-to-joint-positions` to `moveToJointPositions`, but not all of them. The arm's `quick-move` jogged each joint, which the `joints` control does, and its `manual-mode` is the `manualMode` control. The function also converts `do-command` and `get-status` to the common keys for any triplet. It returns `undefined` for a removed id and for an id 0.20.0 did not have on that triplet.
+
+```ts
+widgetKeyFromLegacyId('rdk:component:arm', 'quick-move') // 'joints'
+widgetKeyFromLegacyId('rdk:component:motor', 'set-rpm') // 'setRpm'
+```
 
 `kind` says what a widget is. An `api` widget renders one RDK method, and its key is that method's name in camelCase. A `control` widget is bound to no one method, such as `Base.QuickMove`.
 

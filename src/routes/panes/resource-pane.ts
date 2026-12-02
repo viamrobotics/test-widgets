@@ -2,6 +2,8 @@ import type { PaneNode } from '@viamrobotics/prime-panes'
 import type { ResourceName } from '@viamrobotics/sdk'
 import type { ResourceWidgetDefinition, ResourceWidgetKind } from '#lib/resource-widget-types.js'
 
+import { supportsDoCommand } from '#lib/client-map.js'
+import { commonWidgets } from '#lib/common-widgets.js'
 import { getResourceAPI } from '#lib/get-resource-api.js'
 import { type ResourceTriplet, ResourceTriplets } from '#lib/resource-triplet.js'
 import { widgetsForResource } from '#lib/resource-widgets.js'
@@ -29,14 +31,18 @@ export const resourcePaneAPI = (pane: ResourcePane): ResourceTriplet | undefined
 	resourceTriplet(pane.resource)
 
 /**
- * One pane per widget of the resource, in the entry's order. The id holds the API, the name, and
- * the key, since two resources of different APIs can share a name.
+ * One pane per widget of the resource, in the entry's order, then one per common widget. The id
+ * holds the API, the name, and the key, since two resources of different APIs can share a name.
  */
 export const resourcePanes = (resource: ResourceName): PaneNode<ResourcePane>[] => {
-	const entry = widgetsForResource(resource)
-	if (!entry) return []
+	const ownWidgets = widgetsForResource(resource)?.widgets ?? {}
+	// A resource whose client the UI lacks, such as ML model's, would only draw the unsupported notice.
+	const sharedWidgets: Record<string, ResourceWidgetDefinition> = supportsDoCommand(resource)
+		? commonWidgets.widgets
+		: {}
+	const widgets: Record<string, ResourceWidgetDefinition> = { ...ownWidgets, ...sharedWidgets }
 	const api = getResourceAPI(resource)
-	return Object.entries(entry.widgets).map(([key, definition]) => ({
+	return Object.entries(widgets).map(([key, definition]) => ({
 		type: 'pane',
 		id: `${api}/${resource.name}::${key}`,
 		data: {

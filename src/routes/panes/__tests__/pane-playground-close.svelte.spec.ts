@@ -7,6 +7,7 @@ import Subject from '../pane-playground.svelte'
 import { paneHeader } from './__fixtures__/pane-header'
 import { resourceWidgets } from './__fixtures__/pane-sidebar'
 
+vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
 	return { widgetsForResource: stubWidgetsForResource }

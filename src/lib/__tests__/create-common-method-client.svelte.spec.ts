@@ -10,7 +10,7 @@ import {
 } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createDoCommandClient } from '../create-do-command-client.svelte'
+import { createCommonMethodClient } from '../create-common-method-client.svelte'
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
@@ -20,13 +20,13 @@ vi.mock(
 const arm = { namespace: 'rdk', type: 'component', subtype: 'arm', name: 'my-arm' }
 
 const createClient = (resource = arm) =>
-	createDoCommandClient(
+	createCommonMethodClient(
 		() => resource,
 		() => 'part-id',
 		() => resource.name
 	)
 
-describe('createDoCommandClient', () => {
+describe('createCommonMethodClient', () => {
 	beforeEach(() => {
 		stubRobotClient(new RobotClient())
 	})

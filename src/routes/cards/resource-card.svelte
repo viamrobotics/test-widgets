@@ -5,6 +5,7 @@
 	import { robotApi } from '@viamrobotics/sdk'
 	import ResourceIcon from '#lib/components/ResourceIcon.svelte'
 	import DoCommandWidget from '#lib/components/widgets/DoCommand/DoCommand.svelte'
+	import GetStatusWidget from '#lib/components/widgets/GetStatus/GetStatus.svelte'
 	import { getResourceAPI } from '#lib/get-resource-api.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { type NamedResourceStatus, ResourceStatusText } from '#lib/resource.js'
@@ -117,6 +118,21 @@
 				<Collapsible.Content class="p-2">
 					<WidgetsProvider>
 						<DoCommandWidget
+							{partID}
+							resource={resource.name}
+						/>
+					</WidgetsProvider>
+				</Collapsible.Content>
+			</Collapsible>
+			<Collapsible class="border-light border-t">
+				<Collapsible.Trigger
+					class="bg-light hover:bg-medium text-subtle-1 px-4 py-2 text-xs font-semibold"
+				>
+					Get status
+				</Collapsible.Trigger>
+				<Collapsible.Content class="p-2">
+					<WidgetsProvider>
+						<GetStatusWidget
 							{partID}
 							resource={resource.name}
 						/>
