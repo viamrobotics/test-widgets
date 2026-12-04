@@ -47,7 +47,7 @@ import {
 - **`widgetsForResource(resource)`** returns the entry for a `ResourceName`, or `undefined` for a resource with no widgets.
 - **`commonWidgets`** holds `doCommand` and `getStatus`, the widgets for the methods every resource API shares. They apply to every resource, including generic components and services, pose trackers, data managers, and APIs a module defines, none of which has an entry.
 - **`resolveResourceWidget(resource, key)`** returns the widget for a saved key. It checks the resource's own entry, then `commonWidgets`, so `doCommand` and `getStatus` resolve for any resource. It returns `undefined` when neither holds the key.
-- **`widgetKeyFromLegacyId(api, id)`** converts an id saved against 0.20.0 to its key. See [Keys and kinds](#keys-and-kinds).
+- **`widgetKeyFromLegacyId(api, id)`** converts an id saved against 0.20.0 to its key. It is deprecated and will be removed in an upcoming release. See [Keys and kinds](#keys-and-kinds).
 
 An entry holds `widgets`, keyed by id. Each widget has a `component`, a `kind`, and a `size`:
 
@@ -90,6 +90,8 @@ The catalog is a separate entry because it references every widget. Importing it
 A widget's key is its namespace member in camelCase, such as `moveToJointPositions` for `Arm.MoveToJointPositions`. A key is safe to persist as a widget id. The keys list in declared order, which a menu can keep.
 
 If you persisted the 0.20.0 kebab ids, convert each one once with `widgetKeyFromLegacyId(api, id)`. Most ids only change case, such as `move-to-joint-positions` to `moveToJointPositions`, but not all of them. The arm's `quick-move` jogged each joint, which the `joints` control does, and its `manual-mode` is the `manualMode` control. The function also converts `do-command` and `get-status` to the common keys for any triplet. It returns `undefined` for a removed id and for an id 0.20.0 did not have on that triplet.
+
+`widgetKeyFromLegacyId` is deprecated and will be removed in an upcoming release. Convert your saved ids now and store the keys, so nothing depends on it.
 
 ```ts
 widgetKeyFromLegacyId('rdk:component:arm', 'quick-move') // 'joints'

@@ -7,6 +7,9 @@ type LegacyIdTarget = string | null
  * Each 0.20.0 API widget id, the `id` of an `apiWidgetsForResource` entry, by triplet. Most ids only
  * change case. Arm's `quick-move` jogged each joint, which the `joints` control does, and its
  * `manual-mode` is the `manualMode` control.
+ *
+ * @deprecated Only for converting ids saved against 0.20.0. It will be removed in an upcoming
+ * release, so convert saved ids once and store the keys.
  */
 export const LEGACY_IDS_BY_TRIPLET: Readonly<
 	Record<string, Readonly<Record<string, LegacyIdTarget>>>
@@ -80,6 +83,9 @@ export const LEGACY_IDS_BY_TRIPLET: Readonly<
 /**
  * The ids a host used for the methods every resource shares, such as the Viam app's test tray, which
  * 0.20.0 drew outside its registry. They apply to every triplet.
+ *
+ * @deprecated Only for converting ids saved against 0.20.0. It will be removed in an upcoming
+ * release, so convert saved ids once and store the keys.
  */
 export const LEGACY_COMMON_IDS: Readonly<Record<string, LegacyIdTarget>> = {
 	'do-command': 'doCommand',
@@ -104,6 +110,9 @@ const targetFor = (
  * widgetKeyFromLegacyId('rdk:component:motor', 'set-rpm') // 'setRpm'
  * widgetKeyFromLegacyId('rdk:component:arm', 'quick-move') // 'joints'
  * widgetKeyFromLegacyId('acme:component:widget', 'do-command') // 'doCommand'
+ *
+ * @deprecated Only for converting ids saved against 0.20.0. It will be removed in an upcoming
+ * release, so convert saved ids once and store the keys.
  */
 export const widgetKeyFromLegacyId = (api: string, id: string): string | undefined => {
 	const ownTarget = targetFor(LEGACY_IDS_BY_TRIPLET[api], id)
