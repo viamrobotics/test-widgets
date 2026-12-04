@@ -13,6 +13,7 @@ import {
 } from '../resource-pane'
 import { resourcePaneBodyMaxWidth, resourcePaneMinimum } from '../resource-pane-minimums'
 
+vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/stub-common-widgets'))
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
 	return { widgetsForResource: stubWidgetsForResource }
@@ -28,6 +29,12 @@ const resource = (subtype: string, name: string): ResourceName => ({
 const arm = resource('arm', 'arm-1')
 const motor = resource('motor', 'motor-1')
 const button = resource('button', 'button-1')
+const mlModel: ResourceName = {
+	namespace: 'rdk',
+	type: 'service',
+	subtype: 'mlmodel',
+	name: 'model-1',
+}
 
 const BANDS: ['md' | 'lg', number][] = [
 	['md', 291],
@@ -46,7 +53,7 @@ const resized = (key: string, size: WidgetSize): ResourcePane => {
 }
 
 describe('resourcePanes', () => {
-	it("makes one pane per widget in the entry's order, with the resource and key in its id", () => {
+	it("makes one pane per widget in the entry's order, then the common ones, with the resource and key in its id", () => {
 		expect(resourcePanes(motor).map(({ id }) => id)).toEqual([
 			'rdk:component:motor/motor-1::quickMove',
 			'rdk:component:motor/motor-1::setPower',
@@ -54,16 +61,31 @@ describe('resourcePanes', () => {
 			'rdk:component:motor/motor-1::goFor',
 			'rdk:component:motor/motor-1::goTo',
 			'rdk:component:motor/motor-1::isMoving',
+			'rdk:component:motor/motor-1::doCommand',
+			'rdk:component:motor/motor-1::getStatus',
 		])
 	})
 
 	it('titles a pane from its key, with the host label for a listed key', () => {
 		const titles = resourcePanes(motor).map(({ data }) => data.title)
-		expect(titles).toEqual(['QuickMove', 'SetPower', 'SetRPM', 'GoFor', 'GoTo', 'IsMoving'])
+		expect(titles).toEqual([
+			'QuickMove',
+			'SetPower',
+			'SetRPM',
+			'GoFor',
+			'GoTo',
+			'IsMoving',
+			'DoCommand',
+			'GetStatus',
+		])
 	})
 
-	it('makes no panes for a resource without an entry', () => {
-		expect(resourcePanes(button)).toEqual([])
+	it('makes only the common panes for a resource without an entry', () => {
+		expect(resourcePanes(button).map(({ data }) => data.key)).toEqual(['doCommand', 'getStatus'])
+	})
+
+	it('makes no common panes for a resource whose client answers neither common method', () => {
+		expect(resourcePanes(mlModel)).toEqual([])
 	})
 
 	it('gives two resources of different APIs sharing a name distinct pane ids', () => {

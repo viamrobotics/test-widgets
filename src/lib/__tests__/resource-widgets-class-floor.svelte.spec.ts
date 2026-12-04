@@ -9,6 +9,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ResourceWidgetDefinition, ResourceWidgetsEntry } from '../resource-widget-types.ts'
 
+import { commonWidgets } from '../common-widgets.ts'
+import { ResourceTriplets } from '../resource-triplet.ts'
 import { resourceWidgets } from '../resource-widgets.ts'
 import { WIDTH_CLASS_PX } from '../widget-size.ts'
 import {
@@ -45,9 +47,19 @@ interface ClassFloorCase {
 
 const resourceEntries: [string, ResourceWidgetsEntry][] = Object.entries(resourceWidgets)
 
-const CLASS_FLOOR_CASES: ClassFloorCase[] = resourceEntries.flatMap(([triplet, entry]) =>
-	Object.entries(entry.widgets).map(([key, definition]) => ({ triplet, key, definition }))
-)
+// The common widgets apply to every resource. A camera hosts them, since its status is staged below.
+const COMMON_WIDGETS_HOST = ResourceTriplets.Camera
+
+const CLASS_FLOOR_CASES: ClassFloorCase[] = [
+	...resourceEntries.flatMap(([triplet, entry]) =>
+		Object.entries(entry.widgets).map(([key, definition]) => ({ triplet, key, definition }))
+	),
+	...Object.entries(commonWidgets.widgets).map(([key, definition]) => ({
+		triplet: COMMON_WIDGETS_HOST,
+		key,
+		definition,
+	})),
+]
 
 const fixtureFor = (triplet: string) => {
 	const fixture = RESOURCE_FIXTURES[triplet]

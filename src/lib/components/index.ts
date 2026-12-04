@@ -8,6 +8,7 @@ export type {
 
 export { default as DoCommandWidget } from './widgets/DoCommand/DoCommand.svelte'
 export { default as ResourceDoCommandWidget } from './widgets/DoCommand/ResourceDoCommand.svelte'
+export { default as ResourceGetStatusWidget } from './widgets/GetStatus/ResourceGetStatus.svelte'
 
 export { default as GenericWidget } from './widgets/Generic/Generic.svelte'
 

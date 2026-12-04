@@ -9,6 +9,7 @@ import { machineResources, resourceStatus } from './__fixtures__/machine-resourc
 import { flatText, paneHeader, paneHeaderGlyph } from './__fixtures__/pane-header'
 import { pickWidget, resourceRow, resourceWidgets } from './__fixtures__/pane-sidebar'
 
+vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
 	return { widgetsForResource: stubWidgetsForResource }

@@ -11,7 +11,20 @@ export interface ResourceWidgetProps {
 	resourceName: string
 }
 
-export type ResourceWidget = Component<ResourceWidgetProps>
+/** A widget component. A widget that takes more than the shared props names them in `TProps`. */
+export type ResourceWidget<TProps extends ResourceWidgetProps = ResourceWidgetProps> =
+	Component<TProps>
+
+/** The `doCommand` widget's props. It can start from saved input and report edits for a host to save. */
+export interface DoCommandWidgetProps extends ResourceWidgetProps {
+	/**
+	 * The input text to start from, such as one a host saved. Read once, at mount. Unset, the widget
+	 * starts from the input it last kept for this resource in local storage.
+	 */
+	initialInput?: string
+	/** Called with the input text on every edit, so a host can save it. */
+	onInputChange?: (input: string) => void
+}
 
 /**
  * What a widget is. `api` renders one RDK method, and its key is that method's name in camelCase.
@@ -20,8 +33,10 @@ export type ResourceWidget = Component<ResourceWidgetProps>
 export type ResourceWidgetKind = 'api' | 'control'
 
 /** One of a resource's widgets, as `resourceWidgets` lists it. */
-export interface ResourceWidgetDefinition {
-	component: ResourceWidget
+export interface ResourceWidgetDefinition<
+	TProps extends ResourceWidgetProps = ResourceWidgetProps,
+> {
+	component: ResourceWidget<TProps>
 	kind: ResourceWidgetKind
 	size: WidgetSize
 }

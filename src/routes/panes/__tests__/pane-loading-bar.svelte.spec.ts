@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import Subject from '../pane-playground.svelte'
 import { stubLoad } from './__fixtures__/stub-load.svelte'
 
+vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubLoadingWidgetsForResource } =
 		await import('./__fixtures__/stub-loading-widgets-for-resource')

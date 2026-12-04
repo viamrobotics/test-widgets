@@ -9,6 +9,7 @@ import { resourcePanes } from '../resource-pane'
 import { resourcePaneMinimum } from '../resource-pane-minimums'
 import { machineResources } from './__fixtures__/machine-resources.svelte'
 
+vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
 vi.mock('#lib/resource-widgets.js', async () => {
 	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
 	return { widgetsForResource: stubWidgetsForResource }

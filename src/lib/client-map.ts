@@ -73,7 +73,12 @@ export const clientForResource = (resource: ResourceName) => {
 	return resAPI in clientMap ? clientMap[resAPI as keyof typeof clientMap] : undefined
 }
 
-export const supportsDoCommand = (resource: ResourceName): boolean => {
+/** Whether the UI holds a client for the resource that answers the methods every API shares. */
+const hasCommonMethodClient = (resource: ResourceName): boolean => {
 	const client = clientForResource(resource)
 	return client !== undefined && client !== MLModelClient
 }
+
+export const supportsDoCommand = hasCommonMethodClient
+
+export const supportsGetStatus = hasCommonMethodClient

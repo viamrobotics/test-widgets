@@ -6,15 +6,20 @@ import {
 } from '@viamrobotics/svelte-sdk'
 import { clientForResource, clientMap } from '#lib/client-map.js'
 
-type DoCommandable = InstanceType<
+/** Every client the UI holds that answers DoCommand and GetStatus. ML model's answers neither. */
+type CommonMethodClient = InstanceType<
 	Exclude<(typeof clientMap)[keyof typeof clientMap], typeof MLModelClient>
 >
 
-export const createDoCommandClient = (
+/**
+ * The resource's own client, for the methods every resource API shares. Undefined until the machine
+ * connects, and for a resource whose client is ML model's or unknown to the UI.
+ */
+export const createCommonMethodClient = (
 	resource: () => ResourceName,
 	partID: () => string,
 	resourceName: () => string
-): ResourceClientContext<DoCommandable> => {
+): ResourceClientContext<CommonMethodClient> => {
 	const robotClient = useRobotClient(partID)
 	const connectionStatus = useConnectionStatus(partID)
 
@@ -26,7 +31,7 @@ export const createDoCommandClient = (
 		if (!constructor) return
 		if (constructor === MLModelClient) return
 
-		const nextClient = new constructor(robotClient.current, resourceName()) as DoCommandable
+		const nextClient = new constructor(robotClient.current, resourceName()) as CommonMethodClient
 		// PartIDs are used to invalidate queries for this client
 		;(nextClient as typeof nextClient & { partID: string }).partID = partID()
 
