@@ -1,0 +1,149 @@
+<script lang="ts">
+	import { StatusDot } from '@viamrobotics/prime-ui'
+	import { slamApi, SlamClient } from '@viamrobotics/sdk'
+	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
+	import ApiSection from '#lib/components/ApiSection.svelte'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
+	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import RefetchController from '#lib/components/RefetchController.svelte'
+	import { ResourceTriplets } from '#lib/resource-triplet.js'
+
+	interface Props {
+		partID: string
+		resourceName: string
+	}
+
+	const { partID, resourceName }: Props = $props()
+
+	const MISSING_VALUE = '-'
+
+	const client = createResourceClient(
+		SlamClient,
+		() => partID,
+		() => resourceName
+	)
+
+	const refetchInterval = createRefetchIntervalStore(
+		() => partID,
+		() => resourceName,
+		'slam/getProperties'
+	)
+
+	const propertiesQuery = createResourceQuery(client, 'getProperties', () => ({
+		refetchInterval: refetchInterval.current,
+	}))
+
+	const properties = $derived(propertiesQuery.data)
+
+	const mappingModeLabels: Record<slamApi.MappingMode, string> = {
+		[slamApi.MappingMode.UNSPECIFIED]: MISSING_VALUE,
+		[slamApi.MappingMode.CREATE_NEW_MAP]: 'Create new map',
+		[slamApi.MappingMode.LOCALIZE_ONLY]: 'Localize only',
+		[slamApi.MappingMode.UPDATE_EXISTING_MAP]: 'Update existing map',
+	}
+
+	const sensorTypeLabels: Record<slamApi.SensorType, string> = {
+		[slamApi.SensorType.UNSPECIFIED]: MISSING_VALUE,
+		[slamApi.SensorType.CAMERA]: 'Camera',
+		[slamApi.SensorType.MOVEMENT_SENSOR]: 'Movement sensor',
+	}
+
+	const cloudSlamText = $derived.by(() => {
+		if (properties === undefined) return MISSING_VALUE
+		return properties.cloudSlam ? 'Yes' : 'No'
+	})
+
+	const mappingModeText = $derived(
+		properties === undefined ? undefined : mappingModeLabels[properties.mappingMode]
+	)
+
+	const stateFileTypeText = $derived(
+		properties?.internalStateFileType === '' ? undefined : properties?.internalStateFileType
+	)
+
+	const sensors = $derived(properties?.sensorInfo ?? [])
+
+	const id = $props.id()
+</script>
+
+<ApiSection
+	method="GetProperties"
+	api={ResourceTriplets.Slam}
+	queries={[propertiesQuery]}
+	class="grow flex-col gap-1"
+>
+	<div
+		role="group"
+		aria-label="Properties"
+		class="field-grid gap-y-1"
+	>
+		<div class="field-row min-w-0">
+			<span
+				id="{id}-cloud-slam"
+				class="control-label min-w-0 shrink-0 truncate"
+			>
+				Cloud SLAM
+			</span>
+			<span
+				role="group"
+				aria-labelledby="{id}-cloud-slam"
+				class="readout font-roboto-mono min-w-0"
+			>
+				<span class="readout-value inline-flex items-center gap-2">
+					{#if properties !== undefined}
+						<StatusDot
+							state={properties.cloudSlam ? 'success' : 'disabled'}
+							label={properties.cloudSlam ? 'Cloud SLAM on' : 'Cloud SLAM off'}
+							aria-hidden="true"
+						/>
+					{/if}
+					{cloudSlamText}
+				</span>
+			</span>
+		</div>
+		<ReadoutRow
+			label="Mapping mode"
+			value={mappingModeText}
+		/>
+		<ReadoutRow
+			label="Internal state file type"
+			value={stateFileTypeText}
+		/>
+	</div>
+
+	<p
+		id="{id}-sensors"
+		class="text-xs font-semibold"
+	>
+		Sensors
+	</p>
+	{#if sensors.length === 0}
+		<p
+			role="group"
+			aria-labelledby="{id}-sensors"
+			class="readout font-roboto-mono"
+		>
+			<span class="readout-value">{MISSING_VALUE}</span>
+		</p>
+	{:else}
+		<ul
+			aria-labelledby="{id}-sensors"
+			class="flex flex-col gap-1"
+		>
+			{#each sensors as sensor, index (index)}
+				<li class="flex min-w-0 items-center justify-between gap-2">
+					<span class="readout font-roboto-mono min-w-0 truncate">{sensor.name}</span>
+					<span class="text-subtle-2 shrink-0 text-xs">
+						{sensorTypeLabels[sensor.type] ?? MISSING_VALUE}
+					</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	<div class="mt-auto">
+		<RefetchController
+			{refetchInterval}
+			queries={[propertiesQuery]}
+		/>
+	</div>
+</ApiSection>

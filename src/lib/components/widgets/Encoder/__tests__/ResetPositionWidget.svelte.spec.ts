@@ -1,0 +1,122 @@
+import { fireEvent, render, screen } from '@testing-library/svelte'
+import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import {
+	mutationCall,
+	mutationCalls,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { describe, expect, it, vi } from 'vitest'
+
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import Subject from '../ResetPositionWidget.svelte'
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
+
+const BUSY_REASON = 'Wait for the reset in flight to finish.'
+
+const renderSubject = () =>
+	render(InWidgetsProvider, {
+		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-encoder' } },
+	})
+
+const resetButton = () => screen.getByRole('button', { name: 'Reset to zero' })
+
+const statusText = () => screen.getByTestId('status-line').textContent.trim()
+
+const startReset = async () => {
+	renderSubject()
+	await fireEvent.click(resetButton())
+}
+
+describe('Encoder ResetPosition widget', () => {
+	it('calls the resetPosition mutation with no arguments when Reset to zero is pressed', async () => {
+		await startReset()
+
+		expect(mutationCall('resetPosition').args).toEqual([])
+	})
+
+	it('holds the button back with a reason and no aria-busy while the reset is in flight', async () => {
+		await startReset()
+
+		expect(resetButton()).toBeDisabled()
+		expect(resetButton()).not.toHaveAttribute('disabled')
+		expect(resetButton()).not.toHaveAttribute('aria-busy')
+		expect(resetButton()).toHaveAccessibleDescription(BUSY_REASON)
+	})
+
+	it('names the reset in the status line while it is in flight', async () => {
+		await startReset()
+
+		expect(statusText()).toBe('Resetting')
+	})
+
+	it('sends no second reset for a press made while one is in flight', async () => {
+		await startReset()
+
+		await fireEvent.click(resetButton())
+
+		expect(mutationCalls()).toHaveLength(1)
+	})
+
+	it.each([
+		{
+			settles: 'resolves',
+			text: 'Position reset',
+			settle: () => mutationCall('resetPosition').resolve(),
+		},
+		{
+			settles: 'rejects',
+			text: 'Reset failed',
+			settle: () => mutationCall('resetPosition').reject(new Error('encoder refused to reset')),
+		},
+	])('reads $text in the status line when the reset $settles', async ({ text, settle }) => {
+		await startReset()
+
+		await settle()
+
+		await expect.poll(statusText).toBe(text)
+	})
+
+	it.each([
+		{ settles: 'resolves', settle: () => mutationCall('resetPosition').resolve() },
+		{
+			settles: 'rejects',
+			settle: () => mutationCall('resetPosition').reject(new Error('encoder refused to reset')),
+		},
+	])('frees the button when the reset $settles', async ({ settle }) => {
+		await startReset()
+
+		await settle()
+
+		await expect.poll(statusText).not.toBe('Resetting')
+		expect(resetButton()).toBeEnabled()
+	})
+
+	it('does not hold the button back when no reset is in flight', () => {
+		renderSubject()
+
+		expect(resetButton()).toBeEnabled()
+	})
+
+	it("shows the mutation error in the section's error indicator", async () => {
+		await startReset()
+
+		await mutationCall('resetPosition').reject(new Error('encoder refused to reset'))
+
+		expect(
+			screen.getByRole('button', { name: 'ResetPosition: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
+	})
+})
+
+describe('Encoder ResetPosition widget in a 320 px pane', () => {
+	it('does not scroll horizontally', async () => {
+		const { pane, root } = await renderInPane(Subject)
+		await screen.findByRole('button', { name: 'Reset to zero' })
+
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+})

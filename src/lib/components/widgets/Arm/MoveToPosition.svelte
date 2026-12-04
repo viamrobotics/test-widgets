@@ -1,0 +1,150 @@
+<script
+	lang="ts"
+	module
+>
+	import type { Pose } from '@viamrobotics/sdk'
+
+	type PoseKey = keyof Pose
+
+	const POSE_KEYS: PoseKey[] = ['x', 'y', 'z', 'oX', 'oY', 'oZ', 'theta']
+
+	// Tight enough to catch a real move, loose enough to ignore encoder noise. Theta is in degrees.
+	const DRIFT_THRESHOLDS: Record<PoseKey, number> = {
+		x: 1,
+		y: 1,
+		z: 1,
+		oX: 0.01,
+		oY: 0.01,
+		oZ: 0.01,
+		theta: 0.5,
+	}
+</script>
+
+<script lang="ts">
+	import { mdiPlayCircleOutline } from '@mdi/js'
+	import { Icon } from '@viamrobotics/prime-ui'
+	import HeldBack from '#lib/components/HeldBack.svelte'
+	import PoseEditor from '#lib/components/PoseEditor.svelte'
+	import { useEditedTargets } from '#lib/components/use-edited-targets.svelte.js'
+
+	interface Props {
+		endPosition: Pose
+		moveToPosition: (position: Pose) => void
+		isMoving?: boolean
+		/** Names the frame the pose is in, such as "Pose in arm frame". */
+		poseHeading: string
+	}
+
+	const { endPosition, moveToPosition, isMoving = false, poseHeading }: Props = $props()
+
+	const targets = useEditedTargets<PoseKey>(
+		(key) => endPosition[key],
+		(key) => DRIFT_THRESHOLDS[key]
+	)
+
+	const desiredPosition = $derived<Pose>({
+		x: targets.target('x'),
+		y: targets.target('y'),
+		z: targets.target('z'),
+		oX: targets.target('oX'),
+		oY: targets.target('oY'),
+		oZ: targets.target('oZ'),
+		theta: targets.target('theta'),
+	})
+
+	const MOVING_REASON = 'Wait for the arm to stop moving.'
+	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
+
+	// The editor names every field the change set, so a paste pins all of them, including one equal to
+	// the live value, and a typed edit pins only its own.
+	const handlePoseChange = (next: Pose, changedKeys: PoseKey[]) => {
+		for (const key of changedKeys) {
+			targets.edit(key, next[key])
+		}
+	}
+
+	const move = () => {
+		if (movingReason !== undefined) return
+		moveToPosition(desiredPosition)
+	}
+
+	const quickSetId = $props.id()
+
+	const resetToZero = () => {
+		for (const key of POSE_KEYS) {
+			targets.edit(key, 0)
+		}
+	}
+</script>
+
+<div class="flex min-w-0 flex-col gap-3">
+	<PoseEditor
+		pose={desiredPosition}
+		onPoseChange={handlePoseChange}
+		fieldStatus={(key) => ({
+			current: endPosition[key],
+			isEdited: targets.isEdited(key),
+			drift: targets.drift(key),
+			isMoving,
+		})}
+		onFieldReset={(key) => {
+			targets.reset(key)
+		}}
+	>
+		{#snippet heading()}{poseHeading}{/snippet}
+	</PoseEditor>
+
+	<div class="flex flex-col gap-1">
+		<span
+			id={quickSetId}
+			class="control-label"
+		>
+			Quick set
+		</span>
+		<div
+			role="group"
+			aria-labelledby={quickSetId}
+			class="flex flex-wrap gap-2"
+		>
+			<button
+				type="button"
+				class="button button-xs"
+				onclick={resetToZero}
+			>
+				Set fields to 0
+			</button>
+			<button
+				type="button"
+				class="button button-xs"
+				onclick={() => {
+					targets.resetAll()
+				}}
+			>
+				Set fields to current
+			</button>
+		</div>
+	</div>
+	<div class="mt-auto flex items-center gap-2">
+		<HeldBack reason={movingReason}>
+			{#snippet children(heldBack)}
+				<button
+					type="button"
+					class="button button-dark button-compact"
+					{...heldBack}
+					onclick={move}
+				>
+					<Icon
+						icon={mdiPlayCircleOutline}
+						size="sm"
+					/>
+					Move arm
+				</button>
+			{/snippet}
+		</HeldBack>
+		<span role="status">
+			{#if isMoving}
+				<span class="badge badge-success">Arm is moving</span>
+			{/if}
+		</span>
+	</div>
+</div>

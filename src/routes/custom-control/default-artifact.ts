@@ -5,7 +5,7 @@
  */
 export const createDefaultArtifact = (resourceName: string) => {
 	// Escape "<" so a resource name from the URL cannot close the inline script.
-	const resource = JSON.stringify(resourceName).replaceAll('<', String.raw`<`)
+	const resource = JSON.stringify(resourceName).replaceAll('<', String.raw`\u003c`)
 
 	return `<!doctype html>
 <html>
@@ -34,6 +34,7 @@ export const createDefaultArtifact = (resourceName: string) => {
 			const reportSize = () => {
 				port?.postMessage({
 					type: 'size',
+					width: document.documentElement.getBoundingClientRect().width,
 					height: document.documentElement.getBoundingClientRect().height,
 				})
 			}

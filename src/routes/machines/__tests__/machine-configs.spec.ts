@@ -41,13 +41,26 @@ describe('createMachineConfigs', () => {
 		expect(readStorage()).toEqual({})
 	})
 
-	it('removes stored machines and ignores env names', () => {
+	it('removes a stored machine', () => {
 		const configs = createMachineConfigs(env)
 		configs.add([{ name: 'a', ...cfg('a') }])
 		configs.remove('a')
-		configs.remove('e1')
 		expect(configs.current.map((c) => c.name)).toEqual(['e1', 'e2'])
 		expect(readStorage()).toEqual({})
+	})
+
+	it('ignores a remove of an env name', () => {
+		const configs = createMachineConfigs(env)
+		configs.remove('e1')
+		expect(configs.current.map((c) => c.name)).toEqual(['e1', 'e2'])
+	})
+
+	it('writes nothing when removing an unknown name', () => {
+		const stored = JSON.stringify({ s1: cfg('s1') })
+		localStorage.setItem(KEY, stored)
+		const configs = createMachineConfigs({})
+		configs.remove('zzz')
+		expect(localStorage.getItem(KEY)).toBe(stored)
 	})
 
 	it('reports env names', () => {
@@ -62,11 +75,14 @@ describe('createMachineConfigs', () => {
 		expect(configs.current.map((c) => c.name)).toEqual(['good'])
 	})
 
-	it('treats a non-record stored value as empty', () => {
-		localStorage.setItem(KEY, 'null')
+	it.each([
+		['null', 'null'],
+		['an array', '[]'],
+		['a number', '3'],
+		['invalid JSON', '{nope'],
+	])('treats %s in storage as an empty list', (_label, text) => {
+		localStorage.setItem(KEY, text)
 		const configs = createMachineConfigs(env)
 		expect(configs.current.map((c) => c.name)).toEqual(['e1', 'e2'])
-		configs.add([{ name: 'a', ...cfg('a') }])
-		expect(configs.current.map((c) => c.name)).toEqual(['e1', 'e2', 'a'])
 	})
 })

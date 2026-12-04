@@ -1,15 +1,12 @@
 import type { Pose } from '@viamrobotics/sdk'
 
-const poseKeys = ['x', 'y', 'z', 'oX', 'oY', 'oZ', 'theta'] as const
+const poseKeys: readonly (keyof Pose)[] = ['x', 'y', 'z', 'oX', 'oY', 'oZ', 'theta']
 
-const isPose = (value: unknown): value is Pose => {
-	if (typeof value !== 'object' || value === null) {
-		return false
-	}
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null
 
-	const record = value as Record<string, unknown>
-	return poseKeys.every((key) => typeof record[key] === 'number')
-}
+const isPose = (value: unknown): value is Pose =>
+	isRecord(value) && poseKeys.every((key) => Number.isFinite(value[key]))
 
 /**
  * Parses a clipboard string as a pose. Accepts a JSON object with numeric

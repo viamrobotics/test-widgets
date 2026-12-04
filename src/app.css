@@ -1,20 +1,7 @@
 @import 'tailwindcss';
-@import '@viamrobotics/tailwind-config';
-@source '../node_modules/@viamrobotics/prime-core/src/lib';
-
-/*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
-*/
-@layer base {
-	*,
-	::after,
-	::before,
-	::backdrop,
-	::file-selector-button {
-		border-color: var(--color-gray-200, currentcolor);
-	}
-}
+@import '@viamrobotics/prime-ui/styles.css';
+@import '@viamrobotics/prime-controls/styles.css';
+@import '@viamrobotics/visualization/styles.css';
+@import '@viamrobotics/prime-map/styles.css';
+@import '@viamrobotics/prime-panes/styles.css';
+@import '@viamrobotics/prime-tree/styles.css';

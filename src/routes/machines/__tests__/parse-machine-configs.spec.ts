@@ -9,11 +9,13 @@ describe('isMachineConfig', () => {
 		expect(isMachineConfig(base)).toBe(true)
 	})
 
-	it('rejects non-objects and bad optional types', () => {
-		expect(isMachineConfig(null)).toBe(false)
-		expect(isMachineConfig('x')).toBe(false)
-		expect(isMachineConfig({ ...base, disableSessions: 'yes' })).toBe(false)
-		expect(isMachineConfig({ ...base, apiKeyId: 1 })).toBe(false)
+	it.each([
+		['null', null],
+		['a string', 'x'],
+		['a non-boolean disableSessions', { ...base, disableSessions: 'yes' }],
+		['a non-string apiKeyId', { ...base, apiKeyId: 1 }],
+	])('rejects %s', (reason, value) => {
+		expect(isMachineConfig(value), reason).toBe(false)
 	})
 })
 
@@ -27,6 +29,10 @@ describe('parseMachineConfigs', () => {
 	it('parses a record in key order', () => {
 		const result = parseMachineConfigs(JSON.stringify({ b: base, a: base }))
 		expect(result?.map((c) => c.name)).toEqual(['b', 'a'])
+	})
+
+	it('parses a record with a numeric-like key', () => {
+		expect(parseMachineConfigs(JSON.stringify({ '1': base }))).toEqual([{ ...base, name: '1' }])
 	})
 
 	it('keeps optional fields', () => {
@@ -47,6 +53,7 @@ describe('parseMachineConfigs', () => {
 		['missing partId', JSON.stringify({ name: 'a', host: 'h', signalingAddress: 's' })],
 		['bad optional type', JSON.stringify({ name: 'a', ...base, disableSessions: 'no' })],
 		['empty record', '{}'],
+		['flat config with an empty name', JSON.stringify({ ...base, name: '' })],
 		['one bad entry', JSON.stringify({ a: base, b: { host: 'h' } })],
 	])('returns undefined for %s', (_label, text) => {
 		expect(parseMachineConfigs(text)).toBeUndefined()

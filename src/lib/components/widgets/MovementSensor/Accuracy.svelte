@@ -1,0 +1,83 @@
+<script lang="ts">
+	import type { MovementSensorAccuracy } from '@viamrobotics/sdk'
+
+	import { TextField } from '@viamrobotics/prime-controls'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
+	import { formatNumeric } from '#lib/format.js'
+
+	interface Props {
+		data: MovementSensorAccuracy
+	}
+
+	const { data }: Props = $props()
+
+	const MISSING_VALUE = '-'
+
+	const PositionNmeaGgaFixes = {
+		INVALID: 0,
+		GPS: 1,
+		DG: 2,
+		RTK: 4,
+		FRTK: 5,
+	}
+
+	const formatOrUndefined = (value: number | undefined) =>
+		value === undefined ? undefined : formatNumeric(value)
+
+	const fixLabel = (fix: number | undefined) => {
+		if (fix === PositionNmeaGgaFixes.INVALID) return 'Invalid'
+		if (fix === PositionNmeaGgaFixes.GPS) return 'GPS'
+		if (fix === PositionNmeaGgaFixes.DG) return 'DGPS/DGNSS'
+		if (fix === PositionNmeaGgaFixes.RTK) return 'RTK'
+		if (fix === PositionNmeaGgaFixes.FRTK) return 'FRTK'
+		return MISSING_VALUE
+	}
+
+	const fixHint = (fix: number | undefined) => {
+		if (fix === PositionNmeaGgaFixes.GPS || fix === PositionNmeaGgaFixes.DG) {
+			return 'Expect 1-5m accuracy.'
+		}
+		if (fix === PositionNmeaGgaFixes.RTK || fix === PositionNmeaGgaFixes.FRTK) {
+			return 'Expect 2-50cm accuracy.'
+		}
+		return undefined
+	}
+
+	const hint = $derived(fixHint(data.positionNmeaGgaFix))
+
+	const mapEntries = $derived(Object.entries(data.accuracy))
+
+	const rows = $derived([
+		{ key: 'hdop', label: 'HDOP', value: formatOrUndefined(data.positionHdop), suffix: undefined },
+		{ key: 'vdop', label: 'VDOP', value: formatOrUndefined(data.positionVdop), suffix: undefined },
+		{
+			key: 'compass',
+			label: 'Compass error',
+			value: formatOrUndefined(data.compassDegreesError),
+			suffix: '°',
+		},
+		...mapEntries.map(([name, value]) => ({
+			key: `map-${name}`,
+			label: name,
+			value: formatOrUndefined(value),
+			suffix: undefined,
+		})),
+	])
+</script>
+
+<div class="field-grid min-w-0 gap-y-2">
+	<TextField
+		label="Fix quality"
+		{hint}
+		readonly
+		value={fixLabel(data.positionNmeaGgaFix)}
+	/>
+
+	{#each rows as row (row.key)}
+		<ReadoutRow
+			label={row.label}
+			value={row.value}
+			suffix={row.suffix}
+		/>
+	{/each}
+</div>

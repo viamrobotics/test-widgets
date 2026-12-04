@@ -1,0 +1,286 @@
+import { render, screen, waitFor } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
+import { Duration, PowerMode } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import {
+	mutationCall,
+	mutationCalls,
+} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { describe, expect, it, vi } from 'vitest'
+
+import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import Subject from '../BoardPowerModeRow.svelte'
+import SetPowerMode from '../SetPowerModeWidget.svelte'
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+)
+
+const METHOD = 'setPowerMode'
+const DURATION_REASON = 'Enter a duration of 0 seconds or more.'
+const ARMED_MODE_REASON = 'Cancel the Offline deep confirmation to change the mode.'
+const BUSY_REASON = 'Wait for the power mode call in flight to finish.'
+
+const lastStatus = () => screen.getByTestId('status-line').textContent?.trim()
+
+const renderSubject = () => renderInPane(Subject, { resourceName: 'test-board' })
+
+const durationField = () => screen.getByRole('spinbutton', { name: /duration/iu })
+
+const executeButton = () => screen.getByRole('button', { name: 'Execute' })
+
+const chooseOfflineDeep = async () => {
+	await userEvent.click(screen.getByRole('combobox', { name: 'Mode' }))
+	await userEvent.click(await screen.findByRole('option', { name: 'Offline deep' }))
+}
+
+const typeDuration = async (duration: string) => {
+	if (duration !== '') await userEvent.type(durationField(), duration)
+}
+
+const armOfflineDeep = async (duration: string) => {
+	await chooseOfflineDeep()
+	await typeDuration(duration)
+	await userEvent.click(executeButton())
+}
+
+const confirmOfflineDeep = () =>
+	userEvent.click(screen.getByRole('button', { name: 'Confirm Offline deep' }))
+
+const settleSend = async () => {
+	await mutationCall(METHOD).resolve()
+	await waitFor(() => {
+		expect(lastStatus(), 'status once the send settles').toBe('')
+	})
+}
+
+const sentArguments = () => mutationCall(METHOD).args
+
+const expectHeldBack = (button: HTMLElement, reason: string) => {
+	expect(button, 'aria-disabled').toBeDisabled()
+	expect(button, 'native disabled').not.toHaveAttribute('disabled')
+	expect(button, 'aria-busy').not.toHaveAttribute('aria-busy', 'true')
+	expect(button, 'reason').toHaveAccessibleDescription(reason)
+}
+
+describe('Board PowerMode', () => {
+	it('sends nothing for a pick of Offline deep and shows the warning and Duration', async () => {
+		await renderSubject()
+
+		await chooseOfflineDeep()
+
+		expect(mutationCalls(), 'sent calls').toEqual([])
+		expect(screen.getByText('The board may stop answering until it wakes.')).toBeVisible()
+		expect(durationField()).toBeVisible()
+	})
+
+	it('sends one SetPowerMode Normal on one press of Execute', async () => {
+		await renderSubject()
+
+		await userEvent.click(executeButton())
+
+		expect(
+			mutationCalls().map((call) => call.method),
+			'sent methods'
+		).toEqual([METHOD])
+		expect(sentArguments(), 'sent arguments').toEqual([PowerMode.NORMAL])
+		expect(screen.queryByRole('button', { name: 'Confirm Offline deep' })).not.toBeInTheDocument()
+	})
+
+	it('arms Offline deep on the first press, sends nothing, and locks Mode and Duration', async () => {
+		await renderSubject()
+
+		await armOfflineDeep('30')
+
+		expect(mutationCalls(), 'sent calls').toEqual([])
+		expect(screen.getByRole('button', { name: 'Confirm Offline deep' }), 'Confirm').toBeVisible()
+		expectHeldBack(screen.getByRole('combobox', { name: 'Mode' }), ARMED_MODE_REASON)
+		expect(durationField(), 'Duration').toHaveAttribute('readonly')
+	})
+
+	it('does not open the Mode select while Offline deep is armed', async () => {
+		await renderSubject()
+		await armOfflineDeep('30')
+
+		await userEvent.click(screen.getByRole('combobox', { name: 'Mode' }))
+
+		expect(screen.queryByRole('option'), 'options').not.toBeInTheDocument()
+	})
+
+	it.each([
+		{ typed: '30', status: 'Confirm to send Offline deep for 30 s' },
+		{ typed: '2.5', status: 'Confirm to send Offline deep for 2 s' },
+		{ typed: '', status: 'Confirm to send Offline deep' },
+	])(
+		'reads "$status" in the armed status for a duration of "$typed"',
+		async ({ typed, status }) => {
+			await renderSubject()
+
+			await armOfflineDeep(typed)
+
+			expect(lastStatus()).toBe(status)
+		}
+	)
+
+	it('sends one SetPowerMode Offline deep with the duration on Confirm', async () => {
+		await renderSubject()
+		await armOfflineDeep('30')
+
+		await confirmOfflineDeep()
+
+		expect(
+			mutationCalls().map((call) => call.method),
+			'sent methods'
+		).toEqual([METHOD])
+		expect(sentArguments(), 'sent arguments').toEqual([
+			PowerMode.OFFLINE_DEEP,
+			new Duration({ seconds: 30n }),
+		])
+		await settleSend()
+	})
+
+	it('sends the whole seconds of a fractional duration', async () => {
+		await renderSubject()
+		await armOfflineDeep('2.5')
+
+		await confirmOfflineDeep()
+
+		expect(sentArguments()).toEqual([PowerMode.OFFLINE_DEEP, new Duration({ seconds: 2n })])
+		await settleSend()
+	})
+
+	it('sends Offline deep with no duration on Confirm when the field is empty', async () => {
+		await renderSubject()
+		await armOfflineDeep('')
+
+		await confirmOfflineDeep()
+
+		expect(sentArguments()).toEqual([PowerMode.OFFLINE_DEEP])
+		await settleSend()
+	})
+
+	it('clears the status once the Offline deep send settles', async () => {
+		await renderSubject()
+		await armOfflineDeep('30')
+		await confirmOfflineDeep()
+
+		await settleSend()
+	})
+
+	it('sends nothing on Cancel and unlocks Mode and Duration', async () => {
+		await renderSubject()
+		await armOfflineDeep('30')
+
+		await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+		expect(mutationCalls(), 'sent calls').toEqual([])
+		expect(screen.getByRole('combobox', { name: 'Mode' }), 'Mode').toBeEnabled()
+		expect(durationField(), 'Duration').not.toHaveAttribute('readonly')
+		expect(lastStatus(), 'status').toBe('')
+	})
+
+	it('switches back to Normal by hiding the warning and Duration, and sends on one press', async () => {
+		await renderSubject()
+		await chooseOfflineDeep()
+
+		await userEvent.click(screen.getByRole('combobox', { name: 'Mode' }))
+		await userEvent.click(await screen.findByRole('option', { name: 'Normal' }))
+		await userEvent.click(executeButton())
+
+		expect(
+			screen.queryByText('The board may stop answering until it wakes.'),
+			'warning'
+		).not.toBeInTheDocument()
+		expect(
+			screen.queryByRole('spinbutton', { name: /duration/iu }),
+			'Duration'
+		).not.toBeInTheDocument()
+		expect(sentArguments(), 'sent arguments').toEqual([PowerMode.NORMAL])
+	})
+
+	it('reads Sending Offline deep while the send is in flight', async () => {
+		await renderSubject()
+		await armOfflineDeep('30')
+
+		await confirmOfflineDeep()
+
+		expect(lastStatus()).toBe('Sending Offline deep.')
+		await settleSend()
+	})
+
+	it('reads Set power mode failed when the send fails', async () => {
+		await renderSubject()
+		await userEvent.click(executeButton())
+
+		await mutationCall(METHOD).reject(new Error('board unreachable'))
+
+		await waitFor(() => {
+			expect(lastStatus()).toBe('Set power mode failed')
+		})
+	})
+
+	it('clears the failed status on the next press', async () => {
+		await renderSubject()
+		await userEvent.click(executeButton())
+		await mutationCall(METHOD).reject(new Error('board unreachable'))
+		await waitFor(() => {
+			expect(lastStatus(), 'status after the failure').toBe('Set power mode failed')
+		})
+
+		await userEvent.click(executeButton())
+
+		expect(lastStatus()).toBe('Sending Normal.')
+	})
+
+	it('reports a failed send to the section indicator', async () => {
+		await renderSubject()
+		await userEvent.click(executeButton())
+
+		await mutationCall(METHOD).reject(new Error('board unreachable'))
+
+		expect(
+			await screen.findByRole('button', { name: 'Power mode: 1 error, copy to clipboard' })
+		).toBeVisible()
+	})
+
+	describe('a held-back Execute', () => {
+		it('holds Execute back for a negative duration, and says why', async () => {
+			await renderSubject()
+			await chooseOfflineDeep()
+
+			await typeDuration('-5')
+			await userEvent.click(executeButton())
+
+			expectHeldBack(executeButton(), DURATION_REASON)
+			expect(mutationCalls(), 'sent calls').toEqual([])
+			expect(
+				screen.queryByRole('button', { name: 'Confirm Offline deep' }),
+				'armed'
+			).not.toBeInTheDocument()
+		})
+
+		it('holds Execute back while SetPowerMode has a call in flight, and says why', async () => {
+			render(InWidgetsProvider, {
+				props: {
+					component: [SetPowerMode, Subject],
+					props: { partID: 'test-part', resourceName: 'test-board' },
+				},
+			})
+			const buttons = screen.getAllByRole('button', { name: 'Execute' })
+			const [widgetExecute, rowExecute] = buttons
+			if (widgetExecute === undefined || rowExecute === undefined) {
+				throw new Error('Both Execute buttons should render')
+			}
+
+			await userEvent.click(widgetExecute)
+			await userEvent.click(rowExecute)
+
+			expectHeldBack(rowExecute, BUSY_REASON)
+			expect(
+				mutationCalls().map((call) => call.method),
+				'sent methods'
+			).toEqual([METHOD])
+		})
+	})
+})
