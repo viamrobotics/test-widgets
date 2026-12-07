@@ -27,7 +27,7 @@
 
 	// Stop is in no group, so it always sends. A stopped servo is not at its commanded angle, so
 	// QuickMove's next jog starts from the read position, and a jog target not yet sent is dropped.
-	const stop = () => {
+	function stop() {
 		holdCancel.raise()
 		commanded.degrees = undefined
 		stopMutation.mutate([])
@@ -40,5 +40,5 @@
 	api={ResourceTriplets.Servo}
 	mutations={[stopMutation]}
 >
-	<StopButton onStop={stop} />
+	<StopButton onstop={stop} />
 </ApiSection>

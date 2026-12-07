@@ -1,3 +1,6 @@
+/** How long a sent or failed move stays on its row before the readout returns. */
+export const JOG_RESULT_DISPLAY_MS = 1200
+
 /** Which way a stepper moves its row's value. */
 export type JogDirection = 'decrease' | 'increase'
 
@@ -9,6 +12,3 @@ export interface JogMove {
 	target: number
 	status: JogMoveStatus
 }
-
-/** How long a sent or failed move stays on its row before the readout returns. */
-export const JOG_RESULT_DISPLAY_MS = 1200

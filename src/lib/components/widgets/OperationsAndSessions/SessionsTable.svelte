@@ -8,7 +8,7 @@
 
 	const { sessions, ourSessionId }: Props = $props()
 
-	const sessionTypeToString = (type: robotApi.PeerConnectionType | undefined) => {
+	function sessionTypeToString(type: robotApi.PeerConnectionType | undefined) {
 		switch (type) {
 			case robotApi.PeerConnectionType.GRPC: {
 				return 'gRPC'
@@ -21,6 +21,7 @@
 			}
 		}
 	}
+
 	// sort sessions by id (because the api returns them in a random order)
 	const flattenedSessions = $derived(
 		sessions
@@ -40,16 +41,16 @@
 {:else}
 	<div class="@container min-w-0">
 		<ul
+			aria-label="Sessions"
 			class="divide-light flex flex-col divide-y @2xl:hidden"
 			role="list"
-			aria-label="Sessions"
 		>
 			{#each flattenedSessions as session (session.id)}
 				<li class="flex min-w-0 flex-col gap-1 py-2">
 					<div class="flex min-w-0 items-center gap-2">
 						<span
-							class="min-w-0 truncate text-xs"
 							title={session.id}
+							class="min-w-0 truncate text-xs"
 						>
 							{session.id}
 						</span>
@@ -59,14 +60,14 @@
 					</div>
 					<span class="text-xs">{session.typeString}</span>
 					<span
-						class="text-subtle-2 truncate text-xs"
 						title={session.remoteAddress}
+						class="text-subtle-2 truncate text-xs"
 					>
 						Remote {session.remoteAddress}
 					</span>
 					<span
-						class="text-subtle-2 truncate text-xs"
 						title={session.localAddress}
+						class="text-subtle-2 truncate text-xs"
 					>
 						Local {session.localAddress}
 					</span>
@@ -86,8 +87,8 @@
 				{#each flattenedSessions as session (session.id)}
 					<tr class="border-light border-b text-left">
 						<td
-							class="p-2 text-left"
 							title={session.id}
+							class="p-2 text-left"
 						>
 							<div class="flex min-w-0 items-center gap-2">
 								<span class="min-w-0 truncate">{session.id}</span>
@@ -98,13 +99,14 @@
 						</td>
 						<td class="truncate p-2">{session.typeString}</td>
 						<td
-							class="truncate p-2"
 							title={session.remoteAddress}
-							>{session.remoteAddress}
+							class="truncate p-2"
+						>
+							{session.remoteAddress}
 						</td>
 						<td
-							class="truncate p-2"
 							title={session.localAddress}
+							class="truncate p-2"
 						>
 							{session.localAddress}
 						</td>

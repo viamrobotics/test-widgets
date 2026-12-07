@@ -25,10 +25,7 @@ Buttons only. The tooltip trigger wraps its child in a `<span>`, which takes a f
 
 	import { Tooltip } from '@viamrobotics/prime-ui'
 
-	interface HeldBackAttributes {
-		'aria-disabled': true | undefined
-		'aria-describedby': string | undefined
-	}
+	import type { HeldBackAttributes } from './held-back.ts'
 
 	interface Props {
 		/** Why the control will not act, as a sentence. `undefined` while it will. */
@@ -41,18 +38,18 @@ Buttons only. The tooltip trigger wraps its child in a `<span>`, which takes a f
 	const { reason, reasonId: shownReasonId, children }: Props = $props()
 
 	const hiddenReasonId = $props.id()
-	const reasonId = $derived(shownReasonId ?? hiddenReasonId)
 
 	let isTooltipOpen = $state(false)
 
-	$effect(() => {
-		if (reason === undefined) isTooltipOpen = false
-	})
-
+	const reasonId = $derived(shownReasonId ?? hiddenReasonId)
 	const attributes = $derived<HeldBackAttributes>({
 		'aria-disabled': reason === undefined ? undefined : true,
 		// An open tooltip names itself in the description, so the reason would be read twice.
 		'aria-describedby': reason === undefined || isTooltipOpen ? undefined : reasonId,
+	})
+
+	$effect(() => {
+		if (reason === undefined) isTooltipOpen = false
 	})
 </script>
 
@@ -69,6 +66,8 @@ Buttons only. The tooltip trigger wraps its child in a `<span>`, which takes a f
 	<!-- The tooltip is not in the page until it opens, so screen readers get the reason here. -->
 	<span
 		id={reasonId}
-		class="sr-only">{reason}</span
+		class="sr-only"
 	>
+		{reason}
+	</span>
 {/if}

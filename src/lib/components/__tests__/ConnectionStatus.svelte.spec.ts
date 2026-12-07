@@ -1,18 +1,20 @@
 import { render, screen } from '@testing-library/svelte'
 import { MachineConnectionEvent } from '@viamrobotics/sdk'
-import { stageConnectionStatus } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { stageConnectionStatus } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { createRawSnippet, tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
-import Subject from './__fixtures__/ConnectionStatus.spec.svelte'
-import ErrorSubject from './__fixtures__/ConnectionStatusError.spec.svelte'
+import Subject from './fixtures/ConnectionStatus.spec.svelte'
+import ErrorSubject from './fixtures/ConnectionStatusError.spec.svelte'
+
+function override(text: string) {
+	return createRawSnippet(() => ({ render: () => `<div>${text}</div>` }))
+}
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const override = (text: string) => createRawSnippet(() => ({ render: () => `<div>${text}</div>` }))
 
 describe('<ConnectionStatus>', () => {
 	it('Shows the offline section when a machine is offline', () => {

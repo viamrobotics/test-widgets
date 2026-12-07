@@ -46,10 +46,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	queries={[query]}
 	method="GetBatteryPercent"
 	api={ResourceTriplets.PowerSensor}
-	class="grow flex-col gap-2"
 >
 	{#if isUnsupported}
 		<Section.Text>This power sensor does not report a battery percent.</Section.Text>

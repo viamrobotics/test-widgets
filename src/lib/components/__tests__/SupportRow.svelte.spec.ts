@@ -1,10 +1,8 @@
 import { render, screen } from '@testing-library/svelte'
+import { rowText } from '#lib/components/__tests__/fixtures/row-text.js'
 import { describe, expect, it } from 'vitest'
 
 import Subject from '../SupportRow.svelte'
-
-const rowText = (name: string) =>
-	screen.getByRole('group', { name }).textContent.replaceAll(/\s+/gu, ' ').trim()
 
 describe('SupportRow', () => {
 	it('reads Supported for a supported feature, named by its label', () => {

@@ -7,37 +7,19 @@ import { describe, expect, it, vi } from 'vitest'
 import Subject from '../pane-playground.svelte'
 import { resourcePanes } from '../resource-pane'
 import { resourcePaneMinimum } from '../resource-pane-minimums'
-import { machineResources } from './__fixtures__/machine-resources.svelte'
-
-vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
-vi.mock('#lib/resource-widgets.js', async () => {
-	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
-	return { widgetsForResource: stubWidgetsForResource }
-})
-
-vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => {
-	const { machineResources: resources } = await import('./__fixtures__/machine-resources.svelte')
-	return {
-		...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
-		useConnectionStatus: () => ({ current: 'connected' }),
-		useResourceStatuses: () => ({ current: [] }),
-		useMachineStatus: () => ({
-			query: { isPending: false, error: null },
-			get current() {
-				return { resources: resources.current }
-			},
-		}),
-	}
-})
+import { machineResources } from './fixtures/machine-resources.svelte'
 
 const FRAME_BORDERS = 2
+
 const BODY_PADDING = 16
 
-const headerHeight = (paneId: string) =>
-	document.querySelector(`[data-pane-id="${paneId}"] [data-pane-header]`)?.getBoundingClientRect()
-		.height
+function headerHeight(paneId: string) {
+	return document
+		.querySelector(`[data-pane-id="${paneId}"] [data-pane-header]`)
+		?.getBoundingClientRect().height
+}
 
-const renderMotorPane = async (key: string) => {
+async function renderMotorPane(key: string) {
 	render(Subject, { partID: 'part-1' })
 	await document.fonts.ready
 	const motor = machineResources.current.at(0)?.name
@@ -45,6 +27,28 @@ const renderMotorPane = async (key: string) => {
 	if (!found) throw new Error(`No ${key} pane`)
 	return found
 }
+
+vi.mock('#lib/common-widgets.js', () => import('./fixtures/no-common-widgets'))
+
+vi.mock('#lib/resource-widgets.js', async () => {
+	const { stubWidgetsForResource } = await import('./fixtures/stub-widgets-for-resource')
+	return { widgetsForResource: stubWidgetsForResource }
+})
+
+vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => {
+	const { machineResources: resources } = await import('./fixtures/machine-resources.svelte')
+	return {
+		...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
+		useConnectionStatus: () => ({ current: 'connected' }),
+		useResourceStatuses: () => ({ current: [] }),
+		useMachineStatus: () => ({
+			get current() {
+				return { resources: resources.current }
+			},
+			query: { isPending: false, error: null },
+		}),
+	}
+})
 
 describe('Pane header height', () => {
 	it('matches the height the pane minimum reserves for a plain header', async () => {

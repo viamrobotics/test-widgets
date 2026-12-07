@@ -1,25 +1,42 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient, MotionClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { flush } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import {
 	mutationCalls,
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../ArmJogControl.svelte'
 import Stop from '../StopWidget.svelte'
-import { stageFrameSystem, stageWorldPose } from './__fixtures__/stage-robot-frames'
+import { stepper } from './fixtures/jog-locators'
+import { stageFrameSystem, stageWorldPose } from './fixtures/stage-robot-frames'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const moves: PendingCall<Parameters<MotionClient['move']>, boolean>[] = []
+
+const commands: Parameters<MotionClient['doCommand']>[] = []
+
+const behavior: { move: CallBehavior } = { move: 'hold' }
+
+const HOLD_DELAY_MS = DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs
+
+const REPEAT_INTERVAL_MS = DEFAULT_JOG_QUEUE_TIMING.holdRepeatIntervalMs
+
+const SEND_DEBOUNCE_MS = DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs
+
+const startPose: JogPoseData = { x: 300, y: 150, z: 420, oX: 0, oY: 0, oZ: 1, theta: 0 }
+
+const gripperDownPose: JogPoseData = { ...startPose, oZ: -1 }
+
+const ANGLE_DIGITS = 6
+
+let user: ReturnType<typeof userEvent.setup>
 
 interface JogPoseData {
 	x: number
@@ -40,27 +57,25 @@ interface PendingCall<TArgs extends unknown[], TResult> {
 
 type CallBehavior = 'hold' | 'reject' | 'resolve'
 
-const moves: PendingCall<Parameters<MotionClient['move']>, boolean>[] = []
-const commands: Parameters<MotionClient['doCommand']>[] = []
-const behavior: { move: CallBehavior } = { move: 'hold' }
-
-const sendCall = <TArgs extends unknown[], TResult>(
+function sendCall<TArgs extends unknown[], TResult>(
 	calls: PendingCall<TArgs, TResult>[],
 	args: TArgs,
 	signal: AbortSignal | undefined,
 	value: TResult,
 	how: CallBehavior
-): Promise<TResult> =>
-	new Promise((resolve, reject) => {
+): Promise<TResult> {
+	return new Promise((resolve, reject) => {
 		calls.push({ args, signal, resolve, reject })
 		signal?.addEventListener('abort', () => {
 			reject(new Error('aborted'))
 		})
+
 		if (how === 'resolve') resolve(value)
 		if (how === 'reject') reject(new Error('the call failed'))
 	})
+}
 
-const stubMotion = () => {
+function stubMotion() {
 	stubClient(MotionClient, {
 		move: (...args: Parameters<MotionClient['move']>) =>
 			sendCall(moves, args, args[5]?.signal, true, behavior.move),
@@ -71,64 +86,68 @@ const stubMotion = () => {
 	})
 }
 
-const HOLD_DELAY_MS = DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs
-const REPEAT_INTERVAL_MS = DEFAULT_JOG_QUEUE_TIMING.holdRepeatIntervalMs
-const SEND_DEBOUNCE_MS = DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs
-const START_POSE: JogPoseData = { x: 300, y: 150, z: 420, oX: 0, oY: 0, oZ: 1, theta: 0 }
-const GRIPPER_DOWN_POSE: JogPoseData = { ...START_POSE, oZ: -1 }
-const ANGLE_DIGITS = 6
+function motionService(name: string) {
+	return resourceStatus({ name, subtype: 'motion', type: 'service' })
+}
 
-const motionService = (name: string) => resourceStatus({ name, subtype: 'motion', type: 'service' })
-
-const renderSubject = () =>
-	render(InWidgetsProvider, {
+function renderSubject() {
+	return render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-arm' } },
 	})
+}
 
-const stepper = (name: string) => screen.getByRole('button', { name })
-
-const settle = () => vi.advanceTimersByTimeAsync(0)
-
-const destinationOf = (
-	call: PendingCall<Parameters<MotionClient['move']>, boolean> | undefined
-) => {
+function destinationOf(call: PendingCall<Parameters<MotionClient['move']>, boolean> | undefined) {
 	const pose = call?.args[0].pose
 	if (pose === undefined) throw new Error('The move carried no destination pose')
 	return pose
 }
 
-const resolvePending = async <TArgs extends unknown[]>(calls: PendingCall<TArgs, boolean>[]) => {
+async function resolvePending<TArgs extends unknown[]>(calls: PendingCall<TArgs, boolean>[]) {
 	for (const call of calls) call.resolve(true)
-	await settle()
+	await flush()
 }
 
-const jogRow = (label: string) => {
+function jogRow(label: string) {
 	const worldReadout = screen.queryByRole('group', { name: 'Position in world' })
 	const row = screen
 		.getAllByRole('group', { name: label })
 		.find((group) => worldReadout?.contains(group) !== true)
+
 	if (row === undefined) throw new Error(`No jog row named ${label}`)
 	return row
 }
 
-const rowBadge = (label: string) => within(jogRow(label)).getByTestId('jog-move')
+function rowBadge(label: string) {
+	return within(jogRow(label)).getByTestId('jog-move')
+}
 
-const stageManualMode = (isManualMode: boolean) => {
+function stageManualMode(isManualMode: boolean) {
 	stageQuery(ArmClient, 'getProperties', {
 		data: new armApi.GetPropertiesResponse({ supportManualMode: true }),
 	})
+
 	stageQuery(ArmClient, 'getManualMode', { data: isManualMode })
 }
 
-const rowsWithDots = () =>
-	['X', 'Y', 'Z'].filter(
+async function holdThreeSteps() {
+	stepper('+10 mm, Z').focus()
+	await user.keyboard('[Space>]')
+	await vi.advanceTimersByTimeAsync(HOLD_DELAY_MS + 2 * REPEAT_INTERVAL_MS)
+}
+
+function rowsWithDots() {
+	return ['X', 'Y', 'Z'].filter(
 		(label) =>
 			within(jogRow(label)).queryByTestId('jog-move')?.querySelector('.progress-dots') != null
 	)
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('ArmJogControl', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
 	beforeEach(() => {
 		vi.useFakeTimers()
 		user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
@@ -136,9 +155,10 @@ describe('ArmJogControl', () => {
 		stageQuery(ArmClient, 'getProperties', {
 			data: new armApi.GetPropertiesResponse({ supportManualMode: false }),
 		})
+
 		stageQuery(ArmClient, 'isMoving', { data: false })
 		stageFrameSystem(['test-arm'])
-		stageWorldPose(START_POSE)
+		stageWorldPose(startPose)
 		moves.length = 0
 		commands.length = 0
 		behavior.move = 'hold'
@@ -156,6 +176,7 @@ describe('ArmJogControl', () => {
 		await vi.waitFor(() => {
 			expect(moves).toHaveLength(1)
 		})
+
 		await resolvePending(moves)
 
 		expect(moves, 'a click is one step, so no second move follows').toHaveLength(1)
@@ -174,18 +195,12 @@ describe('ArmJogControl', () => {
 	})
 
 	describe('a held stepper', () => {
-		const holdThreeSteps = async () => {
-			stepper('+10 mm, Z').focus()
-			await user.keyboard('[Space>]')
-			await vi.advanceTimersByTimeAsync(HOLD_DELAY_MS + 2 * REPEAT_INTERVAL_MS)
-		}
-
 		it('badges the row with the queued target', async () => {
 			renderSubject()
 
 			await holdThreeSteps()
 
-			expect(rowBadge('Z')).toMatchTextContent('450.00mm')
+			expect(rowBadge('Z')).toMatchTextContent('450.00 mm')
 		})
 
 		it('sends no move while it stays held', async () => {
@@ -244,6 +259,7 @@ describe('ArmJogControl', () => {
 				props: { partID: 'test-part', resourceName: 'test-arm' },
 			},
 		})
+
 		await user.click(stepper('+10 mm, Z'))
 
 		await user.click(screen.getByRole('button', { name: /^stop$/iu }))
@@ -262,7 +278,7 @@ describe('ArmJogControl', () => {
 	})
 
 	it('lowers the goal world z on End effector Z+ with the gripper pointing down', async () => {
-		stageWorldPose(GRIPPER_DOWN_POSE)
+		stageWorldPose(gripperDownPose)
 		renderSubject()
 
 		await user.click(screen.getByRole('radio', { name: 'End effector' }))
@@ -319,6 +335,7 @@ describe('ArmJogControl', () => {
 		stageQuery(ArmClient, 'getProperties', {
 			data: new armApi.GetPropertiesResponse({ supportManualMode: false }),
 		})
+
 		stageQuery(ArmClient, 'getManualMode', { data: true })
 		renderSubject()
 
@@ -332,6 +349,7 @@ describe('ArmJogControl', () => {
 		expect(
 			screen.getByText('Jogging needs a motion service that can move this arm.')
 		).toBeInTheDocument()
+
 		expect(screen.queryAllByRole('button', { name: /mm, [XYZ]$/u })).toEqual([])
 	})
 
@@ -342,6 +360,7 @@ describe('ArmJogControl', () => {
 		expect(
 			screen.getByText('Jogging needs a motion service that can move this arm.')
 		).toBeInTheDocument()
+
 		expect(screen.queryAllByRole('button', { name: /mm, [XYZ]$/u })).toEqual([])
 	})
 
@@ -350,7 +369,7 @@ describe('ArmJogControl', () => {
 		renderSubject()
 
 		await user.click(stepper('+10 mm, Z'))
-		await settle()
+		await flush()
 
 		expect(moves).toEqual([])
 	})
@@ -428,7 +447,7 @@ describe('ArmJogControl', () => {
 			expect({
 				text: rowBadge('X').textContent.trim(),
 				isFailed: rowBadge('X').classList.contains('bg-danger-light'),
-			}).toEqual({ text: '310.00mm', isFailed: true })
+			}).toEqual({ text: '310.00 mm', isFailed: true })
 		})
 	})
 
@@ -438,7 +457,7 @@ describe('ArmJogControl', () => {
 		await user.click(stepper('+10 mm, Z'))
 
 		stageManualMode(true)
-		await settle()
+		await flush()
 		await vi.advanceTimersByTimeAsync(SEND_DEBOUNCE_MS)
 
 		expect(moves).toEqual([])
@@ -486,7 +505,7 @@ describe('ArmJogControl', () => {
 			expect(moves).toHaveLength(1)
 		})
 
-		expect(rowBadge('Z')).toMatchTextContent('10.00mm')
+		expect(rowBadge('Z')).toMatchTextContent('10.00 mm')
 	})
 
 	it('returns to the World position rows when the frame toggles back from End effector', async () => {

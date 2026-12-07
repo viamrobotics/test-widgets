@@ -1,24 +1,23 @@
 import { render, screen } from '@testing-library/svelte'
 import { GenericComponentClient } from '@viamrobotics/sdk'
+import { outputEditor } from '#lib/components/__tests__/fixtures/output-editor.js'
 import {
 	queryRequest,
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetStatus.svelte'
 import ResourceGetStatus from '../ResourceGetStatus.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
 const generic = { namespace: 'rdk', type: 'component', subtype: 'generic', name: 'my-generic' }
 
-const outputEditor = () => screen.getByRole('textbox', { name: 'Output' })
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('GetStatus', () => {
 	beforeEach(() => {

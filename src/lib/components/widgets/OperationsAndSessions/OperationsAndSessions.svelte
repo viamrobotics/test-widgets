@@ -24,34 +24,44 @@
 		'robot/getOperations'
 	)
 
+	const id = $props.id()
+	const headingId = `${id}-ops-sessions-heading`
+
 	// Subscribes before the query, so the first fetch after a partID change is already timed.
 	const roundTripTimer = createRoundTripTimer(() => partID, 'getOperations')
 
 	const client = useRobotClient(() => partID)
-	const operationsQuery = createRobotQuery(client, 'getOperations', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
-	const cancelOperationMutation = createRobotMutation(client, 'cancelOperation')
-	const sessionsQuery = createRobotQuery(client, 'getSessions', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
-
-	// The read count when the last kill failed. The next successful read moves it on, which clears the line.
-	let killFailedAtRead = $state<{ readAt: number } | undefined>()
-	const killStatusText = $derived(
-		killFailedAtRead && killFailedAtRead.readAt === operationsQuery.dataUpdatedAt
-			? 'Kill failed'
-			: ''
-	)
 
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [operationsQuery, sessionsQuery],
 		mutations: [cancelOperationMutation],
 	}))
 
+	// The read count when the last kill failed. The next successful read moves it on, which clears the line.
+	let killFailedAtRead = $state<{ readAt: number } | undefined>()
+
+	const operationsQuery = createRobotQuery(client, 'getOperations', () => ({
+		refetchInterval: refetchInterval.current,
+	}))
+
+	const cancelOperationMutation = createRobotMutation(client, 'cancelOperation')
+	const sessionsQuery = createRobotQuery(client, 'getSessions', () => ({
+		refetchInterval: refetchInterval.current,
+	}))
+
+	const killStatusText = $derived(
+		killFailedAtRead && killFailedAtRead.readAt === operationsQuery.dataUpdatedAt
+			? 'Kill failed'
+			: ''
+	)
+
 	const operations = $derived(operationsQuery.data ?? [])
 
-	const cancelOperation = (id: string) => {
+	const pendingOperationId = $derived(
+		cancelOperationMutation.isPending ? cancelOperationMutation.variables?.[0] : undefined
+	)
+
+	function cancelOperation(id: string) {
 		killFailedAtRead = undefined
 		cancelOperationMutation.mutate([id], {
 			onError: () => {
@@ -59,17 +69,11 @@
 			},
 		})
 	}
-	const pendingOperationId = $derived(
-		cancelOperationMutation.isPending ? cancelOperationMutation.variables?.[0] : undefined
-	)
-
-	const id = $props.id()
-	const headingId = `${id}-ops-sessions-heading`
 </script>
 
 <section
-	class="flex min-w-0 flex-col gap-2"
 	aria-labelledby={headingId}
+	class="flex min-w-0 flex-col gap-2"
 >
 	<!-- px-0.5 holds the error indicator's 2px touch target inside the pane. -->
 	<header class="flex flex-wrap items-center gap-2 px-0.5">
@@ -82,8 +86,8 @@
 		<RttPill rtt={roundTripTimer.current} />
 		<div class="ml-auto">
 			<Section.Errors
-				errors={sectionErrors.errors}
 				label="Operations and sessions"
+				errors={sectionErrors.errors}
 			/>
 		</div>
 	</header>

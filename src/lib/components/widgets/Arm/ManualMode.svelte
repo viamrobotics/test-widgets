@@ -1,10 +1,21 @@
+<script
+	lang="ts"
+	module
+>
+	const MIN_SECONDS = 0
+	const MAX_SECONDS = 3600
+	const RANGE_HINT = `Enter ${MIN_SECONDS} to ${MAX_SECONDS} seconds.`
+</script>
+
 <script lang="ts">
 	import { NumberField } from '@viamrobotics/prime-controls'
 	import { Hint } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
-	import { useCountdown } from './use-countdown.svelte'
-	import { useRangeField } from './use-range-field.svelte'
+	import { MANUAL_MODE_BUSY_REASON } from './arm-widget-reasons'
+	import { EMPTY_FIELD_SECONDS } from './manual-mode-seconds'
+	import { useCountdown } from './useCountdown.svelte'
+	import { useRangeField } from './useRangeField.svelte'
 
 	interface Props {
 		isManualMode: boolean
@@ -14,16 +25,10 @@
 
 	const { isManualMode, isPending, setManualMode }: Props = $props()
 
-	// An emptied field reads as 0: no time limit for Enable for, no delay for Enable after.
-	const EMPTY_FIELD_SECONDS = 0
-	const MIN_SECONDS = 0
-	const MAX_SECONDS = 3600
-	const RANGE_HINT = `Enter ${MIN_SECONDS} to ${MAX_SECONDS} seconds.`
-	const BUSY_REASON = 'Wait for the manual mode change in flight to finish.'
-
-	let enabledFor = $state<number | undefined>(90)
-	let enableAfter = $state<number | undefined>(5)
-	let lastAction = $state<'enter' | 'exit' | undefined>()
+	const instanceId = $props.id()
+	const enabledForHintId = `${instanceId}-enabled-for`
+	const enableAfterHintId = `${instanceId}-enable-after`
+	const noTimeLimitHintId = `${instanceId}-no-time-limit`
 
 	const countdown = useCountdown(() => {
 		setManualMode(true, enabledFor ?? EMPTY_FIELD_SECONDS)
@@ -40,6 +45,7 @@
 			enabledFor = undefined
 		},
 	})
+
 	const enableAfterField = useRangeField({
 		min: MIN_SECONDS,
 		max: MAX_SECONDS,
@@ -52,10 +58,10 @@
 		},
 	})
 
-	const instanceId = $props.id()
-	const enabledForHintId = `${instanceId}-enabled-for`
-	const enableAfterHintId = `${instanceId}-enable-after`
-	const noTimeLimitHintId = `${instanceId}-no-time-limit`
+	let enabledFor = $state<number | undefined>(90)
+	let enableAfter = $state<number | undefined>(5)
+	let lastAction = $state<'enter' | 'exit' | undefined>()
+
 	const enabledForDescribedBy = $derived(
 		enabledForField.isOutOfRange ? `${noTimeLimitHintId} ${enabledForHintId}` : noTimeLimitHintId
 	)
@@ -67,28 +73,31 @@
 		if (isExiting) return 'Exiting manual mode'
 		return ''
 	})
+
 	const statusText = $derived(isManualMode ? 'Manual mode' : 'Disabled')
 
 	const enterReason = $derived.by(() => {
-		if (isPending) return BUSY_REASON
+		if (isPending) return MANUAL_MODE_BUSY_REASON
 		if (countdown.isCounting) return 'Manual mode is about to start. Press Exit to cancel.'
 		if (isManualMode) return 'Manual mode is already on. Press Exit to leave it.'
 		return undefined
 	})
-	const exitReason = $derived(isPending ? BUSY_REASON : undefined)
 
-	const enter = () => {
+	const exitReason = $derived(isPending ? MANUAL_MODE_BUSY_REASON : undefined)
+
+	function enter() {
 		if (enterReason !== undefined) return
 		lastAction = 'enter'
 		countdown.start(enableAfter ?? EMPTY_FIELD_SECONDS)
 	}
 
-	const exit = () => {
+	function exit() {
 		if (exitReason !== undefined) return
 		if (countdown.isCounting) {
 			countdown.cancel()
 			return
 		}
+
 		if (isManualMode) {
 			lastAction = 'exit'
 			setManualMode(false, 0)
@@ -103,8 +112,8 @@
 			<HeldBack reason={enterReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-xs"
+						type="button"
 						{...heldBack}
 						onclick={enter}
 					>
@@ -125,8 +134,8 @@
 			<HeldBack reason={exitReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-xs"
+						type="button"
 						{...heldBack}
 						onclick={exit}
 					>
@@ -156,31 +165,31 @@
 			{statusText}
 		</span>
 		<div
-			role="group"
 			aria-label="Manual mode timing"
 			class="order-3 flex w-full min-w-0 flex-wrap items-center gap-1.5 text-xs @[584px]:order-2 @[584px]:w-auto @[584px]:flex-nowrap"
+			role="group"
 		>
 			<span>Enable for</span>
 			<NumberField
 				aria-label="Enable for, seconds"
+				class="min-w-16 flex-1 @[584px]:w-20 @[584px]:flex-none"
 				suffix="s"
 				min={enabledForField.min}
 				max={enabledForField.max}
 				state={enabledForField.state}
 				aria-describedby={enabledForDescribedBy}
-				class="min-w-16 flex-1 @[584px]:w-20 @[584px]:flex-none"
 				{...enabledForField.attributes}
 				bind:value={enabledForField.getValue, enabledForField.setValue}
 			/>
 			<span>after</span>
 			<NumberField
 				aria-label="Enable after, seconds"
+				class="min-w-16 flex-1 @[584px]:w-20 @[584px]:flex-none"
 				suffix="s"
 				min={enableAfterField.min}
 				max={enableAfterField.max}
 				state={enableAfterField.state}
 				aria-describedby={enableAfterField.isOutOfRange ? enableAfterHintId : undefined}
-				class="min-w-16 flex-1 @[584px]:w-20 @[584px]:flex-none"
 				{...enableAfterField.attributes}
 				bind:value={enableAfterField.getValue, enableAfterField.setValue}
 			/>

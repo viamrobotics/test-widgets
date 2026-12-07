@@ -4,54 +4,79 @@ import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
+import type { StreamCall } from './fixtures/stream-call.ts'
+
 import { createInFlightGuard } from '../../../in-flight-guard.svelte.ts'
 import { createHoldToTalk } from '../create-hold-to-talk.svelte.ts'
-import { createOscillatorMicrophones } from './__fixtures__/create-oscillator-microphones.ts'
-import { listenForHeardQuanta } from './__fixtures__/listen-for-heard-quanta.ts'
-
-interface StreamCall {
-	info: Parameters<AudioOutClient['playStream']>[0]
-	received: Uint8Array[]
-	isEnded: boolean
-}
+import { createOscillatorMicrophones } from './fixtures/create-oscillator-microphones.ts'
+import { listenForHeardQuanta } from './fixtures/listen-for-heard-quanta.ts'
 
 const DEVICE_SAMPLE_RATE_HZ = 16_000
-const FETCH_TRANSPORT_ERROR = '[unknown] The fetch API does not support streaming request bodies'
+
+const fetchTransportError = '[unknown] The fetch API does not support streaming request bodies'
 
 const RealAudioContext = globalThis.AudioContext
+
 const contexts: AudioContext[] = []
+
 const microphones = createOscillatorMicrophones()
+
 const streamCalls: StreamCall[] = []
 
-class RecordedAudioContext extends RealAudioContext {
-	constructor(options?: AudioContextOptions) {
-		super(options)
-		contexts.push(this)
-	}
-}
+let streamReadFirstChunk = Promise.withResolvers<void>()
 
-// Resolves once PlayStream has read its first chunk of the microphone.
-let firstReceived = Promise.withResolvers<void>()
+let quanta: ReturnType<typeof listenForHeardQuanta>
 
-const collectStream: AudioOutClient['playStream'] = async (info, chunks) => {
+let getUserMedia: Mock<MediaDevices['getUserMedia']>
+
+let play: Mock<AudioOutClient['play']>
+
+let playStream: Mock<AudioOutClient['playStream']>
+
+async function collectStream(info: StreamCall['info'], chunks: AsyncIterable<Uint8Array>) {
 	const call: StreamCall = { info, received: [], isEnded: false }
 	streamCalls.push(call)
 	for await (const chunk of chunks) {
 		call.received.push(chunk)
-		firstReceived.resolve()
+		streamReadFirstChunk.resolve()
 	}
+
 	call.isEnded = true
 }
 
-let quanta: ReturnType<typeof listenForHeardQuanta>
-let getUserMedia: Mock<MediaDevices['getUserMedia']>
-let play: Mock<AudioOutClient['play']>
-let playStream: Mock<AudioOutClient['playStream']>
+function makeTalk(hasClient = true) {
+	const playback = createInFlightGuard()
+	let talk: ReturnType<typeof createHoldToTalk> | undefined
+	const cleanup = $effect.root(() => {
+		talk = createHoldToTalk({ current: hasClient ? { play, playStream } : undefined }, playback)
+	})
+
+	if (talk === undefined) throw new Error('The talk control was not created')
+	return { talk, playback, cleanup }
+}
+
+function heardByTheNewestCapture() {
+	const context = contexts.at(-1)
+	if (context === undefined) throw new Error('No AudioContext was created')
+	return quanta.heardIn(context)
+}
+
+function streamCall() {
+	const [call] = streamCalls
+	if (call === undefined) throw new Error('PlayStream was not called')
+	return call
+}
+
+function errorMessages(talk: ReturnType<typeof createHoldToTalk>) {
+	return talk.errorSources.flatMap((source) =>
+		source.error === null ? [] : [source.error.message]
+	)
+}
 
 beforeEach(async () => {
 	await userEvent.click(document.body)
 	contexts.length = 0
-	firstReceived = Promise.withResolvers<void>()
+	streamReadFirstChunk = Promise.withResolvers<void>()
 	streamCalls.length = 0
 	play = vi.fn<AudioOutClient['play']>().mockResolvedValue(undefined)
 	playStream = vi.fn<AudioOutClient['playStream']>(collectStream)
@@ -68,31 +93,12 @@ afterEach(async () => {
 	await microphones.close()
 })
 
-const makeTalk = (hasClient = true) => {
-	const playback = createInFlightGuard()
-	let talk: ReturnType<typeof createHoldToTalk> | undefined
-	const cleanup = $effect.root(() => {
-		talk = createHoldToTalk({ current: hasClient ? { play, playStream } : undefined }, playback)
-	})
-	if (talk === undefined) throw new Error('The talk control was not created')
-	return { talk, playback, cleanup }
+class RecordedAudioContext extends RealAudioContext {
+	constructor(options?: AudioContextOptions) {
+		super(options)
+		contexts.push(this)
+	}
 }
-
-/** Resolves once the newest press's capture worklet has handed it a quantum with the tone. */
-const heardByTheNewestCapture = () => {
-	const context = contexts.at(-1)
-	if (context === undefined) throw new Error('No AudioContext was created')
-	return quanta.heardIn(context)
-}
-
-const streamCall = () => {
-	const [call] = streamCalls
-	if (call === undefined) throw new Error('PlayStream was not called')
-	return call
-}
-
-const errorMessages = (talk: ReturnType<typeof createHoldToTalk>) =>
-	talk.errorSources.flatMap((source) => (source.error === null ? [] : [source.error.message]))
 
 describe('createHoldToTalk', () => {
 	it('asks for no microphone and creates no AudioContext before a press', () => {
@@ -125,7 +131,8 @@ describe('createHoldToTalk', () => {
 				sampleRateHz: DEVICE_SAMPLE_RATE_HZ,
 				numChannels: 1,
 			})
-			await firstReceived.promise
+
+			await streamReadFirstChunk.promise
 			expect(streamCall().received.length).toBeGreaterThan(0)
 			expect(play).not.toHaveBeenCalled()
 		} finally {
@@ -138,7 +145,7 @@ describe('createHoldToTalk', () => {
 
 		try {
 			talk.press(DEVICE_SAMPLE_RATE_HZ)
-			await firstReceived.promise
+			await streamReadFirstChunk.promise
 			expect(streamCall().received.length).toBeGreaterThan(0)
 			talk.release()
 			flushSync()
@@ -203,7 +210,7 @@ describe('createHoldToTalk', () => {
 	})
 
 	it('records and sends one clip through Play on release when the transport cannot stream', async () => {
-		playStream.mockRejectedValue(new Error(FETCH_TRANSPORT_ERROR))
+		playStream.mockRejectedValue(new Error(fetchTransportError))
 		const { talk, playback, cleanup } = makeTalk()
 
 		try {
@@ -221,6 +228,7 @@ describe('createHoldToTalk', () => {
 				sampleRateHz: DEVICE_SAMPLE_RATE_HZ,
 				numChannels: 1,
 			})
+
 			await vi.waitFor(() => expect(playback.isBusy).toBe(false))
 			expect(talk.isSending).toBe(false)
 			expect(errorMessages(talk), 'a transport that cannot stream is not a failure').toEqual([])
@@ -230,7 +238,7 @@ describe('createHoldToTalk', () => {
 	})
 
 	it('records every later press without trying PlayStream again once the transport cannot stream', async () => {
-		playStream.mockRejectedValue(new Error(FETCH_TRANSPORT_ERROR))
+		playStream.mockRejectedValue(new Error(fetchTransportError))
 		const { talk, playback, cleanup } = makeTalk()
 
 		try {
@@ -278,7 +286,7 @@ describe('createHoldToTalk', () => {
 		const { talk, playback, cleanup } = makeTalk()
 
 		talk.press(DEVICE_SAMPLE_RATE_HZ)
-		await firstReceived.promise
+		await streamReadFirstChunk.promise
 		expect(streamCall().received.length).toBeGreaterThan(0)
 		cleanup()
 

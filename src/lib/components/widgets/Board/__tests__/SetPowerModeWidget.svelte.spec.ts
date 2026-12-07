@@ -1,39 +1,43 @@
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Duration, PowerMode } from '@viamrobotics/sdk'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../SetPowerModeWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { durationField } from './fixtures/pin-fields'
+import { pressExecute } from './fixtures/press-execute'
 
 const DURATION_MESSAGE = 'Enter a duration of 0 seconds or more.'
+
 const BUSY_MESSAGE = 'Wait for the power mode call in flight to finish.'
+
 const WARNING = 'The board may stop answering until it wakes.'
+
 const ERROR_INDICATOR = 'SetPowerMode: 1 error, copy to clipboard'
 
-const renderSubject = () => renderInPane(Subject, { resourceName: 'test-board' })
+function renderSubject() {
+	return renderInPane(Subject, { resourceName: 'test-board' })
+}
 
-const chooseMode = async (name: string) => {
+async function chooseMode(name: string) {
 	await userEvent.click(screen.getByRole('combobox', { name: 'Power mode' }))
 	await userEvent.click(await screen.findByRole('option', { name }))
 }
 
-const durationField = () => screen.getByRole('spinbutton', { name: /duration/iu })
+function sentArguments() {
+	return mutationCall('setPowerMode').args
+}
 
-const executeButton = () => screen.getByRole('button', { name: /execute/iu })
-
-const pressExecute = () => userEvent.click(executeButton())
-
-const sentArguments = () => mutationCall('setPowerMode').args
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board SetPowerMode widget', () => {
 	it('sends Unspecified when it is chosen', async () => {

@@ -15,6 +15,10 @@ not the camera: the picked axis is rotated onto the world's z.
 	import { untrack } from 'svelte'
 	import { BufferGeometry, Matrix4, Quaternion, Vector3, type Vector3Tuple } from 'three'
 
+	import type { SpawnedPointCloud } from './point-cloud-view'
+
+	import { MILLIMETERS_PER_METER } from '../../length-units'
+
 	interface Props {
 		/** The bytes of a PCD file. */
 		data: Uint8Array
@@ -31,20 +35,28 @@ not the camera: the picked axis is rotated onto the world's z.
 
 	const { data, name, pointSize, up, ondrawn, onerror }: Props = $props()
 
-	const MM_PER_METER = 1000
-	const WORLD_UP = new Vector3(0, 0, 1)
+	const worldUp = new Vector3(0, 0, 1)
 
 	const world = useWorld()
 	const camera = useCamera()
 	const { scene } = useThrelte()
 
-	type Cloud = ReturnType<typeof world.spawn>
-
 	// One entity for the widget's life. Each new set of bytes is written into it.
-	let cloud = $state.raw<Cloud>()
+	let cloud = $state.raw<SpawnedPointCloud>()
 
-	const spawnCloud = () =>
-		world.spawn(traits.Name(name), traits.Points, traits.BufferGeometry(new BufferGeometry()))
+	const uprightMatrix = $derived(
+		new Matrix4().makeRotationFromQuaternion(
+			new Quaternion().setFromUnitVectors(new Vector3(...up), worldUp)
+		)
+	)
+
+	function spawnCloud() {
+		return world.spawn(
+			traits.Name(name),
+			traits.Points,
+			traits.BufferGeometry(new BufferGeometry())
+		)
+	}
 
 	$effect(() => {
 		let isStale = false
@@ -75,12 +87,6 @@ not the camera: the picked axis is rotated onto the world's z.
 		}
 	})
 
-	const uprightMatrix = $derived(
-		new Matrix4().makeRotationFromQuaternion(
-			new Quaternion().setFromUnitVectors(new Vector3(...up), WORLD_UP)
-		)
-	)
-
 	$effect(() => {
 		if (!cloud) return
 
@@ -88,7 +94,7 @@ not the camera: the picked axis is rotated onto the world's z.
 		else cloud.add(traits.Matrix(uprightMatrix))
 
 		// The trait is in millimeters.
-		const pointSizeMm = pointSize * MM_PER_METER
+		const pointSizeMm = pointSize * MILLIMETERS_PER_METER
 		if (cloud.has(traits.PointSize)) cloud.set(traits.PointSize, pointSizeMm)
 		else cloud.add(traits.PointSize(pointSizeMm))
 	})
@@ -98,13 +104,15 @@ not the camera: the picked axis is rotated onto the world's z.
 		if (!entity) return
 
 		// `fit` measures the drawn object, which mounts some frames after the entity spawns.
-		const fitWhenDrawn = () => {
+		function fitWhenDrawn() {
 			if (scene.getObjectByProperty('name', entity) === undefined) {
 				frame = requestAnimationFrame(fitWhenDrawn)
 				return
 			}
+
 			void camera.fit()
 		}
+
 		let frame = requestAnimationFrame(fitWhenDrawn)
 		return () => cancelAnimationFrame(frame)
 	})

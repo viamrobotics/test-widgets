@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
-	import type { SectionQuery } from '../Section/use-section-errors.svelte'
+	import type { SectionQuery } from '../Section/useSectionErrors.svelte'
 
 	import ApiSection from '../ApiSection.svelte'
 

@@ -1,20 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DiscoveredResource } from '../group-discoveries'
-
 import { pickVariant } from '../pick-variant'
-import { makeConfig, webcamModes } from './__fixtures__/discoveries-config'
+import { makeConfig, webcamModes } from './fixtures/discoveries-config'
+import { resourceOf } from './fixtures/resource-of'
 
-const resourceOf = (...variants: DiscoveredResource['variants']): DiscoveredResource => ({
-	name: 'x',
-	api: 'a',
-	model: 'm',
-	variants,
-})
+const webcam = resourceOf(...webcamModes)
+
+const resourceWithAbsentField = resourceOf(
+	makeConfig('x-0', 'a', 'm', { p: 1, q: 1 }),
+	makeConfig('x-1', 'a', 'm', { q: 2 }),
+	makeConfig('x-2', 'a', 'm', { q: 1 })
+)
 
 describe('pickVariant', () => {
-	const webcam = resourceOf(...webcamModes)
-
 	it.each([
 		{
 			case: 'picking 1280 from variant 0 keeps no height, so the first 1280 variant with most kept values wins',
@@ -97,18 +95,12 @@ describe('pickVariant', () => {
 	})
 
 	describe('picking absent', () => {
-		const resource = resourceOf(
-			makeConfig('x-0', 'a', 'm', { p: 1, q: 1 }),
-			makeConfig('x-1', 'a', 'm', { q: 2 }),
-			makeConfig('x-2', 'a', 'm', { q: 1 })
-		)
-
 		it('lands on the variant that lacks the field and keeps the most other values', () => {
-			expect(pickVariant(resource, 0, 'p', undefined)).toBe(2)
+			expect(pickVariant(resourceWithAbsentField, 0, 'p', undefined)).toBe(2)
 		})
 
 		it('lands back on a variant that holds a value after the field was absent', () => {
-			expect(pickVariant(resource, 2, 'p', 1)).toBe(0)
+			expect(pickVariant(resourceWithAbsentField, 2, 'p', 1)).toBe(0)
 		})
 
 		it('stays when every variant holds the field', () => {

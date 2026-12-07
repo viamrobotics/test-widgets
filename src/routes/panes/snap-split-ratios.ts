@@ -2,8 +2,6 @@ import type { FloatEntry, LayoutNode } from '@viamrobotics/prime-panes'
 
 import { layoutMinimum, type PaneSize } from './layout-minimum'
 
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
-
 /**
  * Moves every split's ratio just far enough that neither side goes under its panes' minimum in a
  * box of `size`. This is the "snap" rung of the below-minimum ladder: prime-panes only keeps a
@@ -12,11 +10,11 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
  *
  * Never mutates `node`. Returns the same reference when no ratio moves.
  */
-export const snapSplitRatios = <TData>(
+export function snapSplitRatios<TData>(
 	node: LayoutNode<TData>,
 	size: PaneSize,
 	paneMinimum: (data: TData, isStacked: boolean) => PaneSize
-): LayoutNode<TData> => {
+): LayoutNode<TData> {
 	switch (node.type) {
 		case 'pane':
 		case 'stack': {
@@ -31,6 +29,7 @@ export const snapSplitRatios = <TData>(
 				hasChanged = true
 				return { ...entry, content }
 			})
+
 			return hasChanged ? { ...node, base, floats } : node
 		}
 		case 'split': {
@@ -55,7 +54,7 @@ export const snapSplitRatios = <TData>(
 }
 
 /** Each split's id and ratio, in tree order. Two layouts with the same key size their panes alike. */
-export const splitRatiosKey = <TData>(node: LayoutNode<TData> | undefined): string => {
+export function splitRatiosKey<TData>(node: LayoutNode<TData> | undefined): string {
 	if (!node) return ''
 
 	switch (node.type) {
@@ -71,4 +70,8 @@ export const splitRatiosKey = <TData>(node: LayoutNode<TData> | undefined): stri
 			return `${splitRatiosKey(node.base)}[${floats}]`
 		}
 	}
+}
+
+function clamp(value: number, min: number, max: number) {
+	return Math.min(Math.max(value, min), max)
 }

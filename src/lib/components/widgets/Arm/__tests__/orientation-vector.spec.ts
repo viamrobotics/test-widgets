@@ -14,8 +14,9 @@ const OFF_AXIS = Math.hypot(1, 2, 2)
 const POLE_TILT_INSIDE = 0.01
 const POLE_TILT_OUTSIDE = 0.02
 
-const roundTrip = (orientation: OrientationVectorDegrees): OrientationVectorDegrees =>
-	quaternionToOrientationVector(orientationVectorToQuaternion(orientation))
+function roundTrip(orientation: OrientationVectorDegrees): OrientationVectorDegrees {
+	return quaternionToOrientationVector(orientationVectorToQuaternion(orientation))
+}
 
 describe('orientation vector and quaternion', () => {
 	it.each<{ name: string; orientation: OrientationVectorDegrees }>([
@@ -124,6 +125,7 @@ describe('orientationVectorToRollPitchYaw', () => {
 			oZ: 1,
 			theta: 0,
 		})
+
 		expect([roll, pitch, yaw]).toEqual([
 			expect.closeTo(0, DIGITS),
 			expect.closeTo(0, DIGITS),
@@ -138,6 +140,7 @@ describe('orientationVectorToRollPitchYaw', () => {
 			oZ: 1,
 			theta: 90,
 		})
+
 		expect([roll, pitch, yaw]).toEqual([
 			expect.closeTo(0, DIGITS),
 			expect.closeTo(0, DIGITS),
@@ -153,6 +156,7 @@ describe('orientationVectorToRollPitchYaw', () => {
 			oZ: Math.cos(tilt),
 			theta: 0,
 		})
+
 		expect([roll, pitch, yaw]).toEqual([
 			expect.closeTo(0, DIGITS),
 			expect.closeTo(30, DIGITS),
@@ -167,6 +171,7 @@ describe('orientationVectorToRollPitchYaw', () => {
 			oZ: 0.8660254037844386,
 			theta: 90,
 		})
+
 		expect([roll, pitch, yaw]).toEqual([
 			expect.closeTo(30, DIGITS),
 			expect.closeTo(0, DIGITS),
@@ -181,6 +186,7 @@ describe('orientationVectorToRollPitchYaw', () => {
 			oZ: 0,
 			theta: 0,
 		})
+
 		expect([roll, pitch, yaw]).toEqual([
 			expect.closeTo(0, DIGITS),
 			expect.closeTo(90, DIGITS),

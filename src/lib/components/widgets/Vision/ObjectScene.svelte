@@ -41,20 +41,23 @@ A parse error shows over the scene until the next response replaces the objects 
 		/** The clouds' own axis to stand upright. Bind it to keep the choice while the scene unmounts. */
 		up?: Vector3Tuple
 		/** Set to a function that saves the drawn view as a PNG. Bind it to read it. */
-		capture?: () => Promise<MediaFrameCapture>
+		captureScene?: () => Promise<MediaFrameCapture>
 	}
 
 	let {
 		objects,
 		focusedIndex,
 		backdrop,
-		pointSize = $bindable(DEFAULT_POINT_SIZE_M),
-		up = $bindable(DEFAULT_UP_AXIS),
-		capture = $bindable(),
+		pointSize = $bindable(),
+		up = $bindable(),
+		captureScene = $bindable(),
 	}: Props = $props()
 
 	// Kept with the objects it was raised for, so the next response starts without it.
 	let parseFailure = $state.raw<{ error: Error; objects: PointCloudObject[] }>()
+
+	const shownPointSize = $derived(pointSize ?? DEFAULT_POINT_SIZE_M)
+	const shownUp = $derived(up ?? DEFAULT_UP_AXIS)
 	const shownParseError = $derived(
 		parseFailure !== undefined && parseFailure.objects === objects ? parseFailure.error : undefined
 	)
@@ -67,8 +70,8 @@ A parse error shows over the scene until the next response replaces the objects 
 			{objects}
 			{focusedIndex}
 			{backdrop}
-			{pointSize}
-			{up}
+			pointSize={shownPointSize}
+			up={shownUp}
 			ondrawn={() => {
 				parseFailure = undefined
 			}}
@@ -76,7 +79,7 @@ A parse error shows over the scene until the next response replaces the objects 
 				parseFailure = { error, objects }
 			}}
 		/>
-		<SceneCapture bind:capture />
+		<SceneCapture bind:captureScene />
 		<MeasureTool />
 		<ReleaseWorldOnUnmount />
 	</Visualizer>
@@ -89,13 +92,17 @@ A parse error shows over the scene until the next response replaces the objects 
 		</div>
 	{/if}
 	<Inputs
-		{pointSize}
-		{up}
-		onPointSizeChange={(value) => {
-			pointSize = value
-		}}
-		onUpChange={(value) => {
-			up = value
-		}}
+		bind:pointSize={
+			() => shownPointSize,
+			(next) => {
+				pointSize = next
+			}
+		}
+		bind:up={
+			() => shownUp,
+			(next) => {
+				up = next
+			}
+		}
 	/>
 </div>

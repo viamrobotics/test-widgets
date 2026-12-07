@@ -1,3 +1,17 @@
+<script
+	module
+	lang="ts"
+>
+	// Initial focus goes to the first match of these, in order.
+	const FOCUS_TARGET_SELECTORS = [
+		'[data-autofocus]',
+		'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
+		'button:not([disabled]):not([aria-disabled="true"])',
+	]
+
+	const CAPTURE_FAILED = 'The frame could not be captured.'
+</script>
+
 <script lang="ts">
 	import { mdiLayersTripleOutline } from '@mdi/js'
 	import { Banner, Dialog, Icon } from '@viamrobotics/prime-ui'
@@ -6,7 +20,7 @@
 	import type { MediaFrameAddToDataset, MediaFrameCapture } from './media-frame-capture'
 
 	import HeldBack from '../HeldBack.svelte'
-	import { useReportedError } from './use-reported-error.svelte'
+	import { useReportedError } from './useReportedError.svelte'
 
 	interface Props {
 		addToDataset: MediaFrameAddToDataset
@@ -16,12 +30,11 @@
 
 	const { addToDataset, blockedReason }: Props = $props()
 
-	// Initial focus goes to the first match of these, in order.
-	const FOCUS_TARGET_SELECTORS = [
-		'[data-autofocus]',
-		'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
-		'button:not([disabled]):not([aria-disabled="true"])',
-	]
+	// Each open bumps it, so a capture that settles after its dialog closed is dropped.
+	let captureRequest = 0
+	const captureFailedId = $props.id()
+
+	useReportedError(() => captureError)
 
 	let isOpen = $state(false)
 	let isPending = $state(false)
@@ -30,11 +43,23 @@
 	let confirmError = $state<Error | null>(null)
 	let content = $state<HTMLElement>()
 
-	// Each open bumps it, so a capture that settles after its dialog closed is dropped.
-	let captureRequest = 0
-
-	useReportedError(() => captureError)
-
+	// One live region reads the capture and the confirm, since the visible text is not live.
+	const dialogStatus = $derived.by(() => {
+		if (isPending) return 'Adding to dataset'
+		if (!isOpen) return ''
+		if (confirmError) return 'Add to dataset failed'
+		if (captureError) return 'Capture failed'
+		return captured ? 'Capture ready' : 'Capturing frame'
+	})
+	const cancelReason = $derived(isPending ? 'Wait for the frame to finish adding.' : undefined)
+	const addReason = $derived.by(() => {
+		if (isPending) return 'Wait for the frame to finish adding.'
+		if (captured) return undefined
+		if (captureError) return CAPTURE_FAILED
+		return 'Wait for the frame capture to finish.'
+	})
+	// The preview box already shows the capture failure, so Add's description points at it.
+	const addReasonId = $derived(captureError ? captureFailedId : undefined)
 	const previewUrl = $derived.by(() => {
 		if (!captured) return undefined
 		const image = captured.preview ?? captured
@@ -62,80 +87,57 @@
 		}
 	})
 
-	const takeCapture = async () => {
+	async function takeCapture() {
 		captureRequest += 1
 		const request = captureRequest
 		captureError = null
 		try {
-			const result = await addToDataset.capture()
+			const result = await addToDataset.captureFrame()
 			if (request === captureRequest) captured = result
 		} catch (error) {
 			if (request === captureRequest) captureError = toError(error)
 		}
 	}
 
-	const closeDialog = () => {
+	function closeDialog() {
 		captureRequest += 1
 		isOpen = false
 		captured = undefined
 		confirmError = null
 	}
 
-	const getOpen = () => isOpen
-
-	const setOpen = (next: boolean) => {
+	function setOpen(next: boolean) {
 		// Cancel, Escape, and the backdrop do nothing while the host is still adding the frame.
 		if (isPending) return
 		if (!next) {
 			closeDialog()
 			return
 		}
+
 		// The trigger stays focusable while held back, so a press then is dropped here.
 		if (blockedReason !== undefined) return
 		isOpen = true
 		void takeCapture()
 	}
 
-	const confirm = async () => {
+	async function confirm() {
 		if (!captured || isPending) return
 		isPending = true
 		confirmError = null
 		try {
-			await addToDataset.onConfirm(captured)
+			await addToDataset.onconfirm(captured)
 		} catch (error) {
 			confirmError = toError(error)
 			return
 		} finally {
 			isPending = false
 		}
+
 		closeDialog()
 	}
-
-	// One live region reads the capture and the confirm, since the visible text is not live.
-	const dialogStatus = $derived.by(() => {
-		if (isPending) return 'Adding to dataset'
-		if (!isOpen) return ''
-		if (confirmError) return 'Add to dataset failed'
-		if (captureError) return 'Capture failed'
-		return captured ? 'Capture ready' : 'Capturing frame'
-	})
-
-	const CAPTURE_FAILED = 'The frame could not be captured.'
-	const captureFailedId = $props.id()
-
-	const cancelReason = $derived(isPending ? 'Wait for the frame to finish adding.' : undefined)
-
-	const addReason = $derived.by(() => {
-		if (isPending) return 'Wait for the frame to finish adding.'
-		if (captured) return undefined
-		if (captureError) return CAPTURE_FAILED
-		return 'Wait for the frame capture to finish.'
-	})
-	// The preview box already shows the capture failure, so Add's description points at it.
-	const addReasonId = $derived(captureError ? captureFailedId : undefined)
 </script>
 
-<Dialog bind:open={getOpen, setOpen}>
+<Dialog bind:open={() => isOpen, setOpen}>
 	<HeldBack reason={blockedReason}>
 		{#snippet children(heldBack)}
 			<Dialog.Trigger
@@ -166,9 +168,9 @@
 		>
 			{#if previewUrl}
 				<img
+					class="size-full object-contain"
 					src={previewUrl}
 					alt="Preview of the capture from {addToDataset.resourceName}"
-					class="size-full object-contain"
 				/>
 			{:else if captureError}
 				<p
@@ -227,8 +229,8 @@
 			>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark"
+						type="button"
 						{...heldBack}
 						onclick={confirm}
 					>

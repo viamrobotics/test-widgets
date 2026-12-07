@@ -1,12 +1,13 @@
 import { ResourceName, RobotClient, Struct } from '@viamrobotics/sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createControlHost, createSizeHandler } from '../create-control-host.svelte'
+import { createControlHost, createSizeHandler } from '../create-control-host'
 
-const RESOURCE = 'my-sensor'
-const OTHER_RESOURCE = 'other-resource'
+const sensorName = 'my-sensor'
 
-const GUEST = `<!doctype html>
+const otherResource = 'other-resource'
+
+const guest = `<!doctype html>
 <html>
 	<body>
 		<script type="module">
@@ -37,79 +38,99 @@ const sensorService = {
 	getReadings: () => ({ readings: Struct.fromJson({ temperature: 21.5 }).fields }),
 }
 
-const createFakeRobot = () =>
-	Object.assign(new RobotClient(), {
+const connect = { connect: { ports: 1, resourceName: sensorName } }
+
+const disconnect = { port: { type: 'disconnect' } }
+
+const teardowns: (() => void)[] = []
+
+function createFakeRobot() {
+	return Object.assign(new RobotClient(), {
 		createServiceClient: () => sensorService,
 		resourceNames: () =>
 			Promise.resolve(
-				[RESOURCE, OTHER_RESOURCE].map(
+				[sensorName, otherResource].map(
 					(name) =>
 						new ResourceName({ namespace: 'rdk', type: 'component', subtype: 'sensor', name })
 				)
 			),
 	})
+}
 
-const readingsRequest = (id: string, resource = RESOURCE) => ({
-	type: 'request',
-	id,
-	resource,
-	method: 'getReadings',
-	args: [],
-})
+function readingsRequest(id: string, resource = sensorName) {
+	return {
+		type: 'request',
+		id,
+		resource,
+		method: 'getReadings',
+		args: [],
+	}
+}
 
-const readLog = (iframe: HTMLIFrameElement): unknown => {
+function readLog(iframe: HTMLIFrameElement): unknown {
 	const title = iframe.contentDocument?.title
 	return title ? JSON.parse(title) : []
 }
 
-const sendFromGuest = (iframe: HTMLIFrameElement, message: unknown) =>
+function sendFromGuest(iframe: HTMLIFrameElement, message: unknown) {
 	iframe.contentWindow?.postMessage({ command: 'send', message }, '*')
+}
 
-const markInGuest = (iframe: HTMLIFrameElement, id: string) =>
+function markInGuest(iframe: HTMLIFrameElement, id: string) {
 	iframe.contentWindow?.postMessage({ command: 'mark', id }, '*')
+}
 
-const CONNECT = { connect: { ports: 1, resourceName: RESOURCE } }
-const DISCONNECT = { port: { type: 'disconnect' } }
+async function startAndConnectAgain(
+	iframe: HTMLIFrameElement,
+	controlHost: ReturnType<typeof createControlHost>
+) {
+	controlHost.start()
+	await expect
+		.poll(() => {
+			const log = readLog(iframe)
+			return Array.isArray(log) ? log.filter((entry) => 'connect' in entry).length : 0
+		})
+		.toBe(2)
+}
+
+async function setup({ withRobot = true, withIframe = true } = {}) {
+	const iframe = document.createElement('iframe')
+	iframe.srcdoc = guest
+	document.body.append(iframe)
+	await expect.poll(() => iframe.contentDocument?.title).toBe('[]')
+
+	const robot = withRobot ? createFakeRobot() : undefined
+	const onHeight = vi.fn()
+	const onLayout = vi.fn()
+	const controlHost = createControlHost({
+		onHeight,
+		onLayout,
+		getRobot: () => robot,
+		getIframe: () => (withIframe ? iframe : undefined),
+		resourceName: () => sensorName,
+	})
+
+	teardowns.push(controlHost.stop, () => iframe.remove())
+
+	async function startAndConnect() {
+		controlHost.start()
+		await expect.poll(() => readLog(iframe)).toContainEqual(connect)
+	}
+
+	return { iframe, onHeight, onLayout, controlHost, startAndConnect }
+}
 
 describe('createControlHost', () => {
-	const teardowns: (() => void)[] = []
-
 	afterEach(() => {
 		for (const teardown of teardowns.splice(0)) teardown()
 	})
-
-	const setup = async ({ withRobot = true, withIframe = true } = {}) => {
-		const iframe = document.createElement('iframe')
-		iframe.srcdoc = GUEST
-		document.body.append(iframe)
-		await expect.poll(() => iframe.contentDocument?.title).toBe('[]')
-
-		const robot = withRobot ? createFakeRobot() : undefined
-		const onHeight = vi.fn()
-		const onLayout = vi.fn()
-		const controlHost = createControlHost({
-			getRobot: () => robot,
-			getIframe: () => (withIframe ? iframe : undefined),
-			resourceName: () => RESOURCE,
-			onHeight,
-			onLayout,
-		})
-		teardowns.push(controlHost.stop, () => iframe.remove())
-
-		const startAndConnect = async () => {
-			controlHost.start()
-			await expect.poll(() => readLog(iframe)).toContainEqual(CONNECT)
-		}
-
-		return { iframe, onHeight, onLayout, controlHost, startAndConnect }
-	}
 
 	it('posts connect to the iframe with one MessagePort and the resource name when started', async () => {
 		const { iframe, controlHost } = await setup()
 
 		controlHost.start()
 
-		await expect.poll(() => readLog(iframe)).toEqual([CONNECT])
+		await expect.poll(() => readLog(iframe)).toEqual([connect])
 	})
 
 	it('posts no connect without a robot', async () => {
@@ -145,7 +166,7 @@ describe('createControlHost', () => {
 		const { iframe, startAndConnect } = await setup()
 		await startAndConnect()
 
-		sendFromGuest(iframe, readingsRequest('2', OTHER_RESOURCE))
+		sendFromGuest(iframe, readingsRequest('2', otherResource))
 
 		await expect
 			.poll(() => readLog(iframe))
@@ -194,7 +215,7 @@ describe('createControlHost', () => {
 
 		controlHost.start()
 
-		await expect.poll(() => readLog(iframe)).toEqual([CONNECT, DISCONNECT, CONNECT])
+		await expect.poll(() => readLog(iframe)).toEqual([connect, disconnect, connect])
 	})
 
 	it('tells the guest it was disconnected on stop', async () => {
@@ -203,14 +224,14 @@ describe('createControlHost', () => {
 
 		controlHost.stop()
 
-		await expect.poll(() => readLog(iframe)).toContainEqual(DISCONNECT)
+		await expect.poll(() => readLog(iframe)).toContainEqual(disconnect)
 	})
 
 	it('answers no request after stop', async () => {
 		const { iframe, controlHost, startAndConnect } = await setup()
 		await startAndConnect()
 		controlHost.stop()
-		await expect.poll(() => readLog(iframe)).toContainEqual(DISCONNECT)
+		await expect.poll(() => readLog(iframe)).toContainEqual(disconnect)
 
 		sendFromGuest(iframe, readingsRequest('late'))
 		await startAndConnectAgain(iframe, controlHost)
@@ -219,6 +240,7 @@ describe('createControlHost', () => {
 		await expect
 			.poll(() => readLog(iframe))
 			.toContainEqual({ port: { type: 'response', id: 'probe', result: { temperature: 21.5 } } })
+
 		expect(readLog(iframe)).not.toContainEqual(
 			expect.objectContaining({ port: expect.objectContaining({ id: 'late' }) })
 		)
@@ -233,19 +255,6 @@ describe('createControlHost', () => {
 		}).not.toThrow()
 	})
 })
-
-const startAndConnectAgain = async (
-	iframe: HTMLIFrameElement,
-	controlHost: ReturnType<typeof createControlHost>
-) => {
-	controlHost.start()
-	await expect
-		.poll(() => {
-			const log = readLog(iframe)
-			return Array.isArray(log) ? log.filter((entry) => 'connect' in entry).length : 0
-		})
-		.toBe(2)
-}
 
 describe('createSizeHandler', () => {
 	it('passes the height of a report with no width, as a guest on SDK 0.3.0 or older sends under SDK 0.4.1', () => {

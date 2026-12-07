@@ -25,9 +25,9 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetNumberOfPositions"
 	api={ResourceTriplets.Switch}
-	class="grow flex-col gap-2"
 	queries={[numberOfPositionsQuery]}
 >
 	<div class="field-grid gap-y-2">

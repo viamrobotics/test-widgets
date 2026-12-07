@@ -2,15 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { captureVideoFrame } from '../capture-video-frame'
 
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
+const pngSignature = [0x89, 0x50, 0x4e, 0x47]
 
 const stoppers: (() => void)[] = []
 
-afterEach(() => {
-	for (const stop of stoppers.splice(0)) stop()
-})
-
-const playingVideo = async (width: number, height: number) => {
+async function playingVideo(width: number, height: number) {
 	const canvas = document.createElement('canvas')
 	canvas.width = width
 	canvas.height = height
@@ -22,6 +18,7 @@ const playingVideo = async (width: number, height: number) => {
 		context.fillStyle = `rgb(${shade} 0 0)`
 		context.fillRect(0, 0, width, height)
 	}
+
 	const stream = canvas.captureStream()
 	paint()
 	const timer = setInterval(paint, 16)
@@ -35,10 +32,15 @@ const playingVideo = async (width: number, height: number) => {
 		video.srcObject = null
 		for (const track of stream.getTracks()) track.stop()
 	})
+
 	await video.play()
 	await expect.poll(() => video.videoWidth, { message: 'the video presents a frame' }).toBe(width)
 	return video
 }
+
+afterEach(() => {
+	for (const stop of stoppers.splice(0)) stop()
+})
 
 describe('captureVideoFrame', () => {
 	it('copies the playing frame into a PNG at the video size', async () => {
@@ -47,7 +49,7 @@ describe('captureVideoFrame', () => {
 		const capture = await captureVideoFrame(video)
 
 		expect(capture.mimeType).toBe('image/png')
-		expect([...capture.binaryData.subarray(0, 4)]).toEqual(PNG_SIGNATURE)
+		expect([...capture.binaryData.subarray(0, 4)]).toEqual(pngSignature)
 		const bitmap = await createImageBitmap(new Blob([new Uint8Array(capture.binaryData)]))
 		expect(bitmap.width).toBe(64)
 		expect(bitmap.height).toBe(48)

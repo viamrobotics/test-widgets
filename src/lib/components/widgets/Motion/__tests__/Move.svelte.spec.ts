@@ -2,6 +2,7 @@ import type { ComponentProps } from 'svelte'
 
 import { render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../Move.svelte'
@@ -10,73 +11,74 @@ const currentPose = { x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 45 }
 
 const STORAGE_KEY = 'test-move'
 
-const worldStateFolder = () => screen.getByRole('button', { name: /^World state\s*Set$/u })
+let user: ReturnType<typeof userEvent.setup>
+
+function worldStateFolder() {
+	return screen.getByRole('button', { name: /^World state\s*Set$/u })
+}
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
+	return render(Subject, {
+		frameName: 'my-arm',
+		destination: 'world',
+		currentPose,
+		isPending: false,
+		storageKey: STORAGE_KEY,
+		onexecute: vi.fn(),
+		...props,
+	})
+}
 
 describe('Motion move', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
 	beforeEach(() => {
 		user = userEvent.setup()
 		localStorage.clear()
 	})
 
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>> = {}) =>
-		render(Subject, {
-			frameName: 'my-arm',
-			destination: 'world',
-			currentPose,
-			isPending: false,
-			storageKey: STORAGE_KEY,
-			onExecute: vi.fn(),
-			...props,
-		})
-
-	const execute = () => screen.getByRole('button', { name: /execute/iu })
-
 	it('holds Execute back when no frame is set, and says why', async () => {
-		const onExecute = vi.fn()
-		renderSubject({ frameName: '', onExecute })
+		const onexecute = vi.fn()
+		renderSubject({ frameName: '', onexecute })
 
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(execute()).toHaveAttribute('aria-disabled', 'true')
-		expect(execute()).not.toHaveAttribute('disabled')
-		expect(execute()).toHaveAccessibleDescription('Choose a component to move.')
-		expect(onExecute).not.toHaveBeenCalled()
+		expect(executeButton()).toHaveAttribute('aria-disabled', 'true')
+		expect(executeButton()).not.toHaveAttribute('disabled')
+		expect(executeButton()).toHaveAccessibleDescription('Choose a component to move.')
+		expect(onexecute).not.toHaveBeenCalled()
 	})
 
 	it('holds Execute back until the first pose is read, and says why', async () => {
-		const onExecute = vi.fn()
-		renderSubject({ currentPose: undefined, onExecute })
+		const onexecute = vi.fn()
+		renderSubject({ currentPose: undefined, onexecute })
 
-		execute().focus()
-		await user.click(execute())
+		executeButton().focus()
+		await user.click(executeButton())
 
-		expect(execute()).toHaveFocus()
-		expect(execute()).toHaveAccessibleDescription('Wait for the current pose to load.')
-		expect(onExecute).not.toHaveBeenCalled()
+		expect(executeButton()).toHaveFocus()
+		expect(executeButton()).toHaveAccessibleDescription('Wait for the current pose to load.')
+		expect(onexecute).not.toHaveBeenCalled()
 	})
 
 	it('executes once the first pose arrives', async () => {
-		const onExecute = vi.fn()
-		const { rerender } = renderSubject({ currentPose: undefined, onExecute })
+		const onexecute = vi.fn()
+		const { rerender } = renderSubject({ currentPose: undefined, onexecute })
 		await rerender({ currentPose })
 
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(execute()).not.toHaveAttribute('aria-disabled')
-		expect(onExecute).toHaveBeenCalledTimes(1)
+		expect(executeButton()).not.toHaveAttribute('aria-disabled')
+		expect(onexecute).toHaveBeenCalledTimes(1)
 	})
 
 	it('holds Execute back while a move is pending, and says why', async () => {
-		const onExecute = vi.fn()
-		renderSubject({ isPending: true, onExecute })
+		const onexecute = vi.fn()
+		renderSubject({ isPending: true, onexecute })
 
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(execute()).toHaveAttribute('aria-disabled', 'true')
-		expect(execute()).toHaveAccessibleDescription('Wait for the move in flight to finish.')
-		expect(onExecute).not.toHaveBeenCalled()
+		expect(executeButton()).toHaveAttribute('aria-disabled', 'true')
+		expect(executeButton()).toHaveAccessibleDescription('Wait for the move in flight to finish.')
+		expect(onexecute).not.toHaveBeenCalled()
 	})
 
 	it('shows the progress while a move is pending', () => {
@@ -92,10 +94,12 @@ describe('Motion move', () => {
 			'aria-expanded',
 			'false'
 		)
+
 		expect(screen.getByRole('button', { name: 'Constraints' })).toHaveAttribute(
 			'aria-expanded',
 			'false'
 		)
+
 		expect(screen.queryByRole('textbox', { name: 'World state' })).not.toBeInTheDocument()
 	})
 
@@ -154,6 +158,7 @@ describe('Motion move', () => {
 		await waitFor(() => {
 			expect(editor).toHaveAttribute('aria-invalid', 'false')
 		})
+
 		expect(editor).not.toHaveAttribute('aria-describedby')
 	})
 
@@ -169,26 +174,26 @@ describe('Motion move', () => {
 	})
 
 	it('executes with the stored world state JSON', async () => {
-		const onExecute = vi.fn()
+		const onexecute = vi.fn()
 		localStorage.setItem(`${STORAGE_KEY}/world-state`, JSON.stringify('{"obstacles": []}'))
-		renderSubject({ onExecute })
+		renderSubject({ onexecute })
 
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(onExecute).toHaveBeenCalledWith(
+		expect(onexecute).toHaveBeenCalledWith(
 			expect.objectContaining({ worldStateJson: '{"obstacles": []}' })
 		)
 	})
 
 	it('executes with the stored constraints JSON', async () => {
-		const onExecute = vi.fn()
+		const onexecute = vi.fn()
 		const constraints = '{"orientationConstraint": [{"orientationToleranceDegs": 5}]}'
 		localStorage.setItem(`${STORAGE_KEY}/constraints`, JSON.stringify(constraints))
-		renderSubject({ onExecute })
+		renderSubject({ onexecute })
 
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(onExecute).toHaveBeenCalledWith(
+		expect(onexecute).toHaveBeenCalledWith(
 			expect.objectContaining({ constraintsJson: constraints })
 		)
 	})
@@ -233,8 +238,8 @@ describe('Motion move', () => {
 	})
 
 	it('holds an edited field and restores it to the current pose', async () => {
-		const onExecute = vi.fn()
-		renderSubject({ onExecute })
+		const onexecute = vi.fn()
+		renderSubject({ onexecute })
 		const x = screen.getByRole('spinbutton', { name: 'X' })
 		const y = screen.getByRole('spinbutton', { name: 'Y' })
 		await user.clear(x)
@@ -243,9 +248,9 @@ describe('Motion move', () => {
 		await user.type(y, '8')
 
 		await user.click(screen.getByRole('button', { name: 'Reset X to 1.00 mm' }))
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(onExecute).toHaveBeenCalledWith(
+		expect(onexecute).toHaveBeenCalledWith(
 			expect.objectContaining({ pose: { ...currentPose, x: 1, y: 8 } })
 		)
 	})
@@ -274,12 +279,12 @@ describe('Motion move', () => {
 	})
 
 	it('uses the destination frame as the reference frame on execute', async () => {
-		const onExecute = vi.fn()
-		renderSubject({ destination: 'base', onExecute })
+		const onexecute = vi.fn()
+		renderSubject({ destination: 'base', onexecute })
 
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(onExecute).toHaveBeenCalledWith(expect.objectContaining({ referenceFrame: 'base' }))
+		expect(onexecute).toHaveBeenCalledWith(expect.objectContaining({ referenceFrame: 'base' }))
 	})
 
 	it('pre-fills every pose field from the current pose', () => {
@@ -295,11 +300,11 @@ describe('Motion move', () => {
 	})
 
 	it('executes with the pre-filled current pose when unedited', async () => {
-		const onExecute = vi.fn()
-		renderSubject({ onExecute })
+		const onexecute = vi.fn()
+		renderSubject({ onexecute })
 
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(onExecute).toHaveBeenCalledWith(expect.objectContaining({ pose: currentPose }))
+		expect(onexecute).toHaveBeenCalledWith(expect.objectContaining({ pose: currentPose }))
 	})
 })

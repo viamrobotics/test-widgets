@@ -1,7 +1,15 @@
+<script
+	module
+	lang="ts"
+>
+	const UNIT = 'm/s²'
+</script>
+
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
@@ -15,9 +23,7 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const MISSING_VALUE = '-'
 	const labelId = $props.id()
-	const UNIT = 'm/s²'
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
@@ -37,29 +43,31 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetLinearAcceleration"
 	api={ResourceTriplets.MovementSensor}
 	queries={[linearAccelerationQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="flex min-w-0 flex-col gap-1">
 		<span
 			id={labelId}
-			class="control-label">Linear acceleration</span
+			class="control-label"
 		>
+			Linear acceleration
+		</span>
 		{#if linearAccelerationQuery.data === undefined}
 			<span
-				role="group"
 				aria-labelledby={labelId}
 				class="readout font-roboto-mono"
+				role="group"
 			>
 				<span class="readout-value">{MISSING_VALUE}</span>
 			</span>
 		{:else}
 			<div
-				role="group"
 				aria-labelledby={labelId}
 				class="min-w-0"
+				role="group"
 			>
 				<Vector3
 					data={linearAccelerationQuery.data}

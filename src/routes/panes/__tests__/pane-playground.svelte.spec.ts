@@ -5,46 +5,45 @@ import { tick } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../pane-playground.svelte'
-import { machineResources, resourceStatus } from './__fixtures__/machine-resources.svelte'
-import { flatText, paneHeader, paneHeaderGlyph } from './__fixtures__/pane-header'
-import { pickWidget, resourceRow, resourceWidgets } from './__fixtures__/pane-sidebar'
+import { machineResources, resourceStatus } from './fixtures/machine-resources.svelte'
+import { flatText, paneHeader, paneHeaderGlyph } from './fixtures/pane-header'
+import { pickWidget, resourceRow, resourceWidgets } from './fixtures/pane-sidebar'
 
-vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
+function renderSubject() {
+	render(Subject, { partID: 'part-1' })
+}
+
+async function pick(user: ReturnType<typeof userEvent.setup>, resourceName: string, title: string) {
+	await pickWidget(user, resourceName, title)
+	await tick()
+}
+
+vi.mock('#lib/common-widgets.js', () => import('./fixtures/no-common-widgets'))
+
 vi.mock('#lib/resource-widgets.js', async () => {
-	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
+	const { stubWidgetsForResource } = await import('./fixtures/stub-widgets-for-resource')
 	return { widgetsForResource: stubWidgetsForResource }
 })
 
 vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => {
-	const { machineResources: resources } = await import('./__fixtures__/machine-resources.svelte')
+	const { machineResources: resources } = await import('./fixtures/machine-resources.svelte')
 	return {
 		...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
 		useConnectionStatus: () => ({ current: 'connected' }),
 		useResourceStatuses: () => ({ current: [] }),
 		useMachineStatus: () => ({
+			get current() {
+				return resources.isLoading ? undefined : { resources: resources.current }
+			},
 			query: {
-				isPending: false,
 				get error() {
 					return resources.error
 				},
-			},
-			get current() {
-				return resources.isLoading ? undefined : { resources: resources.current }
+				isPending: false,
 			},
 		}),
 	}
 })
-
-const renderSubject = () => render(Subject, { partID: 'part-1' })
-
-const pick = async (
-	user: ReturnType<typeof userEvent.setup>,
-	resourceName: string,
-	title: string
-) => {
-	await pickWidget(user, resourceName, title)
-	await tick()
-}
 
 afterEach(() => {
 	machineResources.reset()
@@ -120,10 +119,10 @@ describe('Pane playground', () => {
 		await pick(user, 'arm-1', 'GetEndPosition')
 
 		const setPower = paneHeader('rdk:component:motor/motor-1::setPower')
-		const getEndPosition = paneHeader('rdk:component:arm/arm-1::getEndPosition')
+		const endPositionPane = paneHeader('rdk:component:arm/arm-1::getEndPosition')
 		expect([
 			flatText(setPower.getByRole('heading')),
-			flatText(getEndPosition.getByRole('heading')),
+			flatText(endPositionPane.getByRole('heading')),
 		]).toEqual(['motor-1 SetPower', 'arm-1 GetEndPosition'])
 	})
 
@@ -167,16 +166,19 @@ describe('Pane playground', () => {
 		renderSubject()
 		await user.click(screen.getByRole('button', { name: 'Move stack' }))
 		await user.click(screen.getByRole('button', { name: /^Float/u }))
-		const windowOf = (paneId: string) => {
+		function windowOf(paneId: string) {
 			const found = document
 				.querySelector(`[data-pane-id="${paneId}"]`)
 				?.closest('[data-float-entry]')
+
 			if (!(found instanceof HTMLElement)) throw new Error(`No window for ${paneId}`)
 			return found
 		}
+
 		await waitFor(() => {
 			expect(windowOf('rdk:component:motor/motor-1::setRpm')).toBeVisible()
 		})
+
 		const isMoving = windowOf('rdk:component:motor/motor-1::isMoving')
 		const stack = windowOf('rdk:component:motor/motor-1::setRpm')
 		expect(
@@ -198,6 +200,7 @@ describe('Pane playground', () => {
 		const rows = screen
 			.getByRole('navigation', { name: 'Resources' })
 			.querySelectorAll('button[aria-expanded]')
+
 		expect([...rows].map((row) => flatText(row))).toEqual([
 			'arm-1 arm',
 			'motor-1 motor',
@@ -208,10 +211,11 @@ describe('Pane playground', () => {
 
 	it("lists the opening motor's widgets under Controls and Methods", () => {
 		renderSubject()
-		const titles = (list: string) =>
-			within(resourceWidgets('motor-1').getByRole('list', { name: list }))
+		function titles(list: string) {
+			return within(resourceWidgets('motor-1').getByRole('list', { name: list }))
 				.getAllByRole('button')
 				.map((row) => flatText(row))
+		}
 
 		expect(resourceRow('motor-1')).toHaveAttribute('aria-expanded', 'true')
 		expect(titles('Controls')).toEqual(['QuickMove'])

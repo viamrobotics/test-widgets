@@ -1,14 +1,20 @@
+<script
+	module
+	lang="ts"
+>
+	const UNSUPPORTED_MESSAGE = 'This motor does not report its position.'
+</script>
+
 <script lang="ts">
 	import { MotorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
-	import { formatPositionReadout, MISSING_VALUE } from './motor-readout-format'
-
-	const UNSUPPORTED_MESSAGE = 'This motor does not report its position.'
+	import { formatPositionReadout } from './motor-readout-format'
 
 	interface Props {
 		partID: string
@@ -48,14 +54,15 @@
 			? formatPositionReadout(positionQuery.data)
 			: MISSING_VALUE
 	)
+
 	const hasPosition = $derived(position !== MISSING_VALUE)
 </script>
 
 <ApiSection
+	class="grow flex-col gap-1"
 	method="GetPosition"
 	api={ResourceTriplets.Motor}
 	queries={[propertiesQuery, positionQuery]}
-	class="grow flex-col gap-1"
 >
 	<div class="field-row min-w-0">
 		<span
@@ -65,10 +72,10 @@
 			Position
 		</span>
 		<span
-			role="group"
 			aria-labelledby={labelId}
-			aria-describedby={isPositionUnsupported ? unsupportedHintId : undefined}
 			class="readout font-roboto-mono min-w-0 truncate"
+			role="group"
+			aria-describedby={isPositionUnsupported ? unsupportedHintId : undefined}
 		>
 			<span class="readout-value">{position}</span>
 			{#if hasPosition}

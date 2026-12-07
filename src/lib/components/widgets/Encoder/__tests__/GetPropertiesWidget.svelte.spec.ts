@@ -4,16 +4,12 @@ import { EncoderClient, EncoderProperties } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPropertiesWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { supports } from './fixtures/encoder-properties'
 
 interface FlagRow {
 	name: string
@@ -22,11 +18,14 @@ interface FlagRow {
 	angle: string
 }
 
-const supports = (angleDegreesSupported: boolean, ticksCountSupported: boolean) =>
-	new EncoderProperties({ angleDegreesSupported, ticksCountSupported })
+function renderSubject() {
+	return render(Subject, { props: { partID: 'test-part', resourceName: 'test-encoder' } })
+}
 
-const renderSubject = () =>
-	render(Subject, { props: { partID: 'test-part', resourceName: 'test-encoder' } })
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Encoder GetProperties widget', () => {
 	beforeEach(() => {
@@ -39,6 +38,7 @@ describe('Encoder GetProperties widget', () => {
 		onTestFinished(() => {
 			vi.useRealTimers()
 		})
+
 		renderSubject()
 
 		vi.advanceTimersByTime(3000)
@@ -114,6 +114,7 @@ describe('Encoder GetProperties widget', () => {
 				screen.getByRole('group', { name: 'Ticks count' }),
 				'Ticks count row'
 			).toHaveTextContent(ticks)
+
 			expect(
 				screen.getByRole('group', { name: 'Angle degrees' }),
 				'Angle degrees row'
@@ -129,6 +130,7 @@ describe('Encoder GetProperties widget', () => {
 		expect(screen.getByRole('group', { name: 'Ticks count' }), 'Ticks count row').toHaveTextContent(
 			'-'
 		)
+
 		expect(
 			screen.getByRole('group', { name: 'Angle degrees' }),
 			'Angle degrees row'

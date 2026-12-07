@@ -94,8 +94,8 @@
 	that are not the connected content, which should not be read out as a status.
 -->
 <div
-	role="status"
 	class="contents"
+	role="status"
 >
 	{#if !isConnected}
 		{@render guarded()}

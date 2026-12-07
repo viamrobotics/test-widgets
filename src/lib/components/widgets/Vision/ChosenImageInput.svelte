@@ -12,6 +12,14 @@
 		height: number
 		mimeType: MimeType
 	}
+
+	const ACCEPTED_TYPES = ['image/jpeg', 'image/png'] as const satisfies MimeType[]
+
+	type AcceptedType = (typeof ACCEPTED_TYPES)[number]
+
+	const NO_IMAGE_REASON = 'Choose an image first.'
+
+	const acceptedTypeSet: ReadonlySet<string> = new Set(ACCEPTED_TYPES)
 </script>
 
 <script lang="ts">
@@ -29,28 +37,21 @@
 		/** The request's state, drawn under Execute. An empty string is the empty state. */
 		statusText: string
 		/** Runs on Execute with the chosen image. */
-		onExecute: (image: ChosenImage) => void
+		onexecute: (image: ChosenImage) => void
 		/** Fields drawn between the chooser and Execute. */
 		children?: Snippet
 	}
 
-	const { blockedReason, statusText, onExecute, children }: Props = $props()
+	const { blockedReason, statusText, onexecute, children }: Props = $props()
 
-	const ACCEPTED_TYPES = ['image/jpeg', 'image/png'] as const satisfies MimeType[]
+	const readErrorId = $props.id()
 
-	type AcceptedType = (typeof ACCEPTED_TYPES)[number]
-
-	const ACCEPTED_TYPE_SET: ReadonlySet<string> = new Set(ACCEPTED_TYPES)
-
-	const isAcceptedType = (type: string): type is AcceptedType => ACCEPTED_TYPE_SET.has(type)
+	// A later pick wins over an earlier one that is still being read.
+	let latestPick = 0
 
 	let files = $state.raw<File[]>([])
 	let chosen = $state<ChosenImage>()
 	let readError = $state<string>()
-
-	const NO_IMAGE_REASON = 'Choose an image first.'
-
-	const readErrorId = $props.id()
 
 	// A file that could not be read is chosen, so "Choose an image first." would be the wrong reason.
 	const heldBackReason = $derived.by(() => {
@@ -58,14 +59,16 @@
 		return chosen === undefined ? NO_IMAGE_REASON : blockedReason
 	})
 
-	// A later pick wins over an earlier one that is still being read.
-	let latestPick = 0
+	function isAcceptedType(type: string): type is AcceptedType {
+		return acceptedTypeSet.has(type)
+	}
 
-	const readImage = async (file: File): Promise<ChosenImage> => {
+	async function readImage(file: File): Promise<ChosenImage> {
 		const mimeType = file.type
 		if (!isAcceptedType(mimeType)) {
 			throw new Error(`${file.name} is not a JPEG or PNG image`)
 		}
+
 		const url = URL.createObjectURL(file)
 		try {
 			const image = new Image()
@@ -78,7 +81,7 @@
 		}
 	}
 
-	const setFiles = async (next: File[] | undefined) => {
+	async function setFiles(next: File[] | undefined) {
 		files = next ?? []
 		latestPick += 1
 		const pick = latestPick
@@ -89,6 +92,7 @@
 			readError = undefined
 			return
 		}
+
 		try {
 			const image = await readImage(file)
 			if (pick === latestPick) {
@@ -106,12 +110,12 @@
 
 <div class="field-grid gap-y-2">
 	<FileField
+		bind:value={() => files, setFiles}
 		label="Image"
 		placeholder="No image chosen"
 		accept={ACCEPTED_TYPES.join(',')}
 		state={readError === undefined ? undefined : 'error'}
 		aria-describedby={readError === undefined ? undefined : readErrorId}
-		bind:value={() => files, setFiles}
 	/>
 	{#if readError !== undefined}
 		<Hint
@@ -131,13 +135,13 @@
 		>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={() => {
 						// The button stays focusable while held back, so a press then is dropped here.
 						if (chosen !== undefined && heldBackReason === undefined) {
-							onExecute(chosen)
+							onexecute(chosen)
 						}
 					}}
 				>

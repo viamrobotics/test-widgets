@@ -37,16 +37,34 @@ const CSP_META = `<meta http-equiv="Content-Security-Policy" content="${CUSTOM_C
 // - A quoted attribute value may not contain `<` or `>`, so the first `>` always ends the tag.
 // Anything stranger fails the match, and the meta then goes in a fresh head at the start.
 const SPACE = String.raw`[\t\n\f\r ]`
-const COMMENT = String.raw`<!--(?!-?>)(?:(?!--!?>)[\s\S])*-->`
-const SKIPPED = String.raw`(?:${SPACE}|${COMMENT})*`
-const VALUE = String.raw`"[^"<>]*"|'[^'<>]*'|[^\t\n\f\r "'<>=\x60]+`
-const ATTRIBUTE = String.raw`${SPACE}+[^\t\n\f\r "'<>/=]+(?:${SPACE}*=${SPACE}*(?:${VALUE}))?`
-const openingTag = (name: string) => String.raw`<${name}(?:${ATTRIBUTE})*${SPACE}*>`
 
-const DOCUMENT_START = new RegExp(
+const COMMENT = String.raw`<!--(?!-?>)(?:(?!--!?>)[\s\S])*-->`
+
+const SKIPPED = String.raw`(?:${SPACE}|${COMMENT})*`
+
+const VALUE = String.raw`"[^"<>]*"|'[^'<>]*'|[^\t\n\f\r "'<>=\x60]+`
+
+const ATTRIBUTE = String.raw`${SPACE}+[^\t\n\f\r "'<>/=]+(?:${SPACE}*=${SPACE}*(?:${VALUE}))?`
+
+const documentStart = new RegExp(
 	String.raw`^(${SKIPPED}(?:<!doctype[^>]*>${SKIPPED})?)(${openingTag('html')})?(${SKIPPED})(${openingTag('head')})?`,
 	'i'
 )
+
+const assertArtifact: (value: unknown) => asserts value is CustomControlArtifact = (value) => {
+	if (!isRecord(value)) throw new Error('Invalid custom control reply: expected an object')
+	if (typeof value.html !== 'string' || value.html.trim() === '') {
+		throw new Error('Invalid custom control reply: "html" must be a non-blank string')
+	}
+
+	if (value.revision !== undefined && typeof value.revision !== 'string') {
+		throw new Error('Invalid custom control reply: "revision" must be a string when present')
+	}
+
+	if (value.path !== undefined && typeof value.path !== 'string') {
+		throw new Error('Invalid custom control reply: "path" must be a string when present')
+	}
+}
 
 export interface CustomControlArtifact {
 	html: string
@@ -56,7 +74,7 @@ export interface CustomControlArtifact {
 }
 
 interface DoCommandClient {
-	doCommand(command: Record<string, JsonValue>): Promise<JsonValue>
+	doCommand: (command: Record<string, JsonValue>) => Promise<JsonValue>
 }
 
 /**
@@ -66,9 +84,7 @@ interface DoCommandClient {
  * The `CustomControlArtifact` it returns is the shape every delivery path will produce; the
  * function is replaced when the machine or registry can serve the manifest-declared file.
  */
-export const loadCustomControl = async (
-	client: DoCommandClient
-): Promise<CustomControlArtifact> => {
+export async function loadCustomControl(client: DoCommandClient): Promise<CustomControlArtifact> {
 	const reply = await client.doCommand({ command: CUSTOM_CONTROL_COMMAND })
 	assertArtifact(reply)
 	const artifact: CustomControlArtifact = { html: reply.html }
@@ -82,9 +98,9 @@ export const loadCustomControl = async (
  * `<head>`, creating the head when the artifact has none, so the policy applies before any other
  * element parses. An artifact whose head already opens with this exact meta is returned unchanged.
  */
-export const prepareArtifact = (html: string): string => {
+export function prepareArtifact(html: string): string {
 	const [, beforeTags = '', htmlTag = '', between = '', headTag = ''] =
-		DOCUMENT_START.exec(html) ?? []
+		documentStart.exec(html) ?? []
 
 	if (headTag) {
 		const headEnd = beforeTags.length + htmlTag.length + between.length + headTag.length
@@ -94,21 +110,14 @@ export const prepareArtifact = (html: string): string => {
 	return insertAt(html, beforeTags.length + htmlTag.length, `<head>${CSP_META}</head>`)
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const assertArtifact: (value: unknown) => asserts value is CustomControlArtifact = (value) => {
-	if (!isRecord(value)) throw new Error('Invalid custom control reply: expected an object')
-	if (typeof value.html !== 'string' || value.html.trim() === '') {
-		throw new Error('Invalid custom control reply: "html" must be a non-blank string')
-	}
-	if (value.revision !== undefined && typeof value.revision !== 'string') {
-		throw new Error('Invalid custom control reply: "revision" must be a string when present')
-	}
-	if (value.path !== undefined && typeof value.path !== 'string') {
-		throw new Error('Invalid custom control reply: "path" must be a string when present')
-	}
+function openingTag(name: string) {
+	return String.raw`<${name}(?:${ATTRIBUTE})*${SPACE}*>`
 }
 
-const insertAt = (html: string, index: number, inserted: string) =>
-	html.slice(0, index) + inserted + html.slice(index)
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function insertAt(html: string, index: number, inserted: string) {
+	return html.slice(0, index) + inserted + html.slice(index)
+}

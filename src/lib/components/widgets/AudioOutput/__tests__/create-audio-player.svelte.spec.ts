@@ -5,20 +5,23 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createAudioPlayer } from '../create-audio-player.svelte.ts'
 
+const clip = new Uint8Array([1, 2, 3])
+
 type PlayClient = Parameters<typeof createAudioPlayer>[0]
 
-const CLIP = new Uint8Array([1, 2, 3])
-
-const makePlayer = (client: PlayClient) => {
+function makePlayer(client: PlayClient) {
 	let player: ReturnType<typeof createAudioPlayer> | undefined
 	const cleanup = $effect.root(() => {
 		player = createAudioPlayer(client)
 	})
+
 	if (player === undefined) throw new Error('The player was not created')
 	return { player, cleanup }
 }
 
-const makePlayerFor = (play: AudioOutClient['play']) => makePlayer({ current: { play } })
+function makePlayerFor(play: AudioOutClient['play']) {
+	return makePlayer({ current: { play } })
+}
 
 describe('createAudioPlayer', () => {
 	it('successful play sets status to done', async () => {
@@ -27,7 +30,7 @@ describe('createAudioPlayer', () => {
 		)
 
 		try {
-			await player.play(CLIP, 'wav', 48_000, 1)
+			await player.play(clip, 'wav', 48_000, 1)
 			flushSync()
 
 			expect(player.status).toBe('done')
@@ -42,10 +45,10 @@ describe('createAudioPlayer', () => {
 		const { player, cleanup } = makePlayerFor(play)
 
 		try {
-			await player.play(CLIP, 'flac', 44_100, 2)
+			await player.play(clip, 'flac', 44_100, 2)
 
 			const [call] = play.mock.calls
-			expect(call?.[0]).toEqual(CLIP)
+			expect(call?.[0]).toEqual(clip)
 			expect(call?.[1]).toMatchObject({ codec: 'flac', sampleRateHz: 44_100, numChannels: 2 })
 		} finally {
 			cleanup()
@@ -58,7 +61,7 @@ describe('createAudioPlayer', () => {
 		)
 
 		try {
-			await player.play(CLIP, 'wav', 48_000, 1)
+			await player.play(clip, 'wav', 48_000, 1)
 			flushSync()
 
 			expect(player.status).toBe('error')
@@ -75,7 +78,7 @@ describe('createAudioPlayer', () => {
 		)
 
 		try {
-			const playing = player.play(CLIP, 'wav', 48_000, 1)
+			const playing = player.play(clip, 'wav', 48_000, 1)
 			flushSync()
 			expect(player.status, 'while the call is in flight').toBe('playing')
 
@@ -93,7 +96,7 @@ describe('createAudioPlayer', () => {
 		const { player, cleanup } = makePlayer({ current: undefined })
 
 		try {
-			await player.play(CLIP, 'wav', 48_000, 1)
+			await player.play(clip, 'wav', 48_000, 1)
 			flushSync()
 
 			expect(player.status).toBe('idle')
@@ -109,14 +112,15 @@ describe('createAudioPlayer', () => {
 			.fn<AudioOutClient['play']>()
 			.mockRejectedValueOnce(new Error('playback failed'))
 			.mockReturnValueOnce(retry.promise)
+
 		const { player, cleanup } = makePlayerFor(play)
 
 		try {
-			await player.play(CLIP, 'wav', 48_000, 1)
+			await player.play(clip, 'wav', 48_000, 1)
 			flushSync()
 			expect(player.error?.message, 'after the failure').toBe('playback failed')
 
-			const retrying = player.play(CLIP, 'wav', 48_000, 1)
+			const retrying = player.play(clip, 'wav', 48_000, 1)
 			flushSync()
 			expect(player.error, 'while the retry is in flight').toBeNull()
 

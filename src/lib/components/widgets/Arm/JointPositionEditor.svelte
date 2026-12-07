@@ -1,14 +1,24 @@
+<script
+	lang="ts"
+	module
+>
+	const DEFAULT_LIMIT_DEGREES = 180
+</script>
+
 <script lang="ts">
-	import type { EditedTargets } from '#lib/components/use-edited-targets.svelte.js'
+	import type { EditedTargets } from '#lib/components/useEditedTargets.js'
 
 	import { mdiPlayCircleOutline } from '@mdi/js'
-	import { type FieldState, FieldStates, Icon, Tooltip } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon, Tooltip } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import ResetToCurrentButton from '#lib/components/ResetToCurrentButton.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { degreesToRadians, formatNumeric } from '#lib/format.js'
 	import { SvelteSet } from 'svelte/reactivity'
 
+	import type { StatusIndicator } from '../../status-indicator.ts'
+
+	import { MOVING_REASON } from './arm-widget-reasons'
 	import { isOutsideJointLimit, type JointLimit } from './joint-position-limits'
 	import JointPositionSlider from './JointPositionSlider.svelte'
 
@@ -17,8 +27,8 @@
 		positions: number[]
 		jointLimitsDegrees: JointLimit[]
 		useRadians: boolean
-		moveToJointPositions: (jointPositions: number[]) => Promise<void>
 		isMoving?: boolean
+		moveToJointPositions: (jointPositions: number[]) => Promise<void>
 	}
 
 	const {
@@ -30,45 +40,48 @@
 		isMoving = false,
 	}: Props = $props()
 
-	const DEFAULT_LIMIT_DEGREES = 180
-
-	interface StatusIndicator {
-		state: FieldState
-		message: string
-	}
-
 	const instanceId = $props.id()
 	const quickSetLabelId = `${instanceId}-quick-set`
-	const messageId = (index: number) => `${instanceId}-joint-${index}-message`
-
-	const MOVING_REASON = 'Wait for the arm to stop moving.'
-	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
+	function messageId(index: number) {
+		return `${instanceId}-joint-${index}-message`
+	}
 
 	// Which joints' tooltips are open. An open tooltip describes the slider itself, so the hidden copy of its message goes while it is open.
 	const openTooltips = new SvelteSet<number>()
 
-	const getSliderMin = (index: number): number =>
-		jointLimitsDegrees[index]?.minDegrees ?? -DEFAULT_LIMIT_DEGREES
-	const getSliderMax = (index: number): number =>
-		jointLimitsDegrees[index]?.maxDegrees ?? DEFAULT_LIMIT_DEGREES
+	let statusText = $state('')
 
-	const formatAngle = (degrees: number) =>
-		useRadians ? `${formatNumeric(degreesToRadians(degrees))} rad` : `${formatNumeric(degrees)}°`
+	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
+
+	function resolveSliderMin(index: number): number {
+		return jointLimitsDegrees[index]?.minDegrees ?? -DEFAULT_LIMIT_DEGREES
+	}
+
+	function resolveSliderMax(index: number): number {
+		return jointLimitsDegrees[index]?.maxDegrees ?? DEFAULT_LIMIT_DEGREES
+	}
+
+	function formatAngle(degrees: number) {
+		return useRadians
+			? `${formatNumeric(degreesToRadians(degrees))} rad`
+			: `${formatNumeric(degrees)}°`
+	}
 
 	// A typed target is never clamped, so a joint with known limits says so before Execute sends it.
-	const limitIndicator = (index: number): StatusIndicator | undefined => {
+	function limitIndicator(index: number): StatusIndicator | undefined {
 		const limit = jointLimitsDegrees[index]
 		if (!limit) return undefined
 		if (!isOutsideJointLimit(targets.target(index), limit.minDegrees, limit.maxDegrees)) {
 			return undefined
 		}
+
 		return {
 			state: FieldStates.Error,
 			message: `Joint ${index} is outside its limits, ${formatAngle(limit.minDegrees)} to ${formatAngle(limit.maxDegrees)}.`,
 		}
 	}
 
-	const statusIndicator = (index: number): StatusIndicator | undefined => {
+	function statusIndicator(index: number): StatusIndicator | undefined {
 		const outsideLimit = limitIndicator(index)
 		if (outsideLimit) return outsideLimit
 
@@ -79,15 +92,15 @@
 				message: `Arm moved ${formatAngle(drift)} since you edited joint ${index}.`,
 			}
 		}
+
 		if (isMoving && targets.isEdited(index)) {
 			return { state: FieldStates.Info, message: 'The arm is moving. Your edit is kept.' }
 		}
+
 		return undefined
 	}
 
-	let statusText = $state('')
-
-	const execute = async () => {
+	async function execute() {
 		if (movingReason !== undefined) return
 		statusText = ''
 		try {
@@ -98,7 +111,7 @@
 		}
 	}
 
-	const resetToZero = () => {
+	function resetToZero() {
 		for (const index of positions.keys()) {
 			targets.edit(index, 0)
 		}
@@ -113,7 +126,6 @@
 		<div class="flex items-center gap-1">
 			<!-- The tooltip anchors on the slider alone. The reset button beside it has its own tooltip. -->
 			<Tooltip
-				disabled={!indicator}
 				bind:open={
 					() => isTooltipOpen,
 					(open) => {
@@ -121,16 +133,19 @@
 						else openTooltips.delete(index)
 					}
 				}
+				disabled={!indicator}
 			>
 				<Tooltip.Trigger class="block min-w-0 flex-1">
 					<JointPositionSlider
 						label="Joint {index}"
-						value={targets.target(index)}
-						onValueChange={(degrees) => {
-							targets.edit(index, degrees)
-						}}
-						minDegrees={getSliderMin(index)}
-						maxDegrees={getSliderMax(index)}
+						bind:value={
+							() => targets.target(index),
+							(degrees) => {
+								targets.edit(index, degrees)
+							}
+						}
+						minDegrees={resolveSliderMin(index)}
+						maxDegrees={resolveSliderMax(index)}
 						{useRadians}
 						state={indicator?.state}
 						describedBy={indicator && !isTooltipOpen ? messageId(index) : undefined}
@@ -150,8 +165,10 @@
 				<!-- The tooltip is not in the page until it opens, so the slider is described by this copy until then. -->
 				<span
 					id={messageId(index)}
-					class="sr-only">{indicator.message}</span
+					class="sr-only"
 				>
+					{indicator.message}
+				</span>
 			{/if}
 		</div>
 	{/each}
@@ -165,20 +182,20 @@
 		Quick set
 	</span>
 	<div
-		role="group"
 		aria-labelledby={quickSetLabelId}
 		class="flex flex-wrap gap-2"
+		role="group"
 	>
 		<button
-			type="button"
 			class="button button-xs"
+			type="button"
 			onclick={resetToZero}
 		>
 			Set fields to 0
 		</button>
 		<button
-			type="button"
 			class="button button-xs"
+			type="button"
 			onclick={() => {
 				targets.resetAll()
 			}}
@@ -192,8 +209,8 @@
 	<HeldBack reason={movingReason}>
 		{#snippet children(heldBack)}
 			<button
-				type="button"
 				class="button button-dark button-compact"
+				type="button"
 				{...heldBack}
 				onclick={execute}
 			>

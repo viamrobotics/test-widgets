@@ -5,16 +5,13 @@ import { createSampleHistory, HISTORY_SAMPLES } from '../sample-history.svelte'
 
 const stops: (() => void)[] = []
 
-afterEach(() => {
-	for (const stop of stops.splice(0)) stop()
-})
-
-const startHistory = () => {
+function startHistory() {
 	const feed = $state<{ updatedAt: number; value: number | undefined; key: string }>({
 		updatedAt: 0,
 		value: undefined,
 		key: 'key',
 	})
+
 	let history: ReturnType<typeof createSampleHistory> | undefined
 	stops.push(
 		$effect.root(() => {
@@ -25,23 +22,34 @@ const startHistory = () => {
 			)
 		})
 	)
+
 	flushSync()
-	const publish = (value: number | undefined) => {
+	function publish(value: number | undefined) {
 		feed.value = value
 		feed.updatedAt += 1
 		flushSync()
 	}
-	const changeValueWithoutUpdate = (value: number) => {
+
+	function changeValueWithoutUpdate(value: number) {
 		feed.value = value
 		flushSync()
 	}
-	const changeKey = (key: string) => {
+
+	function changeKey(key: string) {
 		feed.key = key
 		flushSync()
 	}
-	const samples = () => history?.samples ?? []
+
+	function samples() {
+		return history?.samples ?? []
+	}
+
 	return { changeKey, changeValueWithoutUpdate, publish, samples }
 }
+
+afterEach(() => {
+	for (const stop of stops.splice(0)) stop()
+})
 
 describe('createSampleHistory', () => {
 	it('keeps each finite value in order', () => {

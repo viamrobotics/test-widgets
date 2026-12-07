@@ -13,22 +13,12 @@ import {
 } from '../resource-pane'
 import { resourcePaneBodyMaxWidth, resourcePaneMinimum } from '../resource-pane-minimums'
 
-vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/stub-common-widgets'))
-vi.mock('#lib/resource-widgets.js', async () => {
-	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
-	return { widgetsForResource: stubWidgetsForResource }
-})
-
-const resource = (subtype: string, name: string): ResourceName => ({
-	namespace: 'rdk',
-	type: 'component',
-	subtype,
-	name,
-})
-
 const arm = resource('arm', 'arm-1')
+
 const motor = resource('motor', 'motor-1')
+
 const button = resource('button', 'button-1')
+
 const mlModel: ResourceName = {
 	namespace: 'rdk',
 	type: 'service',
@@ -36,21 +26,37 @@ const mlModel: ResourceName = {
 	name: 'model-1',
 }
 
-const BANDS: ['md' | 'lg', number][] = [
+const bands: [size: 'md' | 'lg', widthPx: number][] = [
 	['md', 291],
 	['lg', 531],
 ]
 
-const paneFor = (named: ResourceName, key: string): PaneNode<ResourcePane> => {
+function resource(subtype: string, name: string): ResourceName {
+	return {
+		namespace: 'rdk',
+		type: 'component',
+		subtype,
+		name,
+	}
+}
+
+function paneFor(named: ResourceName, key: string): PaneNode<ResourcePane> {
 	const found = resourcePanes(named).find(({ data }) => data.key === key)
 	if (!found) throw new Error(`No ${key} pane`)
 	return found
 }
 
-const resized = (key: string, size: WidgetSize): ResourcePane => {
+function resized(key: string, size: WidgetSize): ResourcePane {
 	const { data } = paneFor(arm, key)
 	return { ...data, definition: { ...data.definition, size } }
 }
+
+vi.mock('#lib/common-widgets.js', () => import('./fixtures/stub-common-widgets'))
+
+vi.mock('#lib/resource-widgets.js', async () => {
+	const { stubWidgetsForResource } = await import('./fixtures/stub-widgets-for-resource')
+	return { widgetsForResource: stubWidgetsForResource }
+})
 
 describe('resourcePanes', () => {
 	it("makes one pane per widget in the entry's order, then the common ones, with the resource and key in its id", () => {
@@ -134,7 +140,7 @@ describe('resourcePaneMinimum', () => {
 		})
 	})
 
-	it.each(BANDS)('measures the %s band at %i px tall', (height, expected) => {
+	it.each(bands)('measures the %s band at %i px tall', (height, expected) => {
 		const size: WidgetSize = { width: { min: 'xs', max: 'fill' }, height }
 
 		expect(resourcePaneMinimum(resized('jog', size)).height).toBe(expected)

@@ -4,21 +4,20 @@
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { pressAndHold } from '#lib/components/press-and-hold.js'
 
-	type Direction = 'forward' | 'backward'
+	import type { Direction } from './motor-direction'
 
 	interface Props {
-		/** Fires once when a hold starts. A second button pressed during a hold is ignored. */
-		onPress: (direction: Direction) => void
-		/** Fires once when the hold that `onPress` started ends. */
-		onRelease: () => void
 		/**
 		 * Why the button not held will not start a hold, as a sentence. `undefined` while it will. The
 		 * held button is never held back, so it still reports its release.
 		 */
 		reason: string | undefined
+		/** Fires once when a hold starts. A second button pressed during a hold is ignored. */
+		onpress: (direction: Direction) => void
+		onrelease: () => void
 	}
 
-	const { onPress, onRelease, reason }: Props = $props()
+	const { onpress, onrelease, reason }: Props = $props()
 
 	// Two quick moves can share a page, so the hint id is per instance.
 	const instanceId = $props.id()
@@ -27,29 +26,33 @@
 	let heldDirection = $state<Direction | null>(null)
 
 	// The hold hint stays in the description beside a reason, so a held-back button still names how to hold it.
-	const describedBy = (reasonId: string | undefined) =>
-		reasonId === undefined ? holdHintId : `${holdHintId} ${reasonId}`
+	function describedBy(reasonId: string | undefined) {
+		return reasonId === undefined ? holdHintId : `${holdHintId} ${reasonId}`
+	}
 
 	const forwardReason = $derived(heldDirection === 'forward' ? undefined : reason)
 	const backwardReason = $derived(heldDirection === 'backward' ? undefined : reason)
 
-	const start = (direction: Direction) => {
+	function start(direction: Direction) {
 		if (heldDirection !== null) {
 			return
 		}
+
 		if ((direction === 'forward' ? forwardReason : backwardReason) !== undefined) {
 			return
 		}
+
 		heldDirection = direction
-		onPress(direction)
+		onpress(direction)
 	}
 
-	const stop = (direction: Direction) => {
+	function stop(direction: Direction) {
 		if (heldDirection !== direction) {
 			return
 		}
+
 		heldDirection = null
-		onRelease()
+		onrelease()
 	}
 </script>
 
@@ -57,8 +60,8 @@
 	<HeldBack reason={forwardReason}>
 		{#snippet children(heldBack)}
 			<button
-				type="button"
 				class={['button button-xs touch-none', heldDirection === 'forward' && 'button-dark']}
+				type="button"
 				{...heldBack}
 				aria-describedby={describedBy(heldBack['aria-describedby'])}
 				{@attach pressAndHold({
@@ -81,8 +84,8 @@
 	<HeldBack reason={backwardReason}>
 		{#snippet children(heldBack)}
 			<button
-				type="button"
 				class={['button button-xs touch-none', heldDirection === 'backward' && 'button-dark']}
+				type="button"
 				{...heldBack}
 				aria-describedby={describedBy(heldBack['aria-describedby'])}
 				{@attach pressAndHold({
@@ -95,9 +98,9 @@
 				})}
 			>
 				<Icon
+					class="rotate-180"
 					icon={mdiArrowUp}
 					size="sm"
-					class="rotate-180"
 				/>
 				Backward
 			</button>

@@ -8,19 +8,21 @@ import ResetToCurrentButton from '../ResetToCurrentButton.svelte'
 
 const MIN_TARGET_PX = 24
 
-const renderButton = (isEdited: boolean) => {
+function renderButton(isEdited: boolean) {
 	const onreset = vi.fn()
 	render(ResetToCurrentButton, { label: 'X', current: '64.01 mm', isEdited, onreset })
 	return { onreset }
 }
 
-const getButton = () => screen.getByLabelText('Reset X to 64.01 mm')
+function queryButton() {
+	return screen.getByLabelText('Reset X to 64.01 mm')
+}
 
 describe('ResetToCurrentButton', () => {
 	it('has a hit box of at least 24 by 24 CSS pixels', () => {
 		renderButton(true)
 
-		const { width, height } = getButton().getBoundingClientRect()
+		const { width, height } = queryButton().getBoundingClientRect()
 
 		expect(width).toBeGreaterThanOrEqual(MIN_TARGET_PX)
 		expect(height).toBeGreaterThanOrEqual(MIN_TARGET_PX)
@@ -29,7 +31,7 @@ describe('ResetToCurrentButton', () => {
 	it('calls onreset on a press while edited', async () => {
 		const { onreset } = renderButton(true)
 
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		expect(onreset).toHaveBeenCalledTimes(1)
 	})
@@ -37,7 +39,7 @@ describe('ResetToCurrentButton', () => {
 	it('opens the reset tooltip when the pointer rests on an edited field', async () => {
 		renderButton(true)
 
-		await userEvent.hover(getButton())
+		await userEvent.hover(queryButton())
 
 		expect(await screen.findByRole('tooltip')).toHaveTextContent('Reset to 64.01 mm')
 	})
@@ -53,7 +55,7 @@ describe('ResetToCurrentButton', () => {
 
 		await userEvent.tab()
 
-		expect(getButton()).not.toHaveFocus()
+		expect(queryButton()).not.toHaveFocus()
 	})
 
 	it('names the button by the label and current props', () => {

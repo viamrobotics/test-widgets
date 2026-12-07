@@ -1,0 +1,1 @@
+export const POWER_READING_DECIMALS = 4

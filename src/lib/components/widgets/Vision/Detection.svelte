@@ -6,8 +6,6 @@
 	import { type Detection, useDetections } from './context.svelte'
 	import { BOX_BORDER_WIDTH_PX, INACTIVE_BOX_COLOR } from './draw-detection-boxes'
 
-	const { size } = useThrelte()
-
 	interface Props {
 		detection: Detection
 		factor?: number
@@ -15,14 +13,16 @@
 
 	const { detection, factor = 0 }: Props = $props()
 
-	const context = useDetections()
+	const { size } = useThrelte()
+
+	const context = useDetections('Detection')
+
+	let hovering = $state(false)
 
 	const factoredxMin = $derived(Number(detection.xMin) * factor)
 	const factoredxMax = $derived(Number(detection.xMax) * factor)
 	const factoredyMin = $derived(Number(detection.yMin) * factor)
 	const factoredyMax = $derived(Number(detection.yMax) * factor)
-
-	let hovering = $state(false)
 
 	const isSelected = $derived(context.selected === detection.id)
 	const isActive = $derived(isSelected || context.hovered.has(detection.id))

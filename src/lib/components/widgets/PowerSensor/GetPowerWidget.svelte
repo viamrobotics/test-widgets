@@ -33,10 +33,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	queries={[query]}
 	method="GetPower"
 	api={ResourceTriplets.PowerSensor}
-	class="grow flex-col gap-2"
 >
 	<PowerReading data={query.data} />
 	<div class="mt-auto">

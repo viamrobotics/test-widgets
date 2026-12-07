@@ -7,24 +7,25 @@ import {
 import {
 	stageConnectionStatus,
 	stubRobotClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createCommonMethodClient } from '../create-common-method-client.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
 const arm = { namespace: 'rdk', type: 'component', subtype: 'arm', name: 'my-arm' }
 
-const createClient = (resource = arm) =>
-	createCommonMethodClient(
+function createClient(resource = arm) {
+	return createCommonMethodClient(
 		() => resource,
 		() => 'part-id',
 		() => resource.name
 	)
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('createCommonMethodClient', () => {
 	beforeEach(() => {

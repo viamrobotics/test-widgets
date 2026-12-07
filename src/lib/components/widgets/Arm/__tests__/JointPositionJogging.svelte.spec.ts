@@ -2,6 +2,7 @@ import type { ComponentProps } from 'svelte'
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
 import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,9 +11,79 @@ import Subject from '../JointPositionJogging.svelte'
 
 const timing = DEFAULT_JOG_QUEUE_TIMING
 
-describe('Arm joint-position-jogging', () => {
-	let user: ReturnType<typeof userEvent.setup>
+let user: ReturnType<typeof userEvent.setup>
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
+	render(Subject, {
+		positions: [0],
+		jointLimitsDegrees: [],
+		moveToJointPositions: vi.fn().mockResolvedValue(undefined),
+		useRadians: false,
+		isMoving: false,
+		...props,
+	})
+}
+
+function jogStepSelect() {
+	return screen.getByRole('combobox', { name: /jog step/iu })
+}
+
+async function chooseJogStep(label: string) {
+	await user.click(jogStepSelect())
+	await user.click(await screen.findByRole('option', { name: label }))
+}
+
+function increaseButton(jointIndex: number, degrees: number) {
+	return screen.getByRole('button', { name: `+${degrees}°, Joint ${jointIndex}` })
+}
+
+function decreaseButton(jointIndex: number, degrees: number) {
+	return screen.getByRole('button', { name: `−${degrees}°, Joint ${jointIndex}` })
+}
+
+function row(jointIndex: number) {
+	return screen.getByRole('group', { name: `Joint ${jointIndex}` })
+}
+
+function pendingMoves() {
+	const resolvers: (() => void)[] = []
+	const moveToJointPositions = vi.fn(
+		() =>
+			new Promise<void>((resolve) => {
+				resolvers.push(resolve)
+			})
+	)
+
+	async function resolveMoves() {
+		for (const resolve of resolvers) resolve()
+		await settle()
+	}
+
+	return { moveToJointPositions, resolveMoves }
+}
+
+async function startMove(jointIndex: number) {
+	await user.click(increaseButton(jointIndex, 5))
+	vi.advanceTimersByTime(timing.sendDebounceMs)
+	await tick()
+}
+
+function rowStatus(jointIndex: number) {
+	const found = screen.getAllByRole('status')[jointIndex]
+	if (!found) throw new Error(`No status for joint ${jointIndex}`)
+	return found
+}
+
+async function jogSecondJoint() {
+	const pending = pendingMoves()
+	renderSubject({ positions: [0, 0], moveToJointPositions: pending.moveToJointPositions })
+
+	await startMove(0)
+	await user.click(increaseButton(1, 5))
+	return pending
+}
+
+describe('Arm joint-position-jogging', () => {
 	beforeEach(() => {
 		vi.useFakeTimers()
 		user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -21,59 +92,6 @@ describe('Arm joint-position-jogging', () => {
 	afterEach(() => {
 		vi.useRealTimers()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>> = {}) =>
-		render(Subject, {
-			positions: [0],
-			jointLimitsDegrees: [],
-			moveToJointPositions: vi.fn().mockResolvedValue(undefined),
-			useRadians: false,
-			isMoving: false,
-			...props,
-		})
-
-	const jogStepSelect = () => screen.getByRole('combobox', { name: /jog step/iu })
-
-	const chooseJogStep = async (label: string) => {
-		await user.click(jogStepSelect())
-		await user.click(await screen.findByRole('option', { name: label }))
-	}
-
-	const increaseButton = (jointIndex: number, degrees: number) =>
-		screen.getByRole('button', { name: `+${degrees}°, Joint ${jointIndex}` })
-
-	const decreaseButton = (jointIndex: number, degrees: number) =>
-		screen.getByRole('button', { name: `−${degrees}°, Joint ${jointIndex}` })
-
-	const row = (jointIndex: number) => screen.getByRole('group', { name: `Joint ${jointIndex}` })
-
-	const pendingMoves = () => {
-		const resolvers: (() => void)[] = []
-		const moveToJointPositions = vi.fn(
-			() =>
-				new Promise<void>((resolve) => {
-					resolvers.push(resolve)
-				})
-		)
-		const resolveMoves = async () => {
-			for (const resolve of resolvers) resolve()
-			await vi.advanceTimersByTimeAsync(0)
-			await tick()
-		}
-		return { moveToJointPositions, resolveMoves }
-	}
-
-	const startMove = async (jointIndex: number) => {
-		await user.click(increaseButton(jointIndex, 5))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
-		await tick()
-	}
-
-	const rowStatus = (jointIndex: number) => {
-		const found = screen.getAllByRole('status')[jointIndex]
-		if (!found) throw new Error(`No status for joint ${jointIndex}`)
-		return found
-	}
 
 	it('defaults the jog step to 5 degrees', () => {
 		renderSubject()
@@ -85,8 +103,8 @@ describe('Arm joint-position-jogging', () => {
 	it('labels each joint and shows its current position', () => {
 		renderSubject({ positions: [12, -4.5] })
 
-		expect(row(0)).toMatchTextContent('12.00°')
-		expect(row(1)).toMatchTextContent('-4.50°')
+		expect(row(0)).toMatchTextContent('12.00 °')
+		expect(row(1)).toMatchTextContent('-4.50 °')
 	})
 
 	it('offers 1, 5, 10, and 15 degree jog steps', async () => {
@@ -100,8 +118,8 @@ describe('Arm joint-position-jogging', () => {
 	})
 
 	it.each([
-		{ direction: 'increase', press: () => increaseButton(0, 10), target: 20 },
-		{ direction: 'decrease', press: () => decreaseButton(0, 10), target: 0 },
+		{ direction: 'increase', target: 20, press: () => increaseButton(0, 10) },
+		{ direction: 'decrease', target: 0, press: () => decreaseButton(0, 10) },
 	])('jogs by the selected amount on $direction', async ({ press, target }) => {
 		const moveToJointPositions = vi.fn().mockResolvedValue(undefined)
 		renderSubject({ positions: [10], moveToJointPositions })
@@ -167,6 +185,7 @@ describe('Arm joint-position-jogging', () => {
 			jointLimitsDegrees: [{ minDegrees: -180, maxDegrees: 180 }],
 			moveToJointPositions,
 		})
+
 		const slider = screen.getByRole('slider', { name: 'Joint 0' })
 
 		await fireEvent.input(slider, { target: { value: '90' } })
@@ -392,19 +411,11 @@ describe('Arm joint-position-jogging', () => {
 		expect(increaseButton(0, 5)).toHaveAccessibleDescription(
 			'Wait for the move of joint 0 to finish.'
 		)
+
 		expect(increaseButton(1, 5)).not.toHaveAccessibleDescription()
 	})
 
 	describe('with a second joint jogged while the first move is sent', () => {
-		const jogSecondJoint = async () => {
-			const pending = pendingMoves()
-			renderSubject({ positions: [0, 0], moveToJointPositions: pending.moveToJointPositions })
-
-			await startMove(0)
-			await user.click(increaseButton(1, 5))
-			return pending
-		}
-
 		it('keeps the badge of the first joint', async () => {
 			await jogSecondJoint()
 

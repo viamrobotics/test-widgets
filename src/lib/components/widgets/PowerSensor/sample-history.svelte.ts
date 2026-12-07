@@ -6,11 +6,11 @@ export const HISTORY_SAMPLES = 72
  * so a failed tick adds nothing, and a `NaN` or infinite value adds nothing either. A change of
  * `resetKey` clears the history.
  */
-export const createSampleHistory = (
+export function createSampleHistory(
 	updatedAt: () => number,
 	value: () => number | undefined,
 	resetKey: () => string
-) => {
+) {
 	let samples = $state.raw<readonly number[]>([])
 	let previousKey = resetKey()
 	let previousUpdatedAt = 0
@@ -24,6 +24,7 @@ export const createSampleHistory = (
 			previousKey = key
 			samples = []
 		}
+
 		if (updatedAtMs === previousUpdatedAt) return
 		previousUpdatedAt = updatedAtMs
 		if (latestValue === undefined || !Number.isFinite(latestValue)) return

@@ -1,33 +1,14 @@
 <script lang="ts">
-	import type {
-		Arm,
-		ArmClient,
-		Base,
-		BaseClient,
-		Gantry,
-		GantryClient,
-		Gripper,
-		GripperClient,
-		Motor,
-		MotorClient,
-		Servo,
-		ServoClient,
-	} from '@viamrobotics/sdk'
+	import type { Arm, Base, Gantry, Gripper, Motor, Servo } from '@viamrobotics/sdk'
 	import type { ResourceTriplet } from '#lib/resource-triplet.js'
 	import type { Snippet } from 'svelte'
 
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 
+	import type { Client } from './movable-resource.ts'
+
 	import ApiSection from './ApiSection.svelte'
 	import StopButton from './StopButton.svelte'
-
-	type Client =
-		| typeof ArmClient
-		| typeof BaseClient
-		| typeof GantryClient
-		| typeof GripperClient
-		| typeof MotorClient
-		| typeof ServoClient
 
 	interface Props {
 		client: Client
@@ -57,7 +38,7 @@
 	mutations={[stopMutation]}
 >
 	<StopButton
-		onStop={() => {
+		onstop={() => {
 			stopMutation.mutate([])
 		}}
 	/>

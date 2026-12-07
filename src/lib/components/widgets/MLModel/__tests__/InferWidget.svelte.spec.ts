@@ -1,19 +1,33 @@
 import '../../../../../app.css'
 
-import type { FlatTensors } from '@viamrobotics/sdk'
-
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../InferWidget.svelte'
-import { stageMetadata, stageMetadataError } from './__fixtures__/metadata-state.svelte'
+import { isFlatTensors } from './fixtures/is-flat-tensors.ts'
+import { stageMetadata, stageMetadataError } from './fixtures/metadata-state'
+
+const INCOMPLETE_HINT = 'Enter a name and data for each tensor to execute.'
+
+const SHAPE_HINT =
+	'Enter Shape as whole numbers separated by commas, or leave it empty for a single value.'
+
+const BUSY_REASON = 'Wait for the inference in flight to finish.'
+
+const INVALID_DATA_HINT = 'Enter Data as a JSON list of numbers, whole numbers for an integer type.'
+
+const DUPLICATE_NAME_MESSAGE = 'Give each input tensor a different name.'
+
+const UINT8_RANGE_MESSAGE = 'Every uint8 value must be a whole number from 0 to 255.'
+
+const twelveValues = '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]'
 
 interface InputInfoFixture {
 	name: string
@@ -23,47 +37,37 @@ interface InputInfoFixture {
 	associatedFiles: never[]
 }
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+function inputInfo(name: string, dataType: string, shape: number[]): InputInfoFixture {
+	return {
+		name,
+		description: '',
+		dataType,
+		shape,
+		associatedFiles: [],
+	}
+}
 
-const INCOMPLETE_HINT = 'Enter a name and data for each tensor to execute.'
-const SHAPE_HINT =
-	'Enter Shape as whole numbers separated by commas, or leave it empty for a single value.'
-const BUSY_REASON = 'Wait for the inference in flight to finish.'
-const INVALID_DATA_HINT = 'Enter Data as a JSON list of numbers, whole numbers for an integer type.'
-const DUPLICATE_NAME_MESSAGE = 'Give each input tensor a different name.'
-const UINT8_RANGE_MESSAGE = 'Every uint8 value must be a whole number from 0 to 255.'
-const TWELVE_VALUES = '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]'
-
-const inputInfo = (name: string, dataType: string, shape: number[]): InputInfoFixture => ({
-	name,
-	description: '',
-	dataType,
-	shape,
-	associatedFiles: [],
-})
-
-const stageInputs = (...inputs: InputInfoFixture[]) => {
+function stageInputs(...inputs: InputInfoFixture[]) {
 	stageMetadata({ inputInfo: inputs })
 }
 
-const stageImageInput = () => {
+function stageImageInput() {
 	stageInputs(inputInfo('image', 'uint8', [1, 2, 2, 3]))
 }
 
-const isFlatTensors = (value: unknown): value is FlatTensors =>
-	typeof value === 'object' && value !== null && 'tensors' in value
-
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, { props: { partID: 'test-part', resourceName: 'test-ml-model' } })
+}
 
-const getExecute = () => screen.getByRole('button', { name: /execute/iu })
+function queryExecute() {
+	return screen.getByRole('button', { name: /execute/iu })
+}
 
-const getTextbox = (name: string) => screen.getByRole('textbox', { name })
+function queryTextbox(name: string) {
+	return screen.getByRole('textbox', { name })
+}
 
-const typeInto = async (name: string, text: string, index = 0) => {
+async function typeInto(name: string, text: string, index = 0) {
 	const fields = await screen.findAllByRole('textbox', { name })
 	const field = fields[index]
 	if (field === undefined) throw new Error(`There is no ${name} field at position ${index}`)
@@ -71,7 +75,7 @@ const typeInto = async (name: string, text: string, index = 0) => {
 	await userEvent.paste(text)
 }
 
-const sentTensor = (name: string) => {
+function sentTensor(name: string) {
 	const [tensors] = mutationCall('infer').args
 	if (!isFlatTensors(tensors)) throw new Error('infer was not sent a set of tensors')
 	const sent = tensors.tensors[name]
@@ -81,11 +85,16 @@ const sentTensor = (name: string) => {
 	return { shape: sent.shape, tensorCase, data: value.data }
 }
 
-const sendScalar = async () => {
+async function sendScalar() {
 	await typeInto('Name', 'gain')
 	await typeInto('Data', '[1]')
-	await userEvent.click(getExecute())
+	await userEvent.click(queryExecute())
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('MLModelService Infer widget', () => {
 	beforeEach(() => {
@@ -98,7 +107,7 @@ describe('MLModelService Infer widget', () => {
 		renderSubject()
 
 		expect(await screen.findByText('image')).toBeInTheDocument()
-		expect(getTextbox('Shape')).toHaveValue('1, 2, 2, 3')
+		expect(queryTextbox('Shape')).toHaveValue('1, 2, 2, 3')
 		expect(screen.getByRole('combobox', { name: 'Data type' })).toHaveTextContent('uint8')
 	})
 
@@ -108,27 +117,27 @@ describe('MLModelService Infer widget', () => {
 		renderSubject()
 
 		await screen.findByText('image')
-		expect(getExecute()).toBeDisabled()
-		expect(getExecute()).not.toHaveAttribute('disabled')
-		expect(getExecute()).not.toHaveAttribute('aria-busy')
-		expect(getExecute()).toHaveAccessibleDescription(INCOMPLETE_HINT)
-		expect(getTextbox('Data')).toHaveAccessibleDescription(INVALID_DATA_HINT)
+		expect(queryExecute()).toBeDisabled()
+		expect(queryExecute()).not.toHaveAttribute('disabled')
+		expect(queryExecute()).not.toHaveAttribute('aria-busy')
+		expect(queryExecute()).toHaveAccessibleDescription(INCOMPLETE_HINT)
+		expect(queryTextbox('Data')).toHaveAccessibleDescription(INVALID_DATA_HINT)
 	})
 
 	it.each([
 		{
 			arrangement: 'a fresh widget',
+			invalidStates: [false, false, false],
 			arrange: async () => {
 				await tick()
 			},
-			invalidStates: [false, false, false],
 		},
 		{
 			arrangement: 'an added tensor',
+			invalidStates: [false, false, false, false, false, false],
 			arrange: async () => {
 				await userEvent.click(screen.getByRole('button', { name: 'Add tensor' }))
 			},
-			invalidStates: [false, false, false, false, false, false],
 		},
 	])('draws $arrangement neutral with a hint on Execute', async ({ arrange, invalidStates }) => {
 		renderSubject()
@@ -137,8 +146,9 @@ describe('MLModelService Infer widget', () => {
 		expect(
 			screen.getAllByRole('textbox').map((field) => field.getAttribute('aria-invalid') === 'true')
 		).toEqual(invalidStates)
-		expect(getExecute()).toBeDisabled()
-		expect(getExecute()).toHaveAccessibleDescription(INCOMPLETE_HINT)
+
+		expect(queryExecute()).toBeDisabled()
+		expect(queryExecute()).toHaveAccessibleDescription(INCOMPLETE_HINT)
 		expect(screen.getByText(INCOMPLETE_HINT)).toBeVisible()
 	})
 
@@ -146,9 +156,9 @@ describe('MLModelService Infer widget', () => {
 		renderSubject()
 
 		expect(screen.getByText(SHAPE_HINT)).toBeVisible()
-		expect(getTextbox('Shape')).toHaveAccessibleDescription(SHAPE_HINT)
+		expect(queryTextbox('Shape')).toHaveAccessibleDescription(SHAPE_HINT)
 		expect(screen.getByText(INVALID_DATA_HINT)).toBeVisible()
-		expect(getTextbox('Data')).toHaveAccessibleDescription(INVALID_DATA_HINT)
+		expect(queryTextbox('Data')).toHaveAccessibleDescription(INVALID_DATA_HINT)
 	})
 
 	it('returns Data to neutral when a bad entry is cleared', async () => {
@@ -156,19 +166,19 @@ describe('MLModelService Infer widget', () => {
 
 		renderSubject()
 		await typeInto('Data', '[1, "a"]')
-		await userEvent.clear(getTextbox('Data'))
+		await userEvent.clear(queryTextbox('Data'))
 
-		expect(getTextbox('Data')).toBeValid()
-		expect(getTextbox('Data')).toHaveAccessibleDescription(INVALID_DATA_HINT)
-		expect(getExecute()).toHaveAccessibleDescription(INCOMPLETE_HINT)
+		expect(queryTextbox('Data')).toBeValid()
+		expect(queryTextbox('Data')).toHaveAccessibleDescription(INVALID_DATA_HINT)
+		expect(queryExecute()).toHaveAccessibleDescription(INCOMPLETE_HINT)
 	})
 
 	it('sends the entered tensor to infer as a typed array', async () => {
 		stageImageInput()
 
 		renderSubject()
-		await typeInto('Data', TWELVE_VALUES)
-		await userEvent.click(getExecute())
+		await typeInto('Data', twelveValues)
+		await userEvent.click(queryExecute())
 
 		expect(mutationCalls()).toHaveLength(1)
 		const image = sentTensor('image')
@@ -183,8 +193,8 @@ describe('MLModelService Infer widget', () => {
 		await typeInto('Name', 'gain')
 		await typeInto('Data', '[2.5]')
 
-		expect(getExecute()).not.toBeDisabled()
-		await userEvent.click(getExecute())
+		expect(queryExecute()).not.toBeDisabled()
+		await userEvent.click(queryExecute())
 
 		const gain = sentTensor('gain')
 		expect(gain.shape).toEqual([])
@@ -216,8 +226,8 @@ describe('MLModelService Infer widget', () => {
 		await fill()
 		await typeInto('Data', '[1]')
 
-		expect(getTextbox('Shape')).toHaveValue('')
-		expect(getExecute()).not.toBeDisabled()
+		expect(queryTextbox('Shape')).toHaveValue('')
+		expect(queryExecute()).not.toBeDisabled()
 	})
 
 	it('sends the Data type picked in the select as its typed case', async () => {
@@ -226,7 +236,7 @@ describe('MLModelService Infer widget', () => {
 		await userEvent.click(screen.getByRole('combobox', { name: 'Data type' }))
 		await userEvent.click(await screen.findByRole('option', { name: 'int16' }))
 		await typeInto('Data', '[-7]')
-		await userEvent.click(getExecute())
+		await userEvent.click(queryExecute())
 
 		const gain = sentTensor('gain')
 		expect(gain.tensorCase).toBe('int16Tensor')
@@ -249,7 +259,7 @@ describe('MLModelService Infer widget', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Add tensor' }))
 		await typeInto('Name', 'mask')
 		await typeInto('Data', '[2]', 1)
-		await userEvent.click(getExecute())
+		await userEvent.click(queryExecute())
 
 		expect(mutationCalls()).toHaveLength(1)
 		expect([...sentTensor('image').data]).toEqual([1])
@@ -264,20 +274,20 @@ describe('MLModelService Infer widget', () => {
 		await typeInto('Data', '[1]', 0)
 		await typeInto('Data', '[1]', 1)
 
-		expect(getExecute()).toBeDisabled()
-		expect(getExecute()).toHaveAccessibleDescription(DUPLICATE_NAME_MESSAGE)
+		expect(queryExecute()).toBeDisabled()
+		expect(queryExecute()).toHaveAccessibleDescription(DUPLICATE_NAME_MESSAGE)
 	})
 
 	it('holds Execute with the busy reason while an inference is in flight', async () => {
 		renderSubject()
 		await sendScalar()
 
-		expect(getExecute()).toBeDisabled()
-		expect(getExecute()).not.toHaveAttribute('disabled')
-		expect(getExecute()).not.toHaveAttribute('aria-busy')
-		expect(getExecute()).toHaveAccessibleDescription(BUSY_REASON)
+		expect(queryExecute()).toBeDisabled()
+		expect(queryExecute()).not.toHaveAttribute('disabled')
+		expect(queryExecute()).not.toHaveAttribute('aria-busy')
+		expect(queryExecute()).toHaveAccessibleDescription(BUSY_REASON)
 		expect(screen.getByTestId('status-line').textContent.trim()).toBe('Inferring.')
-		await userEvent.click(getExecute())
+		await userEvent.click(queryExecute())
 		expect(mutationCalls()).toHaveLength(1)
 	})
 
@@ -297,12 +307,12 @@ describe('MLModelService Infer widget', () => {
 		renderSubject()
 		await typeInto('Data', '[1, "a"]')
 
-		expect(getExecute()).toBeDisabled()
-		expect(getExecute()).not.toHaveAttribute('disabled')
-		expect(getExecute()).not.toHaveAttribute('aria-busy')
-		expect(getExecute()).toHaveAccessibleDescription(INVALID_DATA_HINT)
+		expect(queryExecute()).toBeDisabled()
+		expect(queryExecute()).not.toHaveAttribute('disabled')
+		expect(queryExecute()).not.toHaveAttribute('aria-busy')
+		expect(queryExecute()).toHaveAccessibleDescription(INVALID_DATA_HINT)
 		expect(screen.getByText(INVALID_DATA_HINT)).toBeVisible()
-		expect(getTextbox('Data')).toBeInvalid()
+		expect(queryTextbox('Data')).toBeInvalid()
 		expect(mutationCalls()).toHaveLength(0)
 	})
 
@@ -312,10 +322,10 @@ describe('MLModelService Infer widget', () => {
 		renderSubject()
 		await typeInto('Data', '[1, 2, 3, 256]')
 
-		expect(getExecute()).toBeDisabled()
-		expect(getExecute()).toHaveAccessibleDescription(UINT8_RANGE_MESSAGE)
-		expect(getTextbox('Data')).toBeInvalid()
-		expect(getTextbox('Data')).toHaveAccessibleDescription(UINT8_RANGE_MESSAGE)
+		expect(queryExecute()).toBeDisabled()
+		expect(queryExecute()).toHaveAccessibleDescription(UINT8_RANGE_MESSAGE)
+		expect(queryTextbox('Data')).toBeInvalid()
+		expect(queryTextbox('Data')).toHaveAccessibleDescription(UINT8_RANGE_MESSAGE)
 	})
 
 	it('says the inference failed', async () => {
@@ -362,9 +372,9 @@ describe('MLModelService Infer widget', () => {
 		await typeInto('Shape', 'a')
 		await typeInto('Data', '[1, "a"]')
 
-		expect(getTextbox('Shape')).toBeInvalid()
-		expect(getTextbox('Data')).toBeInvalid()
-		expect(getExecute()).toHaveAccessibleDescription(SHAPE_HINT)
+		expect(queryTextbox('Shape')).toBeInvalid()
+		expect(queryTextbox('Data')).toBeInvalid()
+		expect(queryExecute()).toHaveAccessibleDescription(SHAPE_HINT)
 	})
 
 	it('shows the Name field of two Metadata inputs that share a name', async () => {
@@ -373,7 +383,7 @@ describe('MLModelService Infer widget', () => {
 		renderSubject()
 
 		expect(await screen.findAllByRole('textbox', { name: 'Name' })).toHaveLength(2)
-		expect(getExecute()).toHaveAccessibleDescription(DUPLICATE_NAME_MESSAGE)
+		expect(queryExecute()).toHaveAccessibleDescription(DUPLICATE_NAME_MESSAGE)
 	})
 
 	it('keeps an edit to a tensor when Metadata refetches', async () => {
@@ -385,8 +395,8 @@ describe('MLModelService Infer widget', () => {
 		await tick()
 
 		expect(screen.getByText('image')).toBeInTheDocument()
-		expect(getTextbox('Shape')).toHaveValue('1, 2, 2, 3')
-		expect(getTextbox('Data')).toHaveTextContent('[1, 2, 3, 4]')
+		expect(queryTextbox('Shape')).toHaveValue('1, 2, 2, 3')
+		expect(queryTextbox('Data')).toHaveTextContent('[1, 2, 3, 4]')
 	})
 
 	it('replaces the seeded tensor when Metadata refetches before any edit', async () => {
@@ -399,7 +409,7 @@ describe('MLModelService Infer widget', () => {
 
 		expect(screen.getByText('other')).toBeInTheDocument()
 		expect(screen.queryByText('image')).not.toBeInTheDocument()
-		expect(getTextbox('Shape')).toHaveValue('7')
+		expect(queryTextbox('Shape')).toHaveValue('7')
 	})
 
 	it('shows an output tensor row with a Copy JSON button', async () => {
@@ -421,6 +431,7 @@ describe('MLModelService Infer widget', () => {
 		expect(
 			within(screen.getByRole('group', { name: 'Data type' })).getByText('float32')
 		).toBeInTheDocument()
+
 		expect(screen.getByRole('button', { name: 'Copy JSON' })).toBeInTheDocument()
 	})
 
@@ -483,9 +494,10 @@ describe('MLModelService Infer widget in a pane', () => {
 				Array.from({ length: 12 }, () => 1)
 			)
 		)
+
 		const { pane, root } = await renderInPane(Subject)
 		await typeInto('Data', '[1]')
-		await userEvent.click(getExecute())
+		await userEvent.click(queryExecute())
 		await mutationCall('infer').resolve({
 			outputTensors: {
 				tensors: {
@@ -499,6 +511,7 @@ describe('MLModelService Infer widget in a pane', () => {
 				},
 			},
 		})
+
 		await screen.findByRole('group', { name: 'First 8 values' })
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)

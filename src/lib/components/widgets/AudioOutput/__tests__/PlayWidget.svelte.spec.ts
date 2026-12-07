@@ -1,51 +1,50 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioOutClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
-import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	stageQuery,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 import Subject from '../PlayWidget.svelte'
-import { chooseFile } from './__fixtures__/choose-file.ts'
+import { channelsField, playButton, sampleRateField } from './fixtures/audio-output-locators.ts'
+import { chooseFile } from './fixtures/choose-file.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const bytes = new Uint8Array([1, 2, 3, 4])
 
-const BYTES = new Uint8Array([1, 2, 3, 4])
 const COUNT_HINT = 'Enter a whole number of at least 1.'
 
 let play: Mock<AudioOutClient['play']>
 
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-audio' } },
 	})
-
-const wavFile = () => new File([BYTES], 'clip.wav', { type: 'audio/wav' })
-const textFile = () => new File([BYTES], 'notes.txt', { type: 'text/plain' })
-
-const playButton = () => screen.getByRole('button', { name: 'Play' })
-const sampleRateField = () => screen.getByRole('spinbutton', { name: /Sample rate/u })
-const channelsField = () => screen.getByRole('spinbutton', { name: /Channels/u })
-
-const expectHeldBack = (button: HTMLElement, reason: string) => {
-	expect(button, 'the held-back button').toBeDisabled()
-	expect(button, 'a native disabled attribute').not.toHaveAttribute('disabled')
-	expect(button, 'a busy mark').not.toHaveAttribute('aria-busy')
-	expect(button, 'the reason').toHaveAccessibleDescription(reason)
 }
+
+function wavFile() {
+	return new File([bytes], 'clip.wav', { type: 'audio/wav' })
+}
+
+function textFile() {
+	return new File([bytes], 'notes.txt', { type: 'text/plain' })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Audio output Play widget', () => {
 	beforeEach(() => {
 		stageQuery(AudioOutClient, 'getProperties', {
 			data: { supportedCodecs: [], sampleRateHz: 0, numChannels: 0 },
 		})
+
 		play = vi.fn<AudioOutClient['play']>().mockResolvedValue(undefined)
 		stubClient(AudioOutClient, { play })
 	})
@@ -179,8 +178,9 @@ describe('Audio output Play widget', () => {
 		await waitFor(() => {
 			expect(play).toHaveBeenCalledTimes(1)
 		})
+
 		const [call] = play.mock.calls
-		expect(call?.[0]).toEqual(BYTES)
+		expect(call?.[0]).toEqual(bytes)
 		expect(call?.[1]).toMatchObject({ codec: 'wav', sampleRateHz: 22_050, numChannels: 1 })
 	})
 
@@ -188,6 +188,7 @@ describe('Audio output Play widget', () => {
 		stageQuery(AudioOutClient, 'getProperties', {
 			data: { supportedCodecs: ['pcm16', 'wav', 'flac'], sampleRateHz: 48_000, numChannels: 1 },
 		})
+
 		renderSubject()
 		await chooseFile(wavFile())
 
@@ -198,6 +199,7 @@ describe('Audio output Play widget', () => {
 		await waitFor(() => {
 			expect(play).toHaveBeenCalledTimes(1)
 		})
+
 		expect(play.mock.calls[0]?.[1]).toMatchObject({ codec: 'flac' })
 	})
 
@@ -224,6 +226,7 @@ describe('Audio output Play widget', () => {
 		await waitFor(() => {
 			expect(screen.getByTestId('status-line').textContent.trim()).toBe('Play failed')
 		})
+
 		expect(play).not.toHaveBeenCalled()
 	})
 
@@ -248,6 +251,7 @@ describe('Audio output Play widget', () => {
 		await waitFor(() => {
 			expect(screen.getByTestId('status-line').textContent.trim()).toBe('Playing.')
 		})
+
 		expect(playButton()).toBeDisabled()
 	})
 
@@ -266,6 +270,7 @@ describe('Audio output Play widget', () => {
 		await waitFor(() => {
 			expect(playButton()).not.toBeDisabled()
 		})
+
 		expect(screen.getByTestId('status-line').textContent.trim()).toBe('')
 	})
 
@@ -279,6 +284,7 @@ describe('Audio output Play widget', () => {
 		const indicator = await screen.findByRole('button', {
 			name: 'Play: 1 error, copy to clipboard',
 		})
+
 		await fireEvent.focusIn(indicator)
 		expect(screen.getByText(/speaker unavailable/iu)).toBeInTheDocument()
 		expect(screen.getAllByText(/speaker unavailable/iu)).toHaveLength(1)
@@ -287,8 +293,9 @@ describe('Audio output Play widget', () => {
 	it('keeps the root within the pane with every error shown', async () => {
 		const { root } = await renderInPane(Subject)
 		await chooseFile(
-			new File([BYTES], 'a-very-long-recording-name-that-keeps-going-and-going-and-going.txt')
+			new File([bytes], 'a-very-long-recording-name-that-keeps-going-and-going-and-going.txt')
 		)
+
 		await userEvent.clear(sampleRateField())
 		await userEvent.tab()
 		await userEvent.clear(channelsField())
@@ -297,6 +304,7 @@ describe('Audio output Play widget', () => {
 		await waitFor(() => {
 			expect(screen.getAllByText(COUNT_HINT), 'a hint for each count field').toHaveLength(2)
 		})
+
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 	})
 })

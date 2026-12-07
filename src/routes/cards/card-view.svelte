@@ -3,8 +3,8 @@
 	import { MachineConnectionEvent } from '@viamrobotics/sdk'
 	import { useConnectionStatus, useMachineStatus } from '@viamrobotics/svelte-sdk'
 	import { Section } from '#lib/components/Section/index.js'
-	import { getResourceAPI } from '#lib/get-resource-api.js'
-	import { getResourceKey } from '#lib/get-resource-key.js'
+	import { formatResourceAPI } from '#lib/format-resource-api.js'
+	import { formatResourceKey } from '#lib/format-resource-key.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { type NamedResourceStatus } from '#lib/resource.js'
 	import { showResourceWidget } from '#lib/show-resource-widget.js'
@@ -31,12 +31,14 @@
 	const isLoading = $derived(
 		connectionStatus.current !== MachineConnectionEvent.CONNECTED || machineStatus.query.isPending
 	)
+
 	const error = $derived(machineStatus.query.error ?? null)
 
 	// The builtin motion service is hidden from generic control views because every machine has
 	// one, but the playground still shows its card.
-	const isShown = ({ name }: NamedResourceStatus) =>
-		showResourceWidget(name) || getResourceAPI(name) === ResourceTriplets.Motion
+	function isShown({ name }: NamedResourceStatus) {
+		return showResourceWidget(name) || formatResourceAPI(name) === ResourceTriplets.Motion
+	}
 
 	const resources = $derived(
 		(error ? [] : (machineStatus.current?.resources ?? [])).flatMap(
@@ -50,12 +52,13 @@
 	)
 
 	const selected = $derived(
-		resources.find(({ name }) => getResourceKey(name) === selectedKey) ??
+		resources.find(({ name }) => formatResourceKey(name) === selectedKey) ??
 			sidebarGroups(resources)
 				.flatMap((group) => group.resources)
 				.at(0)
 	)
-	const shownKey = $derived(selected && getResourceKey(selected.name))
+
+	const shownKey = $derived(selected && formatResourceKey(selected.name))
 </script>
 
 <div class="@container flex min-h-0 flex-1 flex-col">

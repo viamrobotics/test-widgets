@@ -9,20 +9,21 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import Subject from '../MotionPath.svelte'
 
-const lineIn = (scene: Scene): Line2 | undefined => {
+function lineIn(scene: Scene): Line2 | undefined {
 	const found = scene.getObjectByProperty('isLine2', true)
 	return found instanceof Line2 ? found : undefined
 }
 
-const segmentPositions = (line: Line2 | undefined): number[] => [
-	...(line?.geometry.getAttribute('instanceStart').array ?? []),
-]
+function segmentPositions(line: Line2 | undefined): number[] {
+	return [...(line?.geometry.getAttribute('instanceStart').array ?? [])]
+}
 
-const disposalOf = (line: Line2 | undefined) => {
+function disposalOf(line: Line2 | undefined) {
 	const disposal = { happened: false }
 	line?.geometry.addEventListener('dispose', () => {
 		disposal.happened = true
 	})
+
 	return disposal
 }
 

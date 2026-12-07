@@ -2,13 +2,10 @@
 	import type { DoCommandWidgetProps } from '#lib/resource-widget-types.js'
 
 	import { useResourceStatuses } from '@viamrobotics/svelte-sdk'
-	import { untrack } from 'svelte'
 
 	import DoCommand from './DoCommand.svelte'
 
-	const { partID, resourceName, initialInput, onInputChange }: DoCommandWidgetProps = $props()
-
-	const startingInput = untrack(() => initialInput)
+	let { partID, resourceName, input = $bindable() }: DoCommandWidgetProps = $props()
 
 	const statuses = useResourceStatuses(() => partID)
 	const resource = $derived(
@@ -20,7 +17,6 @@
 	<DoCommand
 		{partID}
 		{resource}
-		input={startingInput}
-		{onInputChange}
+		bind:input
 	/>
 {/if}

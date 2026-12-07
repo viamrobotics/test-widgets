@@ -58,7 +58,7 @@ widgetsForResource(armResourceName)?.widgets.jog
 
 Render a `component` with the `partID` and `resourceName` props every widget takes, inside the same `WidgetsProvider`.
 
-`commonWidgets.widgets.doCommand` also takes `initialInput`, the input text to start from, and `onInputChange`, called with the text on every edit, so a host can save the input with the widget. A resource whose client the UI does not hold, such as an ML model service or an API a module defines, draws a notice that the method is not supported in the UI.
+`commonWidgets.widgets.doCommand` also takes a bindable `input`, the command text, so a host can save the input with the widget. Without a binding it keeps the input in local storage. A resource whose client the UI does not hold, such as an ML model service or an API a module defines, draws a notice that the method is not supported in the UI.
 
 ```svelte
 <script lang="ts">
@@ -67,7 +67,7 @@ Render a `component` with the `partID` and `resourceName` props every widget tak
 	interface Props {
 		partID: string
 		savedInput: string | undefined
-		onsave: (input: string) => void
+		onsave: (input: string | undefined) => void
 	}
 
 	const { partID, savedInput, onsave }: Props = $props()
@@ -78,8 +78,7 @@ Render a `component` with the `partID` and `resourceName` props every widget tak
 <DoCommand
 	{partID}
 	resourceName="generic-1"
-	initialInput={savedInput}
-	onInputChange={onsave}
+	bind:input={() => savedInput, onsave}
 />
 ```
 

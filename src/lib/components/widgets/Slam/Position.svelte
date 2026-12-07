@@ -1,3 +1,12 @@
+<script
+	module
+	lang="ts"
+>
+	const LENGTH_DIGITS = 2
+	// The orientation vector's parts run from -1 to 1, so they need more digits to tell apart.
+	const VECTOR_DIGITS = 4
+</script>
+
 <script lang="ts">
 	import type { SlamPosition } from '@viamrobotics/sdk'
 
@@ -6,22 +15,13 @@
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
+	import type { ReadoutRow } from './position'
+
 	interface Props {
 		position: SlamPosition
 	}
 
 	const { position }: Props = $props()
-
-	const LENGTH_DIGITS = 2
-	// The orientation vector's parts run from -1 to 1, so they need more digits to tell apart.
-	const VECTOR_DIGITS = 4
-
-	interface ReadoutRow {
-		label: string
-		value: number | undefined
-		digits: number
-		suffix: string | undefined
-	}
 
 	// The pose as the method returns it: millimeters, and an orientation vector with theta in degrees.
 	const pose = $derived(
@@ -53,7 +53,7 @@
 
 	const copyBlockedReason = $derived(pose === undefined ? 'There is no pose to copy.' : undefined)
 
-	const copyToClipboard = async () => {
+	async function copyToClipboard() {
 		if (pose === undefined) return
 		await globalThis.navigator.clipboard.writeText(JSON.stringify(pose))
 	}
@@ -75,9 +75,9 @@
 
 <div class="flex flex-col gap-2">
 	<div
-		role="group"
 		aria-label="Current position"
 		class="flex flex-col gap-1"
+		role="group"
 	>
 		<span class="text-xs font-semibold">Current position</span>
 		<dl class="field-grid gap-y-1">
@@ -86,9 +86,9 @@
 	</div>
 
 	<div
-		role="group"
 		aria-label="Current orientation"
 		class="flex flex-col gap-1"
+		role="group"
 	>
 		<span class="text-xs font-semibold">Current orientation</span>
 		<dl class="field-grid gap-y-1">
@@ -100,8 +100,8 @@
 		<HeldBack reason={copyBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-compact"
+					type="button"
 					{...heldBack}
 					onclick={copyToClipboard}
 				>

@@ -1,15 +1,15 @@
 <script lang="ts">
 	interface Props {
-		onStop: () => void
+		onstop: () => void
 	}
 
-	const { onStop }: Props = $props()
+	const { onstop }: Props = $props()
 </script>
 
 <button
-	type="button"
 	class="button button-danger button-outline font-roboto-mono w-fit uppercase"
-	onclick={onStop}
+	type="button"
+	onclick={onstop}
 >
 	Stop
 </button>

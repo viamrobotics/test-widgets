@@ -19,13 +19,14 @@ export const RefetchIntervals = {
 	MANUAL: false,
 } as const
 
-export type RefetchRate = ValueOf<typeof RefetchRates>
-export type RefetchInterval = ValueOf<typeof RefetchIntervals>
-
 export const RefetchRateToInterval = Object.entries(RefetchRates).map(([rateKey, rate]) => [
 	rate,
 	RefetchIntervals[rateKey as keyof typeof RefetchIntervals],
 ]) satisfies [RefetchRate, RefetchInterval][]
+
+export type RefetchRate = ValueOf<typeof RefetchRates>
+
+export type RefetchInterval = ValueOf<typeof RefetchIntervals>
 
 /** The persisted poll rate that `RefetchController` reads and writes. */
 export interface RefetchIntervalStore {
@@ -35,17 +36,14 @@ export interface RefetchIntervalStore {
 	resumeInterval: RefetchInterval
 }
 
-const isRunningInterval = (interval: RefetchInterval) =>
-	interval !== RefetchIntervals.MANUAL && Object.values(RefetchIntervals).includes(interval)
-
 // create a persisted store for the specified partID + resourceName +
 // scope. Scope is useful to differentiate multiple refresh rates per card
-export const createRefetchIntervalStore = (
+export function createRefetchIntervalStore(
 	partID: () => string,
 	resourceName: () => string,
 	scope: string,
 	defaultInterval: RefetchInterval = RefetchIntervals.ONE_SEC
-): RefetchIntervalStore => {
+): RefetchIntervalStore {
 	const key = $derived(`control-card-refresh/${partID()}/${resourceName()}/${scope}`)
 
 	const persisted = $derived(new PersistedState<RefetchInterval>(key, defaultInterval))
@@ -81,4 +79,8 @@ export const createRefetchIntervalStore = (
 			persistedResume.current = value
 		},
 	}
+}
+
+function isRunningInterval(interval: RefetchInterval) {
+	return interval !== RefetchIntervals.MANUAL && Object.values(RefetchIntervals).includes(interval)
 }

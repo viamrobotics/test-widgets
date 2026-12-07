@@ -5,23 +5,42 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CANVAS_FITS, MEDIA_FITS, type MediaFit } from '../media-fit'
 import { createMediaFit, type MediaFitOptions, type MediaFitState } from '../media-fit.svelte'
-import { fixedFit } from './__fixtures__/fixed-fit'
-import Host from './__fixtures__/MediaFrameHost.svelte'
+import { fixedFit } from './fixtures/fixed-fit'
+import Host from './fixtures/MediaFrameHost.svelte'
 
 const disposers: (() => void)[] = []
 
-const createFit = (key: string | (() => string), options: MediaFitOptions): MediaFitState => {
+const fillCases: FillCase[] = [
+	{ current: 'fit', objectFit: 'contain' },
+	{ current: 'stretch', objectFit: 'fill' },
+	{ current: 'crop', objectFit: 'cover' },
+]
+
+interface FillCase {
+	current: MediaFit
+	objectFit: string
+}
+
+function createFit(key: string | (() => string), options: MediaFitOptions): MediaFitState {
 	let state: MediaFitState | undefined
 	disposers.push(
 		$effect.root(() => {
 			state = createMediaFit(typeof key === 'function' ? key : () => key, options)
 		})
 	)
+
 	if (!state) throw new Error('createMediaFit returned nothing')
 	return state
 }
 
-const storedFit = (key: string) => localStorage.getItem(key)
+function storedFit(key: string) {
+	return localStorage.getItem(key)
+}
+
+async function optionNames() {
+	const options = await screen.findAllByRole('option')
+	return options.map((option) => option.textContent?.trim())
+}
 
 beforeEach(() => {
 	localStorage.clear()
@@ -114,11 +133,13 @@ describe('createMediaFit', () => {
 		vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
 			throw new Error('storage full')
 		})
+
 		const state = createFit('media-fit/camera-1', { fits: MEDIA_FITS })
 
 		expect(() => {
 			state.current = 'crop'
 		}).not.toThrow()
+
 		expect(state.current).toBe('crop')
 	})
 
@@ -134,23 +155,19 @@ describe('createMediaFit', () => {
 
 		expect(state.current).toBe('crop')
 	})
+
+	it('drops a pick set under the old key when the key changes to one with nothing stored', () => {
+		let key = $state('media-fit/camera-1')
+		const state = createFit(() => key, { fits: MEDIA_FITS })
+		state.current = 'stretch'
+		expect(state.current).toBe('stretch')
+
+		key = 'media-fit/camera-2'
+		flushSync()
+
+		expect(state.current).toBe('keep-ratio')
+	})
 })
-
-interface FillCase {
-	current: MediaFit
-	objectFit: string
-}
-
-const FILL_CASES: FillCase[] = [
-	{ current: 'fit', objectFit: 'contain' },
-	{ current: 'stretch', objectFit: 'fill' },
-	{ current: 'crop', objectFit: 'cover' },
-]
-
-const optionNames = async () => {
-	const options = await screen.findAllByRole('option')
-	return options.map((option) => option.textContent?.trim())
-}
 
 describe('MediaFrame Fit select', () => {
 	it('has no Fit select without fit', () => {
@@ -192,17 +209,19 @@ describe('MediaFrame Fit select', () => {
 		expect(height).toBeCloseTo((width * 3) / 4, 0)
 	})
 
-	it.each(FILL_CASES)(
+	it.each(fillCases)(
 		'fills the pane height at $current with object-fit $objectFit on the media',
 		async ({ current, objectFit }) => {
 			render(Host, {
 				props: { aspectRatio: '4 / 3', paneClass: 'h-[300px] w-[820px]', fit: fixedFit(current) },
 			})
+
 			await document.fonts.ready
 
 			expect(screen.getByRole('group', { name: 'GetImages' }).getBoundingClientRect().height).toBe(
 				300
 			)
+
 			expect(getComputedStyle(screen.getByTestId('media')).objectFit).toBe(objectFit)
 		}
 	)

@@ -21,6 +21,8 @@
 	import { Canvas } from '@threlte/core'
 	import { Folder, Panel } from '@viamrobotics/prime-controls'
 
+	import type { MapPose } from './map-pose'
+
 	import Legend from './Legend.svelte'
 	import Scene from './Scene.svelte'
 
@@ -28,16 +30,16 @@
 		/** A buffer representing a .pcd file */
 		pointcloud?: Uint8Array | undefined
 		/** The pose of the base of the robot */
-		basePose?: { x: number; y: number; theta: number } | undefined
+		basePose?: MapPose | undefined
 		/** A user-specificed robot destination */
 		destination?: Vector2 | undefined
 		/** Whether or not scene helpers should be rendered */
 		helpers?: boolean
 		/** An optional motion path */
 		motionPath?: Float32Array | undefined
-		onClick: (value: Vector3) => void
 		/** Whether the legend starts open. Once the person toggles it, their choice wins. */
 		legendOpen?: boolean
+		onclick: (value: Vector3) => void
 	}
 
 	const {
@@ -46,7 +48,7 @@
 		destination,
 		helpers = true,
 		motionPath,
-		onClick,
+		onclick,
 		legendOpen = true,
 	}: Props = $props()
 
@@ -61,7 +63,7 @@
 			{basePose}
 			{destination}
 			{motionPath}
-			{onClick}
+			{onclick}
 		/>
 	</Canvas>
 
@@ -71,8 +73,8 @@
 			class="min-h-0 overflow-auto"
 		>
 			<Folder
-				title="Legend"
 				bind:open={() => toggledLegendOpen ?? legendOpen, (next) => (toggledLegendOpen = next)}
+				title="Legend"
 			>
 				<div class="flex flex-col gap-1">
 					<Legend />

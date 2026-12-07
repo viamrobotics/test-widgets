@@ -1,12 +1,12 @@
 import type { LayoutNode } from '@viamrobotics/prime-panes'
 
+const NO_SIZE: PaneSize = { width: 0, height: 0 }
+
 /** A size in px. */
 export interface PaneSize {
 	width: number
 	height: number
 }
-
-const NO_SIZE: PaneSize = { width: 0, height: 0 }
 
 /**
  * The smallest box a layout subtree fits in without any pane going under its own minimum. Panes
@@ -15,10 +15,10 @@ const NO_SIZE: PaneSize = { width: 0, height: 0 }
  * float node needs only its base. `paneMinimum` is told whether the pane sits in a stack, whose
  * header is taller.
  */
-export const layoutMinimum = <TData>(
+export function layoutMinimum<TData>(
 	node: LayoutNode<TData> | undefined,
 	paneMinimum: (data: TData, isStacked: boolean) => PaneSize
-): PaneSize => {
+): PaneSize {
 	if (!node) return NO_SIZE
 
 	switch (node.type) {

@@ -1,6 +1,6 @@
 import type { ResourceName } from '@viamrobotics/sdk'
 
-import { getResourceAPI } from './get-resource-api.ts'
+import { formatResourceAPI } from './format-resource-api.ts'
 import { ResourceTriplets } from './resource-triplet.ts'
 
 const hiddenResources = new Set<string>([
@@ -11,5 +11,6 @@ const hiddenResources = new Set<string>([
 ])
 
 /** Whether the control view should surface a card for this resource. */
-export const showResourceWidget = (resource: ResourceName): boolean =>
-	resource.namespace !== 'rdk-internal' && !hiddenResources.has(getResourceAPI(resource))
+export function showResourceWidget(resource: ResourceName): boolean {
+	return resource.namespace !== 'rdk-internal' && !hiddenResources.has(formatResourceAPI(resource))
+}

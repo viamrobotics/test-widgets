@@ -1,3 +1,13 @@
+<script
+	module
+	lang="ts"
+>
+	const VIEW_ITEMS = [
+		{ value: 'card', label: 'Card' },
+		{ value: 'panes', label: 'Panes' },
+	]
+</script>
+
 <script lang="ts">
 	import { mdiClose } from '@mdi/js'
 	import { ToggleButtons } from '@viamrobotics/prime-controls'
@@ -16,25 +26,13 @@
 		/** The selected machine's part, or undefined when no machine is selected. */
 		partID: string | undefined
 		view: PlaygroundView
-		hrefForMachine: (name: string) => string
+		hrefFor: (name: string) => string
 		onviewchange: (view: PlaygroundView) => void
 		onaddmachine: () => void
 	}
 
-	const {
-		machines,
-		selectedName,
-		partID,
-		view,
-		hrefForMachine,
-		onviewchange,
-		onaddmachine,
-	}: Props = $props()
-
-	const VIEW_ITEMS = [
-		{ value: 'card', label: 'Card' },
-		{ value: 'panes', label: 'Panes' },
-	]
+	const { machines, selectedName, partID, view, hrefFor, onviewchange, onaddmachine }: Props =
+		$props()
 </script>
 
 <header
@@ -47,19 +45,19 @@
 	<MachinePicker
 		{machines}
 		{selectedName}
-		hrefFor={hrefForMachine}
+		{hrefFor}
 		{onaddmachine}
 	/>
 	<ToggleButtons
-		aria-label="View"
-		items={VIEW_ITEMS}
-		disabled={partID === undefined}
 		bind:value={
 			() => view,
 			(next) => {
 				if (next && isPlaygroundView(next)) onviewchange(next)
 			}
 		}
+		aria-label="View"
+		items={VIEW_ITEMS}
+		disabled={partID === undefined}
 	/>
 	{#if partID !== undefined}
 		<Dialog>
@@ -72,8 +70,8 @@
 						Operations and sessions
 					</Dialog.Title>
 					<Dialog.Close
-						class="icon-button ml-auto"
 						aria-label="Close"
+						class="icon-button ml-auto"
 					>
 						<Icon
 							icon={mdiClose}

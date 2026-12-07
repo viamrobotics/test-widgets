@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const BUSY_REASON = 'Wait for the object point clouds in flight to finish.'
+</script>
+
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'
@@ -20,16 +27,13 @@
 		 * The camera to read, set by a host that renders one shared `Camera` row. Set, the widget
 		 * renders no `Camera` row of its own. `''` is the service's default camera.
 		 */
+		// Set, the widget draws no Camera row. An empty string is the service's default camera.
 		cameraName?: string
 	}
 
 	const { partID, resourceName, cameraName }: Props = $props()
 
-	const BUSY_REASON = 'Wait for the object point clouds in flight to finish.'
-
 	const cameraChoice = createCameraChoice(() => partID)
-
-	const requestedCameraName = $derived(cameraName ?? cameraChoice.cameraName)
 
 	const client = createResourceClient(
 		VisionClient,
@@ -47,18 +51,20 @@
 
 	let hasLastFetchFailed = $state(false)
 
-	// The button stays focusable while a fetch is in flight, so a press then is dropped here.
-	const fetchObjects = async () => {
-		if (objectsQuery.isFetching) return
-		hasLastFetchFailed = false
-		const { error } = await objectsQuery.refetch()
-		hasLastFetchFailed = Boolean(error)
-	}
+	const requestedCameraName = $derived(cameraName ?? cameraChoice.cameraName)
 
 	const statusText = $derived.by(() => {
 		if (objectsQuery.isFetching) return 'Getting object point clouds.'
 		return hasLastFetchFailed ? 'Get object point clouds failed' : ''
 	})
+
+	// The button stays focusable while a fetch is in flight, so a press then is dropped here.
+	async function fetchObjects() {
+		if (objectsQuery.isFetching) return
+		hasLastFetchFailed = false
+		const { error } = await objectsQuery.refetch()
+		hasLastFetchFailed = Boolean(error)
+	}
 </script>
 
 <ApiSection
@@ -75,8 +81,8 @@
 			<HeldBack reason={objectsQuery.isFetching ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={fetchObjects}
 					>
@@ -97,7 +103,8 @@
 		withPreview
 	/>
 	{#if objectsQuery.data === undefined}
-		<Section.Text>Press Get object point clouds to fetch. The query is large and slow.</Section.Text
-		>
+		<Section.Text>
+			Press Get object point clouds to fetch. The query is large and slow.
+		</Section.Text>
 	{/if}
 </ApiSection>

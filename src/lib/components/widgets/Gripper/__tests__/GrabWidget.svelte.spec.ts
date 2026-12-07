@@ -1,33 +1,33 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GrabWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { grab } from './fixtures/gripper-buttons'
 
 const BUSY_REASON = 'Wait for the gripper to finish moving.'
 
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-gripper' } },
 	})
+}
 
-const button = () => screen.getByRole('button', { name: 'Grab' })
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Gripper Grab widget', () => {
 	it('sends grab with no arguments when the button is clicked', async () => {
 		renderSubject()
 
-		await fireEvent.click(button())
+		await fireEvent.click(grab())
 
 		expect(mutationCalls()).toHaveLength(1)
 		expect(mutationCall('grab')).toMatchObject({
@@ -39,7 +39,7 @@ describe('Gripper Grab widget', () => {
 
 	it('says Grab finished when Grab returns', async () => {
 		renderSubject()
-		await fireEvent.click(button())
+		await fireEvent.click(grab())
 
 		await mutationCall('grab').resolve()
 
@@ -49,7 +49,7 @@ describe('Gripper Grab widget', () => {
 	it('announces Grabbing while its call is in flight', async () => {
 		renderSubject()
 
-		await fireEvent.click(button())
+		await fireEvent.click(grab())
 
 		expect(screen.getByText('Grabbing')).toBeInTheDocument()
 	})
@@ -57,17 +57,17 @@ describe('Gripper Grab widget', () => {
 	it('holds Grab back and says why while its call is in flight', async () => {
 		renderSubject()
 
-		await fireEvent.click(button())
+		await fireEvent.click(grab())
 
-		expect(button()).toBeDisabled()
-		expect(button()).not.toHaveAttribute('disabled')
-		expect(button()).not.toHaveAttribute('aria-busy')
-		expect(button()).toHaveAccessibleDescription(BUSY_REASON)
+		expect(grab()).toBeDisabled()
+		expect(grab()).not.toHaveAttribute('disabled')
+		expect(grab()).not.toHaveAttribute('aria-busy')
+		expect(grab()).toHaveAccessibleDescription(BUSY_REASON)
 	})
 
 	it('says Grab failed when the call fails', async () => {
 		renderSubject()
-		await fireEvent.click(button())
+		await fireEvent.click(grab())
 
 		await mutationCall('grab').reject(new Error('gripper refused'))
 
@@ -76,16 +76,16 @@ describe('Gripper Grab widget', () => {
 
 	it('sends nothing for a second press while its call is in flight', async () => {
 		renderSubject()
-		await fireEvent.click(button())
+		await fireEvent.click(grab())
 
-		await fireEvent.click(button())
+		await fireEvent.click(grab())
 
 		expect(mutationCalls()).toHaveLength(1)
 	})
 
 	it("shows the grab error in the section's error indicator", async () => {
 		renderSubject()
-		await fireEvent.click(button())
+		await fireEvent.click(grab())
 		await mutationCall('grab').reject(new Error('gripper refused to grab'))
 
 		await fireEvent.focusIn(

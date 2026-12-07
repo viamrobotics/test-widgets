@@ -6,27 +6,29 @@ import { createStartGate, type StartGate } from '../start-gate.svelte'
 const KEY = 'start-gate-spec/wait'
 const OTHER_KEY = 'start-gate-spec/other-wait'
 
-const mountGate = (key: () => string) => {
+function mountGate(key: () => string) {
 	let gate: StartGate | undefined
 	const destroy = $effect.root(() => {
 		gate = createStartGate(key, true)
 	})
+
 	if (gate === undefined) throw new Error('the gate did not mount')
 	return { gate, destroy }
 }
 
-const readIsRunning = (gate: StartGate) => {
+function readIsRunning(gate: StartGate) {
 	let isRunning: boolean | undefined
 	const destroy = $effect.root(() => {
 		$effect(() => {
 			isRunning = gate.isRunning
 		})
 	})
+
 	flushSync()
 	return { isRunning, destroy }
 }
 
-const settle = async () => {
+async function settle() {
 	await Promise.resolve()
 	await Promise.resolve()
 	flushSync()

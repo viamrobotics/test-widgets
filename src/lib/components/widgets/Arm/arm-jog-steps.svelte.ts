@@ -22,5 +22,6 @@ export function createArmJogSteps(): ArmJogSteps {
 		jointDegrees: DEFAULT_JOINT_STEP_DEGREES,
 		isStraightLine: true,
 	})
+
 	return steps
 }

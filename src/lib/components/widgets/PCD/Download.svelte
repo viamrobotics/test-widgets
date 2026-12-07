@@ -10,11 +10,12 @@
 
 	const blockedReason = $derived(data === undefined ? 'No point cloud has loaded yet.' : undefined)
 
-	const downloadRawData = () => {
+	function downloadRawData() {
 		if (data === undefined) return
 		const file = new File([new Uint8Array(data)], 'pointcloud.pcd', {
 			type: 'pointcloud/pcd',
 		})
+
 		const url = URL.createObjectURL(file)
 
 		const link = document.createElement('a')
@@ -29,8 +30,8 @@
 <HeldBack reason={blockedReason}>
 	{#snippet children(heldBack)}
 		<button
-			type="button"
 			class="button button-xs"
+			type="button"
 			{...heldBack}
 			onclick={downloadRawData}
 		>

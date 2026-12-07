@@ -1,3 +1,13 @@
+<script
+	module
+	lang="ts"
+>
+	const SOURCES_PLACEHOLDER = 'color, depth'
+	const SOURCES_HINT = 'Source names, separated by commas. Leave empty to get every source.'
+	const BUSY_REASON = 'Wait for the images in flight to finish.'
+	const NAME_SEPARATOR = ','
+</script>
+
 <script lang="ts">
 	import type { MediaFrameAddToDataset } from '#lib/components/MediaFrame/media-frame-capture.js'
 
@@ -8,34 +18,22 @@
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { MediaFrame } from '#lib/components/MediaFrame/index.js'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
-	import { getBlobForViamDepth, VIAM_DEPTH_MIME_TYPE } from './decode-viam-depth'
+	import { DEFAULT_ASPECT_RATIO } from './camera-aspect-ratio'
+	import { encodeViamDepthBlob, VIAM_DEPTH_MIME_TYPE } from './decode-viam-depth'
 	import { depthPreviewFor } from './depth-preview'
+	import { type GetImagesResponse } from './get-images-response'
+	import { type ImageFrame } from './get-images-widget'
 
 	interface Props {
 		partID: string
 		resourceName: string
 	}
 
-	/** One returned image, with the preview URL the widget owns and revokes. */
-	interface ImageFrame {
-		sourceName: string
-		mimeType: string
-		bytes: Uint8Array
-		previewUrl: string | undefined
-		capturedAt: string
-	}
-
 	const { partID, resourceName }: Props = $props()
-
-	const MISSING_VALUE = '-'
-	const DEFAULT_ASPECT_RATIO = '16 / 9'
-	const SOURCES_PLACEHOLDER = 'color, depth'
-	const SOURCES_HINT = 'Source names, separated by commas. Leave empty to get every source.'
-	const BUSY_REASON = 'Wait for the images in flight to finish.'
-	const NAME_SEPARATOR = ','
 
 	const client = createResourceClient(
 		CameraClient,
@@ -43,9 +41,19 @@
 		() => resourceName
 	)
 
+	let previewUrls: string[] = []
+
+	const readAddToDatasetAction = useAddToDatasetAction(() => ({
+		partID,
+		cameraName: resourceName,
+		methodName: 'getImages',
+	}))
+
 	let sourceNamesText = $state('')
 	let frames = $state.raw<ImageFrame[] | undefined>(undefined)
 	let aspectRatios = $state<Record<number, string>>({})
+	let isGettingImages = $state(false)
+	let hasLastFetchFailed = $state(false)
 
 	const filterSourceNames = $derived(
 		sourceNamesText
@@ -59,6 +67,11 @@
 			filterSourceNames.length === 0 ? [] : [filterSourceNames]
 	)
 
+	const statusText = $derived.by(() => {
+		if (isGettingImages) return 'Getting images.'
+		return hasLastFetchFailed ? 'Get images failed' : ''
+	})
+
 	const imagesQuery = createResourceQuery(
 		client,
 		'getImages',
@@ -66,33 +79,31 @@
 		() => ({ enabled: false, refetchInterval: false })
 	)
 
-	const pad = (value: number) => String(value).padStart(2, '0')
+	$effect(() => revokePreviews)
+
+	function pad(value: number) {
+		return String(value).padStart(2, '0')
+	}
 
 	// The SDK fills a missing capture time with an epoch Timestamp, which is no capture time.
-	const formatCaptureTime = (date: Date | undefined) => {
+	function formatCaptureTime(date: Date | undefined) {
 		if (date === undefined || date.getTime() === 0) return MISSING_VALUE
 		const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 		return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 	}
 
-	const previewBlobFor = async (bytes: Uint8Array, mimeType: string) => {
-		if (mimeType === VIAM_DEPTH_MIME_TYPE) return getBlobForViamDepth(bytes)
+	async function previewBlobFor(bytes: Uint8Array, mimeType: string) {
+		if (mimeType === VIAM_DEPTH_MIME_TYPE) return encodeViamDepthBlob(bytes)
 		return new Blob([new Uint8Array(bytes)], { type: mimeType })
 	}
 
-	let previewUrls: string[] = []
-
-	const revokePreviews = () => {
+	function revokePreviews() {
 		for (const url of previewUrls) URL.revokeObjectURL(url)
 		previewUrls = []
 	}
 
-	$effect(() => revokePreviews)
-
-	type GetImagesResponse = NonNullable<typeof imagesQuery.data>
-
-	const toFrames = (response: GetImagesResponse) =>
-		Promise.all(
+	function toFrames(response: GetImagesResponse) {
+		return Promise.all(
 			response.images.map(async (image): Promise<ImageFrame> => {
 				const bytes = new Uint8Array(image.image)
 				const blob = await previewBlobFor(bytes, image.mimeType)
@@ -106,10 +117,9 @@
 				}
 			})
 		)
+	}
 
-	let isGettingImages = $state(false)
-
-	const showImages = async (data: GetImagesResponse) => {
+	async function showImages(data: GetImagesResponse) {
 		const next = await toFrames(data)
 		revokePreviews()
 		previewUrls = next.flatMap((frame) => (frame.previewUrl ? [frame.previewUrl] : []))
@@ -117,10 +127,8 @@
 		frames = next
 	}
 
-	let hasLastFetchFailed = $state(false)
-
 	// The button stays focusable while a fetch is in flight, so a press then is dropped here.
-	const getImages = async () => {
+	async function fetchImages() {
 		if (isGettingImages) return
 		isGettingImages = true
 		hasLastFetchFailed = false
@@ -130,34 +138,27 @@
 				hasLastFetchFailed = true
 				return
 			}
+
 			await showImages(data)
 		} finally {
 			isGettingImages = false
 		}
 	}
 
-	const statusText = $derived.by(() => {
-		if (isGettingImages) return 'Getting images.'
-		return hasLastFetchFailed ? 'Get images failed' : ''
-	})
+	function metadataLine(frame: ImageFrame) {
+		return [
+			frame.sourceName || MISSING_VALUE,
+			frame.mimeType || MISSING_VALUE,
+			frame.capturedAt,
+		].join(' · ')
+	}
 
-	const metadataLine = (frame: ImageFrame) =>
-		[frame.sourceName || MISSING_VALUE, frame.mimeType || MISSING_VALUE, frame.capturedAt].join(
-			' · '
-		)
-
-	const getAddToDatasetAction = useAddToDatasetAction(() => ({
-		partID,
-		cameraName: resourceName,
-		methodName: 'getImages',
-	}))
-
-	const addToDatasetFor = (frame: ImageFrame): MediaFrameAddToDataset | undefined => {
-		const action = getAddToDatasetAction()
+	function addToDatasetFor(frame: ImageFrame): MediaFrameAddToDataset | undefined {
+		const action = readAddToDatasetAction()
 		if (!action) return undefined
 		return {
 			...action,
-			capture: async () => ({
+			captureFrame: async () => ({
 				binaryData: frame.bytes,
 				mimeType: frame.mimeType,
 				preview: await depthPreviewFor(frame.bytes, frame.mimeType),
@@ -165,30 +166,31 @@
 		}
 	}
 
-	const captureFor = (frame: ImageFrame) => () =>
-		Promise.resolve({ binaryData: frame.bytes, mimeType: frame.mimeType })
+	function captureFor(frame: ImageFrame) {
+		return () => Promise.resolve({ binaryData: frame.bytes, mimeType: frame.mimeType })
+	}
 </script>
 
 <ApiSection
+	class="grow flex-col gap-3"
 	method="GetImages"
 	api={ResourceTriplets.Camera}
 	queries={[imagesQuery]}
-	class="grow flex-col gap-3"
 >
 	<div class="flex flex-col gap-2">
 		<TextField
+			bind:value={sourceNamesText}
 			label="Sources"
 			hint={SOURCES_HINT}
 			placeholder={SOURCES_PLACEHOLDER}
-			bind:value={sourceNamesText}
 		/>
 		<HeldBack reason={isGettingImages ? BUSY_REASON : undefined}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
-					onclick={getImages}
+					onclick={fetchImages}
 				>
 					{#if isGettingImages}
 						<span
@@ -211,9 +213,9 @@
 			{#snippet media()}
 				{#if frame.previewUrl}
 					<img
+						class="size-full object-contain"
 						src={frame.previewUrl}
 						alt={`${frame.sourceName || resourceName} image`}
-						class="size-full object-contain"
 						onload={(event) => {
 							const image = event.currentTarget
 							if (!(image instanceof HTMLImageElement)) return
@@ -234,7 +236,7 @@
 					{media}
 				>
 					<MediaFrame.Actions>
-						<MediaFrame.Screenshot screenshot={captureFor(frame)} />
+						<MediaFrame.Screenshot captureFrame={captureFor(frame)} />
 						{#if addToDataset}
 							<MediaFrame.AddToDataset {addToDataset} />
 						{/if}

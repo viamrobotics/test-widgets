@@ -43,9 +43,9 @@
 		<span class="truncate">{tabNode.data.resource.name}</span>
 		{#if tabMethod}
 			<Icon
+				class="text-subtle-2 shrink-0"
 				icon={mdiChevronRight}
 				size="sm"
-				class="text-subtle-2 shrink-0"
 			/>
 			<span class="shrink-0">{tabMethod}</span>
 		{/if}
@@ -54,18 +54,18 @@
 
 {#snippet frame()}
 	<div
-		data-pane-id={node.id}
 		class="border-light text-default isolate flex size-full flex-col border bg-white text-xs"
+		data-pane-id={node.id}
 	>
 		<!-- The whole header drags the pane. Every field stays in the body, outside the trigger. -->
 		<Panes.DragTrigger target={paneState.isFloating ? 'float' : 'pane'}>
 			<div
-				data-pane-header
 				class="border-light bg-light flex min-w-0 cursor-grab items-center gap-1 border-b px-2 py-1 active:cursor-grabbing"
+				data-pane-header
 			>
 				<span
-					aria-hidden="true"
 					class="flex shrink-0"
+					aria-hidden="true"
 				>
 					<ResourceIcon type={pane.resource.type} />
 				</span>
@@ -74,16 +74,16 @@
 				>
 					<span class="text-subtle-1 truncate">{pane.resource.name}</span>
 					<Icon
+						class="text-subtle-2 shrink-0"
 						icon={mdiChevronRight}
 						size="sm"
-						class="text-subtle-2 shrink-0"
 					/>
 					<span class="min-w-0 truncate"><Section.Method /></span>
 				</h2>
 				<Panes.TabList
-					{tab}
 					aria-label="Stacked panes"
 					class="flex min-w-0 gap-1 in-data-stacked:flex-1"
+					{tab}
 				>
 					<Panes.TabListDropRegion
 						class="border-info-medium absolute inset-x-0 top-0 hidden h-4 border-t-2 border-dashed in-data-dragging:block in-data-move-mode:block"
@@ -94,9 +94,9 @@
 					<Section.Errors />
 					{#if paneState.isFloating}
 						<Panes.MoveTrigger
-							target="float"
 							aria-label="Dock {label}"
 							class="icon-button size-6"
+							target="float"
 							data-pane-focus
 						>
 							<Icon
@@ -107,9 +107,9 @@
 					{:else}
 						{#if paneState.isStacked}
 							<Panes.MoveTrigger
-								target="stack"
 								aria-label="Move stack"
 								class="icon-button size-6"
+								target="stack"
 							>
 								<Icon
 									icon={mdiLayersTripleOutline}
@@ -129,9 +129,9 @@
 						</Panes.MoveTrigger>
 					{/if}
 					<button
-						type="button"
 						aria-label="Close {label}"
 						class="icon-button size-6"
+						type="button"
 						onclick={onremove}
 					>
 						<Icon
@@ -166,8 +166,8 @@
 
 <!-- One scope per pane, so its header reads the method or title, docs, and errors of its body. -->
 <Section.Scope
-	{method}
 	title={method ? undefined : pane.title}
+	{method}
 	api={resourcePaneAPI(pane)}
 >
 	{@render frame()}

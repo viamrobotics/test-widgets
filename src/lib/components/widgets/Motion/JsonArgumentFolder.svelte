@@ -7,12 +7,11 @@
 		/** The folder's title, and the editor's accessible name. */
 		title: string
 		value: string
-		onValueChange: (value: string) => void
 		/** Why the value fails to parse, shown under the editor. `undefined` while it parses or is empty. */
 		parseError?: string
 	}
 
-	const { title, value, onValueChange, parseError }: Props = $props()
+	let { title, value = $bindable(), parseError }: Props = $props()
 
 	const errorId = $props.id()
 
@@ -24,18 +23,18 @@
 
 <div class="min-w-0">
 	<Folder
+		bind:open={isOpen}
 		{title}
 		summary={hasValue && !isOpen ? 'Set' : undefined}
-		bind:open={isOpen}
 	>
 		<p class="text-subtle-2 text-xs">Optional JSON</p>
 		<CodeEditor
-			language="json"
+			bind:value
 			aria-label={title}
+			class="h-32 [&_.cm-editor]:h-full"
+			language="json"
 			aria-invalid={isInvalid}
 			aria-describedby={isInvalid ? errorId : undefined}
-			class="h-32 [&_.cm-editor]:h-full"
-			bind:value={() => value, onValueChange}
 		/>
 		{#if isInvalid}
 			<Hint

@@ -12,8 +12,9 @@
 	import { toError } from '#lib/to-error.js'
 	import { untrack } from 'svelte'
 
-	import { useAudioOutputState } from './audio-output-state.svelte.ts'
-	import { acceptForCodecs, codecFromFile } from './codec.ts'
+	import { DEFAULT_CHANNELS, DEFAULT_SAMPLE_RATE_HZ } from './audio-output-defaults.ts'
+	import { useAudioOutputState } from './audio-output-state.ts'
+	import { acceptForCodecs, codecFromFile, DEFAULT_CODEC } from './codec.ts'
 	import { createAudioPlayer } from './create-audio-player.svelte.ts'
 
 	interface Props {
@@ -22,10 +23,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const DEFAULT_CODEC = 'pcm16'
-	const DEFAULT_SAMPLE_RATE_HZ = 48_000
-	const DEFAULT_CHANNELS = 1
 
 	const client = createResourceClient(
 		AudioOutClient,
@@ -40,41 +37,45 @@
 	const { playback } = untrack(() => useAudioOutputState(partID, resourceName))
 
 	// A file that cannot be read reaches the indicator with the player's own errors.
-	let readError = $state<Error | null>(null)
 	const reader = {
 		get error() {
 			return readError
 		},
 	}
 
+	const fileHintId = $props.id()
+
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [propertiesQuery],
 		mutations: [filePlayer, reader],
 	}))
 
+	let readError = $state<Error | null>(null)
+	let files = $state.raw<File[]>([])
+
 	// A device reports 0 for a value it does not know, which is no valid rate or count.
-	const positiveOr = (value: number | undefined, fallback: number) =>
-		value !== undefined && value > 0 ? value : fallback
+	function positiveOr(value: number | undefined, fallback: number) {
+		return value !== undefined && value > 0 ? value : fallback
+	}
 
 	const sampleRateHz = $derived(
 		positiveOr(propertiesQuery.data?.sampleRateHz, DEFAULT_SAMPLE_RATE_HZ)
 	)
+
 	const numChannels = $derived(positiveOr(propertiesQuery.data?.numChannels, DEFAULT_CHANNELS))
 
 	const offeredCodecs = $derived.by(() => {
 		const supported = propertiesQuery.data?.supportedCodecs ?? []
 		return supported.length > 0 ? supported : [DEFAULT_CODEC]
 	})
+
 	const accept = $derived(acceptForCodecs(offeredCodecs))
 
-	let files = $state.raw<File[]>([])
 	const file = $derived(files[0])
 	const fileCodec = $derived(file === undefined ? undefined : codecFromFile(file))
 	const isFileInvalid = $derived(file !== undefined && fileCodec === undefined)
 
-	const fileHintId = $props.id()
-
-	const setFiles = (next: File[] | undefined) => {
+	function setFiles(next: File[] | undefined) {
 		files = next ?? []
 	}
 
@@ -92,7 +93,7 @@
 	})
 
 	// The button stays focusable while held back, so a press then is dropped here.
-	const playFile = async () => {
+	async function playFile() {
 		if (file === undefined || fileCodec === undefined || blockedReason !== undefined) return
 		readError = null
 		let audioData: Uint8Array
@@ -102,6 +103,7 @@
 			readError = toError(error)
 			return
 		}
+
 		const codec = fileCodec
 		const sampleRate = sampleRateHz
 		const channels = numChannels
@@ -113,18 +115,18 @@
 	{#snippet connected()}
 		<ControlSection
 			title="Play a file"
-			{sectionErrors}
 			class="min-w-0 flex-col gap-2 p-2"
+			{sectionErrors}
 		>
 			<div class="flex min-w-0 flex-col gap-2">
 				<div class="flex flex-col gap-1">
 					<FileField
+						bind:value={() => files, setFiles}
 						label="Audio file"
 						clearLabel="Clear audio file"
 						{accept}
 						state={isFileInvalid ? 'error' : undefined}
 						aria-describedby={isFileInvalid ? fileHintId : undefined}
-						bind:value={() => files, setFiles}
 					/>
 					{#if isFileInvalid}
 						<Hint
@@ -139,8 +141,8 @@
 					<HeldBack reason={blockedReason}>
 						{#snippet children(heldBack)}
 							<button
-								type="button"
 								class="button button-dark button-compact"
+								type="button"
 								{...heldBack}
 								onclick={playFile}
 							>

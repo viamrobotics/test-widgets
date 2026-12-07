@@ -9,7 +9,15 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useBoardState } from './board-state.svelte'
+	import {
+		BUSY_REASON,
+		DURATION_HINT,
+		NORMAL_ITEM,
+		OFFLINE_DEEP_ITEM,
+		OFFLINE_DEEP_WARNING,
+	} from './board-power-mode'
+	import { useBoardState } from './board-state'
+	import { MODE_ITEMS, NANOS_PER_SECOND, powerModeByItem } from './set-power-mode'
 
 	interface Props {
 		partID: string
@@ -18,36 +26,8 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const UNSPECIFIED_ITEM = 'unspecified'
-	const NORMAL_ITEM = 'normal'
-	const OFFLINE_DEEP_ITEM = 'offline-deep'
-	const MODE_ITEMS = [
-		{ value: UNSPECIFIED_ITEM, label: 'Unspecified' },
-		{ value: NORMAL_ITEM, label: 'Normal' },
-		{ value: OFFLINE_DEEP_ITEM, label: 'Offline deep' },
-	]
-	const POWER_MODE_BY_ITEM = new Map([
-		[UNSPECIFIED_ITEM, PowerMode.UNSPECIFIED],
-		[NORMAL_ITEM, PowerMode.NORMAL],
-		[OFFLINE_DEEP_ITEM, PowerMode.OFFLINE_DEEP],
-	])
-	const NANOS_PER_SECOND = 1_000_000_000
-	const OFFLINE_DEEP_WARNING = 'The board may stop answering until it wakes.'
-	const DURATION_HINT = 'Enter a duration of 0 seconds or more.'
-
-	let mode = $state(NORMAL_ITEM)
-	let durationSeconds = $state<number | undefined>()
-
 	const powerModeId = $props.id()
 	const durationHintId = `${powerModeId}-duration`
-
-	const isOfflineDeep = $derived(mode === OFFLINE_DEEP_ITEM)
-	// An empty duration sends none, and typing is not clamped, so a bad one holds back Execute.
-	const isDurationValid = $derived(
-		durationSeconds === undefined || (Number.isFinite(durationSeconds) && durationSeconds >= 0)
-	)
-	const blockedReason = $derived(isDurationValid ? undefined : DURATION_HINT)
-	const BUSY_REASON = 'Wait for the power mode call in flight to finish.'
 
 	const client = createResourceClient(
 		BoardClient,
@@ -57,12 +37,23 @@
 
 	const setPowerModeMutation = createResourceMutation(client, 'setPowerMode')
 	const { powerMode: powerModeGuard } = untrack(() => useBoardState(partID, resourceName))
+
+	let mode = $state(NORMAL_ITEM)
+	let durationSeconds = $state<number | undefined>()
+
+	const isOfflineDeep = $derived(mode === OFFLINE_DEEP_ITEM)
+	// An empty duration sends none, and typing is not clamped, so a bad one holds back Execute.
+	const isDurationValid = $derived(
+		durationSeconds === undefined || (Number.isFinite(durationSeconds) && durationSeconds >= 0)
+	)
+
+	const blockedReason = $derived(isDurationValid ? undefined : DURATION_HINT)
 	const executeBlockedReason = $derived(
 		blockedReason ?? (powerModeGuard.isBusy ? BUSY_REASON : undefined)
 	)
 
-	const buildArguments = (): Parameters<BoardClient['setPowerMode']> => {
-		const powerMode = POWER_MODE_BY_ITEM.get(mode) ?? PowerMode.UNSPECIFIED
+	function buildArguments(): Parameters<BoardClient['setPowerMode']> {
+		const powerMode = powerModeByItem.get(mode) ?? PowerMode.UNSPECIFIED
 		if (durationSeconds === undefined) return [powerMode]
 		const totalNanos = Math.round(durationSeconds * NANOS_PER_SECOND)
 		const wholeSeconds = Math.floor(totalNanos / NANOS_PER_SECOND)
@@ -70,11 +61,11 @@
 		return [powerMode, new Duration({ seconds: BigInt(wholeSeconds), nanos })]
 	}
 
-	const setMode = (next: string | undefined) => {
+	function setMode(next: string | undefined) {
 		if (next !== undefined) mode = next
 	}
 
-	const execute = () => {
+	function execute() {
 		if (executeBlockedReason !== undefined) return
 		const powerModeArguments = buildArguments()
 		void powerModeGuard.run(() => setPowerModeMutation.mutateAsync(powerModeArguments))
@@ -82,16 +73,16 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="SetPowerMode"
 	api={ResourceTriplets.Board}
-	class="grow flex-col gap-2"
 	mutations={[setPowerModeMutation]}
 >
 	<div class="field-grid gap-y-2">
 		<Select
-			items={MODE_ITEMS}
 			bind:value={() => mode, setMode}
 			label="Power mode"
+			items={MODE_ITEMS}
 		/>
 		{#if isOfflineDeep}
 			<p class="text-warning-dark flex items-start gap-1 text-xs">
@@ -103,13 +94,13 @@
 			</p>
 		{/if}
 		<NumberField
+			bind:value={durationSeconds}
 			label="Duration"
 			suffix="s"
 			min={0}
 			state={isDurationValid ? undefined : 'error'}
-			aria-describedby={blockedReason === undefined ? undefined : durationHintId}
 			clearable
-			bind:value={durationSeconds}
+			aria-describedby={blockedReason === undefined ? undefined : durationHintId}
 		/>
 	</div>
 	<div class="flex justify-end">
@@ -119,8 +110,8 @@
 		>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={execute}
 				>
@@ -133,7 +124,9 @@
 	{#if blockedReason !== undefined}
 		<span
 			id={durationHintId}
-			class="text-subtle-1 text-xs">{blockedReason}</span
+			class="text-subtle-1 text-xs"
 		>
+			{blockedReason}
+		</span>
 	{/if}
 </ApiSection>

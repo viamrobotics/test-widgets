@@ -3,12 +3,13 @@ import type { ResourceWidget } from '#lib/resource-widget-types.js'
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { BoardClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Pin from '../BoardPinRow.svelte'
@@ -18,24 +19,24 @@ import SetGpio from '../SetGpioWidget.svelte'
 import SetPowerMode from '../SetPowerModeWidget.svelte'
 import WriteAnalog from '../WriteAnalogWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
 const PINS_STORAGE_KEY = 'board-controls/test-part/test-board/pins'
+
 const PIN_BUSY_REASON = 'Wait for the call in flight on this pin to finish.'
+
 const POWER_MODE_BUSY_REASON = 'Wait for the power mode call in flight to finish.'
 
-const renderUnderOneProvider = (components: ResourceWidget[]) =>
+let user: ReturnType<typeof userEvent.setup>
+
+function renderUnderOneProvider(components: ResourceWidget[]) {
 	render(InWidgetsProvider, {
 		props: {
 			component: components,
 			props: { partID: 'test-part', resourceName: 'test-board' },
 		},
 	})
+}
 
-const renderBoards = (components: ResourceWidget[], resourceNames: string[]) =>
+function renderBoards(components: ResourceWidget[], resourceNames: string[]) {
 	render(InWidgetsProvider, {
 		props: {
 			component: components.map((component, index) => ({
@@ -45,22 +46,37 @@ const renderBoards = (components: ResourceWidget[], resourceNames: string[]) =>
 			props: { partID: 'test-part', resourceName: 'test-board' },
 		},
 	})
+}
 
-const seedPins = () => {
+function seedPins() {
 	localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify(['7', '8']))
 }
 
-const pinField = (position: number) => {
+function pinField(position: number) {
 	const field = screen.getAllByRole('textbox', { name: 'Pin' }).at(position)
 	if (!field) throw new Error(`No Pin field at ${position}`)
 	return field
 }
 
-const pinRow = (pin: string) => within(screen.getByRole('group', { name: pin }))
+function pinRow(pin: string) {
+	return within(screen.getByRole('group', { name: pin }))
+}
 
-const isHeldBack = (button: HTMLElement) => button.getAttribute('aria-disabled') === 'true'
+async function enterPin(position: number, pin: string) {
+	await user.clear(pinField(position))
+	await user.type(pinField(position), pin)
+	await user.tab()
+}
 
-const rowHeldBack = (pin: string) => {
+function enterHostPin(pin: string) {
+	return enterPin(0, pin)
+}
+
+function isHeldBack(button: HTMLElement) {
+	return button.getAttribute('aria-disabled') === 'true'
+}
+
+function rowHeldBack(pin: string) {
 	const row = pinRow(pin)
 	return [
 		row.getByRole('button', { name: 'High' }),
@@ -69,19 +85,22 @@ const rowHeldBack = (pin: string) => {
 	].map((button) => isHeldBack(button))
 }
 
-const executeButtons = () => screen.getAllByRole('button', { name: /execute/iu })
+function executeButtons() {
+	return screen.getAllByRole('button', { name: /execute/iu })
+}
 
-const executeAt = (position: number) => {
+function executeAt(position: number) {
 	const button = executeButtons().at(position)
 	if (!button) throw new Error(`No Execute button at ${position}`)
 	return button
 }
 
-const execute = () => screen.getByRole('button', { name: /execute/iu })
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board widgets under one WidgetsProvider', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
 	beforeEach(() => {
 		user = userEvent.setup()
 		localStorage.clear()
@@ -89,20 +108,12 @@ describe('Board widgets under one WidgetsProvider', () => {
 		stageQuery(BoardClient, 'getPWMFrequency', { data: 1000 })
 	})
 
-	const enterPin = async (position: number, pin: string) => {
-		await user.clear(pinField(position))
-		await user.type(pinField(position), pin)
-		await user.tab()
-	}
-
-	const enterHostPin = (pin: string) => enterPin(0, pin)
-
 	it('holds GetGPIO back on pin 7 while SetGPIO writes pin 7, and sends no read', async () => {
 		renderUnderOneProvider([SetGpio, GetGpio])
 		await enterPin(0, '7')
 		await enterPin(1, '7')
 
-		await user.click(execute())
+		await user.click(executeButton())
 		const get = screen.getByRole('button', { name: 'Get' })
 		await user.click(get)
 
@@ -118,7 +129,7 @@ describe('Board widgets under one WidgetsProvider', () => {
 		renderUnderOneProvider([SetGpio, Pin])
 		await enterHostPin('7')
 
-		await user.click(execute())
+		await user.click(executeButton())
 
 		expect(mutationCall('setGPIO').args, 'sent arguments').toEqual(['7', true])
 		expect(rowHeldBack('7'), 'High, Low, and frequency Set on pin 7').toEqual([true, true, true])
@@ -133,25 +144,26 @@ describe('Board widgets under one WidgetsProvider', () => {
 		await user.click(pinRow('7').getByRole('button', { name: 'High' }))
 
 		expect(mutationCall('setGPIO').args, 'sent arguments').toEqual(['7', true])
-		expect(execute(), 'Execute while pin 7 is writing').toBeDisabled()
-		expect(execute(), 'Execute reason').toHaveAccessibleDescription(PIN_BUSY_REASON)
+		expect(executeButton(), 'Execute while pin 7 is writing').toBeDisabled()
+		expect(executeButton(), 'Execute reason').toHaveAccessibleDescription(PIN_BUSY_REASON)
 
 		await enterHostPin('8')
 
-		expect(execute(), 'Execute once pin 8 is typed').toBeEnabled()
+		expect(executeButton(), 'Execute once pin 8 is typed').toBeEnabled()
 	})
 
 	it('enables both writers on pin 7 again once the write settles', async () => {
 		seedPins()
 		renderUnderOneProvider([SetGpio, Pin])
 		await enterHostPin('7')
-		await user.click(execute())
+		await user.click(executeButton())
 
 		await mutationCall('setGPIO').resolve()
 
 		await vi.waitFor(() => {
-			expect(execute(), 'Execute').toBeEnabled()
+			expect(executeButton(), 'Execute').toBeEnabled()
 		})
+
 		expect(rowHeldBack('7'), 'High, Low, and frequency Set on pin 7').toEqual([false, false, false])
 	})
 
@@ -162,7 +174,7 @@ describe('Board widgets under one WidgetsProvider', () => {
 
 		await user.click(pinRow('7').getByRole('button', { name: 'High' }))
 
-		expect(execute()).toBeDisabled()
+		expect(executeButton()).toBeDisabled()
 	})
 
 	it('holds a second analog writer back while one writes the same analog pin, and leaves another live', async () => {

@@ -7,7 +7,7 @@
 	import { untrack } from 'svelte'
 
 	import Grab from './Grab.svelte'
-	import { useGripperState } from './gripper-state.svelte'
+	import { useGripperState } from './gripper-state'
 
 	interface Props {
 		partID: string
@@ -27,26 +27,27 @@
 
 	let statusText = $state('')
 
-	const grab = async () => {
+	async function grab() {
 		const outcome = await motion.run(() => {
 			statusText = 'Grabbing'
 			return grabMutation.mutateAsync([])
 		})
+
 		if (outcome === undefined) return
 		statusText = outcome === 'succeeded' ? 'Grab finished' : 'Grab failed'
 	}
 </script>
 
 <ApiSection
+	class="grow-0 flex-col gap-1"
 	method="Grab"
 	api={ResourceTriplets.Gripper}
 	mutations={[grabMutation]}
-	class="grow-0 flex-col gap-1"
 >
 	<div class="flex">
 		<Grab
-			onGrab={grab}
 			isBusy={motion.isBusy}
+			ongrab={grab}
 		/>
 	</div>
 	<StatusLine text={statusText} />

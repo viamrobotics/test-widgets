@@ -1,3 +1,11 @@
+<script
+	lang="ts"
+	module
+>
+	const LABEL_TYPE_TENSOR_VALUE = 1
+	const LABEL_TYPE_TENSOR_AXIS = 2
+</script>
+
 <script lang="ts">
 	import type { Metadata, TensorInfo } from '@viamrobotics/sdk'
 
@@ -5,28 +13,22 @@
 	import { MLModelClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+
+	import type { MetadataRow } from './metadata-row'
+
+	import { isMetadataResponse } from './metadata-response'
 
 	interface Props {
 		partID: string
 		resourceName: string
 	}
 
-	interface Row {
-		label: string
-		/** `undefined` reads as a dash. */
-		value: string | undefined
-		doesWrap?: boolean
-	}
-
 	const { partID, resourceName }: Props = $props()
 
 	const idPrefix = $props.id()
-
-	const MISSING_VALUE = '-'
-	const LABEL_TYPE_TENSOR_VALUE = 1
-	const LABEL_TYPE_TENSOR_AXIS = 2
 
 	const client = createResourceClient(
 		// @ts-expect-error No resource type overlap
@@ -39,21 +41,20 @@
 	// @ts-expect-error No resource overlap
 	const metadataQuery = createResourceQuery(client, 'metadata', () => ({ refetchInterval: false }))
 
-	const isMetadataResponse = (value: unknown): value is { metadata?: Metadata } =>
-		typeof value === 'object' && value !== null && 'metadata' in value
-
 	const metadata = $derived.by((): Metadata | undefined => {
 		const data: unknown = metadataQuery.data
 		return isMetadataResponse(data) ? data.metadata : undefined
 	})
 
-	const textOrMissing = (text: string | undefined): string | undefined =>
-		text === '' ? undefined : text
+	function textOrMissing(text: string | undefined): string | undefined {
+		return text === '' ? undefined : text
+	}
 
-	const shapeText = (shape: number[]): string | undefined =>
-		shape.length === 0 ? undefined : shape.join(' × ')
+	function shapeText(shape: number[]): string | undefined {
+		return shape.length === 0 ? undefined : shape.join(' × ')
+	}
 
-	const labelTypeText = (labelType: number): string => {
+	function labelTypeText(labelType: number): string {
 		switch (labelType) {
 			case LABEL_TYPE_TENSOR_VALUE: {
 				return 'Tensor value'
@@ -67,20 +68,23 @@
 		}
 	}
 
-	const tensorTitle = (tensor: TensorInfo, kind: string, index: number): string =>
-		tensor.name === '' ? `${kind} ${index + 1}` : tensor.name
+	function tensorTitle(tensor: TensorInfo, kind: string, index: number): string {
+		return tensor.name === '' ? `${kind} ${index + 1}` : tensor.name
+	}
 
-	const modelRows = $derived<Row[]>([
+	const modelRows = $derived<MetadataRow[]>([
 		{ label: 'Name', value: textOrMissing(metadata?.name) },
 		{ label: 'Type', value: textOrMissing(metadata?.type) },
 		{ label: 'Description', value: textOrMissing(metadata?.description), doesWrap: true },
 	])
 
-	const tensorRows = (tensor: TensorInfo): Row[] => [
-		{ label: 'Data type', value: textOrMissing(tensor.dataType) },
-		{ label: 'Shape', value: shapeText(tensor.shape) },
-		{ label: 'Description', value: textOrMissing(tensor.description), doesWrap: true },
-	]
+	function tensorRows(tensor: TensorInfo): MetadataRow[] {
+		return [
+			{ label: 'Data type', value: textOrMissing(tensor.dataType) },
+			{ label: 'Shape', value: shapeText(tensor.shape) },
+			{ label: 'Description', value: textOrMissing(tensor.description), doesWrap: true },
+		]
+	}
 
 	// A failed read says nothing about the tensors, so it draws no group, and no "None" either.
 	const groups = $derived(
@@ -93,7 +97,7 @@
 	)
 </script>
 
-{#snippet readout(row: Row, idPrefix: string)}
+{#snippet readout(row: MetadataRow, idPrefix: string)}
 	{#if row.doesWrap}
 		{@const labelId = `${idPrefix}-label`}
 		<div class="field-row min-w-0 items-start">
@@ -104,9 +108,9 @@
 				{row.label}
 			</span>
 			<span
-				role="group"
 				aria-labelledby={labelId}
 				class="readout font-roboto-mono min-w-0"
+				role="group"
 			>
 				<span class="readout-value wrap-anywhere whitespace-normal">
 					{row.value ?? MISSING_VALUE}
@@ -122,10 +126,10 @@
 {/snippet}
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="Metadata"
 	api={ResourceTriplets.MLModel}
 	queries={[metadataQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="field-grid min-w-0 gap-y-1">
 		{#each modelRows as row (row.label)}

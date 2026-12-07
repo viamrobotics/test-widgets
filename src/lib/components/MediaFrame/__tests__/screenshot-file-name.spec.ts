@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import { screenshotFileName } from '../screenshot-file-name'
 
-const CAPTURED_AT = new Date('2026-11-19T12:30:45.123Z')
+const capturedAt = new Date('2026-11-19T12:30:45.123Z')
 
 describe('screenshotFileName', () => {
 	it('names the file by label and ISO time, with dashes for colons', () => {
-		expect(screenshotFileName('camera-1', 'image/png', CAPTURED_AT)).toBe(
+		expect(screenshotFileName('camera-1', 'image/png', capturedAt)).toBe(
 			'camera-1-2026-11-19T12-30-45.123Z.png'
 		)
 	})
@@ -25,7 +25,7 @@ describe('screenshotFileName', () => {
 		['png', 'bin'],
 		['', 'bin'],
 	])('takes the extension for %j as %s', (mimeType, extension) => {
-		expect(screenshotFileName('camera-1', mimeType, CAPTURED_AT)).toBe(
+		expect(screenshotFileName('camera-1', mimeType, capturedAt)).toBe(
 			`camera-1-2026-11-19T12-30-45.123Z.${extension}`
 		)
 	})

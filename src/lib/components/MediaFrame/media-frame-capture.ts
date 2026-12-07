@@ -5,7 +5,7 @@ import type { Snippet } from 'svelte'
 export interface MediaFrameCapture {
 	binaryData: Uint8Array
 	mimeType: string
-	/** An image of the capture, for bytes a browser cannot draw, such as a point cloud. The dialog draws it, and `onConfirm` receives it beside the bytes. */
+	/** An image of the capture, for bytes a browser cannot draw, such as a point cloud. The dialog draws it, and `onconfirm` receives it beside the bytes. */
 	preview?: MediaFramePreview
 }
 
@@ -28,13 +28,13 @@ export interface DatasetFormProps {
  * `form` is the host app's own form. Without it, the dialog shows the preview and Confirm alone.
  */
 export interface MediaFrameAddToDataset {
-	form?: Snippet<[DatasetFormProps]>
-	capture: () => Promise<MediaFrameCapture>
-	/** Resolve closes the dialog. Reject keeps it open and shows the error in it. */
-	onConfirm: (capture: MediaFrameCapture) => Promise<void>
 	/** The camera's name, also when a vision service produced the frame. */
 	resourceName: string
 	methodName: string
+	captureFrame: () => Promise<MediaFrameCapture>
+	/** Resolve closes the dialog. Reject keeps it open and shows the error in it. */
+	onconfirm: (capture: MediaFrameCapture) => Promise<void>
+	form?: Snippet<[DatasetFormProps]>
 }
 
 /**

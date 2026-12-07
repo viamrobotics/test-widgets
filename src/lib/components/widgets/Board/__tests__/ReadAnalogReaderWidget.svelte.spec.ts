@@ -1,34 +1,40 @@
 import { screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { mutationCall } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../ReadAnalogReaderWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { pressGet } from './fixtures/get-button'
 
 const MISSING_NAME_REASON = 'Enter an analog reader name.'
+
 const ERROR_INDICATOR = 'ReadAnalogReader: 1 error, copy to clipboard'
-const READING = { value: 512, minRange: 0, maxRange: 1023, stepSize: 1 }
 
-const renderSubject = () => renderInPane(Subject, { resourceName: 'test-board' })
+const analogReading = { value: 512, minRange: 0, maxRange: 1023, stepSize: 1 }
 
-const typeReader = (reader: string) =>
-	userEvent.type(screen.getByRole('textbox', { name: 'Analog reader' }), reader)
+function renderSubject() {
+	return renderInPane(Subject, { resourceName: 'test-board' })
+}
 
-const pressGet = () => userEvent.click(screen.getByRole('button', { name: 'Get' }))
+function typeReader(reader: string) {
+	return userEvent.type(screen.getByRole('textbox', { name: 'Analog reader' }), reader)
+}
 
-const readoutOf = (name: string) => within(screen.getByRole('group', { name })).getByRole('status')
+function readoutOf(name: string) {
+	return within(screen.getByRole('group', { name })).getByRole('status')
+}
 
-const getReading = async (reader: string, reading: typeof READING) => {
+async function submitRead(reader: string, reading: typeof analogReading) {
 	await typeReader(reader)
 	await pressGet()
 	await mutationCall('readAnalogReader').resolve(reading)
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board ReadAnalogReader widget', () => {
 	it('reads - until a reading arrives', async () => {
@@ -68,7 +74,7 @@ describe('Board ReadAnalogReader widget', () => {
 	it('shows the value and step size', async () => {
 		await renderSubject()
 
-		await getReading('a1', READING)
+		await submitRead('a1', analogReading)
 
 		expect(readoutOf('Value').textContent?.trim()).toBe('512')
 		expect(readoutOf('Step size').textContent?.trim()).toBe('1')
@@ -77,7 +83,7 @@ describe('Board ReadAnalogReader widget', () => {
 	it('shows both ends of the range', async () => {
 		await renderSubject()
 
-		await getReading('a1', READING)
+		await submitRead('a1', analogReading)
 
 		const range = within(screen.getByRole('group', { name: 'Range' }))
 		expect(range.getByText('0')).toBeInTheDocument()
@@ -86,7 +92,7 @@ describe('Board ReadAnalogReader widget', () => {
 
 	it('clears the reading when the reader name changes', async () => {
 		await renderSubject()
-		await getReading('a1', READING)
+		await submitRead('a1', analogReading)
 
 		await typeReader('2')
 
@@ -97,7 +103,7 @@ describe('Board ReadAnalogReader widget', () => {
 	it('draws no range when the reader has none', async () => {
 		await renderSubject()
 
-		await getReading('a2', { value: 3, minRange: 0, maxRange: 0, stepSize: 1 })
+		await submitRead('a2', { value: 3, minRange: 0, maxRange: 0, stepSize: 1 })
 
 		expect(readoutOf('Value').textContent?.trim()).toBe('3')
 		expect(screen.queryByRole('group', { name: 'Range' })).not.toBeInTheDocument()
@@ -106,7 +112,7 @@ describe('Board ReadAnalogReader widget', () => {
 	it('draws no range when the maximum is below the minimum', async () => {
 		await renderSubject()
 
-		await getReading('a2', { value: 3, minRange: 10, maxRange: 5, stepSize: 1 })
+		await submitRead('a2', { value: 3, minRange: 10, maxRange: 5, stepSize: 1 })
 
 		expect(readoutOf('Value').textContent?.trim()).toBe('3')
 		expect(screen.queryByRole('group', { name: 'Range' })).not.toBeInTheDocument()
@@ -114,7 +120,7 @@ describe('Board ReadAnalogReader widget', () => {
 
 	it('keeps the earlier reading when a read for the same reader fails', async () => {
 		await renderSubject()
-		await getReading('a1', READING)
+		await submitRead('a1', analogReading)
 
 		await pressGet()
 		await mutationCall('readAnalogReader').reject(new Error('no such reader'))
@@ -128,7 +134,7 @@ describe('Board ReadAnalogReader widget', () => {
 		await pressGet()
 		await typeReader('2')
 
-		await mutationCall('readAnalogReader').resolve(READING)
+		await mutationCall('readAnalogReader').resolve(analogReading)
 
 		expect(readoutOf('Value').textContent?.trim()).toBe('-')
 	})
@@ -147,12 +153,13 @@ describe('Board ReadAnalogReader widget', () => {
 describe('Board ReadAnalogReader widget in a 320 px pane', () => {
 	it('does not scroll horizontally with a wide range and a read error', async () => {
 		const { pane, root } = await renderSubject()
-		await getReading('a1', {
+		await submitRead('a1', {
 			value: 4_294_967_295,
 			minRange: 0,
 			maxRange: 4_294_967_295,
 			stepSize: 1,
 		})
+
 		await pressGet()
 		await mutationCall('readAnalogReader').reject(new Error('no such reader'))
 		await screen.findByRole('button', { name: ERROR_INDICATOR })

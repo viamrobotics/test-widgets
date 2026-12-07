@@ -6,7 +6,7 @@
 
 	let isErrorExpanded = $state(false)
 
-	const describeError = (error: unknown) => {
+	function describeError(error: unknown) {
 		const message = String(error)
 		const stack = error instanceof Error ? error.stack : undefined
 		if (stack === undefined) return message
@@ -40,8 +40,8 @@
 					</button>
 				</Banner.Actions>
 				<Banner.Details
-					summary="Error details"
 					bind:open={isErrorExpanded}
+					summary="Error details"
 				>
 					<pre class="text-wrap">{describeError(error)}</pre>
 				</Banner.Details>

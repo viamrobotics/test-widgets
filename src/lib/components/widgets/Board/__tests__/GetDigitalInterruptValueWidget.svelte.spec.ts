@@ -1,27 +1,32 @@
 import { screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { mutationCall } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetDigitalInterruptValueWidget.svelte'
+import { pressGet } from './fixtures/get-button'
+
+const MISSING_NAME_REASON = 'Enter a digital interrupt name.'
+
+const ERROR_INDICATOR = 'GetDigitalInterruptValue: 1 error, copy to clipboard'
+
+function renderSubject() {
+	return renderInPane(Subject, { resourceName: 'test-board' })
+}
+
+function typeName(name: string) {
+	return userEvent.type(screen.getByRole('textbox', { name: 'Digital interrupt' }), name)
+}
+
+function valueReadout() {
+	return within(screen.getByRole('group', { name: 'Value' })).getByRole('status')
+}
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const MISSING_NAME_REASON = 'Enter a digital interrupt name.'
-const ERROR_INDICATOR = 'GetDigitalInterruptValue: 1 error, copy to clipboard'
-
-const renderSubject = () => renderInPane(Subject, { resourceName: 'test-board' })
-
-const typeName = (name: string) =>
-	userEvent.type(screen.getByRole('textbox', { name: 'Digital interrupt' }), name)
-
-const pressGet = () => userEvent.click(screen.getByRole('button', { name: 'Get' }))
-
-const valueReadout = () => within(screen.getByRole('group', { name: 'Value' })).getByRole('status')
 
 describe('Board GetDigitalInterruptValue widget', () => {
 	it('reads - until a value arrives', async () => {
@@ -51,6 +56,7 @@ describe('Board GetDigitalInterruptValue widget', () => {
 			args: ['d1'],
 			name: 'test-board',
 		})
+
 		expect(valueReadout().textContent?.trim()).toBe('1284')
 	})
 

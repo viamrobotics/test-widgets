@@ -3,28 +3,24 @@ import '../../../../../app.css'
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { SwitchClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
 	mutationCalls,
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import GetNumberOfPositions from '../GetNumberOfPositionsWidget.svelte'
 import GetPosition from '../GetPositionWidget.svelte'
 import SetPosition from '../PositionView.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-switch' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-switch' }
 const HELD_BACK_REASON = 'Waiting for the last position change to finish.'
 
-const expectEveryRadioHeldBack = async () => {
+async function expectEveryRadioHeldBack() {
 	await vi.waitFor(() => {
 		for (const radio of screen.getAllByRole('radio')) {
 			expect(radio).toHaveAttribute('aria-disabled', 'true')
@@ -32,20 +28,25 @@ const expectEveryRadioHeldBack = async () => {
 	})
 }
 
-const expectEveryRadioFree = async () => {
+async function expectEveryRadioFree() {
 	await vi.waitFor(() => {
 		for (const radio of screen.getAllByRole('radio'))
 			expect(radio).not.toHaveAttribute('aria-disabled')
 	})
 }
 
-const findAuto = async (index: number) => {
+async function findAuto(index: number) {
 	await document.fonts.ready
 	const autos = await screen.findAllByRole('radio', { name: 'Auto' })
 	const auto = autos[index]
 	if (!auto) throw new Error(`No Auto radio at index ${index}`)
 	return auto
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Switch widgets sharing one WidgetsProvider', () => {
 	beforeEach(() => {
@@ -55,7 +56,7 @@ describe('Switch widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('shares the position group between two SetPosition widgets', async () => {
-		render(InWidgetsProvider, { props: { component: [SetPosition, SetPosition], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [SetPosition, SetPosition], props } })
 		const auto = await findAuto(0)
 		await expectEveryRadioFree()
 
@@ -79,11 +80,12 @@ describe('Switch widgets sharing one WidgetsProvider', () => {
 			props: {
 				component: [
 					SetPosition,
-					{ component: SetPosition, props: { ...PROPS, resourceName: 'other-switch' } },
+					{ component: SetPosition, props: { ...props, resourceName: 'other-switch' } },
 				],
-				props: PROPS,
+				props,
 			},
 		})
+
 		const auto = await findAuto(0)
 
 		await userEvent.click(auto)
@@ -94,6 +96,7 @@ describe('Switch widgets sharing one WidgetsProvider', () => {
 				'true'
 			)
 		})
+
 		expect(screen.getAllByRole('radio', { name: 'Off' })[1]).not.toHaveAttribute('aria-disabled')
 	})
 
@@ -102,11 +105,12 @@ describe('Switch widgets sharing one WidgetsProvider', () => {
 			props: {
 				component: [
 					SetPosition,
-					{ component: SetPosition, props: { ...PROPS, partID: 'other-part' } },
+					{ component: SetPosition, props: { ...props, partID: 'other-part' } },
 				],
-				props: PROPS,
+				props,
 			},
 		})
+
 		const auto = await findAuto(0)
 
 		await userEvent.click(auto)
@@ -117,13 +121,15 @@ describe('Switch widgets sharing one WidgetsProvider', () => {
 				'true'
 			)
 		})
+
 		expect(screen.getAllByRole('radio', { name: 'Off' })[1]).not.toHaveAttribute('aria-disabled')
 	})
 
 	it('keeps the position queries live while a pick is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [SetPosition, GetPosition, GetNumberOfPositions], props: PROPS },
+			props: { component: [SetPosition, GetPosition, GetNumberOfPositions], props },
 		})
+
 		const auto = await findAuto(0)
 		await userEvent.click(auto)
 		await expectEveryRadioHeldBack()
@@ -133,6 +139,7 @@ describe('Switch widgets sharing one WidgetsProvider', () => {
 		await vi.waitFor(() => {
 			expect(screen.getByRole('group', { name: 'Position' })).toHaveTextContent('2')
 		})
+
 		expect(queryRequest('getPosition').options.enabled).not.toBe(false)
 		expect(queryRequest('getNumberOfPositions').options.enabled).not.toBe(false)
 	})

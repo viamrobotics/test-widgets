@@ -4,7 +4,7 @@
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
-	import { useMotorState } from './motor-state.svelte'
+	import { useMotorState } from './motor-state'
 	import SetPower from './SetPower.svelte'
 
 	interface Props {
@@ -26,9 +26,10 @@
 		() => partID,
 		() => resourceName
 	)
+
 	const motion = $derived(motionOf().motion)
 
-	const setPower = (power: number) => {
+	function setPower(power: number) {
 		void motion.run(() => setPowerMutation.mutateAsync([power]))
 	}
 </script>

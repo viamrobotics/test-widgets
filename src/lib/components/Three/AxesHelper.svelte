@@ -1,3 +1,14 @@
+<script
+	module
+	lang="ts"
+>
+	const TOTAL_VERTICES = 9
+	const VERTEX_COMPONENTS = 3
+	const X_AXIS_X_COMPONENT_INDEX = 3
+	const Y_AXIS_Y_COMPONENT_INDEX = 13
+	const Z_AXIS_Z_COMPONENT_INDEX = 23
+</script>
+
 <script lang="ts">
 	import { T } from '@threlte/core'
 	import { Color } from 'three'
@@ -5,10 +16,12 @@
 	import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 	import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 
-	interface Props_1 {
+	import type { AxesColors } from './axes-colors'
+
+	interface Props {
 		length?: number
 		width?: number
-		axesColors?: [x: string, y: string, z: string]
+		axesColors?: AxesColors
 		depthTest?: boolean
 		[key: string]: unknown
 	}
@@ -19,15 +32,13 @@
 		axesColors = ['red', 'green', 'blue'],
 		depthTest = true,
 		...rest
-	}: Props_1 = $props()
-
-	const TOTAL_VERTICES = 9
-	const VERTEX_COMPONENTS = 3
+	}: Props = $props()
 
 	const line = new Line2()
-	const material = $state(new LineMaterial())
 	const geometry = new LineGeometry()
 	const color = new Color()
+
+	const material = $state(new LineMaterial())
 	const colors = $state(new Float32Array(TOTAL_VERTICES * VERTEX_COMPONENTS))
 	const positions = $state(new Float32Array(TOTAL_VERTICES * VERTEX_COMPONENTS))
 
@@ -52,10 +63,6 @@
 
 		geometry.setColors(colors)
 	})
-
-	const X_AXIS_X_COMPONENT_INDEX = 3
-	const Y_AXIS_Y_COMPONENT_INDEX = 13
-	const Z_AXIS_Z_COMPONENT_INDEX = 23
 
 	$effect.pre(() => {
 		positions[X_AXIS_X_COMPONENT_INDEX] = length

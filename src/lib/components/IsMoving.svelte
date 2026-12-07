@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type * as SDK from '@viamrobotics/sdk'
 	import type { ResourceTriplet } from '#lib/resource-triplet.js'
 	import type { HTMLAttributes } from 'svelte/elements'
 
@@ -7,18 +6,10 @@
 	import { untrack } from 'svelte'
 
 	import ApiSection from './ApiSection.svelte'
+	import { MISSING_VALUE } from './missing-value.ts'
+	import { type Client, type Resource } from './movable-resource.ts'
 	import { createRefetchIntervalStore } from './refetch-interval-store.svelte.js'
 	import RefetchController from './RefetchController.svelte'
-
-	type Client =
-		| typeof SDK.ArmClient
-		| typeof SDK.BaseClient
-		| typeof SDK.GantryClient
-		| typeof SDK.GripperClient
-		| typeof SDK.MotorClient
-		| typeof SDK.ServoClient
-
-	type Resource = SDK.Arm | SDK.Base | SDK.Gantry | SDK.Gripper | SDK.Motor | SDK.Servo
 
 	interface Props extends HTMLAttributes<HTMLElement> {
 		client: Client
@@ -36,14 +27,6 @@
 		class: className,
 	}: Props = $props()
 
-	const client = $derived(
-		createResourceClient<Resource>(
-			clientClass,
-			() => partID,
-			() => resourceName
-		)
-	)
-
 	// The resource's name in its API triplet, such as `arm` for `rdk:component:arm`. A widget
 	// never changes its `api`, and the store takes its scope once.
 	const resource = untrack(() => api.slice(api.lastIndexOf(':') + 1))
@@ -54,11 +37,17 @@
 		`${resource}/isMoving`
 	)
 
+	const client = $derived(
+		createResourceClient<Resource>(
+			clientClass,
+			() => partID,
+			() => resourceName
+		)
+	)
+
 	const query = $derived(
 		createResourceQuery(client, 'isMoving', () => ({ refetchInterval: refetchInterval.current }))
 	)
-
-	const MISSING_VALUE = '-'
 
 	const isMoving = $derived(query.data)
 
@@ -75,8 +64,8 @@
 	{api}
 >
 	<span
-		role="status"
 		class={['badge w-fit', isMoving && 'badge-success']}
+		role="status"
 	>
 		{stateText}
 	</span>

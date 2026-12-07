@@ -5,9 +5,9 @@
 	import { provideSectionErrorReporter, type SectionErrorReporter } from './section-error-reporter'
 
 	interface Props extends HTMLAttributes<HTMLElement> {
-		children: Snippet
 		/** Collects errors that `Section.Error` parts inside the section report, e.g. `useSectionErrors`' result. */
 		errorReporter?: SectionErrorReporter
+		children: Snippet
 	}
 
 	const { children, errorReporter, class: className, ...rest }: Props = $props()

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { MapPoint } from '#lib/components/Slam/map2d/map-pose.js'
+
 	import { TextField } from '@viamrobotics/prime-controls'
 	import { MotionClient, MotionConfiguration, SlamClient } from '@viamrobotics/sdk'
 	import {
@@ -10,6 +12,7 @@
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import { untrack } from 'svelte'
 
+	import { MILLIMETERS_PER_METER } from '../../length-units'
 	import MoveOnMap from './MoveOnMap.svelte'
 	import { DEFAULT_MOTION_NAME, useSlamState } from './slam-state.svelte'
 
@@ -19,12 +22,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const MM_PER_M = 1000
-
-	const { moveOnMap: moveOnMapGuard, moveTarget } = untrack(() =>
-		useSlamState(partID, resourceName)
-	)
 
 	const slamClient = createResourceClient(
 		SlamClient,
@@ -43,11 +40,9 @@
 		refetchInterval: false,
 	}))
 
-	const isWaitingForPosition = $derived.by(() => {
-		const { data, isError } = propertiesQuery
-		if (data === undefined) return !isError
-		return !data.cloudSlam && positionQuery.data === undefined && !positionQuery.isError
-	})
+	const { moveOnMap: moveOnMapGuard, moveTarget } = untrack(() =>
+		useSlamState(partID, resourceName)
+	)
 
 	// Although this is a SLAM widget, MoveOnMap is a motion service call. The user names the
 	// motion service, typically "builtin".
@@ -60,6 +55,19 @@
 	const moveOnMapMutation = createResourceMutation(motionClient, 'moveOnMap')
 	const stopPlanMutation = createResourceMutation(motionClient, 'stopPlan')
 
+	const sectionErrors = useSectionErrors(() => ({
+		queries: [propertiesQuery, positionQuery],
+		mutations: [moveOnMapMutation, stopPlanMutation],
+	}))
+
+	let lastFailedAction = $state<'Move on map' | 'Stop'>()
+
+	const isWaitingForPosition = $derived.by(() => {
+		const { data, isError } = propertiesQuery
+		if (data === undefined) return !isError
+		return !data.cloudSlam && positionQuery.data === undefined && !positionQuery.isError
+	})
+
 	const base = $derived({
 		name: moveTarget.baseName,
 		namespace: 'rdk',
@@ -69,9 +77,14 @@
 		remotePath: [],
 	})
 
+	const statusText = $derived.by(() => {
+		if (lastFailedAction !== undefined) return `${lastFailedAction} failed`
+		return moveOnMapGuard.isBusy ? 'Moving on map.' : ''
+	})
+
 	// MoveOnMap goes to the user chosen position, but it maintains the current orientation of the
 	// base. Cloud SLAM has no position to read, so the move keeps the pose's default orientation.
-	const readCurrentOrientation = async () => {
+	async function readCurrentOrientation() {
 		if (propertiesQuery.data?.cloudSlam === true) return { oX: 0, oY: 0, oZ: 1, theta: 0 }
 		const result = await positionQuery.refetch()
 		if (result.isError) throw result.error
@@ -84,9 +97,7 @@
 		}
 	}
 
-	let lastFailedAction = $state<'Move on map' | 'Stop'>()
-
-	const moveOnMap = (destination: { x: number; y: number }, planDeviationM: number | undefined) => {
+	function moveOnMap(destination: MapPoint, planDeviationM: number | undefined) {
 		const motionConfiguration: [MotionConfiguration] | [] =
 			planDeviationM === undefined
 				? []
@@ -95,6 +106,7 @@
 							planDeviationM,
 						}),
 					]
+
 		// A press while a move is in flight is dropped, and must not clear that move's status.
 		if (moveOnMapGuard.isBusy) return
 		lastFailedAction = undefined
@@ -103,8 +115,8 @@
 			return moveOnMapMutation.mutateAsync([
 				{
 					// The motion client expects mm
-					x: destination.x * MM_PER_M,
-					y: destination.y * MM_PER_M,
+					x: destination.x * MILLIMETERS_PER_METER,
+					y: destination.y * MILLIMETERS_PER_METER,
 					z: 0,
 					...orientation,
 				},
@@ -113,12 +125,13 @@
 				...motionConfiguration,
 			])
 		})
+
 		void call?.then((outcome) => {
 			if (outcome === 'failed') lastFailedAction = 'Move on map'
 		})
 	}
 
-	const stopPlan = () => {
+	function stopPlan() {
 		lastFailedAction = undefined
 		stopPlanMutation.mutate([base.name], {
 			onError: () => {
@@ -126,33 +139,23 @@
 			},
 		})
 	}
-
-	const statusText = $derived.by(() => {
-		if (lastFailedAction !== undefined) return `${lastFailedAction} failed`
-		return moveOnMapGuard.isBusy ? 'Moving on map.' : ''
-	})
-
-	const sectionErrors = useSectionErrors(() => ({
-		queries: [propertiesQuery, positionQuery],
-		mutations: [moveOnMapMutation, stopPlanMutation],
-	}))
 </script>
 
 <ControlSection
 	title="Move on map"
-	{sectionErrors}
 	class="flex-col gap-2"
+	{sectionErrors}
 >
 	<Section.Body>
 		<div class="field-grid w-full max-w-80 gap-y-2">
 			<TextField
-				label="Base name"
 				bind:value={moveTarget.baseName}
+				label="Base name"
 			/>
 			<TextField
+				bind:value={moveTarget.motionName}
 				label="Motion name"
 				placeholder={DEFAULT_MOTION_NAME}
-				bind:value={moveTarget.motionName}
 			/>
 			<MoveOnMap
 				bind:x={moveTarget.destinationX}

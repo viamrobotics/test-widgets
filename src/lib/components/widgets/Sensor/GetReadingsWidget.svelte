@@ -36,10 +36,10 @@
 <ConnectionStatus {partID}>
 	{#snippet connected()}
 		<ApiSection
+			class="relative grow flex-col gap-2"
 			queries={[readingsQuery]}
 			method="GetReadings"
 			api={ResourceTriplets.Sensor}
-			class="relative grow flex-col gap-2"
 		>
 			{#if readingsQuery.data !== undefined}
 				<div class="flex justify-end">

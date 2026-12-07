@@ -1,8 +1,5 @@
 import { ResourceTriplets } from './resource-triplet.ts'
 
-/** What a 0.20.0 id became: its catalog key, or `null` for a widget with no successor. */
-type LegacyIdTarget = string | null
-
 /**
  * Each 0.20.0 API widget id, the `id` of an `apiWidgetsForResource` entry, by triplet. Most ids only
  * change case. Arm's `quick-move` jogged each joint, which the `joints` control does, and its
@@ -92,11 +89,8 @@ export const LEGACY_COMMON_IDS: Readonly<Record<string, LegacyIdTarget>> = {
 	'get-status': 'getStatus',
 }
 
-/** The id's target in `ids`, `null` for a listed id with no successor, or `undefined` when not listed. */
-const targetFor = (
-	ids: Readonly<Record<string, LegacyIdTarget>> | undefined,
-	id: string
-): LegacyIdTarget | undefined => (ids && Object.hasOwn(ids, id) ? ids[id] : undefined)
+// What a 0.20.0 id became: its catalog key, or `null` for a widget with no successor.
+type LegacyIdTarget = string | null
 
 /**
  * Converts a widget id a host saved against 0.20.0 to its key in `resourceWidgets` or
@@ -114,8 +108,17 @@ const targetFor = (
  * @deprecated Only for converting ids saved against 0.20.0. It will be removed in an upcoming
  * release, so convert saved ids once and store the keys.
  */
-export const widgetKeyFromLegacyId = (api: string, id: string): string | undefined => {
+export function widgetKeyFromLegacyId(api: string, id: string): string | undefined {
 	const ownTarget = targetFor(LEGACY_IDS_BY_TRIPLET[api], id)
 	if (ownTarget !== undefined) return ownTarget ?? undefined
 	return targetFor(LEGACY_COMMON_IDS, id) ?? undefined
+}
+
+// The id's target in `ids`, `null` for a listed id with no successor, or `undefined` when not
+// listed.
+function targetFor(
+	ids: Readonly<Record<string, LegacyIdTarget>> | undefined,
+	id: string
+): LegacyIdTarget | undefined {
+	return ids && Object.hasOwn(ids, id) ? ids[id] : undefined
 }

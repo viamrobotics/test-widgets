@@ -5,29 +5,24 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import CopyButton from '../CopyButton.svelte'
+import { useFakeClock } from './fixtures/fake-clock'
+import { politeStatus } from './fixtures/polite-status'
 
-const copyButton = () => screen.getByRole('button', { name: 'Copy to clipboard' })
+const RESULT_MS = 750
 
-const status = (container: HTMLElement) => container.querySelector('[aria-live="polite"]')
+function copyButton() {
+	return screen.getByRole('button', { name: 'Copy to clipboard' })
+}
 
-const deferred = () => {
+function deferred() {
 	let resolve: () => void = () => {}
 	let reject: (reason: Error) => void = () => {}
 	const promise = new Promise<void>((resolvePromise, rejectPromise) => {
 		resolve = resolvePromise
 		reject = rejectPromise
 	})
+
 	return { promise, resolve, reject }
-}
-
-const RESULT_MS = 750
-
-const useFakeClock = () => {
-	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-	onTestFinished(() => {
-		vi.useRealTimers()
-	})
-	return userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 }
 
 describe('CopyButton', () => {
@@ -48,7 +43,7 @@ describe('CopyButton', () => {
 		await userEvent.click(copyButton())
 
 		await vi.waitFor(() => {
-			expect(status(container)).toHaveTextContent('Copied')
+			expect(politeStatus(container)).toHaveTextContent('Copied')
 		})
 	})
 
@@ -59,7 +54,10 @@ describe('CopyButton', () => {
 
 		await userEvent.click(copyButton())
 
-		expect(status(container)?.textContent, 'nothing is announced before the write settles').toBe('')
+		expect(
+			politeStatus(container)?.textContent,
+			'nothing is announced before the write settles'
+		).toBe('')
 	})
 
 	it('says Copy failed when the write is rejected', async () => {
@@ -69,7 +67,7 @@ describe('CopyButton', () => {
 		await userEvent.click(copyButton())
 
 		await vi.waitFor(() => {
-			expect(status(container)).toHaveTextContent('Copy failed')
+			expect(politeStatus(container)).toHaveTextContent('Copy failed')
 		})
 	})
 
@@ -80,11 +78,11 @@ describe('CopyButton', () => {
 
 		await user.click(copyButton())
 		await vi.advanceTimersByTimeAsync(0)
-		expect(status(container), 'the result shows first').toHaveTextContent('Copied')
+		expect(politeStatus(container), 'the result shows first').toHaveTextContent('Copied')
 
 		await vi.advanceTimersByTimeAsync(RESULT_MS)
 
-		expect(status(container)?.textContent).toBe('')
+		expect(politeStatus(container)?.textContent).toBe('')
 	})
 
 	it('restarts the result timer on a second copy', async () => {
@@ -98,11 +96,13 @@ describe('CopyButton', () => {
 
 		await vi.advanceTimersByTimeAsync(RESULT_MS / 2 + 1)
 
-		expect(status(container), 'the first timer would have ended it').toHaveTextContent('Copied')
+		expect(politeStatus(container), 'the first timer would have ended it').toHaveTextContent(
+			'Copied'
+		)
 
 		await vi.advanceTimersByTimeAsync(RESULT_MS / 2)
 
-		expect(status(container)?.textContent, 'the second timer ends it').toBe('')
+		expect(politeStatus(container)?.textContent, 'the second timer ends it').toBe('')
 	})
 
 	it('names the button by a custom ariaLabel', () => {
@@ -118,6 +118,7 @@ describe('CopyButton', () => {
 		onTestFinished(() => {
 			document.body.removeEventListener('click', onParentClick)
 		})
+
 		render(CopyButton, { data: 'abc' })
 
 		await userEvent.click(copyButton())

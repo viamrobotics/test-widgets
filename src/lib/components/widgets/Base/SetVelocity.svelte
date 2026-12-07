@@ -6,12 +6,12 @@
 	import { Icon } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
-	import { BASE_BUSY_REASON } from './base-state.svelte'
+	import { BASE_BUSY_REASON } from './base-state'
 
 	interface Props {
-		setVelocity: (linear: Vector3, angular: Vector3) => void
 		/** True while another motion call is in flight, which holds back Execute. @default false */
 		isBusy?: boolean
+		setVelocity: (linear: Vector3, angular: Vector3) => void
 	}
 
 	const { setVelocity, isBusy = false }: Props = $props()
@@ -21,32 +21,34 @@
 
 	const heldBackReason = $derived(isBusy ? BASE_BUSY_REASON : undefined)
 
-	const toVector = (point: PointValue): Vector3 => ({
-		x: point.x,
-		y: point.y,
-		z: point.z ?? 0,
-	})
+	function toVector(point: PointValue): Vector3 {
+		return {
+			x: point.x,
+			y: point.y,
+			z: point.z ?? 0,
+		}
+	}
 </script>
 
 <div class="flex w-full flex-col gap-2">
 	<Point
+		bind:value={linearVelocity}
 		label="Linear"
 		suffix="mm/s"
 		hint="Y: Only Y is used for a wheeled base, since Viam’s coordinate system considers +Y to be the forward axis."
-		bind:value={linearVelocity}
 	/>
 	<Point
+		bind:value={angularVelocity}
 		label="Angular"
 		suffix="°/s"
 		hint="Z: Only Z is used for a wheeled base, since Viam’s coordinate system considers +Z to point up and the angular velocity to rotate around the Z axis."
-		bind:value={angularVelocity}
 	/>
 	<div class="flex justify-end">
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={() => {
 						if (heldBackReason !== undefined) return

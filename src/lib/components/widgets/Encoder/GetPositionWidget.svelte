@@ -7,7 +7,11 @@
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
-	import { getEncoderPositionArgs } from './encoder-position-type'
+	import {
+		buildEncoderPositionArgs,
+		POSITION_TYPE_ITEMS,
+		type PositionTypeArgs,
+	} from './encoder-position-type'
 	import Position from './Position.svelte'
 
 	interface Props {
@@ -16,12 +20,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const POSITION_TYPE_ITEMS = [
-		{ value: String(EncoderPositionType.UNSPECIFIED), label: 'Unspecified' },
-		{ value: String(EncoderPositionType.TICKS_COUNT), label: 'Ticks count' },
-		{ value: String(EncoderPositionType.ANGLE_DEGREES), label: 'Angle degrees' },
-	]
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
@@ -40,11 +38,10 @@
 	// Until the person picks a type, the request names one the encoder says it supports.
 	let chosenPositionType = $state<EncoderPositionType>()
 	const positionType = $derived(
-		chosenPositionType ?? getEncoderPositionArgs(propertiesQuery.data)[0]
+		chosenPositionType ?? buildEncoderPositionArgs(propertiesQuery.data)[0]
 	)
 
-	const getPositionTypeItem = () => String(positionType)
-	const choosePositionType = (next: string | undefined) => {
+	function choosePositionType(next: string | undefined) {
 		const item = POSITION_TYPE_ITEMS.find(({ value }) => value === next)
 		if (item === undefined) return
 		chosenPositionType = Number(item.value)
@@ -60,7 +57,7 @@
 	const positionQuery = createResourceQuery(
 		client,
 		'getPosition',
-		(): [EncoderPositionType] => [positionType],
+		(): PositionTypeArgs => [positionType],
 		() => ({
 			enabled: isPositionTypeSettled,
 			refetchInterval: refetchInterval.current,
@@ -69,15 +66,15 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetPosition"
 	api={ResourceTriplets.Encoder}
 	queries={[propertiesQuery, positionQuery]}
-	class="grow flex-col gap-2"
 >
 	<Select
-		items={POSITION_TYPE_ITEMS}
-		bind:value={getPositionTypeItem, choosePositionType}
+		bind:value={() => String(positionType), choosePositionType}
 		label="Position type"
+		items={POSITION_TYPE_ITEMS}
 	/>
 	<Position data={positionQuery.data} />
 	<div class="mt-auto">

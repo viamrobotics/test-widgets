@@ -1,41 +1,55 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { ServoClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
+import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
+import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
+	mutationArgs,
 	mutationCall,
-	mutationCalls,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
-import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../QuickMoveWidget.svelte'
+import { increase } from './fixtures/servo-fields'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+let user: ReturnType<typeof userEvent.setup>
 
-const renderSubject = (props: Partial<Parameters<typeof render<typeof Subject>>[1]> = {}) =>
+function renderSubject(props: Partial<Parameters<typeof render<typeof Subject>>[1]> = {}) {
 	render(InWidgetsProvider, {
 		props: {
 			component: Subject,
 			props: { partID: 'test-part', resourceName: 'test-servo', ...props },
 		},
 	})
+}
 
-const increase = () => screen.getByRole('button', { name: /^\+5°,/u })
-const decrease = () => screen.getByRole('button', { name: /^−5°,/u })
-const statusLine = () => screen.getByTestId('status-line')
+function decrease() {
+	return screen.getByRole('button', { name: /^−5°,/u })
+}
 
-const moves = () => mutationCalls().map((call) => call.args)
+function positionBadge() {
+	return within(screen.getByRole('group', { name: 'Position' })).getByTestId('jog-move')
+}
+
+function slider() {
+	return screen.getByRole('slider', { name: 'Position' })
+}
+
+async function dragTo(value: string) {
+	await fireEvent.input(slider(), { target: { value } })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Servo Quick move widget', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
 	beforeEach(() => {
 		vi.useFakeTimers()
 		user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -45,19 +59,6 @@ describe('Servo Quick move widget', () => {
 	afterEach(() => {
 		vi.useRealTimers()
 	})
-
-	const settle = async () => {
-		await vi.advanceTimersByTimeAsync(0)
-		await tick()
-	}
-
-	const waitOutDebounce = async () => {
-		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
-		await tick()
-	}
-
-	const positionBadge = () =>
-		within(screen.getByRole('group', { name: 'Position' })).getByTestId('jog-move')
 
 	it.each([
 		{ label: '+5°', stepper: increase, range: {}, expected: 50 },
@@ -72,7 +73,7 @@ describe('Servo Quick move widget', () => {
 			await user.click(stepper())
 			await waitOutDebounce()
 
-			expect(moves()).toEqual([[expected]])
+			expect(mutationArgs()).toEqual([[expected]])
 		}
 	)
 
@@ -84,7 +85,7 @@ describe('Servo Quick move widget', () => {
 		await user.click(increase())
 		await waitOutDebounce()
 
-		expect(moves()).toEqual([[60]])
+		expect(mutationArgs()).toEqual([[60]])
 	})
 
 	it('badges the queued target and sends nothing until the presses go quiet', async () => {
@@ -93,8 +94,8 @@ describe('Servo Quick move widget', () => {
 		await user.click(increase())
 		await user.click(increase())
 
-		expect(positionBadge()).toHaveTextContent('55°')
-		expect(moves()).toEqual([])
+		expect(positionBadge()).toHaveTextContent('55 °')
+		expect(mutationArgs()).toEqual([])
 	})
 
 	it('keeps adding while a stepper is held and sends the total once after release', async () => {
@@ -104,25 +105,20 @@ describe('Servo Quick move widget', () => {
 		await vi.advanceTimersByTimeAsync(
 			DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs + 2 * DEFAULT_JOG_QUEUE_TIMING.holdRepeatIntervalMs
 		)
+
 		await user.pointer({ keys: '[/MouseLeft]' })
 		await waitOutDebounce()
 
-		expect(moves()).toEqual([[60]])
+		expect(mutationArgs()).toEqual([[60]])
 	})
 
 	describe('a position slider drag', () => {
-		const slider = () => screen.getByRole('slider', { name: 'Position' })
-
-		const dragTo = async (value: string) => {
-			await fireEvent.input(slider(), { target: { value } })
-		}
-
 		it('badges the dragged target rounded to whole degrees', async () => {
 			renderSubject()
 
 			await dragTo('72.6')
 
-			expect(positionBadge()).toHaveTextContent('73°')
+			expect(positionBadge()).toHaveTextContent('73 °')
 		})
 
 		it('sends nothing while the drag holds on', async () => {
@@ -131,7 +127,7 @@ describe('Servo Quick move widget', () => {
 			await dragTo('72.6')
 			await waitOutDebounce()
 
-			expect(moves()).toEqual([])
+			expect(mutationArgs()).toEqual([])
 		})
 
 		it('sends one Move to the whole-degree target once the drag lets go', async () => {
@@ -141,7 +137,7 @@ describe('Servo Quick move widget', () => {
 			await fireEvent.change(slider())
 			await waitOutDebounce()
 
-			expect(moves()).toEqual([[73]])
+			expect(mutationArgs()).toEqual([[73]])
 		})
 	})
 
@@ -153,7 +149,7 @@ describe('Servo Quick move widget', () => {
 		await user.click(screen.getByRole('button', { name: /^−10°,/u }))
 		await waitOutDebounce()
 
-		expect(moves()).toEqual([[35]])
+		expect(mutationArgs()).toEqual([[35]])
 	})
 
 	it('draws a fractional read position unrounded', () => {
@@ -172,7 +168,7 @@ describe('Servo Quick move widget', () => {
 		await waitOutDebounce()
 
 		expect(increase()).toHaveAccessibleDescription('Waiting for the first position read.')
-		expect(moves()).toEqual([])
+		expect(mutationArgs()).toEqual([])
 	})
 
 	it('names the move in flight on the status line', async () => {
@@ -192,7 +188,7 @@ describe('Servo Quick move widget', () => {
 		await mutationCall('move').reject(new Error('servo refused to move'))
 		await settle()
 
-		expect(statusLine().textContent.trim()).toBe('Move failed')
+		expect(statusText()).toBe('Move failed')
 	})
 
 	it('replaces "Move failed" with the next move once it is sent', async () => {

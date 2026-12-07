@@ -4,21 +4,22 @@ import { PowerSensorClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetReadingsWidget.svelte'
+
+const readings = { volts: 12.04, amps: 0.82 }
+
+function renderSubject() {
+	render(Subject, { props: { partID: 'test-part', resourceName: 'test-power-sensor' } })
+}
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const READINGS = { volts: 12.04, amps: 0.82 }
-
-const renderSubject = () =>
-	render(Subject, { props: { partID: 'test-part', resourceName: 'test-power-sensor' } })
 
 describe('PowerSensor GetReadings widget', () => {
 	beforeEach(() => {
@@ -26,7 +27,7 @@ describe('PowerSensor GetReadings widget', () => {
 	})
 
 	it('polls getReadings every second until Pause is pressed', async () => {
-		stageQuery(PowerSensorClient, 'getReadings', { data: READINGS })
+		stageQuery(PowerSensorClient, 'getReadings', { data: readings })
 		renderSubject()
 
 		expect(queryRequest('getReadings').options.refetchInterval).toBe(1000)
@@ -37,7 +38,7 @@ describe('PowerSensor GetReadings widget', () => {
 	})
 
 	it('lists the readings by key', () => {
-		stageQuery(PowerSensorClient, 'getReadings', { data: READINGS })
+		stageQuery(PowerSensorClient, 'getReadings', { data: readings })
 
 		renderSubject()
 
@@ -46,7 +47,7 @@ describe('PowerSensor GetReadings widget', () => {
 	})
 
 	it('offers Copy JSON once there is data', () => {
-		stageQuery(PowerSensorClient, 'getReadings', { data: READINGS })
+		stageQuery(PowerSensorClient, 'getReadings', { data: readings })
 
 		renderSubject()
 
@@ -54,13 +55,13 @@ describe('PowerSensor GetReadings widget', () => {
 	})
 
 	it('copies the readings as indented JSON', async () => {
-		stageQuery(PowerSensorClient, 'getReadings', { data: READINGS })
+		stageQuery(PowerSensorClient, 'getReadings', { data: readings })
 		const writeText = vi.spyOn(globalThis.navigator.clipboard, 'writeText')
 		renderSubject()
 
 		await userEvent.click(screen.getByRole('button', { name: 'Copy JSON' }))
 
-		expect(writeText).toHaveBeenCalledWith(JSON.stringify(READINGS, null, 2))
+		expect(writeText).toHaveBeenCalledWith(JSON.stringify(readings, null, 2))
 	})
 
 	it('shows a dash and no Copy JSON while the query has failed and no readings arrived', () => {
@@ -85,7 +86,7 @@ describe('PowerSensor GetReadings widget', () => {
 
 describe('PowerSensor GetReadings widget in a 320 px pane', () => {
 	it('does not scroll horizontally', async () => {
-		stageQuery(PowerSensorClient, 'getReadings', { data: READINGS })
+		stageQuery(PowerSensorClient, 'getReadings', { data: readings })
 		const { pane, root } = await renderInPane(Subject)
 
 		expect(screen.getByRole('group', { name: 'volts' })).toBeVisible()

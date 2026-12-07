@@ -30,7 +30,7 @@
 		refetchInterval: refetchInterval.current,
 	}))
 
-	const yesNo = (supported: boolean | undefined) => {
+	function yesNo(supported: boolean | undefined) {
 		if (supported === undefined) return undefined
 		return supported ? 'Yes' : 'No'
 	}
@@ -42,15 +42,15 @@
 </script>
 
 <ApiSection
+	class="min-w-0 grow flex-col gap-2"
 	method="GetProperties"
 	api={ResourceTriplets.Arm}
 	queries={[query]}
-	class="min-w-0 grow flex-col gap-2"
 >
 	<div
-		role="group"
 		aria-label="Properties"
 		class="flex flex-col gap-1"
+		role="group"
 	>
 		{#each rows as row (row.label)}
 			<ReadoutRow

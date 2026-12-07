@@ -6,14 +6,16 @@ import type { MachineConfigs, NamedMachineConfig } from '../machine-config'
 
 import Subject from '../machine-picker.svelte'
 
-const createConfig = (name: string): NamedMachineConfig => ({
-	name,
-	host: `${name}.example.com`,
-	partId: `${name}-part`,
-	signalingAddress: '',
-})
+function createConfig(name: string): NamedMachineConfig {
+	return {
+		name,
+		host: `${name}.example.com`,
+		partId: `${name}-part`,
+		signalingAddress: '',
+	}
+}
 
-const renderSubject = () => {
+function renderSubject() {
 	const remove = vi.fn()
 	const onaddmachine = vi.fn()
 	const machines: MachineConfigs = {
@@ -22,16 +24,18 @@ const renderSubject = () => {
 		remove,
 		isEnvConfig: (name) => name === 'kitchen-sink',
 	}
+
 	render(Subject, {
 		machines,
 		selectedName: 'kitchen-sink',
-		hrefFor: (name) => `/?machine=${name}`,
 		onaddmachine,
+		hrefFor: (name) => `/?machine=${name}`,
 	})
+
 	return { remove, onaddmachine }
 }
 
-const openPicker = async (user: ReturnType<typeof userEvent.setup>) => {
+async function openPicker(user: ReturnType<typeof userEvent.setup>) {
 	await user.click(screen.getByRole('button', { name: 'Machine: kitchen-sink' }))
 }
 

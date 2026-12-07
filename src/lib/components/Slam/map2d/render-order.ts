@@ -1,4 +1,4 @@
-export const renderOrder = {
+export const RENDER_ORDER = {
 	grid: 0,
 	axes: 1,
 	points: 2,

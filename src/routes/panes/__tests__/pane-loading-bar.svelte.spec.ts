@@ -4,39 +4,17 @@ import { render, within } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../pane-playground.svelte'
-import { stubLoad } from './__fixtures__/stub-load.svelte'
+import { stubLoad } from './fixtures/stub-load.svelte'
 
-vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
-vi.mock('#lib/resource-widgets.js', async () => {
-	const { stubLoadingWidgetsForResource } =
-		await import('./__fixtures__/stub-loading-widgets-for-resource')
-	return { widgetsForResource: stubLoadingWidgetsForResource }
-})
+const paneId = 'rdk:component:motor/motor-1::setPower'
 
-vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => {
-	const { machineResources: resources } = await import('./__fixtures__/machine-resources.svelte')
-	return {
-		...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
-		useConnectionStatus: () => ({ current: 'connected' }),
-		useResourceStatuses: () => ({ current: [] }),
-		useMachineStatus: () => ({
-			query: { isPending: false, error: null },
-			get current() {
-				return { resources: resources.current }
-			},
-		}),
-	}
-})
-
-const PANE_ID = 'rdk:component:motor/motor-1::setPower'
-
-const paneFrame = () => {
-	const frame = document.querySelector(`[data-pane-id="${PANE_ID}"]`)
-	if (!(frame instanceof HTMLElement)) throw new Error(`No frame for pane ${PANE_ID}`)
+function paneFrame() {
+	const frame = document.querySelector(`[data-pane-id="${paneId}"]`)
+	if (!(frame instanceof HTMLElement)) throw new Error(`No frame for pane ${paneId}`)
 	return frame
 }
 
-const paneParts = () => {
+function paneParts() {
 	const frame = paneFrame()
 	const header = frame.querySelector('[data-pane-header]')
 	const content = within(frame).getByText('motor-1 widget')
@@ -44,15 +22,40 @@ const paneParts = () => {
 	while (scroller && getComputedStyle(scroller).overflowY !== 'auto') {
 		scroller = scroller.parentElement
 	}
-	if (!header || !scroller) throw new Error(`No header or scrolling body in pane ${PANE_ID}`)
+
+	if (!header || !scroller) throw new Error(`No header or scrolling body in pane ${paneId}`)
 	return { frame, header, content, scroller }
 }
 
-const renderLoadingPane = async () => {
+async function renderLoadingPane() {
 	render(Subject, { partID: 'part-1' })
 	await document.fonts.ready
 	return within(paneFrame()).getByRole('progressbar', { name: 'Loading' })
 }
+
+vi.mock('#lib/common-widgets.js', () => import('./fixtures/no-common-widgets'))
+
+vi.mock('#lib/resource-widgets.js', async () => {
+	const { stubLoadingWidgetsForResource } =
+		await import('./fixtures/stub-loading-widgets-for-resource')
+
+	return { widgetsForResource: stubLoadingWidgetsForResource }
+})
+
+vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => {
+	const { machineResources: resources } = await import('./fixtures/machine-resources.svelte')
+	return {
+		...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
+		useConnectionStatus: () => ({ current: 'connected' }),
+		useResourceStatuses: () => ({ current: [] }),
+		useMachineStatus: () => ({
+			get current() {
+				return { resources: resources.current }
+			},
+			query: { isPending: false, error: null },
+		}),
+	}
+})
 
 afterEach(() => {
 	stubLoad.reset()

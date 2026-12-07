@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import Subject from '../HistoryLine.svelte'
 
-const renderPoints = (samples: number[], capacity = 5) => {
+function renderPoints(samples: number[], capacity = 5) {
 	render(Subject, { props: { samples, capacity } })
 	return screen.getByTestId('history-line-polyline').getAttribute('points') ?? ''
 }

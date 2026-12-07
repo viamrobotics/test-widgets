@@ -6,15 +6,15 @@ import {
 	queryRequest,
 	stageRobotQuery,
 	stubRobotClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../OperationsAndSessions.svelte'
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
 
 class SessionRobotClient extends RobotClient {
@@ -32,16 +32,17 @@ class SessionRobotClient extends RobotClient {
 
 const WIDE_PX = 800
 
-const operation = (id: string, method: string) =>
-	new robotApi.Operation({
+function operation(id: string, method: string) {
+	return new robotApi.Operation({
 		id,
 		method,
 		sessionId: `session-${id}`,
 		started: { seconds: 1000n, nanos: 0 },
 	})
+}
 
-const session = (id: string) =>
-	new robotApi.Session({
+function session(id: string) {
+	return new robotApi.Session({
 		id,
 		peerConnectionInfo: {
 			type: robotApi.PeerConnectionType.GRPC,
@@ -49,9 +50,11 @@ const session = (id: string) =>
 			localAddress: `local-${id}`,
 		},
 	})
+}
 
-const renderSubject = (width?: number) =>
-	renderInPane<{ partID: string }>(Subject, { width, props: { partID: 'part-id' } })
+function renderSubject(width?: number) {
+	return renderInPane<{ partID: string }>(Subject, { width, props: { partID: 'part-id' } })
+}
 
 describe('OperationsAndSessions', () => {
 	beforeEach(() => {
@@ -74,6 +77,7 @@ describe('OperationsAndSessions', () => {
 		expect(
 			screen.getByRole('button', { name: 'Operations and sessions: 1 error, copy to clipboard' })
 		).toBeInTheDocument()
+
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
 	})
 
@@ -82,6 +86,7 @@ describe('OperationsAndSessions', () => {
 			data: [operation('op-1', 'method1')],
 			error: new Error('operations unavailable'),
 		})
+
 		stageRobotQuery('getSessions', { error: new Error('sessions unavailable') })
 		await renderSubject()
 
@@ -158,9 +163,11 @@ describe('OperationsAndSessions', () => {
 				),
 			],
 		})
+
 		stageRobotQuery('getSessions', {
 			data: [session('a-session-id-that-is-far-too-long-to-fit-in-a-pane')],
 		})
+
 		const { pane, root } = await renderSubject()
 		await screen.findByRole('list', { name: 'Operations' })
 

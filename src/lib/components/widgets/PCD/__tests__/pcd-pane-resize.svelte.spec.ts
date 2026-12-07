@@ -7,24 +7,24 @@ import type { MediaFitState } from '../../../MediaFrame/media-fit.svelte'
 
 import { CANVAS_FITS } from '../../../MediaFrame/media-fit'
 import Subject from '../PCDWidget.svelte'
-import { pcd } from './__fixtures__/pcd.ts'
+import { pcd } from './fixtures/pcd.ts'
 
-const findCanvas = () => {
+const data = new TextEncoder().encode(pcd)
+
+function findCanvas() {
 	const canvas = document.querySelector('canvas')
 	if (!canvas) throw new Error('No canvas rendered')
 	return canvas
 }
 
+function renderPane(props: { fit?: MediaFitState } = {}) {
+	const { container } = render(Subject, { data, label: 'GetPointCloud', ...props })
+	const pane = container.firstElementChild
+	if (!(pane instanceof HTMLElement)) throw new Error('No pane rendered')
+	return pane
+}
+
 describe('<PCDWidget> in a resizing pane', () => {
-	const data = new TextEncoder().encode(pcd)
-
-	const renderPane = (props: { fit?: MediaFitState } = {}) => {
-		const { container } = render(Subject, { data, label: 'GetPointCloud', ...props })
-		const pane = container.firstElementChild
-		if (!(pane instanceof HTMLElement)) throw new Error('No pane rendered')
-		return pane
-	}
-
 	it('keeps the canvas as wide as its container when the container grows', async () => {
 		const pane = renderPane()
 		pane.style.width = '320px'

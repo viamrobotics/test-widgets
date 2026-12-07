@@ -20,9 +20,9 @@
 </script>
 
 <div
-	role="group"
 	aria-label="Supported methods"
 	class="field-grid min-w-0 gap-y-1"
+	role="group"
 >
 	{#each rows as row (row.label)}
 		<SupportRow

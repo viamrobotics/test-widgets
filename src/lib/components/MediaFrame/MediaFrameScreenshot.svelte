@@ -6,25 +6,30 @@
 	import type { MediaFrameCapture } from './media-frame-capture'
 
 	import HeldBack from '../HeldBack.svelte'
-	import { useMediaFrame } from './media-frame-context.svelte'
+	import { useMediaFrame } from './media-frame-context'
 	import { screenshotFileName } from './screenshot-file-name'
-	import { useReportedError } from './use-reported-error.svelte'
+	import { useReportedError } from './useReportedError.svelte'
 
 	interface Props {
 		/** Takes the frame to save, as bytes in their own format. */
-		screenshot: () => Promise<MediaFrameCapture>
+		captureFrame: () => Promise<MediaFrameCapture>
 	}
 
-	const { screenshot }: Props = $props()
+	const { captureFrame }: Props = $props()
 
 	const frame = useMediaFrame('Screenshot')
+
+	useReportedError(() => screenshotError)
 
 	let screenshotError = $state<Error | null>(null)
 	let isSaving = $state(false)
 
-	useReportedError(() => screenshotError)
+	const blockedReason = $derived(
+		frame.notStartedReason ??
+			(isSaving ? 'Wait for the screenshot in flight to finish.' : undefined)
+	)
 
-	const downloadCapture = (capture: MediaFrameCapture) => {
+	function downloadCapture(capture: MediaFrameCapture) {
 		const blob = new Blob([new Uint8Array(capture.binaryData)], { type: capture.mimeType })
 		const url = URL.createObjectURL(blob)
 		const link = document.createElement('a')
@@ -35,18 +40,13 @@
 		setTimeout(() => URL.revokeObjectURL(url), 0)
 	}
 
-	const blockedReason = $derived(
-		frame.notStartedReason ??
-			(isSaving ? 'Wait for the screenshot in flight to finish.' : undefined)
-	)
-
-	const saveScreenshot = async () => {
+	async function saveScreenshot() {
 		// A press while the capture is in flight is dropped, never queued.
 		if (isSaving || frame.notStartedReason !== undefined) return
 		isSaving = true
 		frame.setStatus('Saving screenshot')
 		try {
-			downloadCapture(await screenshot())
+			downloadCapture(await captureFrame())
 			screenshotError = null
 			frame.setStatus('Screenshot saved')
 		} catch (error) {
@@ -61,8 +61,8 @@
 <HeldBack reason={blockedReason}>
 	{#snippet children(heldBack)}
 		<button
-			type="button"
 			class="button button-xs"
+			type="button"
 			{...heldBack}
 			onclick={saveScreenshot}
 		>

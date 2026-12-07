@@ -1,51 +1,58 @@
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../WriteAnalogWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { pressExecute } from './fixtures/press-execute'
 
 const PIN_HINT = 'Enter a pin in the Pin field above.'
+
 const OWN_PIN_REASON = 'Enter a pin.'
+
 const VALUE_HINT = 'Enter a whole number to execute.'
+
 const BUSY_REASON = 'Wait for the call in flight on this pin to finish.'
+
 const ERROR_INDICATOR = 'WriteAnalog: 1 error, copy to clipboard'
 
-const renderSubject = (pin?: string) =>
-	renderInPane(Subject, {
+function renderSubject(pin?: string) {
+	return renderInPane(Subject, {
 		resourceName: 'test-board',
 		...(pin === undefined ? {} : { props: { pin } }),
 	})
+}
 
-const executeButton = () => screen.getByRole('button', { name: /execute/iu })
+function typePin(pin: string) {
+	return userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), pin)
+}
 
-const pressExecute = () => userEvent.click(executeButton())
+function valueField() {
+	return screen.getByRole('spinbutton', { name: 'Value' })
+}
 
-const typePin = (pin: string) => userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), pin)
-
-const valueField = () => screen.getByRole('spinbutton', { name: 'Value' })
-
-const replaceValue = async (typed: string) => {
+async function replaceValue(typed: string) {
 	await userEvent.clear(valueField())
 	if (typed !== '') await userEvent.type(valueField(), typed)
 }
 
-const expectHeldBack = (reason: string) => {
+function expectHeldBack(reason: string) {
 	const button = executeButton()
 	expect(button).toBeDisabled()
 	expect(button).not.toHaveAttribute('disabled')
 	expect(button).not.toHaveAttribute('aria-busy')
 	expect(button).toHaveAccessibleDescription(reason)
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board WriteAnalog widget', () => {
 	it('draws its own Pin field and sends that pin with the value', async () => {

@@ -2,19 +2,7 @@ import type { NamedMachineConfig } from './machine-config'
 
 import { parseMachineConfigs } from './parse-machine-configs'
 
-/** The connection fields one paste fills, before the form has a value for each. */
-export type ConnectionDetails = Partial<NamedMachineConfig>
-
-/**
- * What a paste holds: several whole machine configs, from JSON with more than one machine, or the
- * details of one machine.
- */
-export type PastedConnection =
-	| { kind: 'configs'; configs: NamedMachineConfig[] }
-	| { kind: 'details'; details: ConnectionDetails }
-
 const SNIPPET_FIELDS = ['host', 'apiKeyId', 'apiKeyValue', 'signalingAddress'] as const
-type SnippetField = (typeof SNIPPET_FIELDS)[number]
 
 const QUOTED = String.raw`\s*['"]([^'"]+)['"]`
 
@@ -35,27 +23,18 @@ const SNIPPET_PATTERNS: Record<SnippetField, RegExp[]> = {
 	signalingAddress: [new RegExp(String.raw`\bsignalingAddress\s*:${QUOTED}`)],
 }
 
-// The CONNECT tab prints `<API-KEY>` and `<API-KEY-ID>` until the key is shown.
-const isPlaceholder = (value: string) => value.startsWith('<')
+/** The connection fields one paste fills, before the form has a value for each. */
+export type ConnectionDetails = Partial<NamedMachineConfig>
 
-const readSnippetField = (text: string, field: SnippetField): string | undefined =>
-	SNIPPET_PATTERNS[field]
-		.map((pattern) => pattern.exec(text)?.[1])
-		.find((value) => value !== undefined && !isPlaceholder(value))
+/**
+ * What a paste holds: several whole machine configs, from JSON with more than one machine, or the
+ * details of one machine.
+ */
+export type PastedConnection =
+	| { kind: 'configs'; configs: NamedMachineConfig[] }
+	| { kind: 'details'; details: ConnectionDetails }
 
-/** The machine name a host suggests: its first label, such as `rover-main`. */
-const nameFromHost = (host: string) => host.split('.')[0]
-
-const readSnippet = (text: string): ConnectionDetails | undefined => {
-	const details: ConnectionDetails = {}
-	for (const field of SNIPPET_FIELDS) {
-		const value = readSnippetField(text, field)
-		if (value !== undefined) details[field] = value
-	}
-	if (Object.keys(details).length === 0) return undefined
-	if (details.host) details.name = nameFromHost(details.host)
-	return details
-}
+type SnippetField = (typeof SNIPPET_FIELDS)[number]
 
 /**
  * Reads machine connection details from pasted text: a code sample from a machine's CONNECT tab,
@@ -63,7 +42,7 @@ const readSnippet = (text: string): ConnectionDetails | undefined => {
  *
  * @returns Undefined when the text holds no connection detail.
  */
-export const readPastedConnection = (text: string): PastedConnection | undefined => {
+export function readPastedConnection(text: string): PastedConnection | undefined {
 	const configs = parseMachineConfigs(text)
 	if (configs && configs.length > 1) return { kind: 'configs', configs }
 
@@ -72,4 +51,32 @@ export const readPastedConnection = (text: string): PastedConnection | undefined
 
 	const details = readSnippet(text)
 	return details && { kind: 'details', details }
+}
+
+// The CONNECT tab prints `<API-KEY>` and `<API-KEY-ID>` until the key is shown.
+function isPlaceholder(value: string) {
+	return value.startsWith('<')
+}
+
+function readSnippetField(text: string, field: SnippetField): string | undefined {
+	return SNIPPET_PATTERNS[field]
+		.map((pattern) => pattern.exec(text)?.[1])
+		.find((value) => value !== undefined && !isPlaceholder(value))
+}
+
+// The machine name a host suggests: its first label, such as `rover-main`.
+function nameFromHost(host: string) {
+	return host.split('.')[0]
+}
+
+function readSnippet(text: string): ConnectionDetails | undefined {
+	const details: ConnectionDetails = {}
+	for (const field of SNIPPET_FIELDS) {
+		const value = readSnippetField(text, field)
+		if (value !== undefined) details[field] = value
+	}
+
+	if (Object.keys(details).length === 0) return undefined
+	if (details.host) details.name = nameFromHost(details.host)
+	return details
 }

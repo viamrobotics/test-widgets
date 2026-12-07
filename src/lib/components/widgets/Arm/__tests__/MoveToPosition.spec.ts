@@ -6,49 +6,69 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveToPosition.svelte'
+import { poseInputValues } from './fixtures/pose-input-values'
 
 const FIELD_NAMES = ['X', 'Y', 'Z', 'OX', 'OY', 'OZ', 'θ']
 
+let user: ReturnType<typeof userEvent.setup>
+
+const defaultPose: Pose = {
+	x: 1,
+	y: 2,
+	z: 3,
+	oX: 4,
+	oY: 5,
+	oZ: 6,
+	theta: 7,
+}
+
+const thresholdRows: {
+	field: string
+	key: keyof Pose
+	below: number
+	above: number
+	message: string
+}[] = [
+	{ field: 'OX', key: 'oX', below: 0.005, above: 0.02, message: 'Arm moved 0.02.' },
+	{ field: 'OY', key: 'oY', below: 0.005, above: 0.02, message: 'Arm moved 0.02.' },
+	{ field: 'OZ', key: 'oZ', below: 0.005, above: 0.02, message: 'Arm moved 0.02.' },
+	{ field: 'θ', key: 'theta', below: 0.25, above: 0.75, message: 'Arm moved 0.75°.' },
+]
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	return render(Subject, {
+		endPosition: defaultPose,
+		moveToPosition: vi.fn(),
+		poseHeading: 'Pose in arm frame',
+		...props,
+	})
+}
+
+async function editField(name: string, value: string) {
+	const input = screen.getByRole('spinbutton', { name })
+	await user.clear(input)
+	await user.type(input, value)
+	await user.tab()
+	return input
+}
+
+function editX(value: string) {
+	return editField('X', value)
+}
+
+async function pasteText(text: string) {
+	vi.mocked(navigator.clipboard.readText).mockResolvedValue(text)
+	await user.click(screen.getByRole('button', { name: /paste from clipboard/iu }))
+}
+
+function paste(pose: Pose) {
+	return pasteText(JSON.stringify(pose))
+}
+
 describe('Arm move-to-position', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
-	const defaultPose: Pose = {
-		x: 1,
-		y: 2,
-		z: 3,
-		oX: 4,
-		oY: 5,
-		oZ: 6,
-		theta: 7,
-	}
-
 	beforeEach(() => {
 		user = userEvent.setup()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			endPosition: defaultPose,
-			moveToPosition: vi.fn(),
-			poseHeading: 'Pose in arm frame',
-			...props,
-		})
-
-	const fieldValues = () =>
-		screen.getAllByRole('spinbutton').map((input) => {
-			if (!(input instanceof HTMLInputElement)) throw new Error('A spinbutton is not an input')
-			return input.valueAsNumber
-		})
-
-	const editField = async (name: string, value: string) => {
-		const input = screen.getByRole('spinbutton', { name })
-		await user.clear(input)
-		await user.type(input, value)
-		await user.tab()
-		return input
-	}
-
-	const editX = (value: string) => editField('X', value)
 
 	it.each(FIELD_NAMES)('renders a spinbutton named %s', (name) => {
 		renderSubject({})
@@ -79,7 +99,7 @@ describe('Arm move-to-position', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Set fields to 0' }))
 
-		expect(fieldValues()).toEqual([0, 0, 0, 0, 0, 0, 0])
+		expect(poseInputValues()).toEqual([0, 0, 0, 0, 0, 0, 0])
 	})
 
 	it('fills every field with the current pose when Set fields to current is clicked', async () => {
@@ -88,7 +108,7 @@ describe('Arm move-to-position', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Set fields to current' }))
 
-		expect(fieldValues()).toEqual([1, 2, 3, 4, 5, 6, 7])
+		expect(poseInputValues()).toEqual([1, 2, 3, 4, 5, 6, 7])
 	})
 
 	it.each(['Set fields to 0', 'Set fields to current'])(
@@ -108,6 +128,7 @@ describe('Arm move-to-position', () => {
 		renderSubject({
 			moveToPosition,
 		})
+
 		const xInput = screen.getByRole('spinbutton', { name: 'X' })
 		await user.clear(xInput)
 		await user.type(xInput, '5')
@@ -198,19 +219,6 @@ describe('Arm move-to-position', () => {
 		expect(screen.getAllByText(/arm moved/iu)).toHaveLength(1)
 	})
 
-	const thresholdRows: {
-		field: string
-		key: keyof Pose
-		below: number
-		above: number
-		message: string
-	}[] = [
-		{ field: 'OX', key: 'oX', below: 0.005, above: 0.02, message: 'Arm moved 0.02.' },
-		{ field: 'OY', key: 'oY', below: 0.005, above: 0.02, message: 'Arm moved 0.02.' },
-		{ field: 'OZ', key: 'oZ', below: 0.005, above: 0.02, message: 'Arm moved 0.02.' },
-		{ field: 'θ', key: 'theta', below: 0.25, above: 0.75, message: 'Arm moved 0.75°.' },
-	]
-
 	it.each(thresholdRows)('shows no drift message for $field below its threshold', async (row) => {
 		const { rerender } = renderSubject({})
 		await editField(row.field, '42')
@@ -264,6 +272,7 @@ describe('Arm move-to-position', () => {
 		const disabledFields = screen
 			.getAllByRole('spinbutton')
 			.filter((input) => input.matches(':disabled'))
+
 		expect(disabledFields).toEqual([])
 	})
 
@@ -301,13 +310,6 @@ describe('Arm move-to-position', () => {
 			vi.spyOn(globalThis.navigator.clipboard, 'readText')
 		})
 
-		const pasteText = async (text: string) => {
-			vi.mocked(navigator.clipboard.readText).mockResolvedValue(text)
-			await user.click(screen.getByRole('button', { name: /paste from clipboard/iu }))
-		}
-
-		const paste = (pose: Pose) => pasteText(JSON.stringify(pose))
-
 		it('pins a pasted field that equals the live value, so it stops following the arm', async () => {
 			const { rerender } = renderSubject({})
 
@@ -340,7 +342,7 @@ describe('Arm move-to-position', () => {
 			await paste(pasted)
 			await rerender({ endPosition: live })
 
-			expect(fieldValues()).toEqual(expected)
+			expect(poseInputValues()).toEqual(expected)
 		})
 
 		it.each([
@@ -352,7 +354,7 @@ describe('Arm move-to-position', () => {
 			await pasteText(text)
 			await rerender({ endPosition: { ...defaultPose, x: 50 } })
 
-			expect(fieldValues()).toEqual([50, 2, 3, 4, 5, 6, 7])
+			expect(poseInputValues()).toEqual([50, 2, 3, 4, 5, 6, 7])
 		})
 
 		it('still follows the live pose in a field a typed edit did not touch', async () => {

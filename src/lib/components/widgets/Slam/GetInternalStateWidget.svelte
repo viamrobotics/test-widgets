@@ -1,3 +1,13 @@
+<script
+	module
+	lang="ts"
+>
+	const BYTES_PER_KB = 1024
+	const KB_DIGITS = 1
+	const FALLBACK_FILE_EXTENSION = 'bin'
+	const BUSY_REASON = 'Wait for the download in flight to finish.'
+</script>
+
 <script lang="ts">
 	import { SlamClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
@@ -13,11 +23,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const BYTES_PER_KB = 1024
-	const KB_DIGITS = 1
-	const FALLBACK_FILE_EXTENSION = 'bin'
-	const BUSY_REASON = 'Wait for the download in flight to finish.'
 
 	const client = createResourceClient(
 		SlamClient,
@@ -35,6 +40,7 @@
 	})
 
 	let lastDownloadBytes = $state<number>()
+	let hasLastDownloadFailed = $state(false)
 
 	const lastDownloadText = $derived(
 		lastDownloadBytes === undefined
@@ -48,7 +54,7 @@
 		return withoutDot === '' ? FALLBACK_FILE_EXTENSION : withoutDot
 	})
 
-	const saveInternalState = (internalState: Uint8Array) => {
+	function saveInternalState(internalState: Uint8Array) {
 		const blob = new Blob([new Uint8Array(internalState)], { type: 'application/octet-stream' })
 		const url = URL.createObjectURL(blob)
 		const link = document.createElement('a')
@@ -58,10 +64,8 @@
 		URL.revokeObjectURL(url)
 	}
 
-	let hasLastDownloadFailed = $state(false)
-
 	// The button stays focusable while a download is in flight, so a press then is dropped here.
-	const downloadInternalState = async () => {
+	async function downloadInternalState() {
 		if (internalStateQuery.isFetching) return
 		hasLastDownloadFailed = false
 		const result = await internalStateQuery.refetch()
@@ -69,6 +73,7 @@
 			hasLastDownloadFailed = true
 			return
 		}
+
 		saveInternalState(result.data)
 		lastDownloadBytes = result.data.byteLength
 	}
@@ -80,17 +85,17 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetInternalState"
 	api={ResourceTriplets.Slam}
 	queries={[internalStateQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="flex items-start">
 		<HeldBack reason={internalStateQuery.isFetching ? BUSY_REASON : undefined}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={downloadInternalState}
 				>

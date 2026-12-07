@@ -10,11 +10,11 @@ import {
 	type DetectionsContext,
 } from '../context.svelte.ts'
 import Subject from '../DetectionRow.svelte'
-import { detection } from './__fixtures__/detections.ts'
+import { detection } from './fixtures/detections.ts'
 
 const label = createRawSnippet(() => ({ render: () => '<span>Wagyu</span>' }))
 
-const renderRow = () => {
+function renderRow() {
 	const context: DetectionsContext = createDetectionContext(() => [detection])
 	const [row] = context.current
 	if (row === undefined) throw new Error('the context made no detection')
@@ -22,6 +22,7 @@ const renderRow = () => {
 		context: new Map([[DETECTIONS_CONTEXT_KEY, context]]),
 		props: { detection: row satisfies Detection, label },
 	})
+
 	return { context, row }
 }
 

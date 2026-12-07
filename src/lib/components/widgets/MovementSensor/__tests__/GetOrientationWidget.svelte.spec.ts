@@ -4,27 +4,23 @@ import { MovementSensorClient, Orientation } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetOrientationWidget.svelte'
+import { without } from './fixtures/without-key'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const without = <T extends object>(value: T, key: keyof T): T => {
-	const copy = { ...value }
-	Reflect.deleteProperty(copy, key)
-	return copy
-}
-
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 beforeEach(() => {
 	localStorage.clear()
@@ -80,6 +76,7 @@ describe('MovementSensor GetOrientation widget', () => {
 		stageQuery(MovementSensorClient, 'getOrientation', {
 			data: new Orientation({ oX: 1.111, oY: 2.222, oZ: 3.333, theta: 45.678 }),
 		})
+
 		renderSubject()
 
 		expect(
@@ -112,6 +109,7 @@ describe('MovementSensor GetOrientation widget', () => {
 		stageQuery(MovementSensorClient, 'getOrientation', {
 			data: new Orientation({ oX: -1.111, oY: 2.222, oZ: -3.333, theta: 359.678 }),
 		})
+
 		const { pane, root } = await renderInPane(Subject)
 
 		expect(screen.getByRole('group', { name: 'θ' })).toHaveTextContent('359.68 °')

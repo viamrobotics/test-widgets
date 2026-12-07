@@ -3,11 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../Download.svelte'
-import { pcd } from './__fixtures__/pcd.ts'
+import { pcd } from './fixtures/pcd.ts'
 
-const button = () => screen.getByRole('button', { name: 'Download raw data' })
+const data = new TextEncoder().encode(pcd)
 
-const spyOnDownload = () => {
+function button() {
+	return screen.getByRole('button', { name: 'Download raw data' })
+}
+
+function spyOnDownload() {
 	const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pcd')
 	const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 	const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -15,8 +19,6 @@ const spyOnDownload = () => {
 }
 
 describe('<Download>', () => {
-	const data = new TextEncoder().encode(pcd)
-
 	it('saves the bytes it is given as a pointcloud.pcd file', async () => {
 		const { createObjectURL } = spyOnDownload()
 		render(Subject, { data })

@@ -32,8 +32,7 @@
 		{ refetchInterval: false }
 	)
 
-	/** The `preview` string of a `preview` DoCommand result, or undefined when it has none. */
-	const previewText = (result: JsonValue | undefined): string | undefined => {
+	function previewText(result: JsonValue | undefined): string | undefined {
 		if (typeof result !== 'object' || result === null || Array.isArray(result)) return undefined
 		const { preview } = result
 		return typeof preview === 'string' ? preview : undefined

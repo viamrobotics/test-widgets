@@ -8,6 +8,7 @@ describe('pickImageForSource', () => {
 			{ sourceName: 'color', image: new Uint8Array([1]) },
 			{ sourceName: 'depth', image: new Uint8Array([2]) },
 		]
+
 		expect(pickImageForSource(images, 'depth')).toBe(images[1])
 	})
 
@@ -16,6 +17,7 @@ describe('pickImageForSource', () => {
 			{ sourceName: 'color', image: new Uint8Array([1]) },
 			{ sourceName: 'depth', image: new Uint8Array([2]) },
 		]
+
 		expect(pickImageForSource(images, 'ir')).toBe(images[0])
 	})
 

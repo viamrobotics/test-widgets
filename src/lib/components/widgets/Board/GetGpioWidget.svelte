@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const STATE_DOT_LABEL = 'Pin state'
+</script>
+
 <script lang="ts">
 	import { TextField } from '@viamrobotics/prime-controls'
 	import { StatusDot } from '@viamrobotics/prime-ui'
@@ -8,7 +15,9 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useBoardState } from './board-state.svelte'
+	import { MISSING_VALUE } from '../../missing-value'
+	import { PIN_PLACEHOLDER } from './board-pin-field'
+	import { useBoardState } from './board-state'
 	import { missingPinReason, PIN_BUSY_REASON } from './pin-held-back-reason'
 
 	interface Props {
@@ -20,22 +29,7 @@
 
 	const { partID, resourceName, pin }: Props = $props()
 
-	const PIN_PLACEHOLDER = '11'
-	const MISSING_VALUE = '-'
-
-	let ownPin = $state('')
-	let reading = $state.raw<{ pin: string; isHigh: boolean }>()
-
-	const hasOwnPinField = $derived(pin === undefined)
-	const activePin = $derived(pin ?? ownPin)
-	const trimmedPin = $derived(activePin.trim())
-	const isPinMissing = $derived(trimmedPin === '')
-	// A reading belongs to the pin it came from, so it hides when the pin changes.
-	const isPinHigh = $derived(reading?.pin === trimmedPin ? reading.isHigh : undefined)
-	const stateText = $derived(isPinHigh ? 'High' : 'Low')
-
 	const id = $props.id()
-	const STATE_DOT_LABEL = 'Pin state'
 	const labelId = `${id}-label`
 
 	const client = createResourceClient(
@@ -47,6 +41,17 @@
 	// Reading a pin switches it from write to read, so the person triggers it and it joins the pin's group.
 	const getGPIOMutation = createResourceMutation(client, 'getGPIO')
 	const { pinGuard } = untrack(() => useBoardState(partID, resourceName))
+
+	let ownPin = $state('')
+	let reading = $state.raw<{ pin: string; isHigh: boolean }>()
+
+	const hasOwnPinField = $derived(pin === undefined)
+	const activePin = $derived(pin ?? ownPin)
+	const trimmedPin = $derived(activePin.trim())
+	const isPinMissing = $derived(trimmedPin === '')
+	// A reading belongs to the pin it came from, so it hides when the pin changes.
+	const isPinHigh = $derived(reading?.pin === trimmedPin ? reading.isHigh : undefined)
+	const stateText = $derived(isPinHigh ? 'High' : 'Low')
 	const guard = $derived(pinGuard(trimmedPin))
 
 	const blockedReason = $derived.by(() => {
@@ -54,13 +59,14 @@
 		return guard.isBusy ? PIN_BUSY_REASON : undefined
 	})
 
-	const readPin = async () => {
+	async function readPin() {
 		if (blockedReason !== undefined) return
 		const pinToRead = trimmedPin
 		let isHigh: boolean | undefined
 		const outcome = await guard.run(async () => {
 			isHigh = await getGPIOMutation.mutateAsync([pinToRead])
 		})
+
 		// A failed read keeps the last reading. The section's error indicator reports the failure.
 		if (outcome === 'succeeded' && isHigh !== undefined) reading = { pin: pinToRead, isHigh }
 	}
@@ -71,8 +77,8 @@
 		<HeldBack reason={blockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={readPin}
 				>
@@ -84,18 +90,18 @@
 {/snippet}
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetGPIO"
 	api={ResourceTriplets.Board}
-	class="grow flex-col gap-2"
 	mutations={[getGPIOMutation]}
 >
 	{#if hasOwnPinField}
 		<div class="flex flex-wrap items-end gap-2">
 			<TextField
-				class="min-w-40 flex-1"
-				label="Pin"
-				placeholder={PIN_PLACEHOLDER}
 				bind:value={ownPin}
+				label="Pin"
+				class="min-w-40 flex-1"
+				placeholder={PIN_PLACEHOLDER}
 			/>
 			{@render getButton()}
 		</div>
@@ -105,9 +111,9 @@
 		</div>
 	{/if}
 	<div
-		role="group"
 		aria-labelledby={labelId}
 		class="flex items-center gap-1"
+		role="group"
 	>
 		<span
 			id={labelId}
@@ -121,8 +127,8 @@
 					{MISSING_VALUE}
 				{:else}
 					<StatusDot
-						state={isPinHigh ? 'success' : 'disabled'}
 						label={STATE_DOT_LABEL}
+						state={isPinHigh ? 'success' : 'disabled'}
 					/>
 					{stateText}
 				{/if}

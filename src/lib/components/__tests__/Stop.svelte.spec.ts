@@ -2,19 +2,14 @@ import type { Snippet } from 'svelte'
 
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { GantryClient } from '@viamrobotics/sdk'
-import { mutationCall } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { ResourceTriplets } from '#lib/resource-triplet.js'
 import { createRawSnippet } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../Stop.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const renderSubject = (children?: Snippet) =>
+function renderSubject(children?: Snippet) {
 	render(Subject, {
 		props: {
 			client: GantryClient,
@@ -24,6 +19,12 @@ const renderSubject = (children?: Snippet) =>
 			children,
 		},
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Stop', () => {
 	it('sends stop with no arguments to its resource when Stop is pressed', async () => {

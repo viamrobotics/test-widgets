@@ -13,13 +13,13 @@
 
 	import type { JointLimit } from './joint-position-limits'
 
-	const JOG_STEP_OPTIONS_DEGREES = [1, 5, 10, 15] as const
-	type JogStepDegrees = (typeof JOG_STEP_OPTIONS_DEGREES)[number]
-	const DEFAULT_JOG_STEP_DEGREES: JogStepDegrees = 5
-	const JOG_STEP_ITEMS = JOG_STEP_OPTIONS_DEGREES.map((step) => ({
-		value: String(step),
-		label: `${step}°`,
-	}))
+	import { MOVING_REASON } from './arm-widget-reasons'
+	import {
+		DEFAULT_JOG_STEP_DEGREES,
+		JOG_STEP_ITEMS,
+		JOG_STEP_OPTIONS_DEGREES,
+		type JogStepDegrees,
+	} from './joint-position-jogging'
 
 	interface Props {
 		positions: number[]
@@ -34,8 +34,6 @@
 	const { positions, jointLimitsDegrees, useRadians, isMoving, moveToJointPositions }: Props =
 		$props()
 
-	let jogStepDegrees = $state<JogStepDegrees>(DEFAULT_JOG_STEP_DEGREES)
-
 	const queue = useJogQueue<number>({
 		send: (targetsByJoint) =>
 			moveToJointPositions(
@@ -43,54 +41,62 @@
 			),
 	})
 
+	let jogStepDegrees = $state<JogStepDegrees>(DEFAULT_JOG_STEP_DEGREES)
+
+	const angleSuffix = $derived(useRadians ? 'rad' : '°')
+
 	$effect(() => queue.dispose)
 
-	const MOVING_REASON = 'Wait for the arm to stop moving.'
-
-	const heldBackReason = (jointIndex: number) => {
+	function heldBackReason(jointIndex: number) {
 		if (isMoving) return MOVING_REASON
 		if (queue.entryFor(jointIndex)?.status === 'sending') {
 			return `Wait for the move of joint ${jointIndex} to finish.`
 		}
+
 		return undefined
 	}
 
-	const angleSuffix = $derived(useRadians ? 'rad' : '°')
+	function formatAngleValue(degrees: number) {
+		return formatNumeric(useRadians ? degreesToRadians(degrees) : degrees)
+	}
 
-	const formatAngleValue = (degrees: number) =>
-		formatNumeric(useRadians ? degreesToRadians(degrees) : degrees)
+	function formatAngle(degrees: number) {
+		return `${formatAngleValue(degrees)}${useRadians ? ` ${angleSuffix}` : angleSuffix}`
+	}
 
-	const formatAngle = (degrees: number) =>
-		`${formatAngleValue(degrees)}${useRadians ? ` ${angleSuffix}` : angleSuffix}`
+	function rangeFor(jointIndex: number): JogRange {
+		return {
+			start: positions[jointIndex] ?? 0,
+			min: jointLimitsDegrees[jointIndex]?.minDegrees ?? Number.NEGATIVE_INFINITY,
+			max: jointLimitsDegrees[jointIndex]?.maxDegrees ?? Number.POSITIVE_INFINITY,
+		}
+	}
 
-	const rangeFor = (jointIndex: number): JogRange => ({
-		start: positions[jointIndex] ?? 0,
-		min: jointLimitsDegrees[jointIndex]?.minDegrees ?? Number.NEGATIVE_INFINITY,
-		max: jointLimitsDegrees[jointIndex]?.maxDegrees ?? Number.POSITIVE_INFINITY,
-	})
+	function stepFor(direction: JogDirection) {
+		return direction === 'decrease' ? -jogStepDegrees : jogStepDegrees
+	}
 
-	const stepFor = (direction: JogDirection) =>
-		direction === 'decrease' ? -jogStepDegrees : jogStepDegrees
-
-	const selectStep = (next: string | undefined) => {
+	function selectStep(next: string | undefined) {
 		const selected = Number(next)
 		const step = JOG_STEP_OPTIONS_DEGREES.find((option) => option === selected)
 		if (step !== undefined) jogStepDegrees = step
 	}
 
-	const pressJoint = (jointIndex: number, direction: JogDirection) => {
+	function pressJoint(jointIndex: number, direction: JogDirection) {
 		if (heldBackReason(jointIndex) !== undefined) return
 		queue.beginHold(jointIndex, stepFor(direction), rangeFor(jointIndex))
 	}
 
-	const seekJoint = (jointIndex: number, target: number) => {
+	function seekJoint(jointIndex: number, target: number) {
 		if (heldBackReason(jointIndex) !== undefined) return
 		queue.seek(jointIndex, target, rangeFor(jointIndex))
 	}
 
-	const formatTarget = (entry: JogQueueEntry<number>) => formatAngle(queuedTarget(entry))
+	function formatTarget(entry: JogQueueEntry<number>) {
+		return formatAngle(queuedTarget(entry))
+	}
 
-	const describeEntry = (entry: JogQueueEntry<number>) => {
+	function describeEntry(entry: JogQueueEntry<number>) {
 		const target = formatTarget(entry)
 		switch (entry.status) {
 			case 'queuing': {
@@ -115,41 +121,41 @@
 
 <div class="field-grid gap-y-1">
 	<Select
-		items={JOG_STEP_ITEMS}
 		bind:value={() => String(jogStepDegrees), selectStep}
 		label="Jog step"
 		class="max-w-20"
+		items={JOG_STEP_ITEMS}
 	/>
 	{#each positions as position, index (index)}
 		{@const entry = queue.entryFor(index)}
 		{@const reason = heldBackReason(index)}
 		<JogRow
 			label="Joint {index}"
-			value={position}
 			formatValue={formatAngleValue}
 			unit={angleSuffix}
 			step={jogStepDegrees}
 			stepUnit="°"
 			min={jointLimitsDegrees[index]?.minDegrees}
 			max={jointLimitsDegrees[index]?.maxDegrees}
+			value={position}
 			isBusy={reason !== undefined}
 			blockedReason={reason}
 			move={entry && { target: queuedTarget(entry), status: entry.status }}
-			onPress={(direction) => {
+			onpress={(direction) => {
 				pressJoint(index, direction)
 			}}
-			onRelease={queue.endHold}
-			onSeek={(target) => {
+			onrelease={queue.endHold}
+			onseek={(target) => {
 				seekJoint(index, target)
 			}}
-			onSeekEnd={() => {
+			onseekend={() => {
 				queue.endSeek(index)
 			}}
 		/>
 		<!-- Mounted for every joint, empty while idle, so a screen reader is already watching it when a step starts. Absolute, so it takes no grid row. -->
 		<span
-			role="status"
 			class="sr-only"
+			role="status"
 		>
 			{#if entry}
 				{describeEntry(entry)}

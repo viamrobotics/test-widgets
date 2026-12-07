@@ -5,17 +5,37 @@ import userEvent from '@testing-library/user-event'
 import { robotApi } from '@viamrobotics/sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../OperationsTable.svelte'
 
 const NARROW_PX = 320
 const WIDE_PX = 672
 const NOW_SECONDS = 100
 
-describe('OperationsTable', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let cancelOperation: (id: string) => void
+let user: ReturnType<typeof userEvent.setup>
+let cancelOperation: (id: string) => void
 
+function createMockOperation(
+	id: string,
+	method: string,
+	elapsedSeconds: number
+): robotApi.Operation {
+	return new robotApi.Operation({
+		id,
+		sessionId: `session-${id}`,
+		method,
+		started: { seconds: BigInt(NOW_SECONDS - elapsedSeconds), nanos: 0 },
+	})
+}
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>, width: number = WIDE_PX) {
+	return renderInPane<ComponentProps<typeof Subject>>(Subject, {
+		width,
+		props: { operations: [], cancelOperation, ...props },
+	})
+}
+
+describe('OperationsTable', () => {
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ['Date'] })
 		vi.setSystemTime(NOW_SECONDS * 1000)
@@ -26,24 +46,6 @@ describe('OperationsTable', () => {
 	afterEach(() => {
 		vi.useRealTimers()
 	})
-
-	const createMockOperation = (
-		id: string,
-		method: string,
-		elapsedSeconds: number
-	): robotApi.Operation =>
-		new robotApi.Operation({
-			id,
-			sessionId: `session-${id}`,
-			method,
-			started: { seconds: BigInt(NOW_SECONDS - elapsedSeconds), nanos: 0 },
-		})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>, width: number = WIDE_PX) =>
-		renderInPane<ComponentProps<typeof Subject>>(Subject, {
-			width,
-			props: { operations: [], cancelOperation, ...props },
-		})
 
 	it('displays a message when no operations are available', async () => {
 		await renderSubject({})
@@ -122,6 +124,7 @@ describe('OperationsTable', () => {
 			},
 			NARROW_PX
 		)
+
 		await screen.findByRole('list', { name: 'Operations' })
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
@@ -138,12 +141,14 @@ describe('OperationsTable', () => {
 				),
 			],
 		})
+
 		await screen.findByRole('table')
 
 		expect(
 			root.scrollWidth,
 			'widget root at 672 px, the 42 rem @2xl breakpoint'
 		).toBeLessThanOrEqual(root.clientWidth)
+
 		expect(pane.scrollWidth, 'pane at 672 px, the 42 rem @2xl breakpoint').toBeLessThanOrEqual(
 			pane.clientWidth
 		)

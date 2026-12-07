@@ -6,26 +6,11 @@ import { MathUtils } from 'three'
 
 import { labelToColor } from './color.ts'
 
+export const DETECTIONS_CONTEXT_KEY = Symbol('detections-context')
+
 export interface Detection extends DetectionPb {
 	id: string
 	color: string
-}
-
-/**
- * Adds ids to detections.
- */
-export const addIdsToDetections = (detections: DetectionPb[]): Detection[] => {
-	return detections.map((detection) => ({
-		...detection,
-		id: MathUtils.generateUUID(),
-		confidence: Math.round(detection.confidence * 100),
-		color: labelToColor(detection.className),
-	}))
-}
-
-interface DetectionGroup {
-	color: string
-	detections: Detection[]
 }
 
 export interface DetectionsContext {
@@ -35,23 +20,21 @@ export interface DetectionsContext {
 	selected: string | null
 }
 
-export const DETECTIONS_CONTEXT_KEY = Symbol('detections-context')
-
-const categorize = (list: Detection[]) => {
-	const labels: Record<string, DetectionGroup> = {}
-
-	for (const detection of list) {
-		labels[detection.className] ??= {
-			color: labelToColor(detection.className),
-			detections: [],
-		}
-		labels[detection.className]?.detections.push(detection)
-	}
-
-	return labels
+interface DetectionGroup {
+	color: string
+	detections: Detection[]
 }
 
-export const createDetectionContext = (getDetections: () => DetectionPb[]): DetectionsContext => {
+export function addIdsToDetections(detections: DetectionPb[]): Detection[] {
+	return detections.map((detection) => ({
+		...detection,
+		id: MathUtils.generateUUID(),
+		confidence: Math.round(detection.confidence * 100),
+		color: labelToColor(detection.className),
+	}))
+}
+
+export function createDetectionContext(getDetections: () => DetectionPb[]): DetectionsContext {
 	const detections = $derived<Detection[]>(addIdsToDetections(getDetections()))
 	const detectionsByLabel = $derived(categorize(detections))
 	const hovered = new SvelteSet<string>()
@@ -76,12 +59,36 @@ export const createDetectionContext = (getDetections: () => DetectionPb[]): Dete
 	return context
 }
 
-export const provideDetectionsContext = (next: () => DetectionPb[]): DetectionsContext => {
+export function provideDetections(next: () => DetectionPb[]): DetectionsContext {
 	const context = createDetectionContext(next)
 	setContext<DetectionsContext>(DETECTIONS_CONTEXT_KEY, context)
 	return context
 }
 
-export const useDetections = (): DetectionsContext => {
-	return getContext<DetectionsContext>(DETECTIONS_CONTEXT_KEY)
+/**
+ * Reads the detections the Vision image provides. Call it during component init.
+ * `part` names the caller, for the error a part outside an image throws.
+ */
+export function useDetections(part: string): DetectionsContext {
+	const context = getContext<DetectionsContext | undefined>(DETECTIONS_CONTEXT_KEY)
+	if (!context) {
+		throw new Error(`${part} must be rendered inside a Vision Image.`)
+	}
+
+	return context
+}
+
+function categorize(list: Detection[]) {
+	const labels: Record<string, DetectionGroup> = {}
+
+	for (const detection of list) {
+		labels[detection.className] ??= {
+			color: labelToColor(detection.className),
+			detections: [],
+		}
+
+		labels[detection.className]?.detections.push(detection)
+	}
+
+	return labels
 }

@@ -6,16 +6,17 @@ export const MAX_MOUNT_WAIT_FRAMES = 120
  * `MAX_MOUNT_WAIT_FRAMES` frames of waiting when it never does. A mount that never comes would
  * otherwise queue a frame for the life of the widget. Returns the cancel.
  */
-export const waitForMount = (isMounted: () => boolean, onSettled: () => void): (() => void) => {
+export function waitForMount(isMounted: () => boolean, onSettled: () => void): () => void {
 	let frame = 0
 	let framesWaited = 0
 
-	const check = () => {
+	function check() {
 		if (!isMounted() && framesWaited < MAX_MOUNT_WAIT_FRAMES) {
 			framesWaited += 1
 			frame = requestAnimationFrame(check)
 			return
 		}
+
 		onSettled()
 	}
 

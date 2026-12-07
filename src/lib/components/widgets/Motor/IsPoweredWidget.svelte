@@ -40,10 +40,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-1"
 	method="IsPowered"
 	api={ResourceTriplets.Motor}
 	queries={[isPoweredQuery]}
-	class="grow flex-col gap-1"
 >
 	<div class="field-row min-w-0">
 		<span
@@ -53,15 +53,15 @@
 			Power
 		</span>
 		<span
-			role="group"
 			aria-labelledby={labelId}
 			class="readout font-roboto-mono min-w-0 truncate"
+			role="group"
 		>
 			<span class="readout-value inline-flex items-center gap-2">
 				{#if isPoweredQuery.data !== undefined}
 					<StatusDot
-						state={isPowered ? 'success' : 'danger'}
 						label={isPowered ? 'Powered' : 'Not powered'}
+						state={isPowered ? 'success' : 'danger'}
 					/>
 				{/if}
 				{readout}

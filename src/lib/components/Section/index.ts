@@ -14,13 +14,14 @@ export {
 	type SectionScope,
 	type SectionScopeSources,
 } from './section-scope-context.svelte'
+
 export {
 	dedupeErrors,
 	useSectionErrors,
 	type SectionMutation,
 	type SectionQuery,
 	type SectionSources,
-} from './use-section-errors.svelte'
+} from './useSectionErrors.svelte'
 
 export const Section: typeof Root & {
 	Body: typeof SectionBody

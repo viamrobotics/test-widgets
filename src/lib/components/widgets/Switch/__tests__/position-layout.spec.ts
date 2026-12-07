@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { choosePositionLayout, type PositionLayout } from '../position-layout'
 
-const WIDTHS = { beside: 200, under: 140 }
-
-interface LayoutRow {
-	room: number
-	current: PositionLayout
-	expected: PositionLayout
-}
+const widths = { beside: 200, under: 140 }
 
 const rows: LayoutRow[] = [
 	{ room: 300, current: 'select', expected: 'beside' },
@@ -23,8 +17,14 @@ const rows: LayoutRow[] = [
 	{ room: 130, current: 'under', expected: 'select' },
 ]
 
+interface LayoutRow {
+	room: number
+	current: PositionLayout
+	expected: PositionLayout
+}
+
 describe('choosePositionLayout', () => {
 	it.each(rows)('picks $expected at $room px from $current', ({ room, current, expected }) => {
-		expect(choosePositionLayout(WIDTHS, room, current)).toBe(expected)
+		expect(choosePositionLayout(widths, room, current)).toBe(expected)
 	})
 })

@@ -1,78 +1,82 @@
 import { screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AnalogValue, BoardClient } from '@viamrobotics/sdk'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	queryRequests,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { flushSync, tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../BoardAnalogReaderRow.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { rowHeadings } from './fixtures/row-headings'
+import { valueReadout } from './fixtures/value-readout'
 
 const METHOD = 'readAnalogReader'
+
 const POLL_MS = 1000
+
 const STORAGE_KEY = 'board-controls/test-part/test-board/analog-readers'
 
-const stageReading = (reading: { value: number; minRange: number; maxRange: number }) => {
+const MARKER_WIDTH = 2
+
+function stageReading(reading: { value: number; minRange: number; maxRange: number }) {
 	stageQuery(BoardClient, METHOD, { data: new AnalogValue({ ...reading, stepSize: 1 }) })
 }
 
-const stageFailedRead = () => {
+function stageFailedRead() {
 	stageQuery(BoardClient, METHOD, { error: new Error('no such name') })
 	flushSync()
 }
 
-const requestFor = (name: string) => {
+function requestFor(name: string) {
 	const request = queryRequests().findLast(
 		(entry) => entry.method === METHOD && entry.args?.[0] === name
 	)
+
 	if (request === undefined) throw new Error(`No ${METHOD} query was created for ${name}`)
 	return request
 }
 
-const pollIntervals = (names: string[]) =>
-	names.map((name) => requestFor(name).options.refetchInterval)
+function pollIntervals(names: string[]) {
+	return names.map((name) => requestFor(name).options.refetchInterval)
+}
 
-const fetchCounts = (names: string[]) => names.map((name) => requestFor(name).fetches)
+function fetchCounts(names: string[]) {
+	return names.map((name) => requestFor(name).fetches)
+}
 
-const renderEmpty = () => renderInPane(Subject, { resourceName: 'test-board' })
+function renderEmpty() {
+	return renderInPane(Subject, { resourceName: 'test-board' })
+}
 
-const renderSeeded = (analogReaders: string[]) =>
-	renderInPane<{ analogReaders: string[] }>(Subject, {
+function renderSeeded(analogReaders: string[]) {
+	return renderInPane<{ analogReaders: string[] }>(Subject, {
 		resourceName: 'test-board',
 		props: { analogReaders },
 	})
+}
 
-const addName = async (name: string) => {
+async function addName(name: string) {
 	const field = screen.getByRole('textbox', { name: 'Reader' })
 	await userEvent.clear(field)
 	await userEvent.type(field, name)
 	await userEvent.click(screen.getByRole('button', { name: 'Add reader' }))
 }
 
-const renderWithNames = async (...names: string[]) => {
+async function renderWithNames(...names: string[]) {
 	const result = await renderEmpty()
 	for (const name of names) await addName(name)
 	return result
 }
 
-const rowHeadings = () =>
-	screen.queryAllByRole('heading', { level: 4 }).map((heading) => heading.textContent?.trim())
+function retryButton() {
+	return screen.getByRole('button', { name: 'Retry value of analog reader a1' })
+}
 
-const lastStatus = () => screen.getByTestId('status-line').textContent?.trim()
-
-const valueReadout = () => screen.getByRole('group', { name: 'Value' })
-
-const retryButton = () => screen.getByRole('button', { name: 'Retry value of analog reader a1' })
-
-const pressRetryAfter = async (restage: () => void) => {
+async function pressRetryAfter(restage: () => void) {
 	const retry = retryButton()
 	retry.focus()
 	restage()
@@ -80,15 +84,20 @@ const pressRetryAfter = async (restage: () => void) => {
 	await tick()
 }
 
-const rangeGroup = () => screen.getByRole('group', { name: 'Range of analog reader a1' })
+function rangeGroup() {
+	return screen.getByRole('group', { name: 'Range of analog reader a1' })
+}
 
-const rangeMarker = () => {
+function rangeMarker() {
 	const marker = rangeGroup().querySelector<HTMLElement>('[style]')
 	if (marker === null) throw new Error('The range track draws no marker')
 	return marker
 }
 
-const MARKER_WIDTH = 2
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board AnalogReader', () => {
 	beforeEach(() => {
@@ -119,7 +128,7 @@ describe('Board AnalogReader', () => {
 		it('says nothing on the status line while the read works', async () => {
 			await renderWithNames('a1')
 
-			expect(lastStatus()).toBe('')
+			expect(statusText()).toBe('')
 		})
 
 		it('draws no status role in the row, so a poll announces nothing', async () => {
@@ -172,6 +181,7 @@ describe('Board AnalogReader', () => {
 				screen.queryByRole('group', { name: 'Range of analog reader a1' }),
 				'range track'
 			).not.toBeInTheDocument()
+
 			expect(valueReadout(), 'value').toHaveTextContent('0')
 		})
 	})
@@ -185,7 +195,7 @@ describe('Board AnalogReader', () => {
 			expect(requestFor('a1').options.refetchInterval, 'poll interval').toBe(false)
 			expect(valueReadout(), 'value').toHaveTextContent('-')
 			expect(screen.queryByText('no such name'), 'error text').not.toBeInTheDocument()
-			expect(lastStatus(), 'status line').toBe('a1 is not polling')
+			expect(statusText(), 'status line').toBe('a1 is not polling')
 		})
 
 		it('reports the error to the section indicator', async () => {
@@ -210,9 +220,10 @@ describe('Board AnalogReader', () => {
 			await waitFor(() => {
 				expect(requestFor('a1').options.refetchInterval, 'poll interval').toBe(POLL_MS)
 			})
+
 			expect(requestFor('a1').fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(valueReadout(), 'value').toHaveTextContent('512')
-			expect(lastStatus(), 'status line').toBe('')
+			expect(statusText(), 'status line').toBe('')
 		})
 
 		it('keeps polling stopped when a Retry fails', async () => {
@@ -225,7 +236,7 @@ describe('Board AnalogReader', () => {
 
 			expect(requestFor('a1').fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(requestFor('a1').options.refetchInterval, 'poll interval').toBe(false)
-			expect(lastStatus(), 'status line').toBe('a1 is not polling')
+			expect(statusText(), 'status line').toBe('a1 is not polling')
 		})
 
 		it('moves focus to the value readout when a focused Retry succeeds', async () => {
@@ -294,11 +305,11 @@ describe('Board AnalogReader', () => {
 
 			stageFailedRead()
 
-			expect(lastStatus(), 'with both rows stopped').toBe('a2 is not polling')
+			expect(statusText(), 'with both rows stopped').toBe('a2 is not polling')
 
 			await userEvent.click(screen.getByRole('button', { name: 'Remove analog reader a2' }))
 
-			expect(lastStatus(), 'after a2 is removed').toBe('a1 is not polling')
+			expect(statusText(), 'after a2 is removed').toBe('a1 is not polling')
 		})
 	})
 

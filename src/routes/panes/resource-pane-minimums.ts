@@ -17,30 +17,33 @@ const PANE_HEADER_HEIGHT = 33
 const STACKED_PANE_HEADER_HEIGHT = 44
 
 /** The narrowest the widget in a pane's body lays out, from its width class floor. */
-export const resourcePaneBodyMinWidth = (pane: ResourcePane): number =>
-	WIDTH_CLASS_PX[pane.definition.size.width.min]
-
-/** The widest the widget in a pane's body adds anything but empty space, or undefined for `fill`. */
-export const resourcePaneBodyMaxWidth = (pane: ResourcePane): number | undefined => {
-	const { max } = pane.definition.size.width
-	return max === 'fill' ? undefined : WIDTH_CLASS_PX[max]
+export function resourcePaneBodyMinWidth(pane: ResourcePane): number {
+	return WIDTH_CLASS_PX[pane.definition.size.width.min]
 }
 
-/** The height band's px. An `xl` widget scrolls, so it floors at the `lg` band. */
-const bodyMinHeight = (pane: ResourcePane): number => {
-	const { height } = pane.definition.size
-	return height === 'xl' ? HEIGHT_BAND_PX.lg : HEIGHT_BAND_PX[height]
+/** The widest the widget in a pane's body adds anything but empty space, or undefined for `fill`. */
+export function resourcePaneBodyMaxWidth(pane: ResourcePane): number | undefined {
+	const { max } = pane.definition.size.width
+	return max === 'fill' ? undefined : WIDTH_CLASS_PX[max]
 }
 
 /**
  * The smallest a resource pane snaps to before its body scrolls: the widget's class floor and band
  * plus the body's padding and the frame's borders and header. A stacked pane's header is taller, for its tab strip.
  */
-export const resourcePaneMinimum = (pane: ResourcePane, isStacked = false): PaneSize => ({
-	width: resourcePaneBodyMinWidth(pane) + PANE_BODY_PADDING + PANE_BORDERS,
-	height:
-		bodyMinHeight(pane) +
-		PANE_BODY_PADDING +
-		(isStacked ? STACKED_PANE_HEADER_HEIGHT : PANE_HEADER_HEIGHT) +
-		PANE_BORDERS,
-})
+export function resourcePaneMinimum(pane: ResourcePane, isStacked = false): PaneSize {
+	return {
+		width: resourcePaneBodyMinWidth(pane) + PANE_BODY_PADDING + PANE_BORDERS,
+		height:
+			bodyMinHeight(pane) +
+			PANE_BODY_PADDING +
+			(isStacked ? STACKED_PANE_HEADER_HEIGHT : PANE_HEADER_HEIGHT) +
+			PANE_BORDERS,
+	}
+}
+
+// The height band's px. An `xl` widget scrolls, so it floors at the `lg` band.
+function bodyMinHeight(pane: ResourcePane): number {
+	const { height } = pane.definition.size
+	return height === 'xl' ? HEIGHT_BAND_PX.lg : HEIGHT_BAND_PX[height]
+}

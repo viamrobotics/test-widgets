@@ -22,7 +22,7 @@ interface RunChoice {
  *   choice. The key stores `true` to wait, so the checkbox shows the inverse.
  * @param waitsByDefault What to store under a key that holds nothing yet.
  */
-export const createStartGate = (key: () => string, waitsByDefault: boolean): StartGate => {
+export function createStartGate(key: () => string, waitsByDefault: boolean): StartGate {
 	// A string, so a source that refreshes to an equal key, such as a polled machine, keeps the store.
 	const storageKey = $derived(key())
 	const waitToStart = $derived(new PersistedState(storageKey, waitsByDefault))
@@ -37,7 +37,7 @@ export const createStartGate = (key: () => string, waitsByDefault: boolean): Sta
 		return untrack(() => !saved.current)
 	})
 
-	const choose = (running: boolean) => {
+	function choose(running: boolean) {
 		choice = { key: storageKey, isRunning: running }
 	}
 

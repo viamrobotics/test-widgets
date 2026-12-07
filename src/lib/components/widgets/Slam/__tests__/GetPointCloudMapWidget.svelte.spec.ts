@@ -6,25 +6,28 @@ import {
 	queryRequest,
 	refetchCall,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPointCloudMapWidget.svelte'
 
+function renderSubject() {
+	render(Subject, { props: { partID: 'test-part', resourceName: 'test-slam' } })
+}
+
+function queryButton() {
+	return screen.getByRole('button', { name: 'Get point cloud map' })
+}
+
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
 
 vi.mock('../../PCD/PCDWidget.svelte', async () => {
-	const stub = await import('../../Camera/__tests__/__fixtures__/GetPCDStub.svelte')
+	const stub = await import('../../Camera/__tests__/fixtures/GetPCDStub.svelte')
 	return { default: stub.default }
 })
-
-const renderSubject = () =>
-	render(Subject, { props: { partID: 'test-part', resourceName: 'test-slam' } })
-
-const getButton = () => screen.getByRole('button', { name: 'Get point cloud map' })
 
 describe('SLAM GetPointCloudMap widget', () => {
 	beforeEach(() => {
@@ -41,18 +44,19 @@ describe('SLAM GetPointCloudMap widget', () => {
 	it('holds back the button while a fetch is in flight', async () => {
 		holdRefetches('getPointCloudMap')
 		renderSubject()
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 		await refetchCall('getPointCloudMap').resolve()
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
-		expect(getButton()).toBeDisabled()
-		expect(getButton()).not.toHaveAttribute('disabled')
-		expect(getButton()).not.toHaveAttribute('aria-busy')
-		expect(getButton()).toHaveAccessibleDescription(
+		expect(queryButton()).toBeDisabled()
+		expect(queryButton()).not.toHaveAttribute('disabled')
+		expect(queryButton()).not.toHaveAttribute('aria-busy')
+		expect(queryButton()).toHaveAccessibleDescription(
 			'Wait for the point cloud map in flight to finish.'
 		)
+
 		expect(queryRequest('getPointCloudMap').fetches).toBe(2)
 		expect(screen.getByTestId('status-line').textContent.trim()).toBe('Getting point cloud map.')
 	})
@@ -61,7 +65,7 @@ describe('SLAM GetPointCloudMap widget', () => {
 		stageQuery(SlamClient, 'getPointCloudMap', { error: new Error('slam unreachable') })
 		renderSubject()
 
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		await expect
 			.poll(() => screen.getByTestId('status-line').textContent.trim())
@@ -79,7 +83,7 @@ describe('SLAM GetPointCloudMap widget', () => {
 				await userEvent.click(screen.getByRole('checkbox', { name: 'Return edited map' }))
 			}
 
-			await userEvent.click(getButton())
+			await userEvent.click(queryButton())
 
 			expect(queryRequest('getPointCloudMap').fetches).toBe(1)
 			expect(queryRequest('getPointCloudMap').args).toEqual(args)
@@ -89,7 +93,7 @@ describe('SLAM GetPointCloudMap widget', () => {
 	it('shows the point cloud labeled with the resource after a fetch', async () => {
 		renderSubject()
 
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		const pcd = await screen.findByTestId('pcd')
 		expect(pcd).toHaveAttribute('data-label', 'test-slam')
@@ -98,29 +102,30 @@ describe('SLAM GetPointCloudMap widget', () => {
 
 	it('replaces the point cloud when fetched again', async () => {
 		renderSubject()
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 		await screen.findByTestId('pcd')
 		stageQuery(SlamClient, 'getPointCloudMap', { data: new Uint8Array([1, 2, 3, 4, 5]) })
 
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		await expect.poll(() => screen.getByTestId('pcd').dataset.bytes).toBe('5')
 	})
 
 	it('keeps the point cloud it shows when a refetch fails', async () => {
 		renderSubject()
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 		await screen.findByTestId('pcd')
 		stageQuery(SlamClient, 'getPointCloudMap', {
 			data: new Uint8Array([1, 2, 3]),
 			error: new Error('slam unreachable'),
 		})
 
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		await expect
 			.poll(() => screen.getByTestId('status-line').textContent.trim())
 			.toBe('Get point cloud map failed')
+
 		expect(screen.getByTestId('pcd')).toHaveAttribute('data-bytes', '3')
 	})
 })

@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const PCD_MIME_TYPE = 'pointcloud/pcd'
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte'
 	import type { Vector3Tuple } from 'three'
@@ -24,8 +31,6 @@
 		data: Uint8Array | undefined
 		/** Names the frame, such as the host section's heading. */
 		label: string
-		/** Host controls, such as its poll control, placed last. */
-		children?: Snippet
 		/** From `createMediaFit` with `CANVAS_FITS`. Shows the frame's Fit select. Absent, the canvas keeps its square. */
 		fit?: MediaFitState
 		/** Bind it to show the frame's `Start feed automatically` checkbox, after the actions. */
@@ -33,15 +38,17 @@
 		/**
 		 * From `useAddToDatasetAction`. Shows the frame's Add to dataset action, which adds the PCD bytes
 		 * and previews them with a capture of the scene. Ignored without a host `form`: the legacy
-		 * `onAddImage` handler takes images only.
+		 * `onaddimage` handler takes images only.
 		 */
-		addToDataset?: Omit<MediaFrameAddToDataset, 'capture'>
-		/** With `onStart` set, `false` shows the frame's splash and draws no scene. */
+		addToDataset?: Omit<MediaFrameAddToDataset, 'captureFrame'>
+		/** With `onstart` set, `false` shows the frame's splash and draws no scene. */
 		running?: boolean
-		onStart?: () => void
 		startLabel?: string
+		/** Host controls, such as its poll control, placed last. */
+		children?: Snippet
 		/** Drawn in place of the scene until the first cloud lands, such as a progress bar. */
 		placeholder?: Snippet
+		onstart?: () => void
 	}
 
 	let {
@@ -52,57 +59,49 @@
 		startAutomatically = $bindable(),
 		addToDataset,
 		running = true,
-		onStart,
+		onstart,
 		startLabel,
 		placeholder,
 	}: Props = $props()
-
-	const PCD_MIME_TYPE = 'pointcloud/pcd'
 
 	let up: Vector3Tuple = $state([0, 0, 1])
 	let pointSize = $state(0.02)
 	let container = $state<HTMLElement>()
 
-	const handlePointSizeChange = (value: number) => {
-		pointSize = value
-	}
-
-	const handleUpChange = (value: Vector3Tuple) => {
-		up = value
-	}
-
 	let parseError = $state<Error>()
 	// The bytes the scene shows, which trail `data` by one parse.
 	let drawnData = $state.raw<Uint8Array>()
 
-	const handleDrawn = (bytes: Uint8Array) => {
+	function ondrawn(bytes: Uint8Array) {
 		drawnData = bytes
 		parseError = undefined
 	}
 
-	const handleParseError = (error: Error) => {
+	function onerror(error: Error) {
 		parseError = error
 	}
 
-	const findCanvas = () => container?.querySelector('canvas') ?? undefined
-
-	let capture = $state<() => Promise<MediaFrameCapture>>()
-	let redraw = $state<() => void>()
-
-	const screenshot = async () => {
-		if (!capture) throw new Error('The point cloud has no canvas to capture')
-		return capture()
+	function findCanvas() {
+		return container?.querySelector('canvas') ?? undefined
 	}
 
-	const capturePointCloud = async (): Promise<MediaFrameCapture> => {
+	let captureScene = $state<() => Promise<MediaFrameCapture>>()
+	let redrawScene = $state<() => void>()
+
+	async function captureFrame() {
+		if (!captureScene) throw new Error('The point cloud has no canvas to capture')
+		return captureScene()
+	}
+
+	async function capturePointCloud(): Promise<MediaFrameCapture> {
 		// Read before the capture awaits, so a poll landing meanwhile cannot swap in bytes the preview does not show.
 		const binaryData = drawnData
 		if (!binaryData) throw new Error('No point cloud is drawn yet')
-		return { binaryData, mimeType: PCD_MIME_TYPE, preview: await screenshot() }
+		return { binaryData, mimeType: PCD_MIME_TYPE, preview: await captureFrame() }
 	}
 
 	const pointCloudDataset = $derived(
-		addToDataset?.form ? { ...addToDataset, capture: capturePointCloud } : undefined
+		addToDataset?.form ? { ...addToDataset, captureFrame: capturePointCloud } : undefined
 	)
 
 	const pictureInPicture = $derived({
@@ -110,7 +109,7 @@
 		stream: () => {
 			const stream = findCanvas()?.captureStream()
 			// The scene renders on demand, so a still cloud sends the stream no frame until it redraws.
-			redraw?.()
+			redrawScene?.()
 			return stream
 		},
 	})
@@ -118,8 +117,8 @@
 
 {#snippet media()}
 	<div
-		class="absolute inset-0"
 		bind:this={container}
+		class="absolute inset-0"
 	>
 		{#if data !== undefined && running}
 			<!-- Keyboard input is off, so the embedded scene takes no shortcut from the host page. -->
@@ -129,12 +128,12 @@
 					name={label}
 					{pointSize}
 					{up}
-					ondrawn={handleDrawn}
-					onerror={handleParseError}
+					{ondrawn}
+					{onerror}
 				/>
 				<SceneCapture
-					bind:capture
-					bind:redraw
+					bind:captureScene
+					bind:redrawScene
 				/>
 				<MeasureTool />
 				<ReleaseWorldOnUnmount />
@@ -156,10 +155,8 @@
 {#snippet overlay()}
 	{#if data !== undefined}
 		<Inputs
-			{pointSize}
-			{up}
-			onPointSizeChange={handlePointSizeChange}
-			onUpChange={handleUpChange}
+			bind:pointSize
+			bind:up
 		/>
 	{/if}
 {/snippet}
@@ -170,11 +167,11 @@
 	{overlay}
 	aspectRatio="1 / 1"
 	{running}
-	{onStart}
 	{startLabel}
+	{onstart}
 >
 	<MediaFrame.Actions {fit}>
-		<MediaFrame.Screenshot {screenshot} />
+		<MediaFrame.Screenshot {captureFrame} />
 		<MediaFrame.PictureInPicture {pictureInPicture} />
 		{#if pointCloudDataset}
 			<MediaFrame.AddToDataset addToDataset={pointCloudDataset} />

@@ -4,20 +4,13 @@ import { MovementSensorClient, MovementSensorProperties } from '@viamrobotics/sd
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPropertiesWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-type PropertiesInit = ConstructorParameters<typeof MovementSensorProperties>[0]
-
-const ROWS: { label: string; only: PropertiesInit }[] = [
+const propertyRows: { label: string; only: PropertiesInit }[] = [
 	{ label: 'Position', only: { positionSupported: true } },
 	{ label: 'Orientation', only: { orientationSupported: true } },
 	{ label: 'Compass heading', only: { compassHeadingSupported: true } },
@@ -26,16 +19,26 @@ const ROWS: { label: string; only: PropertiesInit }[] = [
 	{ label: 'Linear acceleration', only: { linearAccelerationSupported: true } },
 ]
 
-const stageProperties = (init: PropertiesInit) => {
+type PropertiesInit = ConstructorParameters<typeof MovementSensorProperties>[0]
+
+function stageProperties(init: PropertiesInit) {
 	stageQuery(MovementSensorClient, 'getProperties', {
 		data: new MovementSensorProperties(init),
 	})
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, { props: { partID: 'test-part', resourceName: 'test-movement-sensor' } })
+}
 
-const supportedMethods = () => within(screen.getByRole('group', { name: 'Supported methods' }))
+function supportedMethods() {
+	return within(screen.getByRole('group', { name: 'Supported methods' }))
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('MovementSensor GetProperties widget', () => {
 	beforeEach(() => {
@@ -90,19 +93,20 @@ describe('MovementSensor GetProperties widget', () => {
 			['Angular velocity', 'Not supported'],
 			['Linear acceleration', 'Not supported'],
 		]
+
 		for (const [index, [label, text]] of expected.entries()) {
 			expect(groups[index]).toHaveAccessibleName(label)
 			expect(groups[index]).toHaveTextContent(text)
 		}
 	})
 
-	it.each(ROWS)('reads $label from its own flag alone', ({ label, only }) => {
+	it.each(propertyRows)('reads $label from its own flag alone', ({ label, only }) => {
 		stageProperties(only)
 
 		renderSubject()
 
 		const rows = supportedMethods()
-		for (const row of ROWS) {
+		for (const row of propertyRows) {
 			expect(rows.getByRole('group', { name: row.label })).toHaveTextContent(
 				row.label === label ? 'Supported' : 'Not supported'
 			)
@@ -113,12 +117,13 @@ describe('MovementSensor GetProperties widget', () => {
 		stageQuery(MovementSensorClient, 'getProperties', {
 			error: new Error('properties unavailable'),
 		})
+
 		renderSubject()
 
 		const rows = supportedMethods()
 		expect(
-			ROWS.map(({ label }) => rows.getByRole('group', { name: label }).textContent?.trim())
-		).toEqual(ROWS.map(() => '-'))
+			propertyRows.map(({ label }) => rows.getByRole('group', { name: label }).textContent?.trim())
+		).toEqual(propertyRows.map(() => '-'))
 	})
 
 	it("shows the query error in the section's error indicator", () => {

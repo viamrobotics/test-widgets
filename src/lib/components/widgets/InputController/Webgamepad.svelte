@@ -1,43 +1,9 @@
-<script lang="ts">
-	import { Canvas } from '@threlte/core'
-	import { InputControllerClient, type InputControllerEvent } from '@viamrobotics/sdk'
-	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
-	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
-	import ControlSection from '#lib/components/ControlSection.svelte'
-	import HeldBack from '#lib/components/HeldBack.svelte'
-	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
-
-	import type { StandardGamepadEvent } from './standard-gamepad-event'
-
-	import WebgamepadScene from './WebgamepadScene.svelte'
-
-	interface Props {
-		partID: string
-		resourceName: string
-	}
-
-	const { partID, resourceName }: Props = $props()
-
+<script
+	lang="ts"
+	module
+>
 	// The webgamepad module is the input controller that takes a browser gamepad's events.
 	const WEBGAMEPAD_RESOURCE_NAME = 'webgamepad'
-
-	const isWebgamepad = $derived(resourceName.toLowerCase() === WEBGAMEPAD_RESOURCE_NAME)
-
-	/** True while the browser reports a gamepad. */
-	let isConnected = $state(false)
-
-	const client = createResourceClient(
-		InputControllerClient,
-		() => partID,
-		() => resourceName
-	)
-
-	const triggerEventMutation = createResourceMutation(client, 'triggerEvent')
-
-	const sectionErrors = useSectionErrors(() => ({ mutations: [triggerEventMutation] }))
-
-	const badgeTone = $derived(isConnected ? 'badge-success' : 'badge-neutral')
-	const badgeText = $derived(isConnected ? 'Connected' : 'Disconnected')
 
 	// Threlte useGamepad button names → RDK input control names
 	const CONTROL_MAP: Record<string, string> = {
@@ -78,38 +44,86 @@
 		rightStick: { x: 'AbsoluteRX', y: 'AbsoluteRY' },
 	}
 
-	const BUTTON_EVENT_NAMES = new Set(['ButtonPress', 'ButtonRelease'])
+	const FORWARDING_HINT = 'Forwarding. Each change is sent as one TriggerEvent.'
+	const IDLE_HINT = 'Not forwarding. Turn on to send this gamepad’s changes as TriggerEvents.'
+	const NO_GAMEPAD_HINT = 'No gamepad connected. Press a button on a gamepad to connect it.'
+</script>
 
-	// The last event sent per control, so a release can neutralize what is still held.
-	const lastSentByControl = new Map<string, { event: string; value: number }>()
+<script lang="ts">
+	import { Canvas } from '@threlte/core'
+	import { InputControllerClient, type InputControllerEvent } from '@viamrobotics/sdk'
+	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
+	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
+	import ControlSection from '#lib/components/ControlSection.svelte'
+	import HeldBack from '#lib/components/HeldBack.svelte'
+	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 
-	const currentEventTime = () => {
-		// NOTE(ethanlook): Share this helper
-		const now = Date.now()
-		return {
-			seconds: BigInt(Math.floor(now / 1000)),
-			nanos: (now % 1000) * 1_000_000,
-		}
+	import type { LastSentEvent } from './last-sent-event'
+	import type { StandardGamepadEvent } from './standard-gamepad-event'
+
+	import { buildEventTime } from './input-event-time'
+	import WebgamepadScene from './WebgamepadScene.svelte'
+
+	interface Props {
+		partID: string
+		resourceName: string
 	}
 
-	const isHeld = (last: { event: string; value: number }) =>
-		last.event === 'ButtonPress' || last.value !== 0
+	const { partID, resourceName }: Props = $props()
 
-	const neutralEventName = (lastEventName: string) =>
-		BUTTON_EVENT_NAMES.has(lastEventName) ? 'ButtonRelease' : 'PositionChangeAbs'
+	const buttonEventNames = new Set(['ButtonPress', 'ButtonRelease'])
 
-	const sendEvents = async (events: InputControllerEvent[]) => {
+	// The last event sent per control, so a release can neutralize what is still held.
+	const lastSentByControl = new Map<string, LastSentEvent>()
+
+	const hintId = $props.id()
+
+	const client = createResourceClient(
+		InputControllerClient,
+		() => partID,
+		() => resourceName
+	)
+
+	const triggerEventMutation = createResourceMutation(client, 'triggerEvent')
+
+	const sectionErrors = useSectionErrors(() => ({ mutations: [triggerEventMutation] }))
+
+	let isConnected = $state(false)
+	let isForwarding = $state(false)
+
+	// Read by a screen reader only. The badge and the hint are not live regions.
+	let announcement = $state('')
+
+	const isWebgamepad = $derived(resourceName.toLowerCase() === WEBGAMEPAD_RESOURCE_NAME)
+	const badgeTone = $derived(isConnected ? 'badge-success' : 'badge-neutral')
+	const badgeText = $derived(isConnected ? 'Connected' : 'Disconnected')
+
+	const forwardingHint = $derived.by(() => {
+		if (!isConnected) return NO_GAMEPAD_HINT
+		return isForwarding ? FORWARDING_HINT : IDLE_HINT
+	})
+
+	function isHeld(last: LastSentEvent) {
+		return last.event === 'ButtonPress' || last.value !== 0
+	}
+
+	function neutralEventName(lastEventName: string) {
+		return buttonEventNames.has(lastEventName) ? 'ButtonRelease' : 'PositionChangeAbs'
+	}
+
+	async function sendEvents(events: InputControllerEvent[]) {
 		await Promise.allSettled(
 			events.map(async (icEvent) => triggerEventMutation.mutateAsync([icEvent]))
 		)
 	}
 
-	const triggerEvent = async (event: StandardGamepadEvent) => {
+	async function triggerEvent(event: StandardGamepadEvent) {
 		// Nothing is sent until the user engages forwarding.
 		if (!isForwarding) {
 			return
 		}
-		const time = currentEventTime()
+
+		const time = buildEventTime(Date.now())
 
 		const events: InputControllerEvent[] = []
 
@@ -143,6 +157,7 @@
 			} else {
 				eventType = EVENT_TYPE_MAP[event.type] ?? event.type
 			}
+
 			events.push({ event: eventType, control, value, time })
 		}
 
@@ -153,74 +168,67 @@
 		await sendEvents(events)
 	}
 
-	let isForwarding = $state(false)
-
-	// Read by a screen reader only. The badge and the hint are not live regions.
-	let announcement = $state('')
-
-	const hintId = $props.id()
-	const FORWARDING_HINT = 'Forwarding. Each change is sent as one TriggerEvent.'
-	const IDLE_HINT = 'Not forwarding. Turn on to send this gamepad’s changes as TriggerEvents.'
-	const NO_GAMEPAD_HINT = 'No gamepad connected. Press a button on a gamepad to connect it.'
-
-	const forwardingHint = $derived.by(() => {
-		if (!isConnected) return NO_GAMEPAD_HINT
-		return isForwarding ? FORWARDING_HINT : IDLE_HINT
-	})
-
 	// Every release path lands here. Once forwarding is off it does nothing, so two paths firing
 	// together send the neutral events once.
-	const releaseForwarding = () => {
+	function releaseForwarding() {
 		if (!isForwarding) {
 			return
 		}
+
 		isForwarding = false
 
-		const time = currentEventTime()
+		const time = buildEventTime(Date.now())
 		const neutralEvents: InputControllerEvent[] = []
 		for (const [control, last] of lastSentByControl) {
 			if (isHeld(last)) {
 				neutralEvents.push({ event: neutralEventName(last.event), control, value: 0, time })
 			}
 		}
+
 		lastSentByControl.clear()
 
 		void sendEvents(neutralEvents)
 	}
 
-	const toggleForwarding = () => {
+	function toggleForwarding() {
 		if (!isConnected) {
 			return
 		}
+
 		announcement = ''
 		if (isForwarding) {
 			releaseForwarding()
 			return
 		}
+
 		isForwarding = true
 	}
 
 	// The toggle is not what stopped forwarding here, so say that it stopped.
-	const releaseOnLeave = () => {
+	function releaseOnLeave() {
 		if (isForwarding) {
 			announcement = 'Forwarding stopped.'
 		}
+
 		releaseForwarding()
 	}
 
-	const setGamepadConnected = (connected: boolean) => {
+	function setGamepadConnected(connected: boolean) {
 		if (connected === isConnected) {
 			return
 		}
+
 		isConnected = connected
 		if (connected) {
 			announcement = 'Gamepad connected.'
 			return
 		}
+
 		// An unplugged gamepad has nothing left to forward.
 		announcement = isForwarding
 			? 'Gamepad disconnected. Forwarding stopped.'
 			: 'Gamepad disconnected.'
+
 		releaseForwarding()
 	}
 
@@ -242,8 +250,8 @@
 	{#snippet connected()}
 		<ControlSection
 			title="Web gamepad"
-			{sectionErrors}
 			class="min-w-0 flex-col gap-2 p-2"
+			{sectionErrors}
 		>
 			{#if isWebgamepad}
 				<!-- Hidden because a Threlte Canvas isn't actually shown,
@@ -251,8 +259,8 @@
 				<div hidden>
 					<Canvas>
 						<WebgamepadScene
-							onChange={triggerEvent}
-							onConnectionChange={setGamepadConnected}
+							onchange={triggerEvent}
+							onconnectionchange={setGamepadConnected}
 						/>
 					</Canvas>
 				</div>
@@ -265,8 +273,8 @@
 					>
 						{#snippet children(heldBack)}
 							<button
-								type="button"
 								class={['button button-compact', isForwarding && 'button-dark']}
+								type="button"
 								aria-pressed={isForwarding}
 								{...heldBack}
 								aria-describedby={hintId}

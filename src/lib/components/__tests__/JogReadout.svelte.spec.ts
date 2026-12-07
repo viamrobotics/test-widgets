@@ -7,15 +7,15 @@ import type { JogMoveStatus } from '../jog-move'
 
 import JogReadout from '../JogReadout.svelte'
 
-const VALUE = 25
+const jogValue = 25
 
 const readoutProps = {
-	value: VALUE,
-	formatValue: (value: number) => value.toFixed(2),
+	value: jogValue,
 	unit: 'mm',
+	formatValue: (value: number) => value.toFixed(2),
 }
 
-const numberBox = () => {
+function numberBox() {
 	const { x, y, height } = screen.getByText('25.00').getBoundingClientRect()
 	return { x, y, height }
 }
@@ -28,7 +28,7 @@ describe('JogReadout', () => {
 			await document.fonts.ready
 			const idle = numberBox()
 
-			await rerender({ move: { target: VALUE, status } })
+			await rerender({ move: { target: jogValue, status } })
 
 			expect(numberBox(), 'number box after the badge replaces the readout').toEqual(idle)
 		}
@@ -37,7 +37,7 @@ describe('JogReadout', () => {
 	it('shows the target in place of the value while a move shows', () => {
 		render(JogReadout, { ...readoutProps, move: { target: 30, status: 'sending' } })
 
-		expect(screen.getByTestId('jog-move').textContent.trim()).toBe('30.00mm')
+		expect(screen.getByTestId('jog-move').textContent.trim()).toBe('30.00 mm')
 	})
 
 	it('leaves the idle value readable to a screen reader', () => {
@@ -47,7 +47,7 @@ describe('JogReadout', () => {
 	})
 
 	it('hides the badge from a screen reader, since the row announces the move itself', () => {
-		render(JogReadout, { ...readoutProps, move: { target: VALUE, status: 'sent' } })
+		render(JogReadout, { ...readoutProps, move: { target: jogValue, status: 'sent' } })
 
 		expect(screen.getByTestId('jog-move')).toHaveAttribute('aria-hidden', 'true')
 	})

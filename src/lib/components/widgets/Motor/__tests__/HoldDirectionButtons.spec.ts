@@ -1,63 +1,60 @@
 import type { ComponentProps } from 'svelte'
 
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../HoldDirectionButtons.svelte'
+import { backward, forward } from './fixtures/direction-buttons.js'
 
-const REASON = 'Wait for the motor move in flight to finish.'
+const reason = 'Wait for the motor move in flight to finish.'
+
+let user: ReturnType<typeof userEvent.setup>
+let onpress: (direction: 'forward' | 'backward') => void
+let onrelease: () => void
+const buttons = [
+	{ name: 'forward', find: forward },
+	{ name: 'backward', find: backward },
+]
+const heldBackAttempts = [
+	{
+		path: 'a pointer press on Forward',
+		attempt: async () => {
+			await user.pointer({ target: forward(), keys: '[MouseLeft>]' })
+			await user.pointer({ keys: '[/MouseLeft]' })
+		},
+	},
+	{
+		path: 'a Space press on Backward',
+		attempt: async () => {
+			backward().focus()
+			await user.keyboard('[Space>][/Space]')
+		},
+	},
+]
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
+	return render(Subject, { onpress, onrelease, reason: undefined, ...props })
+}
 
 describe('Motor HoldDirectionButtons', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let onPress: (direction: 'forward' | 'backward') => void
-	let onRelease: () => void
-
 	beforeEach(() => {
 		user = userEvent.setup()
-		onPress = vi.fn()
-		onRelease = vi.fn()
+		onpress = vi.fn()
+		onrelease = vi.fn()
 	})
 
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>> = {}) =>
-		render(Subject, { onPress, onRelease, reason: undefined, ...props })
-
-	const forward = () => screen.getByRole('button', { name: /forward/iu })
-	const backward = () => screen.getByRole('button', { name: /backward/iu })
-
-	const buttons = [
-		{ name: 'forward', find: forward },
-		{ name: 'backward', find: backward },
-	]
-
-	const heldBackAttempts = [
-		{
-			path: 'a pointer press on Forward',
-			attempt: async () => {
-				await user.pointer({ target: forward(), keys: '[MouseLeft>]' })
-				await user.pointer({ keys: '[/MouseLeft]' })
-			},
-		},
-		{
-			path: 'a Space press on Backward',
-			attempt: async () => {
-				backward().focus()
-				await user.keyboard('[Space>][/Space]')
-			},
-		},
-	]
-
 	it.each(buttons)('holds back the $name button with the reason as its description', ({ find }) => {
-		renderSubject({ reason: REASON })
+		renderSubject({ reason })
 
 		expect(find()).toBeDisabled()
 		expect(find()).not.toHaveAttribute('disabled')
 		expect(find()).not.toHaveAttribute('aria-busy')
-		expect(find()).toHaveAccessibleDescription(expect.stringContaining(REASON))
+		expect(find()).toHaveAccessibleDescription(expect.stringContaining(reason))
 	})
 
 	it.each(buttons)('keeps the $name button focusable while held back', ({ find }) => {
-		renderSubject({ reason: REASON })
+		renderSubject({ reason })
 
 		find().focus()
 
@@ -65,12 +62,12 @@ describe('Motor HoldDirectionButtons', () => {
 	})
 
 	it.each(heldBackAttempts)('starts no hold from $path while held back', async ({ attempt }) => {
-		renderSubject({ reason: REASON })
+		renderSubject({ reason })
 
 		await attempt()
 
-		expect(onPress).not.toHaveBeenCalled()
-		expect(onRelease).not.toHaveBeenCalled()
+		expect(onpress).not.toHaveBeenCalled()
+		expect(onrelease).not.toHaveBeenCalled()
 	})
 
 	it.each(buttons)(
@@ -87,9 +84,9 @@ describe('Motor HoldDirectionButtons', () => {
 		const { rerender } = renderSubject()
 		await user.pointer({ target: forward(), keys: '[MouseLeft>]' })
 
-		await rerender({ reason: REASON })
+		await rerender({ reason })
 
-		expect(onPress).toHaveBeenCalledExactlyOnceWith('forward')
+		expect(onpress).toHaveBeenCalledExactlyOnceWith('forward')
 		expect(forward()).not.toBeDisabled()
 		expect(backward()).toBeDisabled()
 	})
@@ -97,17 +94,17 @@ describe('Motor HoldDirectionButtons', () => {
 	it('reports the release of the held button when a reason arrives mid-hold', async () => {
 		const { rerender } = renderSubject()
 		await user.pointer({ target: forward(), keys: '[MouseLeft>]' })
-		await rerender({ reason: REASON })
+		await rerender({ reason })
 
 		await user.pointer({ keys: '[/MouseLeft]' })
 
-		expect(onRelease).toHaveBeenCalledOnce()
+		expect(onrelease).toHaveBeenCalledOnce()
 	})
 
 	it('holds back the released button while the reason stays', async () => {
 		const { rerender } = renderSubject()
 		await user.pointer({ target: forward(), keys: '[MouseLeft>]' })
-		await rerender({ reason: REASON })
+		await rerender({ reason })
 
 		await user.pointer({ keys: '[/MouseLeft]' })
 
@@ -120,7 +117,7 @@ describe('Motor HoldDirectionButtons', () => {
 		await fireEvent.keyDown(forward(), { key: ' ' })
 		await fireEvent.keyDown(backward(), { key: ' ' })
 
-		expect(onPress).toHaveBeenCalledExactlyOnceWith('forward')
+		expect(onpress).toHaveBeenCalledExactlyOnceWith('forward')
 	})
 
 	it('does not report a release when the button not held is lifted', async () => {
@@ -130,6 +127,6 @@ describe('Motor HoldDirectionButtons', () => {
 
 		await fireEvent.keyUp(backward(), { key: ' ' })
 
-		expect(onRelease).not.toHaveBeenCalled()
+		expect(onrelease).not.toHaveBeenCalled()
 	})
 })

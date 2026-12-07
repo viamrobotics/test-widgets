@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createChunkQueue } from '../create-chunk-queue.ts'
 
-const FIRST = new Uint8Array([1])
-const SECOND = new Uint8Array([2])
+const firstChunk = new Uint8Array([1])
+const secondChunk = new Uint8Array([2])
 
-const collect = async (chunks: AsyncIterable<Uint8Array>) => {
+async function collect(chunks: AsyncIterable<Uint8Array>) {
 	const read: Uint8Array[] = []
 	for await (const chunk of chunks) read.push(chunk)
 	return read
@@ -14,19 +14,19 @@ const collect = async (chunks: AsyncIterable<Uint8Array>) => {
 describe('createChunkQueue', () => {
 	it('reads the pushed chunks in order, then ends once closed', async () => {
 		const queue = createChunkQueue()
-		for (const chunk of [FIRST, SECOND]) queue.push(chunk)
+		for (const chunk of [firstChunk, secondChunk]) queue.push(chunk)
 		queue.close()
 
-		expect(await collect(queue.chunks)).toEqual([FIRST, SECOND])
+		expect(await collect(queue.chunks)).toEqual([firstChunk, secondChunk])
 	})
 
 	it('hands a read that is waiting the chunk pushed next', async () => {
 		const queue = createChunkQueue()
 		const next = queue.chunks[Symbol.asyncIterator]().next()
 
-		queue.push(FIRST)
+		queue.push(firstChunk)
 
-		expect(await next).toEqual({ done: false, value: FIRST })
+		expect(await next).toEqual({ done: false, value: firstChunk })
 	})
 
 	it('ends a read that is waiting when the queue closes', async () => {
@@ -41,24 +41,24 @@ describe('createChunkQueue', () => {
 
 	it('reads the chunks pushed before close, though close came first', async () => {
 		const queue = createChunkQueue()
-		queue.push(FIRST)
+		queue.push(firstChunk)
 		queue.close()
-		queue.push(SECOND)
+		queue.push(secondChunk)
 
-		expect(await collect(queue.chunks)).toEqual([FIRST])
+		expect(await collect(queue.chunks)).toEqual([firstChunk])
 	})
 
 	it('drops a chunk pushed after abort', async () => {
 		const queue = createChunkQueue()
 		queue.abort()
-		queue.push(FIRST)
+		queue.push(firstChunk)
 
 		expect(await collect(queue.chunks)).toEqual([])
 	})
 
 	it('drops the chunks not yet read on abort', async () => {
 		const queue = createChunkQueue()
-		for (const chunk of [FIRST, SECOND]) queue.push(chunk)
+		for (const chunk of [firstChunk, secondChunk]) queue.push(chunk)
 
 		queue.abort()
 
@@ -78,23 +78,23 @@ describe('createChunkQueue', () => {
 	it('reports each chunk to onRead as it is read, not as it is pushed', async () => {
 		const onRead = vi.fn<(chunk: Uint8Array) => void>()
 		const queue = createChunkQueue(onRead)
-		for (const chunk of [FIRST, SECOND]) queue.push(chunk)
+		for (const chunk of [firstChunk, secondChunk]) queue.push(chunk)
 		queue.close()
 		expect(onRead, 'nothing is read yet').not.toHaveBeenCalled()
 
 		await collect(queue.chunks)
 
-		expect(onRead.mock.calls).toEqual([[FIRST], [SECOND]])
+		expect(onRead.mock.calls).toEqual([[firstChunk], [secondChunk]])
 	})
 
 	it('gives each queue only its own chunks', async () => {
 		const first = createChunkQueue()
 		const second = createChunkQueue()
-		first.push(FIRST)
+		first.push(firstChunk)
 		first.close()
-		second.push(SECOND)
+		second.push(secondChunk)
 		second.close()
 
-		expect(await collect(second.chunks)).toEqual([SECOND])
+		expect(await collect(second.chunks)).toEqual([secondChunk])
 	})
 })

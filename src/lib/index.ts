@@ -6,7 +6,7 @@ export {
 	useAddToDatasetAction,
 } from './add-image-to-dataset'
 
-export { clientForResource, supportsDoCommand } from './client-map'
+export { findResourceClient, supportsDoCommand } from './client-map'
 export * from './components'
 
 export {
@@ -28,9 +28,10 @@ export {
 	useMapLibre,
 	useMapLibreEvent,
 } from '@viamrobotics/prime-map'
+
 export { useMapLibreThreeRaycast, useMapLibreThreeRenderer } from '@viamrobotics/prime-map/three'
 
-export { getResourceAPI } from './get-resource-api'
+export { formatResourceAPI } from './format-resource-api'
 export { isKnownResource } from './is-known-resource'
 export { ResourceTriplets } from './resource-triplet'
 export type { ResourceTriplet } from './resource-triplet'
@@ -42,6 +43,7 @@ export type {
 	ResourceWidgetProps,
 	ResourceWidgetsEntry,
 } from './resource-widget-types'
+
 export { HEIGHT_BAND_PX, WIDTH_CLASS_PX } from './widget-size'
 export type { HeightBand, WidgetSize, WidthClass } from './widget-size'
 export { showResourceWidget } from './show-resource-widget'

@@ -5,7 +5,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import GoFor from './GoFor.svelte'
-	import { useMotorState } from './motor-state.svelte'
+	import { useMotorState } from './motor-state'
 
 	interface Props {
 		partID: string
@@ -26,6 +26,7 @@
 		() => partID,
 		() => resourceName
 	)
+
 	const motion = $derived(motionOf().motion)
 </script>
 

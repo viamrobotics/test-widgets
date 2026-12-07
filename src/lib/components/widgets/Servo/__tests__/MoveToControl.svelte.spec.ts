@@ -1,61 +1,87 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { ServoClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
+	executeButton,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	mutationArgs,
 	mutationCall,
-	mutationCalls,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 
 import Subject from '../MoveToControl.svelte'
 import MoveWidget from '../MoveWidget.svelte'
+import { angleField, maxField } from './fixtures/servo-fields'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const PROPS = { partID: 'test-part', resourceName: 'test-servo' }
+const MOVE_IN_FLIGHT_REASON = 'Wait for the move in flight to finish.'
 
-const renderSubject = (props: Partial<Parameters<typeof render<typeof Subject>>[1]> = {}) =>
+function renderSubject(props: Partial<Parameters<typeof render<typeof Subject>>[1]> = {}) {
 	render(InWidgetsProvider, {
 		props: {
 			component: Subject,
 			props: { partID: 'test-part', resourceName: 'test-servo', ...props },
 		},
 	})
+}
 
-const slider = () => {
+function slider() {
 	const range = screen.getByRole('slider', { name: 'Move to' })
 	if (!(range instanceof HTMLInputElement)) throw new Error('The slider is not an input')
 	return range
 }
 
-const readout = () => screen.getByRole('spinbutton', { name: 'Move to' })
-const maxField = () => screen.getByRole('spinbutton', { name: 'Max' })
-const statusLine = () => screen.getByTestId('status-line')
+function readout() {
+	return screen.getByRole('spinbutton', { name: 'Move to' })
+}
 
-const drag = async (value: number) => {
+async function drag(value: number) {
 	await fireEvent.input(slider(), { target: { value: String(value) } })
 }
 
-const release = async () => {
+async function release() {
 	await fireEvent.change(slider())
 }
 
-const releaseAt = async (value: number) => {
+async function releaseAt(value: number) {
 	await fireEvent.change(slider(), { target: { value: String(value) } })
 }
 
-const moves = () => mutationCalls().map((call) => call.args)
+function moveSettled() {
+	return expect.poll(() => statusText()).toBe('')
+}
 
-const moveSettled = () => expect.poll(() => statusLine().textContent.trim()).toBe('')
-
-const moveInFlight = async () => {
+async function moveInFlight() {
 	await drag(140)
 	await release()
 }
+
+async function renderWithMove() {
+	render(InWidgetsProvider, {
+		props: {
+			component: [
+				{ component: Subject, props: PROPS },
+				{ component: MoveWidget, props: PROPS },
+			],
+			props: PROPS,
+		},
+	})
+
+	await userEvent.clear(angleField())
+	await userEvent.type(angleField(), '90{Tab}')
+	await userEvent.click(executeButton())
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Servo Move to control', () => {
 	beforeEach(() => {
@@ -96,12 +122,12 @@ describe('Servo Move to control', () => {
 		await drag(100)
 		await drag(140)
 
-		expect(moves()).toEqual([])
+		expect(mutationArgs()).toEqual([])
 		expect(slider().valueAsNumber).toBe(140)
 
 		await release()
 
-		expect(moves()).toEqual([[140]])
+		expect(mutationArgs()).toEqual([[140]])
 	})
 
 	it('shows Moving to 140° while the move is in flight', async () => {
@@ -138,7 +164,7 @@ describe('Servo Move to control', () => {
 
 			await releaseAt(100)
 
-			expect(moves()).toEqual([[140]])
+			expect(mutationArgs()).toEqual([[140]])
 		})
 
 		it('keeps the slider enabled, so focus stays on it', async () => {
@@ -157,7 +183,7 @@ describe('Servo Move to control', () => {
 			await drag(100)
 			await release()
 
-			expect(moves()).toEqual([[140], [100]])
+			expect(mutationArgs()).toEqual([[140], [100]])
 		})
 	})
 
@@ -169,7 +195,7 @@ describe('Servo Move to control', () => {
 
 		await fireEvent.change(readout(), { target: { value: typed } })
 
-		expect(moves()).toEqual([[sent]])
+		expect(mutationArgs()).toEqual([[sent]])
 	})
 
 	it.each([
@@ -184,7 +210,7 @@ describe('Servo Move to control', () => {
 
 			await releaseAt(released)
 
-			expect(moves()).toEqual([[expected]])
+			expect(mutationArgs()).toEqual([[expected]])
 		}
 	)
 
@@ -220,7 +246,7 @@ describe('Servo Move to control', () => {
 		expect(screen.queryByRole('button', { name: 'Move to 0°' })).not.toBeInTheDocument()
 		await userEvent.click(screen.getByRole('button', { name: 'Move to 30°' }))
 
-		expect(moves()).toEqual([[30]])
+		expect(mutationArgs()).toEqual([[30]])
 	})
 
 	it('keeps the Max field when the host gives an invalid pair', () => {
@@ -234,7 +260,7 @@ describe('Servo Move to control', () => {
 
 		await userEvent.click(screen.getByRole('button', { name: 'Move to 0°' }))
 
-		expect(moves()).toEqual([[0]])
+		expect(mutationArgs()).toEqual([[0]])
 	})
 
 	describe('stepping by keyboard', () => {
@@ -249,12 +275,12 @@ describe('Servo Move to control', () => {
 
 				await browserUserEvent.keyboard(`{ArrowRight>${presses}}`)
 
-				expect(moves(), 'moves while the key is down').toEqual([])
+				expect(mutationArgs(), 'moves while the key is down').toEqual([])
 				expect(slider().valueAsNumber, 'the thumb while the key is down').toBe(expected)
 
 				await browserUserEvent.keyboard('{/ArrowRight}')
 
-				expect(moves(), 'moves after keyup').toEqual([[expected]])
+				expect(mutationArgs(), 'moves after keyup').toEqual([[expected]])
 			}
 		)
 	})
@@ -265,20 +291,20 @@ describe('Servo Move to control', () => {
 
 		await mutationCall('move').reject(new Error('servo refused to move'))
 
-		await expect.poll(() => statusLine().textContent.trim()).toBe('Move failed')
+		await expect.poll(() => statusText()).toBe('Move failed')
 	})
 
 	it('clears "Move failed" from the status line when the next Move succeeds', async () => {
 		renderSubject()
 		await userEvent.click(screen.getByRole('button', { name: 'Move to 0°' }))
 		await mutationCall('move').reject(new Error('servo refused to move'))
-		await expect.poll(() => statusLine().textContent.trim()).toBe('Move failed')
+		await expect.poll(() => statusText()).toBe('Move failed')
 		await userEvent.click(screen.getByRole('button', { name: 'Move to 0°' }))
 
 		await mutationCall('move').resolve()
 
 		await moveSettled()
-		expect(statusLine().textContent.trim()).toBe('')
+		expect(statusText()).toBe('')
 	})
 
 	it('shows the Max error as visible text that describes the Max field', async () => {
@@ -315,31 +341,12 @@ describe('Servo Move to control', () => {
 	})
 
 	describe("while another widget's move is in flight", () => {
-		const PROPS = { partID: 'test-part', resourceName: 'test-servo' }
-		const REASON = 'Wait for the move in flight to finish.'
-
-		const renderWithMove = async () => {
-			render(InWidgetsProvider, {
-				props: {
-					component: [
-						{ component: Subject, props: PROPS },
-						{ component: MoveWidget, props: PROPS },
-					],
-					props: PROPS,
-				},
-			})
-			const angle = screen.getByRole('spinbutton', { name: /desired angle/iu })
-			await userEvent.clear(angle)
-			await userEvent.type(angle, '90{Tab}')
-			await userEvent.click(screen.getByRole('button', { name: /execute/iu }))
-		}
-
 		it('holds the slider back without the disabled attribute, and says to wait', async () => {
 			await renderWithMove()
 
 			expect(slider()).toHaveAttribute('aria-disabled', 'true')
 			expect(slider()).not.toHaveAttribute('disabled')
-			expect(slider()).toHaveAccessibleDescription(REASON)
+			expect(slider()).toHaveAccessibleDescription(MOVE_IN_FLIGHT_REASON)
 		})
 
 		it('writes nothing when an arrow key is pressed on the held-back slider', async () => {
@@ -349,7 +356,7 @@ describe('Servo Move to control', () => {
 			await userEvent.keyboard('{ArrowRight}')
 
 			expect(slider().valueAsNumber).toBe(45)
-			expect(moves()).toEqual([[90]])
+			expect(mutationArgs()).toEqual([[90]])
 		})
 	})
 

@@ -1,44 +1,22 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MotorClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
-	mutationCalls,
+	mutationMethods,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveControl.svelte'
 import SetPower from '../SetPowerWidget.svelte'
+import { reportPosition } from './fixtures/report-position.js'
+import { resetZeroButton } from './fixtures/reset-zero-button.js'
+import { rpmField } from './fixtures/rpm-field.js'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const PROPS = { partID: 'test-part', resourceName: 'test-motor' }
-
-const renderSubject = (props: { maxRpm?: number } = {}) =>
-	render(InWidgetsProvider, {
-		props: {
-			component: Subject,
-			props: { ...PROPS, ...props },
-		},
-	})
-
-const execute = () => screen.getByRole('button', { name: /^go (?:for|to)$/iu })
-const resetZero = () => screen.getByRole('button', { name: 'Reset zero' })
-const statusText = () => screen.getByTestId('status-line').textContent.trim()
-const methodsCalled = () => mutationCalls().map((call) => call.method)
-
-const chooseMode = async (mode: string) => {
-	await userEvent.click(screen.getByRole('radio', { name: mode }))
-}
-
-const reportPosition = (positionReporting: boolean) => {
-	stageQuery(MotorClient, 'getProperties', { data: { positionReporting } })
-}
+const motorProps = { partID: 'test-part', resourceName: 'test-motor' }
 
 const modes = [
 	{
@@ -56,6 +34,33 @@ const modes = [
 		empty: 'Enter the target position in revolutions.',
 	},
 ]
+
+function renderSubject(props: { maxRpm?: number } = {}) {
+	render(InWidgetsProvider, {
+		props: {
+			component: Subject,
+			props: { ...motorProps, ...props },
+		},
+	})
+}
+
+function execute() {
+	return screen.getByRole('button', { name: /^go (?:for|to)$/iu })
+}
+
+async function chooseMode(mode: string) {
+	await userEvent.click(screen.getByRole('radio', { name: mode }))
+}
+
+async function typeRpm(value: string) {
+	await userEvent.clear(rpmField())
+	await userEvent.type(rpmField(), value)
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Motor Move control', () => {
 	beforeEach(() => {
@@ -122,7 +127,7 @@ describe('Motor Move control', () => {
 	it('sends ResetZeroPosition with offset 0 from Reset zero', async () => {
 		renderSubject()
 
-		await userEvent.click(resetZero())
+		await userEvent.click(resetZeroButton())
 
 		expect(mutationCall('resetZeroPosition').args).toEqual([0])
 	})
@@ -172,7 +177,7 @@ describe('Motor Move control', () => {
 
 	it('writes Zero reset to the status line when Reset zero succeeds', async () => {
 		renderSubject()
-		await userEvent.click(resetZero())
+		await userEvent.click(resetZeroButton())
 
 		await mutationCall('resetZeroPosition').resolve()
 
@@ -181,7 +186,7 @@ describe('Motor Move control', () => {
 
 	it('writes Reset zero failed to the status line when Reset zero fails', async () => {
 		renderSubject()
-		await userEvent.click(resetZero())
+		await userEvent.click(resetZeroButton())
 
 		await mutationCall('resetZeroPosition').reject(new Error('refused'))
 
@@ -254,7 +259,7 @@ describe('Motor Move control', () => {
 
 		await userEvent.click(execute())
 
-		expect(methodsCalled()).toEqual([])
+		expect(mutationMethods()).toEqual([])
 	})
 
 	describe('while a move is in flight', () => {
@@ -272,25 +277,25 @@ describe('Motor Move control', () => {
 		})
 
 		it('says why Reset zero is held back, on focus', () => {
-			resetZero().focus()
+			resetZeroButton().focus()
 
-			expect(resetZero()).toBeDisabled()
-			expect(resetZero()).not.toHaveAttribute('disabled')
-			expect(resetZero()).toHaveAccessibleDescription(
+			expect(resetZeroButton()).toBeDisabled()
+			expect(resetZeroButton()).not.toHaveAttribute('disabled')
+			expect(resetZeroButton()).toHaveAccessibleDescription(
 				'Wait for the motor move in flight to finish.'
 			)
 		})
 
 		it('sends no Reset zero', async () => {
-			await userEvent.click(resetZero())
+			await userEvent.click(resetZeroButton())
 
-			expect(methodsCalled()).toEqual(['goFor'])
+			expect(mutationMethods()).toEqual(['goFor'])
 		})
 	})
 
 	it('keeps the last status when another widget holds the motion group and Go for is pressed', async () => {
-		render(InWidgetsProvider, { props: { component: [Subject, SetPower], props: PROPS } })
-		await userEvent.click(resetZero())
+		render(InWidgetsProvider, { props: { component: [Subject, SetPower], props: motorProps } })
+		await userEvent.click(resetZeroButton())
 		await mutationCall('resetZeroPosition').resolve()
 		await expect.poll(statusText).toBe('Zero reset')
 		await userEvent.click(screen.getByRole('button', { name: 'Set power' }))
@@ -353,13 +358,6 @@ describe('Motor Move control', () => {
 	})
 
 	describe('maxRpm', () => {
-		const rpmField = () => screen.getByRole('spinbutton', { name: /rpm/iu })
-
-		const typeRpm = async (value: string) => {
-			await userEvent.clear(rpmField())
-			await userEvent.type(rpmField(), value)
-		}
-
 		it('caps the RPM field at the limit', () => {
 			renderSubject({ maxRpm: 20 })
 
@@ -391,6 +389,7 @@ describe('Motor Move control', () => {
 			expect(screen.getByRole('alert')).toHaveTextContent(
 				"RPM cannot exceed the motor's limit of 20."
 			)
+
 			expect(rpmField()).toHaveAccessibleDescription(
 				expect.stringContaining("RPM cannot exceed the motor's limit of 20.")
 			)
@@ -402,7 +401,7 @@ describe('Motor Move control', () => {
 
 			await userEvent.click(execute())
 
-			expect(methodsCalled()).toEqual([])
+			expect(mutationMethods()).toEqual([])
 		})
 
 		it('sends a value of exactly the limit', async () => {

@@ -6,6 +6,7 @@ import type { ComponentProps } from 'svelte'
 import { mdiCheck, mdiRefresh } from '@mdi/js'
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { flush } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { PersistedState } from 'runed'
 import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,13 +19,25 @@ import {
 } from '../refetch-interval-store.svelte'
 import Subject from '../RefetchController.svelte'
 
-const renderSubject = (props: ComponentProps<typeof Subject>) => {
+const STORE_KEY = 'refetch-controller-spec'
+
+const HIT_TARGET_PX = 24
+
+const REFETCHING_NOTICE_DELAY_MS = 250
+
+const NOTIFY_DURATION_MS = 500
+
+let user: ReturnType<typeof userEvent.setup>
+
+interface ErrorState {
+	isError: boolean
+}
+
+function renderSubject(props: ComponentProps<typeof Subject>) {
 	return render(Subject, props)
 }
 
-const STORE_KEY = 'refetch-controller-spec'
-
-const createStore = (): RefetchIntervalStore => {
+function createStore(): RefetchIntervalStore {
 	localStorage.removeItem(STORE_KEY)
 	localStorage.removeItem(`${STORE_KEY}/resume`)
 	const current = new PersistedState<RefetchInterval>(STORE_KEY, RefetchIntervals.ONE_SEC)
@@ -32,6 +45,7 @@ const createStore = (): RefetchIntervalStore => {
 		`${STORE_KEY}/resume`,
 		RefetchIntervals.ONE_SEC
 	)
+
 	return {
 		get current() {
 			return current.current
@@ -48,9 +62,9 @@ const createStore = (): RefetchIntervalStore => {
 	}
 }
 
-const createMockQuery = (
+function createMockQuery(
 	refetch: QueryObserverSuccessResult<string>['refetch']
-): QueryObserverResult => {
+): QueryObserverResult {
 	const query: QueryObserverSuccessResult<string> = {
 		data: 'Success',
 		dataUpdatedAt: 0,
@@ -79,10 +93,11 @@ const createMockQuery = (
 		refetch,
 		status: 'success',
 	}
+
 	return query
 }
 
-const createSubjectProps = () => {
+function createSubjectProps() {
 	const refetchInterval = createStore()
 	const queryFetchSpy = vi.fn().mockResolvedValue({ data: 'Success' })
 
@@ -92,22 +107,25 @@ const createSubjectProps = () => {
 	}
 }
 
-const HIT_TARGET_PX = 24
-const REFETCHING_NOTICE_DELAY_MS = 250
-const NOTIFY_DURATION_MS = 500
+function status() {
+	return screen.getByRole('status')
+}
 
-const status = () => screen.getByRole('status')
+function iconPath(button: HTMLElement) {
+	return button.querySelector('path')?.getAttribute('d')
+}
 
-const iconPath = (button: HTMLElement) => button.querySelector('path')?.getAttribute('d')
+async function pick(name: string) {
+	await user.click(screen.getByRole('combobox', { name: 'Updates' }))
+	await user.click(await screen.findByRole('option', { name }))
+}
+
+async function pauseAndGetRefresh() {
+	await user.click(screen.getByRole('button', { name: 'Pause' }))
+	return screen.getByRole('button', { name: 'Refresh' })
+}
 
 describe('<RefetchController>', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
-	const pick = async (name: string) => {
-		await user.click(screen.getByRole('combobox', { name: 'Updates' }))
-		await user.click(await screen.findByRole('option', { name }))
-	}
-
 	beforeEach(() => {
 		user = userEvent.setup()
 	})
@@ -120,6 +138,7 @@ describe('<RefetchController>', () => {
 		expect(screen.getByRole('combobox', { name: 'Updates' })).toHaveTextContent(
 			RefetchRates.ONE_SEC
 		)
+
 		expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument()
 	})
 
@@ -273,13 +292,6 @@ describe('<RefetchController>', () => {
 	})
 
 	describe('refreshing while paused', () => {
-		const flush = () => vi.advanceTimersByTimeAsync(0)
-
-		const pauseAndGetRefresh = async () => {
-			await user.click(screen.getByRole('button', { name: 'Pause' }))
-			return screen.getByRole('button', { name: 'Refresh' })
-		}
-
 		beforeEach(() => {
 			vi.useFakeTimers()
 			user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms) })
@@ -328,13 +340,14 @@ describe('<RefetchController>', () => {
 
 		it('holds Refreshing until the last of two overlapping refreshes settles', async () => {
 			const { props, queryFetchSpy } = createSubjectProps()
-			const settles: ((result: { isError: boolean }) => void)[] = []
+			const settles: ((result: ErrorState) => void)[] = []
 			queryFetchSpy.mockImplementation(
 				() =>
-					new Promise<{ isError: boolean }>((resolve) => {
+					new Promise<ErrorState>((resolve) => {
 						settles.push(resolve)
 					})
 			)
+
 			renderSubject(props)
 			const refetchButton = await pauseAndGetRefresh()
 			await user.click(refetchButton)
@@ -362,6 +375,7 @@ describe('<RefetchController>', () => {
 			const observer = new MutationObserver((batch) => {
 				records.push(...batch)
 			})
+
 			observer.observe(status(), {
 				characterData: true,
 				characterDataOldValue: true,

@@ -1,46 +1,55 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { armApi, ArmClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import { ArmClient } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../SetManualModeWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { stageManualModeSupport } from './fixtures/stage-manual-mode-support'
 
 const NEGATIVE_HINT = 'Enter a duration of 0 seconds or more.'
+
 const UNSUPPORTED_REASON = 'This arm does not support manual mode.'
+
 const LOADING_REASON = 'Wait for the arm properties to load.'
+
 const BUSY_REASON = 'Wait for the manual mode change in flight to finish.'
 
-const stageProperties = (supportManualMode: boolean) => {
-	stageQuery(ArmClient, 'getProperties', {
-		data: new armApi.GetPropertiesResponse({ supportManualMode }),
-	})
-}
-
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-arm' } },
 	})
+}
 
-const setButton = () => screen.getByRole('button', { name: 'Set manual mode' })
-const enabledForField = () => screen.getByRole('spinbutton', { name: 'Enabled for' })
+function setButton() {
+	return screen.getByRole('button', { name: 'Set manual mode' })
+}
+
+function enabledForField() {
+	return screen.getByRole('spinbutton', { name: 'Enabled for' })
+}
+
+function stageFailedProperties() {
+	stageQuery(ArmClient, 'getProperties', { error: new Error('properties unreachable') })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm SetManualModeWidget', () => {
 	it('sends the held values only when Set manual mode is pressed', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 
 		expect(mutationCalls()).toHaveLength(0)
@@ -52,19 +61,18 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it('writes "Set manual mode failed" to the status line when setManualMode rejects', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 		await fireEvent.click(setButton())
 
 		await mutationCall('setManualMode').reject(new Error('arm refused manual mode'))
-		// The guard reports the outcome a few microtasks after the rejection.
 		await tick()
 
-		expect(screen.getByTestId('status-line').textContent?.trim()).toBe('Set manual mode failed')
+		expect(statusText()).toBe('Set manual mode failed')
 	})
 
 	it('reads getProperties once', () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 
 		renderSubject()
 
@@ -73,7 +81,7 @@ describe('Arm SetManualModeWidget', () => {
 
 	describe('with a negative duration typed', () => {
 		it('shows the field error and describes the field with it', async () => {
-			stageProperties(true)
+			stageManualModeSupport(true)
 			renderSubject()
 
 			await fireEvent.input(enabledForField(), { target: { value: '-5' } })
@@ -83,7 +91,7 @@ describe('Arm SetManualModeWidget', () => {
 		})
 
 		it('holds back Set manual mode and names the field message as the reason', async () => {
-			stageProperties(true)
+			stageManualModeSupport(true)
 			renderSubject()
 
 			await fireEvent.input(enabledForField(), { target: { value: '-5' } })
@@ -93,7 +101,7 @@ describe('Arm SetManualModeWidget', () => {
 		})
 
 		it('sends nothing when Set manual mode is pressed', async () => {
-			stageProperties(true)
+			stageManualModeSupport(true)
 			renderSubject()
 			await fireEvent.input(enabledForField(), { target: { value: '-5' } })
 
@@ -104,7 +112,7 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it('sends false when manual mode is unchecked', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 
 		await fireEvent.click(screen.getByRole('checkbox', { name: 'Manual mode' }))
@@ -114,7 +122,7 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it('sends 0 when Enabled for is emptied', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 
 		await fireEvent.input(enabledForField(), { target: { value: '' } })
@@ -124,7 +132,7 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it('accepts an Enabled for of 0', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 
 		await fireEvent.input(enabledForField(), { target: { value: '0' } })
@@ -134,7 +142,7 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it('sends an Enabled for of 0', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 
 		await fireEvent.input(enabledForField(), { target: { value: '0' } })
@@ -145,7 +153,7 @@ describe('Arm SetManualModeWidget', () => {
 
 	describe('when the arm does not support manual mode', () => {
 		it('holds back Set manual mode and disables the Manual mode checkbox and Enabled for field', () => {
-			stageProperties(false)
+			stageManualModeSupport(false)
 
 			renderSubject()
 
@@ -157,7 +165,7 @@ describe('Arm SetManualModeWidget', () => {
 		})
 
 		it('holds the Manual mode checkbox back without a native disabled attribute', async () => {
-			stageProperties(false)
+			stageManualModeSupport(false)
 
 			renderSubject()
 
@@ -173,7 +181,7 @@ describe('Arm SetManualModeWidget', () => {
 		})
 
 		it('holds the Enabled for field back without a native disabled attribute', () => {
-			stageProperties(false)
+			stageManualModeSupport(false)
 
 			renderSubject()
 
@@ -186,7 +194,7 @@ describe('Arm SetManualModeWidget', () => {
 		})
 
 		it('changes nothing when a value is typed or stepped in the Enabled for field', async () => {
-			stageProperties(false)
+			stageManualModeSupport(false)
 			renderSubject()
 			const user = userEvent.setup()
 
@@ -197,7 +205,7 @@ describe('Arm SetManualModeWidget', () => {
 		})
 
 		it('names the unsupported reason from the group and Set manual mode', () => {
-			stageProperties(false)
+			stageManualModeSupport(false)
 
 			renderSubject()
 
@@ -205,11 +213,12 @@ describe('Arm SetManualModeWidget', () => {
 			expect(screen.getByRole('group', { name: 'Manual mode' })).toHaveAccessibleDescription(
 				UNSUPPORTED_REASON
 			)
+
 			expect(setButton()).toHaveAccessibleDescription(UNSUPPORTED_REASON)
 		})
 
 		it('does not use the native disabled attribute on Set manual mode', () => {
-			stageProperties(false)
+			stageManualModeSupport(false)
 
 			renderSubject()
 
@@ -228,10 +237,6 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	describe('when the properties failed to load', () => {
-		const stageFailedProperties = () => {
-			stageQuery(ArmClient, 'getProperties', { error: new Error('properties unreachable') })
-		}
-
 		it('holds back Set manual mode and names why', () => {
 			stageFailedProperties()
 
@@ -258,7 +263,7 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it('draws no unsupported hint when the arm supports manual mode', () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 
 		renderSubject()
 
@@ -267,7 +272,7 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it('holds back Set manual mode with the busy reason while a call is in flight', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 
 		await fireEvent.click(setButton())
@@ -277,7 +282,7 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it("shows the mutation error in the section's error indicator", async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 		await fireEvent.click(setButton())
 
@@ -290,7 +295,7 @@ describe('Arm SetManualModeWidget', () => {
 	})
 
 	it('releases Set manual mode once a failed call settles', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 		renderSubject()
 		await fireEvent.click(setButton())
 
@@ -302,7 +307,7 @@ describe('Arm SetManualModeWidget', () => {
 
 describe('Arm SetManualModeWidget in a 320 px pane', () => {
 	it('does not scroll horizontally with the unsupported hint showing', async () => {
-		stageProperties(false)
+		stageManualModeSupport(false)
 
 		const { pane, root } = await renderInPane(Subject)
 
@@ -312,7 +317,7 @@ describe('Arm SetManualModeWidget in a 320 px pane', () => {
 	})
 
 	it('does not scroll horizontally with the duration error showing', async () => {
-		stageProperties(true)
+		stageManualModeSupport(true)
 
 		const { pane, root } = await renderInPane(Subject)
 		await fireEvent.input(enabledForField(), { target: { value: '-5' } })

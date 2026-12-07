@@ -1,5 +1,4 @@
 import type { SvelteMap } from 'svelte/reactivity'
-import type { Object3D } from 'three'
 
 import { cleanup, render } from '@threlte/test'
 import { flushSync } from 'svelte'
@@ -7,52 +6,64 @@ import { Mesh, MeshBasicMaterial, SphereGeometry, VideoTexture } from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../LiveThreeSixtyCameraView.svelte'
+import { sphereMeshIn } from './fixtures/sphere-mesh-in.ts'
 
 const streams = vi.hoisted((): { map: SvelteMap<'stream', MediaStream> | undefined } => ({
 	map: undefined,
 }))
+
+const partID = 'test-part'
+
+const resourceName = 'test-camera'
+
+function live() {
+	if (!streams.map) throw new Error('The svelte-sdk mock was never loaded')
+	return streams.map
+}
+
+function videoTextureOf(mesh: Mesh | undefined) {
+	return mesh?.material instanceof MeshBasicMaterial && mesh.material.map instanceof VideoTexture
+		? mesh.material.map
+		: undefined
+}
+
+function afterNextTask() {
+	return new Promise<void>((resolve) => {
+		setTimeout(resolve, 0)
+	})
+}
+
+function rejectPlayWith(error: DOMException) {
+	const rejection = Promise.reject(error)
+	const caught = vi.spyOn(rejection, 'catch')
+	vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(rejection)
+	return caught
+}
+
+function watchDisposal(texture: VideoTexture | undefined) {
+	const disposal = { happened: false }
+	texture?.addEventListener('dispose', () => {
+		disposal.happened = true
+	})
+
+	return disposal
+}
 
 vi.mock('@viamrobotics/svelte-sdk', async () => {
 	const { SvelteMap: ReactiveMap } = await import('svelte/reactivity')
 	streams.map = new ReactiveMap()
 	return {
 		createStreamClient: () => ({
-			current: undefined,
-			error: undefined,
 			get mediaStream() {
 				return streams.map?.get('stream') ?? null
 			},
+			current: undefined,
+			error: undefined,
 			resolutions: undefined,
 			setResolution() {},
 		}),
 	}
 })
-
-const live = () => {
-	if (!streams.map) throw new Error('The svelte-sdk mock was never loaded')
-	return streams.map
-}
-
-const partID = 'test-part'
-const resourceName = 'test-camera'
-
-const sphereMeshIn = (root: Object3D) => {
-	const found = root.getObjectByProperty('isMesh', true)
-	return found instanceof Mesh ? found : undefined
-}
-
-const videoTextureOf = (mesh: Mesh | undefined) =>
-	mesh?.material instanceof MeshBasicMaterial && mesh.material.map instanceof VideoTexture
-		? mesh.material.map
-		: undefined
-
-const watchDisposal = (texture: VideoTexture | undefined) => {
-	const disposal = { happened: false }
-	texture?.addEventListener('dispose', () => {
-		disposal.happened = true
-	})
-	return disposal
-}
 
 describe('<LiveThreeSixtyCameraView>', () => {
 	beforeEach(() => {
@@ -80,28 +91,16 @@ describe('<LiveThreeSixtyCameraView>', () => {
 	})
 
 	describe('when play() rejects', () => {
-		const settle = () =>
-			new Promise<void>((resolve) => {
-				setTimeout(resolve, 0)
-			})
-
-		// Stubs play() with a rejected promise and spies on its `catch`.
-		const rejectPlayWith = (error: DOMException) => {
-			const rejection = Promise.reject(error)
-			const caught = vi.spyOn(rejection, 'catch')
-			vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(rejection)
-			return caught
-		}
-
 		it('ignores an AbortError from a play() that pause() cut short', async () => {
 			const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 			const caught = rejectPlayWith(
 				new DOMException('The play() request was interrupted', 'AbortError')
 			)
+
 			live().set('stream', new MediaStream())
 
 			render(Subject, { partID, resourceName })
-			await settle()
+			await afterNextTask()
 
 			expect(caught, 'the rejection is handled').toHaveBeenCalled()
 			expect(error).not.toHaveBeenCalled()
@@ -113,7 +112,7 @@ describe('<LiveThreeSixtyCameraView>', () => {
 			live().set('stream', new MediaStream())
 
 			render(Subject, { partID, resourceName })
-			await settle()
+			await afterNextTask()
 
 			expect(caught, 'the rejection is handled').toHaveBeenCalled()
 			expect(error).toHaveBeenCalledOnce()

@@ -1,52 +1,57 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { EncoderClient, EncoderPositionType, EncoderProperties } from '@viamrobotics/sdk'
+import { EncoderClient, EncoderPositionType } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
-import Subject from '../GetPositionWidget.svelte'
+import type { EncoderPositionReading } from '../encoder-position-type'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
+import Subject from '../GetPositionWidget.svelte'
+import { supports } from './fixtures/encoder-properties'
 
 interface PositionRow {
 	name: string
-	position: [number, EncoderPositionType] | undefined
+	position: EncoderPositionReading | undefined
 	text: string
 }
 
-const supports = (angleDegreesSupported: boolean, ticksCountSupported: boolean) =>
-	new EncoderProperties({ angleDegreesSupported, ticksCountSupported })
-
-const stageSupported = (angleDegreesSupported: boolean, ticksCountSupported: boolean) => {
+function stageSupported(angleDegreesSupported: boolean, ticksCountSupported: boolean) {
 	stageQuery(EncoderClient, 'getProperties', {
 		data: supports(angleDegreesSupported, ticksCountSupported),
 	})
+
 	stageQuery(EncoderClient, 'getPosition', {
 		data: [0, EncoderPositionType.UNSPECIFIED],
 	})
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-encoder' },
 	})
+}
 
-const positionTypeField = () => screen.getByRole('combobox', { name: 'Position type' })
+function positionTypeField() {
+	return screen.getByRole('combobox', { name: 'Position type' })
+}
 
-const pickPositionType = async (name: string) => {
+async function pickPositionType(name: string) {
 	await userEvent.click(positionTypeField())
 	await userEvent.click(await screen.findByRole('option', { name }))
 }
 
-const readoutText = () =>
-	screen.getByRole('group', { name: 'Position' }).textContent.replaceAll(/\s+/gu, ' ').trim()
+function readoutText() {
+	return screen.getByRole('group', { name: 'Position' }).textContent.replaceAll(/\s+/gu, ' ').trim()
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Encoder GetPosition widget', () => {
 	beforeEach(() => {
@@ -89,6 +94,7 @@ describe('Encoder GetPosition widget', () => {
 		onTestFinished(() => {
 			vi.useRealTimers()
 		})
+
 		stageSupported(false, true)
 		renderSubject()
 
@@ -188,6 +194,7 @@ describe('Encoder GetPosition widget in a 320 px pane', () => {
 		stageQuery(EncoderClient, 'getPosition', {
 			data: [123456789012.345, EncoderPositionType.UNSPECIFIED],
 		})
+
 		const { pane, root } = await renderInPane(Subject)
 		await screen.findByRole('group', { name: 'Position' })
 

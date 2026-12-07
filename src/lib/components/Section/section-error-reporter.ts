@@ -8,12 +8,13 @@ export interface SectionErrorReporter {
 	report: (getError: () => Error | null) => () => void
 }
 
-export const provideSectionErrorReporter = (
-	getReporter: () => SectionErrorReporter | undefined
-) => {
-	setContext(SECTION_ERROR_REPORTER_KEY, getReporter)
+export function provideSectionErrorReporter(readReporter: () => SectionErrorReporter | undefined) {
+	setContext(SECTION_ERROR_REPORTER_KEY, readReporter)
 }
 
 /** The enclosing section's reporter, or undefined outside a section that shows errors. */
-export const useSectionErrorReporter = () =>
-	getContext<(() => SectionErrorReporter | undefined) | undefined>(SECTION_ERROR_REPORTER_KEY)
+export function useSectionErrorReporter() {
+	return getContext<(() => SectionErrorReporter | undefined) | undefined>(
+		SECTION_ERROR_REPORTER_KEY
+	)
+}

@@ -11,8 +11,9 @@
 	import { toError } from '#lib/to-error.js'
 	import { untrack } from 'svelte'
 
-	import { useAudioOutputState } from './audio-output-state.svelte.ts'
-	import { acceptForCodecs, codecFromFile } from './codec.ts'
+	import { COUNT_HINT, DEFAULT_CHANNELS, DEFAULT_SAMPLE_RATE_HZ } from './audio-output-defaults.ts'
+	import { useAudioOutputState } from './audio-output-state.ts'
+	import { acceptForCodecs, codecFromFile, DEFAULT_CODEC } from './codec.ts'
 	import { createAudioPlayer } from './create-audio-player.svelte.ts'
 
 	interface Props {
@@ -21,11 +22,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const DEFAULT_CODEC = 'pcm16'
-	const DEFAULT_SAMPLE_RATE_HZ = 48_000
-	const DEFAULT_CHANNELS = 1
-	const COUNT_HINT = 'Enter a whole number of at least 1.'
 
 	const client = createResourceClient(
 		AudioOutClient,
@@ -40,18 +36,27 @@
 	const { playback } = untrack(() => useAudioOutputState(partID, resourceName))
 
 	// A file that cannot be read reaches the indicator with the player's own errors.
-	let readError = $state<Error | null>(null)
 	const reader = {
 		get error() {
 			return readError
 		},
 	}
 
+	const idPrefix = $props.id()
+	const fileHintId = `${idPrefix}-file`
+	const sampleRateHintId = `${idPrefix}-sample-rate`
+	const numChannelsHintId = `${idPrefix}-channels`
+
+	let readError = $state<Error | null>(null)
 	let files = $state.raw<File[]>([])
 	let pickedCodec = $state('')
 	// `null` is untouched, so the field shows the default. `undefined` is a cleared field.
 	let sampleRateHz = $state<number | null | undefined>(null)
 	let numChannels = $state<number | null | undefined>(null)
+
+	// A lone `-` or `1e` reads as empty mid-entry. Execute stays held back, and the field says why once it is left.
+	let hasLeftSampleRate = $state(false)
+	let hasLeftNumChannels = $state(false)
 
 	const file = $derived(files[0])
 	const fileCodec = $derived(file === undefined ? undefined : codecFromFile(file))
@@ -61,62 +66,64 @@
 		const supported = propertiesQuery.data?.supportedCodecs ?? []
 		return supported.length > 0 ? supported : [DEFAULT_CODEC]
 	})
+
 	const selectedCodec = $derived(pickedCodec === '' ? offeredCodecs[0]! : pickedCodec)
 	const codecItems = $derived.by(() => {
 		const codecs = offeredCodecs.includes(selectedCodec)
 			? offeredCodecs
 			: [...offeredCodecs, selectedCodec]
+
 		return codecs.map((codec) => ({ value: codec, label: codec }))
 	})
+
 	const accept = $derived(acceptForCodecs(offeredCodecs))
 
 	// A device reports 0 for a value it does not know, which is no valid rate or count.
-	const positiveOr = (value: number | undefined, fallback: number) =>
-		value !== undefined && value > 0 ? value : fallback
+	function positiveOr(value: number | undefined, fallback: number) {
+		return value !== undefined && value > 0 ? value : fallback
+	}
 
 	const selectedSampleRateHz = $derived(
 		sampleRateHz === null
 			? positiveOr(propertiesQuery.data?.sampleRateHz, DEFAULT_SAMPLE_RATE_HZ)
 			: sampleRateHz
 	)
+
 	const selectedNumChannels = $derived(
 		numChannels === null
 			? positiveOr(propertiesQuery.data?.numChannels, DEFAULT_CHANNELS)
 			: numChannels
 	)
 
-	const isCount = (value: number | undefined): value is number =>
-		value !== undefined && Number.isInteger(value) && value >= 1
+	function isCount(value: number | undefined): value is number {
+		return value !== undefined && Number.isInteger(value) && value >= 1
+	}
+
 	const isSampleRateValid = $derived(isCount(selectedSampleRateHz))
 	const isNumChannelsValid = $derived(isCount(selectedNumChannels))
 
-	// A lone `-` or `1e` reads as empty mid-entry. Execute stays held back, and the field says why once it is left.
-	let hasLeftSampleRate = $state(false)
-	let hasLeftNumChannels = $state(false)
 	const isSampleRateErrorShown = $derived(hasLeftSampleRate && !isSampleRateValid)
 	const isNumChannelsErrorShown = $derived(hasLeftNumChannels && !isNumChannelsValid)
 
 	// Picking a file sets the codec it holds, which stays editable afterwards.
-	const setFiles = (next: File[] | undefined) => {
+	function setFiles(next: File[] | undefined) {
 		files = next ?? []
 		const picked = files[0]
 		const codec = picked === undefined ? undefined : codecFromFile(picked)
 		if (codec !== undefined) pickedCodec = codec
 	}
-	const setCodec = (next: string | undefined) => {
+
+	function setCodec(next: string | undefined) {
 		if (next !== undefined) pickedCodec = next
 	}
-	const setSampleRate = (next: number | undefined) => {
+
+	function setSampleRate(next: number | undefined) {
 		sampleRateHz = next
 	}
-	const setNumChannels = (next: number | undefined) => {
+
+	function setNumChannels(next: number | undefined) {
 		numChannels = next
 	}
-
-	const idPrefix = $props.id()
-	const fileHintId = `${idPrefix}-file`
-	const sampleRateHintId = `${idPrefix}-sample-rate`
-	const numChannelsHintId = `${idPrefix}-channels`
 
 	const isPlaying = $derived(player.status === 'playing')
 	const blockedReason = $derived.by(() => {
@@ -134,7 +141,7 @@
 	})
 
 	// The button stays focusable while held back, so a press then is dropped here.
-	const play = async () => {
+	async function play() {
 		if (file === undefined || blockedReason !== undefined) return
 		if (!isCount(selectedSampleRateHz) || !isCount(selectedNumChannels)) return
 		readError = null
@@ -145,6 +152,7 @@
 			readError = toError(error)
 			return
 		}
+
 		const codec = selectedCodec
 		const sampleRate = selectedSampleRateHz
 		const channels = selectedNumChannels
@@ -153,20 +161,20 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="Play"
 	api={ResourceTriplets.AudioOutput}
 	queries={[propertiesQuery]}
 	mutations={[player, reader]}
-	class="grow flex-col gap-2"
 >
 	<div class="field-grid w-full gap-y-2">
 		<FileField
+			bind:value={() => files, setFiles}
 			label="Audio file"
 			clearLabel="Clear audio file"
 			{accept}
 			state={isFileInvalid ? 'error' : undefined}
 			aria-describedby={isFileInvalid ? fileHintId : undefined}
-			bind:value={() => files, setFiles}
 		/>
 		{#if isFileInvalid}
 			<Hint
@@ -177,20 +185,20 @@
 			</Hint>
 		{/if}
 		<Select
-			items={codecItems}
 			bind:value={() => selectedCodec, setCodec}
 			label="Codec"
+			items={codecItems}
 		/>
 		<NumberField
+			bind:value={() => selectedSampleRateHz, setSampleRate}
 			label="Sample rate"
 			suffix="Hz"
 			min={1}
 			state={isSampleRateErrorShown ? 'error' : undefined}
+			clearable
 			aria-describedby={isSampleRateErrorShown ? sampleRateHintId : undefined}
 			onfocus={() => (hasLeftSampleRate = false)}
 			onblur={() => (hasLeftSampleRate = true)}
-			clearable
-			bind:value={() => selectedSampleRateHz, setSampleRate}
 		/>
 		{#if isSampleRateErrorShown}
 			<Hint
@@ -201,14 +209,14 @@
 			</Hint>
 		{/if}
 		<NumberField
+			bind:value={() => selectedNumChannels, setNumChannels}
 			label="Channels"
 			min={1}
 			state={isNumChannelsErrorShown ? 'error' : undefined}
+			clearable
 			aria-describedby={isNumChannelsErrorShown ? numChannelsHintId : undefined}
 			onfocus={() => (hasLeftNumChannels = false)}
 			onblur={() => (hasLeftNumChannels = true)}
-			clearable
-			bind:value={() => selectedNumChannels, setNumChannels}
 		/>
 		{#if isNumChannelsErrorShown}
 			<Hint
@@ -222,8 +230,8 @@
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={play}
 					>

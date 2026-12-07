@@ -3,14 +3,29 @@ import type { AudioChunk } from '@viamrobotics/sdk'
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioInClient, commonApi } from '@viamrobotics/sdk'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import {
 	stageQuery,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../ListenControl.svelte'
+
+const props = { partID: 'test-part', resourceName: 'test-audio-in' }
+
+const SAMPLE_RATE_HZ = 8000
+
+const stereoFrames = [0x00, 0x40, 0x00, 0xe0, 0x00, 0xa0, 0x00, 0x10]
+
+let feed: ChunkFeed
+
+let user: ReturnType<typeof userEvent.setup>
+
+const RECORD_REASON = 'Press Listen and wait for audio first.'
+
+const DOWNLOAD_REASON = 'Record some audio first.'
 
 type FakeChunk = Pick<AudioChunk, 'audioData' | 'audioInfo'>
 
@@ -19,6 +34,113 @@ interface AudioRequest {
 	durationSeconds: number
 	signal: AbortSignal
 }
+
+interface ScheduledBuffer {
+	startTime: number
+	channels: number[][]
+}
+
+function pcm16Chunk(bytes: number[] | Uint8Array, numChannels: number): FakeChunk {
+	return {
+		audioData: new Uint8Array(bytes),
+		audioInfo: new commonApi.AudioInfo({
+			codec: 'pcm16',
+			sampleRateHz: SAMPLE_RATE_HZ,
+			numChannels,
+		}),
+	}
+}
+
+function halfSecondOfMonoSilence() {
+	return pcm16Chunk(new Uint8Array(SAMPLE_RATE_HZ), 1)
+}
+
+function stageProperties(supportedCodecs: string[], numChannels = 2) {
+	stageQuery(AudioInClient, 'getProperties', {
+		data: { supportedCodecs, sampleRateHz: SAMPLE_RATE_HZ, numChannels },
+	})
+}
+
+function renderSubject() {
+	return render(Subject, { props })
+}
+
+function listenButton() {
+	return screen.getByRole('button', { name: 'Listen' })
+}
+
+function recordButton() {
+	return screen.getByRole('button', { name: 'Record' })
+}
+
+function downloadButton() {
+	return screen.getByRole('button', { name: 'Download' })
+}
+
+async function startListening() {
+	const rendered = renderSubject()
+	await user.click(listenButton())
+	await vi.waitFor(() => expect(feed.requests).toHaveLength(1))
+	return rendered
+}
+
+function scheduledCount() {
+	return FakeAudioContext.instances[0]?.scheduled.length
+}
+
+async function hearSilence() {
+	await startListening()
+	feed.push(halfSecondOfMonoSilence())
+	await vi.waitFor(() => expect(scheduledCount()).toBe(1))
+}
+
+async function recordTwoHalfSeconds() {
+	await hearSilence()
+	await user.click(recordButton())
+	feed.push(halfSecondOfMonoSilence(), halfSecondOfMonoSilence())
+	await vi.waitFor(() => expect(scheduledCount()).toBe(3))
+}
+
+async function recordChunk(bytes: number[]) {
+	const heardBefore = scheduledCount() ?? 0
+	await user.click(recordButton())
+	feed.push(pcm16Chunk(bytes, 1))
+	await vi.waitFor(() => expect(scheduledCount()).toBe(heardBefore + 1))
+	await user.click(recordButton())
+}
+
+function captureDownloads() {
+	const downloads: { name: string; href: string }[] = []
+	vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+		this: HTMLAnchorElement
+	) {
+		downloads.push({ name: this.download, href: this.href })
+	})
+
+	return downloads
+}
+
+async function bytesAt(href: string | undefined) {
+	const response = await fetch(href ?? '')
+	const blob = await response.blob()
+	return [...new Uint8Array(await blob.arrayBuffer())]
+}
+
+beforeEach(() => {
+	feed = new ChunkFeed()
+	stubClient(AudioInClient, {
+		getAudio: (codec, durationSeconds, _previousTimestamp, _extra, options) => {
+			const signal = options?.signal
+			if (signal === undefined) throw new Error('GetAudio was called with no abort signal')
+			return feed.stream({ codec, durationSeconds, signal })
+		},
+	})
+
+	stageProperties(['pcm16'])
+	FakeAudioContext.instances.length = 0
+	vi.stubGlobal('AudioContext', FakeAudioContext)
+	user = userEvent.setup()
+})
 
 class ChunkFeed {
 	readonly requests: AudioRequest[] = []
@@ -38,17 +160,13 @@ class ChunkFeed {
 				yield { startTimeNs: 0n, endTimeNs: 0n, sequence: 0, requestID: '', ...next }
 				continue
 			}
+
 			await new Promise<void>((resolve) => {
 				this.#wake = resolve
 				request.signal.addEventListener('abort', () => resolve(), { once: true })
 			})
 		}
 	}
-}
-
-interface ScheduledBuffer {
-	startTime: number
-	channels: number[][]
 }
 
 class FakeAudioContext {
@@ -94,110 +212,8 @@ class FakeAudioContext {
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const PROPS = { partID: 'test-part', resourceName: 'test-audio-in' }
-const SAMPLE_RATE_HZ = 8000
-
-const pcm16Chunk = (bytes: number[] | Uint8Array, numChannels: number): FakeChunk => ({
-	audioData: new Uint8Array(bytes),
-	audioInfo: new commonApi.AudioInfo({
-		codec: 'pcm16',
-		sampleRateHz: SAMPLE_RATE_HZ,
-		numChannels,
-	}),
-})
-
-const halfSecondOfMonoSilence = () => pcm16Chunk(new Uint8Array(SAMPLE_RATE_HZ), 1)
-
-const STEREO_FRAMES = [0x00, 0x40, 0x00, 0xe0, 0x00, 0xa0, 0x00, 0x10]
-
-const stageProperties = (supportedCodecs: string[], numChannels = 2) => {
-	stageQuery(AudioInClient, 'getProperties', {
-		data: { supportedCodecs, sampleRateHz: SAMPLE_RATE_HZ, numChannels },
-	})
-}
-
-let feed: ChunkFeed
-let user: ReturnType<typeof userEvent.setup>
-
-beforeEach(() => {
-	feed = new ChunkFeed()
-	stubClient(AudioInClient, {
-		getAudio: (codec, durationSeconds, _previousTimestamp, _extra, options) => {
-			const signal = options?.signal
-			if (signal === undefined) throw new Error('GetAudio was called with no abort signal')
-			return feed.stream({ codec, durationSeconds, signal })
-		},
-	})
-	stageProperties(['pcm16'])
-	FakeAudioContext.instances.length = 0
-	vi.stubGlobal('AudioContext', FakeAudioContext)
-	user = userEvent.setup()
-})
-
-const renderSubject = () => render(Subject, { props: PROPS })
-
-const listenButton = () => screen.getByRole('button', { name: 'Listen' })
-const recordButton = () => screen.getByRole('button', { name: 'Record' })
-const downloadButton = () => screen.getByRole('button', { name: 'Download' })
-
-const expectHeldBack = (button: HTMLElement, reason: string) => {
-	expect(button).toBeDisabled()
-	expect(button).not.toHaveAttribute('disabled')
-	expect(button).not.toHaveAttribute('aria-busy')
-	expect(button).toHaveAccessibleDescription(reason)
-}
-
-const RECORD_REASON = 'Press Listen and wait for audio first.'
-const DOWNLOAD_REASON = 'Record some audio first.'
-
-const startListening = async () => {
-	const rendered = renderSubject()
-	await user.click(listenButton())
-	await vi.waitFor(() => expect(feed.requests).toHaveLength(1))
-	return rendered
-}
-
-const scheduledCount = () => FakeAudioContext.instances[0]?.scheduled.length
-
-const hearSilence = async () => {
-	await startListening()
-	feed.push(halfSecondOfMonoSilence())
-	await vi.waitFor(() => expect(scheduledCount()).toBe(1))
-}
-
-const recordTwoHalfSeconds = async () => {
-	await hearSilence()
-	await user.click(recordButton())
-	feed.push(halfSecondOfMonoSilence(), halfSecondOfMonoSilence())
-	await vi.waitFor(() => expect(scheduledCount()).toBe(3))
-}
-
-const recordChunk = async (bytes: number[]) => {
-	const heardBefore = scheduledCount() ?? 0
-	await user.click(recordButton())
-	feed.push(pcm16Chunk(bytes, 1))
-	await vi.waitFor(() => expect(scheduledCount()).toBe(heardBefore + 1))
-	await user.click(recordButton())
-}
-
-const captureDownloads = () => {
-	const downloads: { name: string; href: string }[] = []
-	vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-		this: HTMLAnchorElement
-	) {
-		downloads.push({ name: this.download, href: this.href })
-	})
-	return downloads
-}
-
-const bytesAt = async (href: string | undefined) => {
-	const response = await fetch(href ?? '')
-	const blob = await response.blob()
-	return [...new Uint8Array(await blob.arrayBuffer())]
-}
 
 describe('AudioInput.Listen', () => {
 	it('creates no AudioContext and requests no audio before Listen is pressed', () => {
@@ -228,7 +244,7 @@ describe('AudioInput.Listen', () => {
 	it('plays each chunk by its own audio info, scheduled where the last one ends', async () => {
 		await startListening()
 
-		feed.push(pcm16Chunk(STEREO_FRAMES, 2), pcm16Chunk(STEREO_FRAMES.slice(0, 4), 1))
+		feed.push(pcm16Chunk(stereoFrames, 2), pcm16Chunk(stereoFrames.slice(0, 4), 1))
 
 		await vi.waitFor(() =>
 			expect(FakeAudioContext.instances[0]?.scheduled).toEqual([
@@ -247,7 +263,7 @@ describe('AudioInput.Listen', () => {
 	it("shows each channel's peak in the latest chunk as its level", async () => {
 		await startListening()
 
-		feed.push(pcm16Chunk(STEREO_FRAMES, 2))
+		feed.push(pcm16Chunk(stereoFrames, 2))
 
 		await vi.waitFor(() =>
 			expect(
@@ -263,7 +279,7 @@ describe('AudioInput.Listen', () => {
 
 	it('resets the channel levels to 0 after Listen stops', async () => {
 		await startListening()
-		feed.push(pcm16Chunk(STEREO_FRAMES, 2))
+		feed.push(pcm16Chunk(stereoFrames, 2))
 		await vi.waitFor(() =>
 			expect(screen.getAllByRole('progressbar')[0]).toHaveAttribute('aria-valuenow', '75')
 		)
@@ -302,6 +318,7 @@ describe('AudioInput.Listen', () => {
 		expect(codec).toHaveAccessibleDescription(
 			expect.stringContaining('Stop listening to change the codec.')
 		)
+
 		expect(codec).toHaveAttribute('aria-expanded', 'false')
 		expect(screen.queryByRole('option')).not.toBeInTheDocument()
 	})
@@ -352,8 +369,8 @@ describe('AudioInput.Listen', () => {
 	it("plays a chunk with no audio info by the last chunk's info", async () => {
 		await startListening()
 
-		feed.push(pcm16Chunk(STEREO_FRAMES.slice(0, 4), 1), {
-			audioData: new Uint8Array(STEREO_FRAMES.slice(4)),
+		feed.push(pcm16Chunk(stereoFrames.slice(0, 4), 1), {
+			audioData: new Uint8Array(stereoFrames.slice(4)),
 		})
 
 		await vi.waitFor(() =>
@@ -367,7 +384,7 @@ describe('AudioInput.Listen', () => {
 	it('stops listening when the first chunk has no audio info', async () => {
 		await startListening()
 
-		feed.push({ audioData: new Uint8Array(STEREO_FRAMES) })
+		feed.push({ audioData: new Uint8Array(stereoFrames) })
 
 		await vi.waitFor(() => expect(listenButton()).toHaveAttribute('aria-pressed', 'false'))
 		expect(screen.getByTestId('status-line').textContent.trim()).toBe('Listen failed')
@@ -449,6 +466,7 @@ describe('AudioInput.Listen', () => {
 			['opus', 'true'],
 			['mp3', 'true'],
 		])
+
 		expect(screen.getByText('Cannot play here')).toBeInTheDocument()
 	})
 
@@ -485,7 +503,7 @@ describe('AudioInput.Listen', () => {
 		const { pane, root } = await renderInPane(Subject)
 		await user.click(listenButton())
 		await vi.waitFor(() => expect(feed.requests).toHaveLength(1))
-		feed.push(pcm16Chunk(STEREO_FRAMES, 2))
+		feed.push(pcm16Chunk(stereoFrames, 2))
 		await vi.waitFor(() => expect(scheduledCount()).toBe(1))
 		await user.click(recordButton())
 		await screen.findByRole('group', { name: 'Recording' })
@@ -503,6 +521,7 @@ describe('AudioInput.Listen', () => {
 		expect(levels.left, 'levels start right of the controls column').toBeGreaterThanOrEqual(
 			controls.right
 		)
+
 		expect(levels.top, 'levels start at the top of the controls').toBeLessThan(controls.bottom)
 	})
 

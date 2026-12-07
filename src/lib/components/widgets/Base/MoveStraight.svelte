@@ -1,18 +1,23 @@
+<script
+	module
+	lang="ts"
+>
+	const MISSING_VALUE_REASON = 'Enter a distance and a speed.'
+</script>
+
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
 	import { Icon } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
-	import { BASE_BUSY_REASON } from './base-state.svelte'
+	import { BASE_BUSY_REASON } from './base-state'
 
 	interface Props {
-		moveStraight: (distanceMm: number, mmPerSec: number) => void
 		/** True while another motion call is in flight, which holds back Execute. @default false */
 		isBusy?: boolean
+		moveStraight: (distanceMm: number, mmPerSec: number) => void
 	}
-
-	const MISSING_VALUE_REASON = 'Enter a distance and a speed.'
 
 	const { moveStraight, isBusy = false }: Props = $props()
 
@@ -23,6 +28,7 @@
 	const validDistance: number | undefined = $derived(
 		distanceMm !== undefined && Number.isFinite(distanceMm) ? distanceMm : undefined
 	)
+
 	const validSpeed: number | undefined = $derived(
 		mmPerSec !== undefined && Number.isFinite(mmPerSec) ? mmPerSec : undefined
 	)
@@ -36,27 +42,27 @@
 
 <div class="field-grid w-full gap-y-1">
 	<NumberField
+		bind:value={distanceMm}
 		label="Distance"
 		hint="Positive is forward, negative is backward"
 		suffix="mm"
 		state={validDistance === undefined ? 'error' : undefined}
 		clearable
-		bind:value={distanceMm}
 	/>
 	<NumberField
+		bind:value={mmPerSec}
 		label="Speed"
 		hint="Positive is forward, negative is backward"
 		suffix="mm/s"
 		state={validSpeed === undefined ? 'error' : undefined}
 		clearable
-		bind:value={mmPerSec}
 	/>
 	<div class="flex justify-end">
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={() => {
 						if (

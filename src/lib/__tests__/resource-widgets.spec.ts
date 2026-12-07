@@ -31,16 +31,7 @@ import { resourceWidgets, widgetsForResource } from '../resource-widgets.ts'
 import { showResourceWidget } from '../show-resource-widget.ts'
 import { WIDTH_CLASS_PX } from '../widget-size.ts'
 
-const resourceName = (namespace: string, type: string, subtype: string): ResourceName =>
-	new ResourceName({ namespace, type, subtype, name: 'test' })
-
-interface ResourceCase {
-	label: string
-	namespace: Record<string, unknown>
-	triplet: keyof typeof resourceWidgets
-}
-
-const RESOURCE_CASES: ResourceCase[] = [
+const resourceCases: ResourceCase[] = [
 	{
 		label: 'Arm',
 		namespace: Arm,
@@ -146,12 +137,24 @@ const RESOURCE_CASES: ResourceCase[] = [
 	},
 ]
 
-const camelCase = (member: string): string => member.charAt(0).toLowerCase() + member.slice(1)
+const widthOrder = [...Object.keys(WIDTH_CLASS_PX), 'fill']
 
-const WIDTH_ORDER = [...Object.keys(WIDTH_CLASS_PX), 'fill']
+interface ResourceCase {
+	label: string
+	namespace: Record<string, unknown>
+	triplet: keyof typeof resourceWidgets
+}
+
+function resourceName(namespace: string, type: string, subtype: string): ResourceName {
+	return new ResourceName({ namespace, type, subtype, name: 'test' })
+}
+
+function camelCase(member: string): string {
+	return member.charAt(0).toLowerCase() + member.slice(1)
+}
 
 describe('resourceWidgets', () => {
-	it.each(RESOURCE_CASES)(
+	it.each(resourceCases)(
 		'maps each $label namespace member to the camelCase key holding that component',
 		({ namespace, triplet }) => {
 			const widgets: Record<string, { component: unknown }> = resourceWidgets[triplet].widgets
@@ -163,19 +166,20 @@ describe('resourceWidgets', () => {
 			const mismatches = Object.entries(widgets)
 				.filter(([key, widget]) => widget.component !== expectedByKey[key])
 				.map(([key]) => key)
+
 			expect(mismatches).toEqual([])
 		}
 	)
 
 	it('never sets a width.max below its width.min', () => {
-		const inverted = Object.entries(resourceWidgets).flatMap(([triplet, entry]) =>
-			Object.entries(entry.widgets)
-				.filter(
-					([, { size }]) =>
-						WIDTH_ORDER.indexOf(size.width.max) < WIDTH_ORDER.indexOf(size.width.min)
-				)
-				.map(([key]) => `${triplet} ${key}`)
-		)
+		const inverted: string[] = []
+		for (const [triplet, entry] of Object.entries(resourceWidgets)) {
+			for (const [key, { size }] of Object.entries(entry.widgets)) {
+				if (widthOrder.indexOf(size.width.max) < widthOrder.indexOf(size.width.min)) {
+					inverted.push(`${triplet} ${key}`)
+				}
+			}
+		}
 
 		expect(inverted).toEqual([])
 	})

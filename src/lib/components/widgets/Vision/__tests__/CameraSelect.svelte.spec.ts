@@ -6,13 +6,13 @@ import type { CameraChoice } from '../camera-choice.svelte'
 
 import CameraSelect from '../CameraSelect.svelte'
 
-const choiceOf = (cameraName: string, cameras: string[] = ['cam-1', 'cam-2']) => {
+function choiceOf(cameraName: string, cameras: string[] = ['cam-1', 'cam-2']) {
 	const pick = vi.fn<CameraChoice['pick']>()
 	const choice: CameraChoice = { cameras, cameraName, pick }
 	return { choice, pick }
 }
 
-const openCamera = async () => {
+async function openCamera() {
 	await userEvent.click(screen.getByRole('combobox', { name: 'Camera' }))
 	return screen.findByRole('listbox')
 }

@@ -20,18 +20,20 @@ export interface InFlightGuard {
 }
 
 /** Creates one conflict group's guard. Call it during component setup, one per group. */
-export const createInFlightGuard = (): InFlightGuard => {
+export function createInFlightGuard(): InFlightGuard {
 	let isBusy = $state(false)
 
-	const run = (mutation: () => Promise<unknown>) => {
+	function run(mutation: () => Promise<unknown>) {
 		if (isBusy) {
 			return undefined
 		}
+
 		isBusy = true
 		// The executor runs synchronously, so a mutation that throws before returning still releases the group.
 		const call = new Promise<unknown>((resolve) => {
 			resolve(mutation())
 		})
+
 		return call
 			.then(
 				(): InFlightOutcome => 'succeeded',

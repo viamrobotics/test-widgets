@@ -7,17 +7,18 @@ import Subject from '../BoardNamedEntry.svelte'
 
 const body = createRawSnippet(() => ({ render: () => '<p>The row body</p>' }))
 
-const mountList = (names: string[]) => {
+function mountList(names: string[]) {
 	const parent = document.createElement('div')
 	parent.innerHTML = '<form><input aria-label="Add field" /></form>'
 	document.body.append(parent)
 	const entries = new Map<string, ReturnType<typeof mount>>()
-	const remove = (name: string) => {
+	function remove(name: string) {
 		const entry = entries.get(name)
 		if (entry === undefined) throw new Error(`No entry named ${name}`)
 		entries.delete(name)
 		void unmount(entry)
 	}
+
 	for (const name of names) {
 		entries.set(
 			name,
@@ -26,14 +27,15 @@ const mountList = (names: string[]) => {
 				props: {
 					name,
 					removeLabel: `Remove ${name}`,
-					onRemove: () => {
+					children: body,
+					onremove: () => {
 						remove(name)
 					},
-					children: body,
 				},
 			})
 		)
 	}
+
 	flushSync()
 	onTestFinished(() => {
 		for (const entry of entries.values()) void unmount(entry)
@@ -44,7 +46,7 @@ const mountList = (names: string[]) => {
 describe('BoardNamedEntry', () => {
 	it('draws the name as the heading of a group named by it, around the body', () => {
 		render(Subject, {
-			props: { name: '11', removeLabel: 'Remove pin 11', onRemove: () => {}, children: body },
+			props: { name: '11', removeLabel: 'Remove pin 11', children: body, onremove: () => {} },
 		})
 
 		const group = screen.getByRole('group', { name: '11' })
@@ -53,15 +55,15 @@ describe('BoardNamedEntry', () => {
 		expect(within(group).getByText('The row body'), 'body').toBeVisible()
 	})
 
-	it('calls onRemove once for a press of Remove', async () => {
-		const onRemove = vi.fn()
+	it('calls onremove once for a press of Remove', async () => {
+		const onremove = vi.fn()
 		render(Subject, {
-			props: { name: '11', removeLabel: 'Remove pin 11', onRemove, children: body },
+			props: { name: '11', removeLabel: 'Remove pin 11', onremove, children: body },
 		})
 
 		await userEvent.click(screen.getByRole('button', { name: 'Remove pin 11' }))
 
-		expect(onRemove).toHaveBeenCalledTimes(1)
+		expect(onremove).toHaveBeenCalledTimes(1)
 	})
 
 	it("moves focus to the next row's Remove when a row is removed", async () => {

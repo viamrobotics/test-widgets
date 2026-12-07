@@ -8,9 +8,9 @@
 	import { MOTION_BUSY_REASON } from './motion-busy-reason'
 
 	interface Props {
-		goFor: (rpm: number, revolutions: number) => void
 		/** True while another motion call is in flight, which holds back Go for. @default false */
 		isBusy?: boolean
+		goFor: (rpm: number, revolutions: number) => void
 	}
 
 	const { goFor, isBusy = false }: Props = $props()
@@ -26,6 +26,7 @@
 	const validRpm: number | undefined = $derived(
 		rpm !== undefined && Number.isFinite(rpm) ? rpm : undefined
 	)
+
 	const validRevolutions: number | undefined = $derived(
 		revolutions !== undefined && Number.isFinite(revolutions) ? revolutions : undefined
 	)
@@ -35,25 +36,27 @@
 		if (validRpm === undefined || validRevolutions === undefined) {
 			return 'Enter an RPM and the number of revolutions to turn.'
 		}
+
 		return undefined
 	})
 
-	const execute = () => {
+	function execute() {
 		if (heldBackReason !== undefined || validRpm === undefined || validRevolutions === undefined) {
 			return
 		}
+
 		goFor(validRpm, validRevolutions)
 	}
 </script>
 
 <div class="field-grid w-full gap-y-1">
 	<NumberField
+		bind:value={rpm}
 		label="RPM"
 		hint="Speed at which the motor will move in revolutions per minute. Positive is forward, negative is backward. If both Revolutions and RPM are negative, the motor spins forward."
 		state={validRpm === undefined ? 'error' : undefined}
-		aria-describedby={validRpm === undefined ? rpmErrorId : undefined}
 		clearable
-		bind:value={rpm}
+		aria-describedby={validRpm === undefined ? rpmErrorId : undefined}
 	/>
 	{#if validRpm === undefined}
 		<Hint
@@ -64,12 +67,12 @@
 		</Hint>
 	{/if}
 	<NumberField
+		bind:value={revolutions}
 		label="Revolutions"
 		hint="Number of revolutions the motor will run for. Positive is forward, negative is backward."
 		state={validRevolutions === undefined ? 'error' : undefined}
-		aria-describedby={validRevolutions === undefined ? revolutionsErrorId : undefined}
 		clearable
-		bind:value={revolutions}
+		aria-describedby={validRevolutions === undefined ? revolutionsErrorId : undefined}
 	/>
 	{#if validRevolutions === undefined}
 		<Hint
@@ -83,8 +86,8 @@
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={execute}
 				>

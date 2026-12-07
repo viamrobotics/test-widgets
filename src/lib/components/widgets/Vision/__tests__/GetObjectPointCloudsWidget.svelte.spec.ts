@@ -9,7 +9,7 @@ import {
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetObjectPointCloudsWidget.svelte'
@@ -17,29 +17,33 @@ import {
 	objectWithBoxAndSphere,
 	objectWithMissingValues,
 	objectWithNoPoints,
-} from './__fixtures__/object-point-clouds.ts'
+} from './fixtures/object-point-clouds.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-vision' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-vision' }
+function objectsQuery() {
+	return queryRequest('getObjectPointClouds')
+}
 
-const objectsQuery = () => queryRequest('getObjectPointClouds')
+function queryButton() {
+	return screen.getByRole('button', { name: 'Get object point clouds' })
+}
 
-const getButton = () => screen.getByRole('button', { name: 'Get object point clouds' })
-
-const renderFetched = async (objects: Parameters<typeof stageObjects>[0]) => {
+async function renderFetched(objects: Parameters<typeof stageObjects>[0]) {
 	stageObjects(objects)
-	const view = render(Subject, { props: PROPS })
-	await userEvent.click(getButton())
+	const view = render(Subject, { props })
+	await userEvent.click(queryButton())
 	return view
 }
 
-const stageObjects = (data: QueryData<VisionClient, 'getObjectPointClouds'>) => {
+function stageObjects(data: QueryData<VisionClient, 'getObjectPointClouds'>) {
 	stageQuery(VisionClient, 'getObjectPointClouds', { data })
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('<GetObjectPointCloudsWidget>', () => {
 	beforeEach(() => {
@@ -50,18 +54,18 @@ describe('<GetObjectPointCloudsWidget>', () => {
 	})
 
 	it('fetches nothing until Get object point clouds is pressed', async () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(objectsQuery().options.enabled).toBe(false)
 		expect(objectsQuery().fetches).toBe(0)
 
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		expect(objectsQuery().fetches).toBe(1)
 	})
 
 	it('reads Objects as - with the fetch hint before a fetch', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('group', { name: 'Objects' })).toHaveTextContent('-')
 		expect(
@@ -77,21 +81,21 @@ describe('<GetObjectPointCloudsWidget>', () => {
 	})
 
 	it('renders its own Camera row and sends the first camera by default', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('combobox', { name: 'Camera' })).toBeInTheDocument()
 		expect(objectsQuery().args).toEqual(['cam-1'])
 	})
 
 	it('hides the Camera row and sends cameraName when a host sets it', () => {
-		render(Subject, { props: { ...PROPS, cameraName: 'cam-2' } })
+		render(Subject, { props: { ...props, cameraName: 'cam-2' } })
 
 		expect(screen.queryByRole('combobox', { name: 'Camera' })).not.toBeInTheDocument()
 		expect(objectsQuery().args).toEqual(['cam-2'])
 	})
 
 	it('sends the empty name for the default camera when a host sets it', () => {
-		render(Subject, { props: { ...PROPS, cameraName: '' } })
+		render(Subject, { props: { ...props, cameraName: '' } })
 
 		expect(screen.queryByRole('combobox', { name: 'Camera' })).not.toBeInTheDocument()
 		expect(objectsQuery().args).toEqual([''])
@@ -103,16 +107,19 @@ describe('<GetObjectPointCloudsWidget>', () => {
 		const [first, second] = within(
 			await screen.findByRole('list', { name: 'Objects' })
 		).getAllByRole('listitem')
+
 		if (!first || !second) throw new Error('expected two objects')
 		expect(within(first).getByRole('group', { name: 'Object 1' }).textContent).toMatch(
 			/4\s*points/u
 		)
+
 		expect(within(first).getByRole('button', { name: 'crate (box)' })).toBeInTheDocument()
 		expect(within(first).getByRole('button', { name: 'ball (sphere)' })).toBeInTheDocument()
 		expect(within(first).queryByRole('button', { name: 'bare (box)' })).not.toBeInTheDocument()
 		expect(within(second).getByRole('group', { name: 'Object 2' }).textContent).toMatch(
 			/3\s*points/u
 		)
+
 		expect(within(second).getByRole('button', { name: 'bare (box)' })).toBeInTheDocument()
 	})
 
@@ -157,10 +164,10 @@ describe('<GetObjectPointCloudsWidget>', () => {
 	it('holds Get object point clouds back while a fetch is in flight', async () => {
 		holdRefetches('getObjectPointClouds')
 		stageObjects([objectWithNoPoints])
-		render(Subject, { props: PROPS })
-		await userEvent.click(getButton())
+		render(Subject, { props })
+		await userEvent.click(queryButton())
 		await refetchCall('getObjectPointClouds').resolve()
-		const button = getButton()
+		const button = queryButton()
 		await userEvent.click(button)
 
 		await userEvent.click(button)
@@ -171,24 +178,25 @@ describe('<GetObjectPointCloudsWidget>', () => {
 		expect(button).toHaveAccessibleDescription(
 			'Wait for the object point clouds in flight to finish.'
 		)
+
 		expect(objectsQuery().fetches).toBe(2)
 	})
 
 	it('says it is getting object point clouds while a fetch is in flight', async () => {
 		holdRefetches('getObjectPointClouds')
 		stageObjects([objectWithNoPoints])
-		render(Subject, { props: PROPS })
-		await userEvent.click(getButton())
+		render(Subject, { props })
+		await userEvent.click(queryButton())
 		await refetchCall('getObjectPointClouds').resolve()
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		expect(screen.getByTestId('status-line')).toHaveTextContent('Getting object point clouds.')
 	})
 
 	it('shows the query error in the section error indicator', async () => {
 		holdRefetches('getObjectPointClouds')
-		render(Subject, { props: PROPS })
-		await userEvent.click(getButton())
+		render(Subject, { props })
+		await userEvent.click(queryButton())
 		await refetchCall('getObjectPointClouds').reject(new Error('no camera'))
 
 		expect(
@@ -198,9 +206,9 @@ describe('<GetObjectPointCloudsWidget>', () => {
 
 	it('says a failed fetch failed', async () => {
 		stageQuery(VisionClient, 'getObjectPointClouds', { error: new Error('no camera') })
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		await vi.waitFor(() =>
 			expect(screen.getByTestId('status-line')).toHaveTextContent('Get object point clouds failed')

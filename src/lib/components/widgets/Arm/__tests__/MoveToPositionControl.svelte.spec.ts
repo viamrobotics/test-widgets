@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient, commonApi } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
 	mutationCalls,
@@ -9,51 +9,48 @@ import {
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveToPositionControl.svelte'
-import { stageFrameSystem, stageWorldPose } from './__fixtures__/stage-robot-frames'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { poseInputValues } from './fixtures/pose-input-values'
+import { stageFrameSystem, stageWorldPose } from './fixtures/stage-robot-frames'
 
 const worldPose = new commonApi.Pose({ x: 1, y: 2, z: 3, oX: 4, oY: 5, oZ: 6, theta: 7 })
+
 const armPose = new commonApi.Pose({ x: 11, y: 12, z: 13, oX: 14, oY: 15, oZ: 16, theta: 17 })
 
-const renderSubject = () =>
+let user: ReturnType<typeof userEvent.setup>
+
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'part-1', resourceName: 'arm-1' } },
 	})
+}
 
-const stageMotionServices = (names: string[]) => {
+function stageMotionServices(names: string[]) {
 	stageResourceStatuses(
 		names.map((name) => resourceStatus({ name, subtype: 'motion', type: 'service' }))
 	)
 }
 
-const stageCartesianSupport = (isSupported: boolean) => {
+function stageCartesianSupport(isSupported: boolean) {
 	stageQuery(ArmClient, 'getProperties', {
 		data: new armApi.GetPropertiesResponse({ supportCartesianCommands: isSupported }),
 	})
 }
 
-const poseInputValues = (): number[] =>
-	screen.getAllByRole('spinbutton').map((input) => {
-		if (!(input instanceof HTMLInputElement)) throw new Error('A spinbutton is not an input')
-		return input.valueAsNumber
-	})
-
-const chooseService = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+async function chooseService(user: ReturnType<typeof userEvent.setup>, name: string) {
 	await user.click(screen.getByRole('combobox', { name: 'Motion service name' }))
 	await user.click(await screen.findByRole('option', { name }))
 }
 
-describe('MoveToPositionControl', () => {
-	let user: ReturnType<typeof userEvent.setup>
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
+describe('MoveToPositionControl', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		stageFrameSystem(['arm-1'])

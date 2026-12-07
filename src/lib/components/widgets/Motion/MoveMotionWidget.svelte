@@ -1,3 +1,10 @@
+<script
+	lang="ts"
+	module
+>
+	const REFRESH_BUSY_REASON = 'Wait for the frames to finish loading.'
+</script>
+
 <script lang="ts">
 	import { mdiRefresh } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'
@@ -16,8 +23,6 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const REFRESH_BUSY_REASON = 'Wait for the frames to finish loading.'
-
 	const robotClient = useRobotClient(() => partID)
 	// Read once. The machine watcher refetches it when the config changes, and Refresh reads it again.
 	const frameSystem = createRobotQuery(robotClient, 'frameSystemConfig', {
@@ -25,21 +30,19 @@
 		staleTime: Infinity,
 	})
 
-	const refreshReason = $derived(frameSystem.isFetching ? REFRESH_BUSY_REASON : undefined)
+	let selectedFrame = $state<string>()
+	let selectedDestination = $state<string>()
 
-	const refresh = () => {
+	const refreshReason = $derived(frameSystem.isFetching ? REFRESH_BUSY_REASON : undefined)
+	const frameNames = $derived(movableFrameNames(frameSystem.data))
+	const destinationOptions = $derived(referenceFrameNames(frameSystem.data))
+	const frameName = $derived(selectedFrame ?? frameNames[0] ?? '')
+	const destination = $derived(selectedDestination ?? parentFrame(frameSystem.data, frameName))
+
+	function refresh() {
 		if (refreshReason !== undefined) return
 		void frameSystem.refetch()
 	}
-
-	const frameNames = $derived(movableFrameNames(frameSystem.data))
-	const destinationOptions = $derived(referenceFrameNames(frameSystem.data))
-
-	let selectedFrame = $state<string>()
-	const frameName = $derived(selectedFrame ?? frameNames[0] ?? '')
-
-	let selectedDestination = $state<string>()
-	const destination = $derived(selectedDestination ?? parentFrame(frameSystem.data, frameName))
 </script>
 
 <ConnectionStatus {partID}>
@@ -52,30 +55,34 @@
 			queries={[frameSystem]}
 		>
 			<FrameSelect
-				value={frameName}
-				options={frameNames}
 				label="Component"
-				onChange={(value) => {
-					selectedFrame = value
-					// reset the destination to the newly selected frame's parent
-					selectedDestination = undefined
-				}}
+				bind:value={
+					() => frameName,
+					(value) => {
+						selectedFrame = value
+						// reset the destination to the newly selected frame's parent
+						selectedDestination = undefined
+					}
+				}
+				options={frameNames}
 			/>
 			<FrameSelect
-				value={destination}
-				options={destinationOptions}
 				label="Destination frame"
-				onChange={(value) => {
-					selectedDestination = value
-				}}
+				bind:value={
+					() => destination,
+					(value) => {
+						selectedDestination = value
+					}
+				}
+				options={destinationOptions}
 			/>
 			<div class="flex justify-end">
 				<HeldBack reason={refreshReason}>
 					{#snippet children(heldBack)}
 						<button
-							type="button"
-							class="icon-button size-6"
 							aria-label="Refresh frames"
+							class="icon-button size-6"
+							type="button"
 							{...heldBack}
 							onclick={refresh}
 						>

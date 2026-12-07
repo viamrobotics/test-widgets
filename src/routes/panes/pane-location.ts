@@ -1,7 +1,7 @@
 import type { LayoutNode } from '@viamrobotics/prime-panes'
 
 /** Whether a pane with `paneId` sits anywhere in the layout, floating or docked. */
-export const hasPane = <TData>(node: LayoutNode<TData> | undefined, paneId: string): boolean => {
+export function hasPane<TData>(node: LayoutNode<TData> | undefined, paneId: string): boolean {
 	if (!node) return false
 
 	switch (node.type) {
@@ -23,10 +23,10 @@ export const hasPane = <TData>(node: LayoutNode<TData> | undefined, paneId: stri
 }
 
 /** The id of the innermost floating window holding the pane, or undefined when it is docked. */
-export const floatEntryHolding = <TData>(
+export function floatEntryHolding<TData>(
 	node: LayoutNode<TData> | undefined,
 	paneId: string
-): string | undefined => {
+): string | undefined {
 	if (!node) return undefined
 
 	switch (node.type) {
@@ -42,6 +42,7 @@ export const floatEntryHolding = <TData>(
 				if (hasPane(entry.content, paneId))
 					return floatEntryHolding(entry.content, paneId) ?? entry.id
 			}
+
 			return floatEntryHolding(node.base, paneId)
 		}
 	}

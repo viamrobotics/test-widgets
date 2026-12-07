@@ -26,7 +26,7 @@ const nonFiniteMoveArgs: Parameters<MotionClient['move']> = [
 	{ timeout: 5 },
 ]
 
-const requestOf = (command: ReturnType<typeof planCommand>): Record<string, unknown> => {
+function requestOf(command: ReturnType<typeof planCommand>): Record<string, unknown> {
 	const { plan } = command
 	if (typeof plan !== 'string') throw new Error('plan verb is not a string')
 	return JSON.parse(plan)
@@ -66,6 +66,7 @@ describe('planCommand', () => {
 			moveArgs[3],
 			undefined,
 		]
+
 		const request = requestOf(planCommand(args, undefined))
 		expect([request.worldState, request.constraints]).toEqual([
 			{ obstacles: [{ referenceFrame: 'world' }] },

@@ -10,13 +10,13 @@
 
 	const { positions }: Props = $props()
 
+	const labelId = $props.id()
+
 	let useRadians = $state(false)
 
 	const displayPositions = $derived(
 		positions.map((pos) => (useRadians ? degreesToRadians(pos) : pos))
 	)
-
-	const labelId = $props.id()
 
 	const copyData = $derived(`[${displayPositions.join(', ')}]`)
 </script>
@@ -29,19 +29,14 @@
 		>
 			Current Positions
 		</span>
-		<AngleUnitToggle
-			{useRadians}
-			onToggle={() => {
-				useRadians = !useRadians
-			}}
-		/>
+		<AngleUnitToggle bind:useRadians />
 		<CopyButton data={copyData} />
 	</div>
 
 	<div
-		role="group"
 		aria-labelledby={labelId}
 		class="flex flex-col gap-1"
+		role="group"
 	>
 		<!-- joint ids are just the index in the list of values, we need to use index for the key -->
 		{#each displayPositions as pos, index (index)}

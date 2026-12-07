@@ -11,7 +11,7 @@ persist per board. The status line shows the latest row text.
 	import StatusLine from '#lib/components/StatusLine.svelte'
 
 	import { useBoardNameList } from './board-name-list.svelte'
-	import { createPolledQueries } from './board-polled-queries.svelte'
+	import { createPolledQueries } from './board-polled-queries'
 	import { createBoardStatusReports } from './board-status-reports.svelte'
 	import BoardDigitalInterruptEntry from './BoardDigitalInterruptEntry.svelte'
 	import BoardNameAddForm from './BoardNameAddForm.svelte'
@@ -25,14 +25,6 @@ persist per board. The status line shows the latest row text.
 
 	const { partID, resourceName, digitalInterrupts = [] }: Props = $props()
 
-	const sectionErrors = useSectionErrors(() => ({}))
-
-	const interrupts = useBoardNameList(
-		() => partID,
-		() => resourceName,
-		'digital-interrupts',
-		() => digitalInterrupts
-	)
 	const statusReports = createBoardStatusReports()
 	const polledQueries = createPolledQueries()
 	const refetchInterval = createRefetchIntervalStore(
@@ -41,7 +33,16 @@ persist per board. The status line shows the latest row text.
 		'board/getDigitalInterruptValue'
 	)
 
-	const removeInterrupt = (name: string) => {
+	const sectionErrors = useSectionErrors(() => ({}))
+
+	const interrupts = useBoardNameList(
+		() => partID,
+		() => resourceName,
+		'digital-interrupts',
+		() => digitalInterrupts
+	)
+
+	function removeInterrupt(name: string) {
 		interrupts.remove(name)
 		statusReports.report(name, '')
 	}
@@ -49,8 +50,8 @@ persist per board. The status line shows the latest row text.
 
 <ControlSection
 	title="Digital interrupt"
-	{sectionErrors}
 	class="grow flex-col gap-3"
+	{sectionErrors}
 >
 	<Section.Body>
 		<div class="flex w-full min-w-0 flex-col gap-1">
@@ -58,7 +59,7 @@ persist per board. The status line shows the latest row text.
 				label="Interrupt"
 				placeholder="d1"
 				addLabel="Add interrupt"
-				onAdd={interrupts.add}
+				onadd={interrupts.add}
 			/>
 			{#each interrupts.names as name (name)}
 				<BoardDigitalInterruptEntry
@@ -67,8 +68,8 @@ persist per board. The status line shows the latest row text.
 					{name}
 					{refetchInterval}
 					{polledQueries}
-					onRemove={() => removeInterrupt(name)}
-					onStatusChange={(text) => statusReports.report(name, text)}
+					onremove={() => removeInterrupt(name)}
+					onstatuschange={(text) => statusReports.report(name, text)}
 				/>
 			{/each}
 			<StatusLine text={statusReports.text} />

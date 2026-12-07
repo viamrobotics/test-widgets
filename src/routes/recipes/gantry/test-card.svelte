@@ -12,9 +12,9 @@
 <WidgetsProvider>
 	<div class="divide-light @container flex flex-col divide-y">
 		<div
-			role="group"
 			aria-label="At a glance"
 			class="flex flex-wrap items-start justify-between gap-2 p-2"
+			role="group"
 		>
 			<Gantry.IsMoving
 				{partID}
@@ -27,9 +27,9 @@
 		</div>
 
 		<div
-			role="group"
 			aria-label="Mutators"
 			class="divide-light grid grid-cols-1 divide-y @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+			role="group"
 		>
 			<div class="divide-light flex min-w-0 flex-col divide-y *:p-2">
 				<Gantry.QuickMove
@@ -50,9 +50,9 @@
 		</div>
 
 		<div
-			role="group"
 			aria-label="Queries"
 			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+			role="group"
 		>
 			<Gantry.GetPosition
 				{partID}

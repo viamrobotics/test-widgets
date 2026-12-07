@@ -1,3 +1,16 @@
+<script
+	module
+	lang="ts"
+>
+	// The video fills its box, and `object-fit` places the frame in it. The host's box keeps the frame's ratio under Keep ratio.
+	const VIDEO_FIT_CLASSES: Record<MediaFit, string> = {
+		'keep-ratio': 'object-contain',
+		fit: 'object-contain',
+		stretch: 'object-fill',
+		crop: 'object-cover',
+	}
+</script>
+
 <script lang="ts">
 	import type { QueryObserverResult } from '@tanstack/svelte-query'
 	import type { MediaFit } from '#lib/components/MediaFrame/media-fit.js'
@@ -14,49 +27,34 @@
 	import { useResizeObserver } from 'runed'
 	import { untrack } from 'svelte'
 
-	import { getBlobForViamDepth, VIAM_DEPTH_MIME_TYPE } from './decode-viam-depth'
+	import { encodeViamDepthBlob, VIAM_DEPTH_MIME_TYPE } from './decode-viam-depth'
+	import { type FrameDraw, type VideoFrameInfo } from './live-or-polling-video'
 	import { pickImageForSource } from './pick-image-for-source'
 	import { pixelUnderCursor } from './pixel-under-cursor'
-
-	/** One presented video frame: the measured frame rate and the frame's own size in pixels. */
-	interface VideoFrameInfo {
-		fps: number
-		width: number
-		height: number
-	}
-
-	// The video fills its box, and `object-fit` places the frame in it. The host's box keeps the frame's ratio under Keep ratio.
-	const VIDEO_FIT_CLASSES: Record<MediaFit, string> = {
-		'keep-ratio': 'object-contain',
-		fit: 'object-contain',
-		stretch: 'object-fill',
-		crop: 'object-cover',
-	}
 
 	interface Props {
 		resourceName: string
 		partID: string
 		isLive: boolean
 		data: QueryObserverResult<Awaited<ReturnType<CameraClient['getImages']>>>['data']
-		error?: QueryObserverResult<Awaited<ReturnType<CameraClient['getImages']>>>['error']
 		isLoading: boolean
-		/** How the frame sits in the video's box. */
 		fit: MediaFit
+		error?: QueryObserverResult<Awaited<ReturnType<CameraClient['getImages']>>>['error']
 		showMousePositionTooltip?: boolean
 		sourceName?: string
 		refetch: () => Promise<unknown>
 		/** Called on each presented frame. When set, the host draws the fps badge, so the video omits its own. */
-		onFrame?: (frame: VideoFrameInfo) => void
+		onframe?: (frame: VideoFrameInfo) => void
 		/**
 		 * Set it to take polling errors off the overlay. The feed keeps its last frame and the next poll
 		 * retries. Each failed poll or undecodable frame arrives here, then `undefined` once one succeeds.
 		 */
-		onPollingError?: (error: Error | undefined) => void
+		onpollingerror?: (error: Error | undefined) => void
 		/**
 		 * Set it to take Live stream errors off the overlay. The stream still stops, and each error
 		 * arrives here, so the host can offer the restart.
 		 */
-		onStreamError?: (error: Error) => void
+		onstreamerror?: (error: Error) => void
 	}
 
 	const {
@@ -70,22 +68,52 @@
 		showMousePositionTooltip = false,
 		sourceName = '',
 		refetch,
-		onFrame,
-		onPollingError,
-		onStreamError,
+		onframe,
+		onpollingerror,
+		onstreamerror,
 	}: Props = $props()
+
+	// For polling, create the query and render the result to an image
+	// tag. Then draw the image onto a canvas. Finally, capture the
+	// canvas in a media stream
+	const img = document.createElement('img')
+	const canvas = document.createElement('canvas')
+	const canvasCtx = canvas.getContext('2d')
+
+	let vfcID = 0
+	let liveStreamStart: DOMHighResTimeStamp | undefined
+	let streamClient: StreamClient | undefined
+
+	const pip = usePip()
+
+	// For live streams, set the media stream when there is a new video track.
+	const client = useRobotClient(() => partID)
+
+	const fps = useMeasureFps()
 
 	let videoElement = $state.raw<HTMLVideoElement>()
 	let isStreamLoading = $state(false)
 	let streamError = $state.raw<Error>()
 	// A polled frame that could not be decoded, cleared by the next frame that could.
 	let frameError = $state.raw<Error>()
-	let vfcID = 0
-	let liveStreamStart: DOMHighResTimeStamp | undefined
+	// Until the first frame arrives the video has no size of its own, so it holds the feed's usual ratio.
+	let hasFrame = $state(false)
+	let contentRect = $state.raw<DOMRect>()
+	let hoverTooltipOpen = $state(false)
+	let mouseHoverImagePosition = $state({ pctX: 0, pctY: 0, absX: 0, absY: 0 })
+	let mouseHoverClientPosition = $state({ x: 0, y: 0 })
 
-	const pip = usePip()
+	const pollingError = $derived(error ?? frameError)
+	const isReportingPollingErrors = $derived(onpollingerror !== undefined)
+	const overlayPollingError = $derived(isReportingPollingErrors ? undefined : pollingError)
+	// The live stream's error while Live, and the polling query's or the frame decode's otherwise, each stops the stream.
+	const stoppingError = $derived(isLive ? streamError : overlayPollingError)
+	// One overlay shows the stopping error, unless the host takes the live stream's.
+	const lastError = $derived(isLive && onstreamerror ? undefined : stoppingError)
+	const overlayWidth = $derived(contentRect ? `${contentRect.width.toString()}px` : undefined)
+	const overlayHeight = $derived(contentRect ? `${contentRect.height.toString()}px` : undefined)
 
-	const setMediaStream = (mediaStream: MediaStream | null) => {
+	function setMediaStream(mediaStream: MediaStream | null) {
 		if (mediaStream) {
 			pip?.setStream(cameraPipKey({ partID, resourceName }), mediaStream)
 		}
@@ -98,6 +126,7 @@
 			if (typeof videoElement.cancelVideoFrameCallback === 'function') {
 				videoElement.cancelVideoFrameCallback(vfcID)
 			}
+
 			if (typeof videoElement.requestVideoFrameCallback === 'function' && mediaStream !== null) {
 				vfcID = videoElement.requestVideoFrameCallback((now) => {
 					if (liveStreamStart) {
@@ -107,17 +136,16 @@
 							'millisecond'
 						)
 					}
+
 					isStreamLoading = false
 				})
 			}
+
 			videoElement.srcObject = mediaStream
 		}
 	}
 
-	// For live streams, set the media stream when there is a new video track.
-	const client = useRobotClient(() => partID)
-
-	const handleTrack = (event: unknown) => {
+	function ontrack(event: RTCTrackEvent) {
 		if (liveStreamStart) {
 			Sentry.setMeasurement(
 				'control.camera.timeToTrack',
@@ -125,7 +153,8 @@
 				'millisecond'
 			)
 		}
-		const [eventStream] = (event as { streams: MediaStream[] }).streams
+
+		const [eventStream] = event.streams
 
 		if (!eventStream || eventStream.id !== resourceName) {
 			return
@@ -134,26 +163,18 @@
 		setMediaStream(eventStream)
 	}
 
-	// For polling, create the query and render the result to an image
-	// tag. Then draw the image onto a canvas. Finally, capture the
-	// canvas in a media stream
-	const img = document.createElement('img')
-	const canvas = document.createElement('canvas')
-	const canvasCtx = canvas.getContext('2d')
-	const drawImage = () => {
+	function drawImage() {
 		canvas.width = img.naturalWidth
 		canvas.height = img.naturalHeight
 		canvasCtx?.drawImage(img, 0, 0)
 	}
 
-	let streamClient: StreamClient | undefined
-
-	const disableStream = async () => {
+	async function disableStream() {
 		try {
 			isStreamLoading = false
 			const last = streamClient
 			streamClient = undefined
-			last?.off('track', handleTrack)
+			last?.off('track', ontrack)
 			await last?.remove(resourceName)
 			liveStreamStart = undefined
 		} catch (nextError: unknown) {
@@ -161,13 +182,11 @@
 		}
 	}
 
-	// Until the first frame arrives the video has no size of its own, so it holds the feed's usual ratio.
-	let hasFrame = $state(false)
-	const updateHasFrame = () => {
+	function updateHasFrame() {
 		hasFrame = (videoElement?.videoWidth ?? 0) > 0
 	}
 
-	const startStream = async (robotClient: RobotClient, name: string, live: boolean) => {
+	async function startStream(robotClient: RobotClient, name: string, live: boolean) {
 		try {
 			streamError = undefined
 			await disableStream()
@@ -179,7 +198,7 @@
 				isStreamLoading = true
 				liveStreamStart = performance.now()
 				streamClient = new StreamClient(robotClient)
-				streamClient.on('track', handleTrack)
+				streamClient.on('track', ontrack)
 				await streamClient.getStream(name)
 			} else {
 				// Polling
@@ -194,14 +213,6 @@
 		}
 	}
 
-	const pollingError = $derived(error ?? frameError)
-	const isReportingPollingErrors = $derived(onPollingError !== undefined)
-	const overlayPollingError = $derived(isReportingPollingErrors ? undefined : pollingError)
-	// The live stream's error while Live, and the polling query's or the frame decode's otherwise, each stops the stream.
-	const stoppingError = $derived(isLive ? streamError : overlayPollingError)
-	// One overlay shows the stopping error, unless the host takes the live stream's.
-	const lastError = $derived(isLive && onStreamError ? undefined : stoppingError)
-
 	// A polling error on the overlay pauses the stream until it clears. A live stream error stays until the stream's inputs change.
 	// A reported polling error is not read here, so it never restarts the stream: the next scheduled poll is the retry.
 	$effect(() => {
@@ -212,7 +223,7 @@
 	})
 
 	$effect(() => {
-		const report = onPollingError
+		const report = onpollingerror
 		if (!report) return
 		report(pollingError)
 		return () => {
@@ -221,7 +232,7 @@
 	})
 
 	$effect(() => {
-		if (isLive && streamError) onStreamError?.(streamError)
+		if (isLive && streamError) onstreamerror?.(streamError)
 	})
 
 	$effect(() => {
@@ -234,7 +245,7 @@
 			})
 	})
 
-	const stopStream = async () => {
+	async function stopStream() {
 		await disableStream()
 		setMediaStream(null)
 	}
@@ -253,26 +264,23 @@
 		}
 	})
 
-	interface FrameDraw {
-		cancelled: boolean
-		objectUrl?: string
-	}
-
-	const decodeFrame = async (bytes: Uint8Array, mimeType: string) => {
+	async function decodeFrame(bytes: Uint8Array, mimeType: string) {
 		if (mimeType !== VIAM_DEPTH_MIME_TYPE) {
 			return new Blob([new Uint8Array(bytes)], { type: mimeType || 'image/jpeg' })
 		}
-		return getBlobForViamDepth(bytes)
+
+		return encodeViamDepthBlob(bytes)
 	}
 
 	// Writes the decode result from the promise, after the effect that started it has returned.
-	const drawFrame = async (bytes: Uint8Array, mimeType: string, draw: FrameDraw) => {
+	async function drawFrame(bytes: Uint8Array, mimeType: string, draw: FrameDraw) {
 		const blob = await decodeFrame(bytes, mimeType)
-		if (draw.cancelled) return
+		if (draw.isCancelled) return
 		if (!blob) {
 			frameError = new Error('Failed to decode depth frame: truncated or corrupt buffer')
 			return
 		}
+
 		frameError = undefined
 		draw.objectUrl = URL.createObjectURL(blob)
 		img.src = draw.objectUrl
@@ -284,18 +292,15 @@
 			return
 		}
 
-		const draw: FrameDraw = { cancelled: false }
+		const draw: FrameDraw = { isCancelled: false }
 		void drawFrame(new Uint8Array(matchingImage.image), matchingImage.mimeType, draw)
 
 		return () => {
-			draw.cancelled = true
+			draw.isCancelled = true
 			if (draw.objectUrl) URL.revokeObjectURL(draw.objectUrl)
 		}
 	})
 
-	let contentRect = $state.raw<DOMRect>()
-	const overlayWidth = $derived(contentRect ? `${contentRect.width.toString()}px` : undefined)
-	const overlayHeight = $derived(contentRect ? `${contentRect.height.toString()}px` : undefined)
 	useResizeObserver(
 		() => videoElement,
 		([entry]) => {
@@ -303,11 +308,7 @@
 		}
 	)
 
-	let hoverTooltipOpen = $state(false)
-	let mouseHoverImagePosition = $state({ pctX: 0, pctY: 0, absX: 0, absY: 0 })
-	let mouseHoverClientPosition = $state({ x: 0, y: 0 })
-
-	const handleMouseMoveWithinVideo = (event: MouseEvent | WheelEvent) => {
+	function onmousemove(event: MouseEvent | WheelEvent) {
 		if (!videoElement || !showMousePositionTooltip) {
 			return
 		}
@@ -325,6 +326,7 @@
 			sourceHeight: isLive ? videoElement.videoHeight : img.naturalHeight,
 			objectFit: getComputedStyle(videoElement).objectFit,
 		})
+
 		mouseHoverImagePosition = {
 			pctX: pixel.fractionX,
 			pctY: pixel.fractionY,
@@ -332,22 +334,23 @@
 			absY: pixel.y,
 		}
 	}
-	const handleMouseEnterVideo = () => {
+
+	function onmouseenter() {
 		if (showMousePositionTooltip) {
 			hoverTooltipOpen = true
 		}
 	}
-	const handleMouseLeaveVideo = () => {
+
+	function onmouseleave() {
 		hoverTooltipOpen = false
 	}
 
-	const fps = useMeasureFps()
 	$effect(() => {
 		let id: number | undefined
 
-		const measure = (now: DOMHighResTimeStamp, metadata: VideoFrameCallbackMetadata) => {
+		function measure(now: DOMHighResTimeStamp, metadata: VideoFrameCallbackMetadata) {
 			fps.measure(now)
-			onFrame?.({ fps: fps.current, width: metadata.width, height: metadata.height })
+			onframe?.({ fps: fps.current, width: metadata.width, height: metadata.height })
 			id = videoElement?.requestVideoFrameCallback?.(measure)
 		}
 
@@ -381,40 +384,39 @@
 			/>
 		</div>
 	{/if}
-	{#if !onFrame}
+	{#if !onframe}
 		<div class="badge badge-neutral pointer-events-none absolute bottom-2 left-2 z-10 font-mono">
 			{fps.current.toFixed(1)}fps
 		</div>
 	{/if}
 	<video
 		bind:this={videoElement}
+		aria-label={`${resourceName} stream`}
 		class={['block size-full', VIDEO_FIT_CLASSES[fit], !hasFrame && 'aspect-video']}
-		onloadedmetadata={updateHasFrame}
-		onresize={updateHasFrame}
-		onemptied={updateHasFrame}
-		onmouseenter={handleMouseEnterVideo}
-		onmouseleave={handleMouseLeaveVideo}
-		onmousemove={handleMouseMoveWithinVideo}
-		onwheel={handleMouseMoveWithinVideo}
 		muted
 		autoplay
 		controls={false}
 		playsinline
-		aria-label={`${resourceName} stream`}
-	>
-	</video>
+		onloadedmetadata={updateHasFrame}
+		onresize={updateHasFrame}
+		onemptied={updateHasFrame}
+		{onmouseenter}
+		{onmouseleave}
+		{onmousemove}
+		onwheel={onmousemove}
+	></video>
 </div>
 
 {#if hoverTooltipOpen}
 	<div
-		role="tooltip"
 		class="bg-extralight fixed z-10 rounded-sm border-0 p-1 text-xs"
 		style:left="{mouseHoverClientPosition.x + 10}px"
 		style:top="{mouseHoverClientPosition.y + 10}px"
-		onmouseenter={handleMouseEnterVideo}
-		onmouseleave={handleMouseLeaveVideo}
-		onmousemove={handleMouseMoveWithinVideo}
-		onwheel={handleMouseMoveWithinVideo}
+		role="tooltip"
+		{onmouseenter}
+		{onmouseleave}
+		{onmousemove}
+		onwheel={onmousemove}
 	>
 		{Math.round(mouseHoverImagePosition.absX)}x{Math.round(mouseHoverImagePosition.absY)}
 		<br />

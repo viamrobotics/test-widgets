@@ -21,13 +21,12 @@
 	interface Props {
 		partID: string
 		resourceName: string
-		/**  A handler for adding a component to the robot. */
-		onAddComponent?: ((component: appRobotApi.ComponentConfig) => void) | undefined
 		/** A snippet for creating component previews. Requires a `preview` DoCommand to be implemented. */
 		componentPreview?: ComponentPreviewSnippet
+		onaddcomponent?: ((component: appRobotApi.ComponentConfig) => void) | undefined
 	}
 
-	const { partID, resourceName, onAddComponent, componentPreview }: Props = $props()
+	const { partID, resourceName, onaddcomponent, componentPreview }: Props = $props()
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
@@ -46,6 +45,16 @@
 		refetchInterval: refetchInterval.current,
 	}))
 
+	// The picked variant's name per block key. A result without that variant falls back to the first.
+	const pickedVariants = new SvelteMap<string, string>()
+
+	const sectionErrors = useSectionErrors(() => ({
+		queries: [discoveryQuery],
+		mutations: [{ error: copyError }],
+	}))
+
+	let copyError = $state<Error | null>(null)
+
 	const resources = $derived(groupDiscoveries(discoveryQuery.data ?? []))
 
 	// Two models can each yield a resource of one name, so a block is known by its API and model too.
@@ -59,18 +68,16 @@
 			return { resource, key: `${identity}:${occurrence}` }
 		})
 	})
+
 	const isNoneFound = $derived(discoveryQuery.data !== undefined && resources.length === 0)
 
-	// The picked variant's name per block key. A result without that variant falls back to the first.
-	const pickedVariants = new SvelteMap<string, string>()
-
-	const selectedIndex = (resource: DiscoveredResource, key: string) => {
+	function selectedIndex(resource: DiscoveredResource, key: string) {
 		const picked = pickedVariants.get(key)
 		const index = resource.variants.findIndex((variant) => variant.name === picked)
 		return Math.max(index, 0)
 	}
 
-	const selectVariant = (resource: DiscoveredResource, key: string, index: number) => {
+	function selectVariant(resource: DiscoveredResource, key: string, index: number) {
 		const variant = resource.variants[index]
 		if (variant !== undefined) pickedVariants.set(key, variant.name)
 	}
@@ -82,9 +89,7 @@
 		pickedVariants.clear()
 	})
 
-	let copyError = $state<Error | null>(null)
-
-	const copyText = async (text: string) => {
+	async function copyText(text: string) {
 		try {
 			await globalThis.navigator.clipboard.writeText(text)
 			copyError = null
@@ -93,14 +98,9 @@
 		}
 	}
 
-	const copy = (text: string) => {
+	function copy(text: string) {
 		void copyText(text)
 	}
-
-	const sectionErrors = useSectionErrors(() => ({
-		queries: [discoveryQuery],
-		mutations: [{ error: copyError }],
-	}))
 </script>
 
 {#snippet preview(variant: appRobotApi.ComponentConfig)}
@@ -120,8 +120,8 @@
 		<div class="@container min-w-0">
 			<ControlSection
 				title="Resource preview"
-				{sectionErrors}
 				class="min-w-0 flex-col gap-2 p-2"
+				{sectionErrors}
 			>
 				<RefetchController
 					{refetchInterval}
@@ -143,13 +143,15 @@
 						{#each keyedResources as { resource, key } (key)}
 							<DiscoveredResourceBlock
 								{resource}
-								selectedIndex={selectedIndex(resource, key)}
-								onSelect={(index) => {
-									selectVariant(resource, key, index)
-								}}
-								onCopy={copy}
-								{onAddComponent}
+								bind:selectedIndex={
+									() => selectedIndex(resource, key),
+									(index) => {
+										selectVariant(resource, key, index)
+									}
+								}
 								preview={componentPreview ? preview : undefined}
+								oncopy={copy}
+								{onaddcomponent}
 							/>
 						{/each}
 					</div>

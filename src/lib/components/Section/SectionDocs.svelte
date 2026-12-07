@@ -12,11 +12,11 @@
 
 {#if href}
 	<a
+		aria-label={label}
 		class="icon-button size-6"
 		{href}
 		target="_blank"
 		rel="noopener noreferrer external"
-		aria-label={label}
 	>
 		<Icon
 			icon={mdiBookOpen}

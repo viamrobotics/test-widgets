@@ -5,10 +5,8 @@ import { createRawSnippet } from 'svelte'
 import { describe, expect, it } from 'vitest'
 
 import Subject from '../ReadoutRow.svelte'
-import ReadoutGridHost from './__fixtures__/ReadoutGridHost.svelte'
-
-const rowText = (name: string) =>
-	screen.getByRole('group', { name }).textContent.replaceAll(/\s+/gu, ' ').trim()
+import ReadoutGridHost from './fixtures/ReadoutGridHost.svelte'
+import { rowText } from './fixtures/row-text'
 
 describe('ReadoutRow', () => {
 	it('names the readout by its label and draws the unit after the value', () => {
@@ -62,6 +60,7 @@ describe('ReadoutRow', () => {
 		const readout = screen
 			.getByRole('group', { name: 'Internal state file type' })
 			.getBoundingClientRect()
+
 		const copy = screen.getByRole('button', { name: 'Copy' }).getBoundingClientRect()
 
 		expect(copy.left, 'the copy button follows the readout').toBeGreaterThanOrEqual(readout.right)

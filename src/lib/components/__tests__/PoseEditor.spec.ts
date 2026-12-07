@@ -10,61 +10,67 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import Subject, { type PoseFieldStatus } from '../PoseEditor.svelte'
 
-const textSnippet = (text: string) =>
-	createRawSnippet(() => ({ render: () => `<span>${text}</span>` }))
-
 const defaultPose: Pose = { x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 90 }
 
-describe('PoseEditor', () => {
-	let user: ReturnType<typeof userEvent.setup>
+let user: ReturnType<typeof userEvent.setup>
 
+function textSnippet(text: string) {
+	return createRawSnippet(() => ({ render: () => `<span>${text}</span>` }))
+}
+
+function baseProps() {
+	return {
+		pose: defaultPose,
+		onposechange: vi.fn(),
+		heading: textSnippet('Pose'),
+	}
+}
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
+	return render(Subject, { ...baseProps(), ...props })
+}
+
+function renderAtWidth(width: number) {
+	const target = document.createElement('div')
+	document.body.append(target)
+	onTestFinished(() => {
+		target.remove()
+	})
+
+	target.style.width = `${width}px`
+	return render(Subject, { props: baseProps(), target })
+}
+
+function statusFor(overrides: Partial<PoseFieldStatus>) {
+	return (key: keyof Pose): PoseFieldStatus => ({
+		current: defaultPose[key],
+		isEdited: true,
+		drift: undefined,
+		isMoving: false,
+		...overrides,
+	})
+}
+
+function renderHoldingEdits() {
+	const onposechange = vi.fn<(pose: Pose, changedKeys: (keyof Pose)[]) => void>()
+	const view = renderSubject({ onposechange })
+	onposechange.mockImplementation((pose) => {
+		void view.rerender({ pose })
+	})
+
+	return { onposechange }
+}
+
+function xField() {
+	const xInput = screen.getAllByRole('spinbutton')[0]
+	assertExists(xInput, 'Expected an X input')
+	return xInput
+}
+
+describe('PoseEditor', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 	})
-
-	const baseProps = () => ({
-		pose: defaultPose,
-		onPoseChange: vi.fn(),
-		heading: textSnippet('Pose'),
-	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>> = {}) =>
-		render(Subject, { ...baseProps(), ...props })
-
-	const renderAtWidth = (width: number) => {
-		const target = document.createElement('div')
-		document.body.append(target)
-		onTestFinished(() => {
-			target.remove()
-		})
-		target.style.width = `${width}px`
-		return render(Subject, { props: baseProps(), target })
-	}
-
-	const statusFor =
-		(overrides: Partial<PoseFieldStatus>) =>
-		(key: keyof Pose): PoseFieldStatus => ({
-			current: defaultPose[key],
-			isEdited: true,
-			drift: undefined,
-			isMoving: false,
-			...overrides,
-		})
-
-	const renderHoldingEdits = () => {
-		const onPoseChange = vi.fn<(pose: Pose, changedKeys: (keyof Pose)[]) => void>()
-		const view = renderSubject({ onPoseChange })
-		onPoseChange.mockImplementation((pose) => {
-			void view.rerender({ pose })
-		})
-		return { onPoseChange }
-	}
-
-	const xField = () => {
-		const xInput = screen.getAllByRole('spinbutton')[0]
-		assertExists(xInput, 'Expected an X input')
-		return xInput
-	}
 
 	it.each(['X', 'Y', 'Z', 'OX', 'OY', 'OZ', 'θ'])('renders a spinbutton named %s', (name) => {
 		renderSubject()
@@ -88,31 +94,31 @@ describe('PoseEditor', () => {
 	})
 
 	it('emits pose changes when a value is edited', async () => {
-		const { onPoseChange } = renderHoldingEdits()
+		const { onposechange } = renderHoldingEdits()
 
 		await user.clear(xField())
 		await user.type(xField(), '5')
 
-		expect(onPoseChange).toHaveBeenLastCalledWith({ ...defaultPose, x: 5 }, ['x'])
+		expect(onposechange).toHaveBeenLastCalledWith({ ...defaultPose, x: 5 }, ['x'])
 	})
 
 	it('takes a decimal typed one key at a time', async () => {
-		const { onPoseChange } = renderHoldingEdits()
+		const { onposechange } = renderHoldingEdits()
 
 		await user.clear(xField())
 		await user.type(xField(), '7.256')
 
-		expect(onPoseChange).toHaveBeenLastCalledWith({ ...defaultPose, x: 7.256 }, ['x'])
+		expect(onposechange).toHaveBeenLastCalledWith({ ...defaultPose, x: 7.256 }, ['x'])
 		expect(xField(), 'the third decimal stays under the cursor').toHaveValue(7.256)
 	})
 
 	it('takes a negative number typed into an emptied field', async () => {
-		const { onPoseChange } = renderHoldingEdits()
+		const { onposechange } = renderHoldingEdits()
 
 		await user.clear(xField())
 		await user.type(xField(), '-5')
 
-		expect(onPoseChange).toHaveBeenLastCalledWith({ ...defaultPose, x: -5 }, ['x'])
+		expect(onposechange).toHaveBeenLastCalledWith({ ...defaultPose, x: -5 }, ['x'])
 	})
 
 	it('shows the held value again when an emptied field loses focus', async () => {
@@ -125,13 +131,13 @@ describe('PoseEditor', () => {
 	})
 
 	it('takes a negative number typed into an emptied theta', async () => {
-		const { onPoseChange } = renderHoldingEdits()
+		const { onposechange } = renderHoldingEdits()
 		const thetaInput = screen.getByRole('spinbutton', { name: 'θ' })
 
 		await user.clear(thetaInput)
 		await user.type(thetaInput, '-45')
 
-		expect(onPoseChange).toHaveBeenLastCalledWith({ ...defaultPose, theta: -45 }, ['theta'])
+		expect(onposechange).toHaveBeenLastCalledWith({ ...defaultPose, theta: -45 }, ['theta'])
 		expect(thetaInput).toHaveValue(-45)
 	})
 
@@ -147,7 +153,7 @@ describe('PoseEditor', () => {
 	})
 
 	it('emits theta in degrees even when editing in radians', async () => {
-		const { onPoseChange } = renderHoldingEdits()
+		const { onposechange } = renderHoldingEdits()
 
 		await user.click(screen.getByRole('radio', { name: 'Radians' }))
 
@@ -155,7 +161,7 @@ describe('PoseEditor', () => {
 		await user.clear(thetaInput)
 		await user.type(thetaInput, '3.14159')
 
-		expect(onPoseChange).toHaveBeenLastCalledWith(
+		expect(onposechange).toHaveBeenLastCalledWith(
 			expect.objectContaining({ theta: expect.closeTo(180, 1) }),
 			['theta']
 		)
@@ -165,11 +171,12 @@ describe('PoseEditor', () => {
 		vi.spyOn(globalThis.navigator.clipboard, 'readText').mockResolvedValue(
 			JSON.stringify({ ...defaultPose, y: 20 })
 		)
-		const { onPoseChange } = renderHoldingEdits()
+
+		const { onposechange } = renderHoldingEdits()
 
 		await user.click(screen.getByRole('button', { name: /paste from clipboard/iu }))
 
-		expect(onPoseChange).toHaveBeenLastCalledWith({ ...defaultPose, y: 20 }, [
+		expect(onposechange).toHaveBeenLastCalledWith({ ...defaultPose, y: 20 }, [
 			'x',
 			'y',
 			'z',
@@ -222,10 +229,12 @@ describe('PoseEditor', () => {
 
 		await user.click(screen.getByRole('radio', { name: 'Radians' }))
 
-		const rowTops = () =>
-			within(screen.getByRole('group', { name: 'Orientation' }))
+		function rowTops() {
+			return within(screen.getByRole('group', { name: 'Orientation' }))
 				.getAllByRole('spinbutton')
 				.map((field) => field.getBoundingClientRect().top)
+		}
+
 		await expect
 			.poll(() => new Set(rowTops()).size, {
 				message: 'the card-width Orientation container from the arm test card, θ in radians',
@@ -239,6 +248,7 @@ describe('PoseEditor', () => {
 		const [first, second] = within(
 			screen.getByRole('group', { name: 'Position, mm' })
 		).getAllByRole('spinbutton')
+
 		assertExists(first, 'Expected a first position axis')
 		assertExists(second, 'Expected a second position axis')
 
@@ -254,13 +264,13 @@ describe('PoseEditor', () => {
 		{ key: 'oY', name: 'OY' },
 		{ key: 'oZ', name: 'OZ' },
 	])('edits $key through the $name field', async ({ key, name }) => {
-		const { onPoseChange } = renderHoldingEdits()
+		const { onposechange } = renderHoldingEdits()
 		const input = screen.getByRole('spinbutton', { name })
 
 		await user.clear(input)
 		await user.type(input, '5')
 
-		expect(onPoseChange).toHaveBeenLastCalledWith({ ...defaultPose, [key]: 5 }, [key])
+		expect(onposechange).toHaveBeenLastCalledWith({ ...defaultPose, [key]: 5 }, [key])
 	})
 
 	it('shows theta in radians after the unit is toggled', async () => {
@@ -295,19 +305,20 @@ describe('PoseEditor', () => {
 
 	it('leaves the pose unchanged on a paste of invalid text', async () => {
 		vi.spyOn(globalThis.navigator.clipboard, 'readText').mockResolvedValue('not a pose')
-		const onPoseChange = vi.fn()
-		renderSubject({ onPoseChange })
+		const onposechange = vi.fn()
+		renderSubject({ onposechange })
 
 		await user.click(screen.getByRole('button', { name: /paste from clipboard/iu }))
 
 		await vi.waitFor(() => {
 			expect(screen.getAllByText('Paste failed')[0]).toBeInTheDocument()
 		})
-		expect(onPoseChange).not.toHaveBeenCalled()
+
+		expect(onposechange).not.toHaveBeenCalled()
 	})
 
 	it('warns how far the arm moved in millimeters', () => {
-		renderSubject({ fieldStatus: statusFor({ drift: 2.5 }), onFieldReset: vi.fn() })
+		renderSubject({ fieldStatus: statusFor({ drift: 2.5 }), onfieldreset: vi.fn() })
 
 		expect(screen.getByRole('spinbutton', { name: 'X' })).toHaveAccessibleDescription(
 			'Arm moved 2.50 mm.'
@@ -315,7 +326,7 @@ describe('PoseEditor', () => {
 	})
 
 	it('warns the theta drift in radians while the unit is radians', async () => {
-		renderSubject({ fieldStatus: statusFor({ drift: 90 }), onFieldReset: vi.fn() })
+		renderSubject({ fieldStatus: statusFor({ drift: 90 }), onfieldreset: vi.fn() })
 
 		await user.click(screen.getByRole('radio', { name: 'Radians' }))
 
@@ -325,7 +336,7 @@ describe('PoseEditor', () => {
 	})
 
 	it('says the edit is kept while the arm is moving', () => {
-		renderSubject({ fieldStatus: statusFor({ isMoving: true }), onFieldReset: vi.fn() })
+		renderSubject({ fieldStatus: statusFor({ isMoving: true }), onfieldreset: vi.fn() })
 
 		expect(screen.getByRole('spinbutton', { name: 'X' })).toHaveAccessibleDescription(
 			'The arm is moving. Your edit is kept.'
@@ -336,17 +347,17 @@ describe('PoseEditor', () => {
 		{ key: 'x', label: 'X' },
 		{ key: 'y', label: 'Y' },
 		{ key: 'z', label: 'Z' },
-	])('calls onFieldReset with $key from the $label reset button', async ({ key, label }) => {
-		const onFieldReset = vi.fn()
-		renderSubject({ fieldStatus: statusFor({}), onFieldReset })
+	])('calls onfieldreset with $key from the $label reset button', async ({ key, label }) => {
+		const onfieldreset = vi.fn()
+		renderSubject({ fieldStatus: statusFor({}), onfieldreset })
 
 		await user.click(screen.getByRole('button', { name: new RegExp(`^Reset ${label} to`, 'u') }))
 
-		expect(onFieldReset).toHaveBeenCalledExactlyOnceWith(key)
+		expect(onfieldreset).toHaveBeenCalledExactlyOnceWith(key)
 	})
 
 	it('names a reset button by the current value with its unit', () => {
-		renderSubject({ fieldStatus: statusFor({ current: 64.01 }), onFieldReset: vi.fn() })
+		renderSubject({ fieldStatus: statusFor({ current: 64.01 }), onfieldreset: vi.fn() })
 
 		expect(screen.getByRole('button', { name: 'Reset X to 64.01 mm' })).toBeInTheDocument()
 	})

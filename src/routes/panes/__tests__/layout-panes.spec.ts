@@ -1,10 +1,9 @@
-import type { LayoutNode, PaneNode } from '@viamrobotics/prime-panes'
+import type { LayoutNode } from '@viamrobotics/prime-panes'
 
 import { describe, expect, it } from 'vitest'
 
 import { layoutPanes } from '../layout-panes'
-
-const pane = (id: string): PaneNode<string> => ({ type: 'pane', id, data: id })
+import { pane } from './fixtures/pane-node'
 
 const layout: LayoutNode<string> = {
 	type: 'float',

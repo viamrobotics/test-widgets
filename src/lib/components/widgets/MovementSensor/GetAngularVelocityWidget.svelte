@@ -1,7 +1,15 @@
+<script
+	module
+	lang="ts"
+>
+	const UNIT = '°/s'
+</script>
+
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
@@ -15,9 +23,7 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const MISSING_VALUE = '-'
 	const labelId = $props.id()
-	const UNIT = '°/s'
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
@@ -37,29 +43,31 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetAngularVelocity"
 	api={ResourceTriplets.MovementSensor}
 	queries={[angularVelocityQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="flex min-w-0 flex-col gap-1">
 		<span
 			id={labelId}
-			class="control-label">Angular velocity</span
+			class="control-label"
 		>
+			Angular velocity
+		</span>
 		{#if angularVelocityQuery.data === undefined}
 			<span
-				role="group"
 				aria-labelledby={labelId}
 				class="readout font-roboto-mono"
+				role="group"
 			>
 				<span class="readout-value">{MISSING_VALUE}</span>
 			</span>
 		{:else}
 			<div
-				role="group"
 				aria-labelledby={labelId}
 				class="min-w-0"
+				role="group"
 			>
 				<Vector3
 					data={angularVelocityQuery.data}

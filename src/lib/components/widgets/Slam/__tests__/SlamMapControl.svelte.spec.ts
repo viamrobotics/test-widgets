@@ -1,6 +1,8 @@
 import '../../../../../app.css'
 
-import { render, screen, within } from '@testing-library/svelte'
+import type { MapPose } from '#lib/components/Slam/map2d/map-pose.js'
+
+import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import {
 	MachineConnectionEvent,
@@ -10,61 +12,55 @@ import {
 	SlamClient,
 	SlamPosition,
 } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	queryRequest,
 	stageConnectionStatus,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { Vector2, Vector3 } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import MoveOnMapControl from '../MoveOnMapControl.svelte'
 import Subject from '../SlamMapControl.svelte'
-
-interface MapProps {
-	legendOpen?: boolean
-	onClick: (value: Vector3) => void
-	basePose?: { x: number; y: number; theta: number }
-	motionPath?: Float32Array
-	destination?: Vector2
-}
+import { endPositionField } from './fixtures/end-position-field.ts'
 
 const drawnMap = vi.hoisted((): { props: MapProps | undefined } => ({ props: undefined }))
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-vi.mock('#lib/components/Slam/map2d/index.svelte', () => ({
-	default: (_anchor: unknown, props: MapProps) => {
-		drawnMap.props = props
-	},
-}))
-
-const PROPS = { partID: 'test-part', resourceName: 'test-slam' }
+const widgetProps = { partID: 'test-part', resourceName: 'test-slam' }
 
 const CLOUD_SLAM_DOCS_URL = 'https://docs.viam.com/operate/reference/services/slam/cloudslam/'
 
-const mapProps = () => drawnMap.props
+interface MapProps {
+	legendOpen?: boolean
+	basePose?: MapPose
+	motionPath?: Float32Array
+	destination?: Vector2
+	onclick: (value: Vector3) => void
+}
 
-const stageSlam = (
+function mapProps() {
+	return drawnMap.props
+}
+
+function stageSlam(
 	options: {
 		cloudSlam?: boolean
 		mappingMode?: slamApi.MappingMode
 		hasPosition?: boolean
 	} = {}
-) => {
+) {
 	const {
 		cloudSlam = false,
 		mappingMode = slamApi.MappingMode.UNSPECIFIED,
 		hasPosition = true,
 	} = options
+
 	stageQuery(SlamClient, 'getProperties', {
 		data: new slamApi.GetPropertiesResponse({ cloudSlam, mappingMode }),
 	})
+
 	stageQuery(
 		SlamClient,
 		'getPosition',
@@ -76,10 +72,11 @@ const stageSlam = (
 				}
 			: {}
 	)
+
 	stageQuery(SlamClient, 'getPointCloudMap', { data: new Uint8Array() })
 }
 
-const stagePlan = (state: motionApi.PlanState) => {
+function stagePlan(state: motionApi.PlanState) {
 	stageQuery(MotionClient, 'getPlan', {
 		data: new motionApi.GetPlanResponse({
 			currentPlanWithStatus: {
@@ -95,21 +92,32 @@ const stagePlan = (state: motionApi.PlanState) => {
 	})
 }
 
-const renderWithMoveOnMap = () =>
-	render(InWidgetsProvider, { props: { component: [Subject, MoveOnMapControl], props: PROPS } })
-
-const endPositionField = (axis: 'X' | 'Y') =>
-	within(screen.getByRole('group', { name: 'End position' })).getByRole('spinbutton', {
-		name: axis,
+function renderWithMoveOnMap() {
+	render(InWidgetsProvider, {
+		props: { component: [Subject, MoveOnMapControl], props: widgetProps },
 	})
+}
 
-const baseNameField = () => screen.getByRole('textbox', { name: 'Base name' })
+function baseNameField() {
+	return screen.getByRole('textbox', { name: 'Base name' })
+}
 
-const clickMapAt = (x: number, y: number) => {
+function clickMapAt(x: number, y: number) {
 	const props = mapProps()
 	if (!props) throw new Error('The 2D map was not drawn')
-	props.onClick(new Vector3(x, y, 0))
+	props.onclick(new Vector3(x, y, 0))
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
+vi.mock('#lib/components/Slam/map2d/index.svelte', () => ({
+	default: (_anchor: unknown, props: MapProps) => {
+		drawnMap.props = props
+	},
+}))
 
 describe('Slam Map control', () => {
 	beforeEach(() => {
@@ -186,6 +194,7 @@ describe('Slam Map control', () => {
 		await vi.waitFor(() => {
 			expect(endPositionField('X')).toHaveValue(1.234_57)
 		})
+
 		expect(endPositionField('Y')).toHaveValue(-2.5)
 	})
 

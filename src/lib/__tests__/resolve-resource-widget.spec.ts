@@ -4,12 +4,15 @@ import { describe, expect, it } from 'vitest'
 import { commonWidgets } from '../common-widgets'
 import { resolveResourceWidget, resourceWidgets } from '../resource-widgets'
 
-const resourceName = (type: string, subtype: string, namespace = 'rdk') =>
-	new ResourceName({ namespace, type, subtype, name: `my-${subtype}` })
-
 const arm = resourceName('component', 'arm')
+
 const generic = resourceName('component', 'generic')
+
 const moduleDefined = resourceName('component', 'widget', 'acme')
+
+function resourceName(type: string, subtype: string, namespace = 'rdk') {
+	return new ResourceName({ namespace, type, subtype, name: `my-${subtype}` })
+}
 
 describe('resolveResourceWidget', () => {
 	it("resolves a key from the resource's own entry", () => {

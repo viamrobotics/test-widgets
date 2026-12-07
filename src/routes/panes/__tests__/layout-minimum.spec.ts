@@ -1,20 +1,22 @@
-import type { LayoutNode, PaneNode } from '@viamrobotics/prime-panes'
+import type { LayoutNode } from '@viamrobotics/prime-panes'
 
 import { describe, expect, it } from 'vitest'
 
 import { layoutMinimum, type PaneSize } from '../layout-minimum'
-
-const pane = (id: string): PaneNode<string> => ({ type: 'pane', id, data: id })
+import { pane } from './fixtures/pane-node'
 
 const PLAIN_HEIGHT = 100
+
 const STACKED_HEIGHT = 111
 
-const paneMinimum = (_id: string, isStacked: boolean): PaneSize => ({
-	width: 200,
-	height: isStacked ? STACKED_HEIGHT : PLAIN_HEIGHT,
-})
+function paneMinimum(_id: string, isStacked: boolean): PaneSize {
+	return {
+		width: 200,
+		height: isStacked ? STACKED_HEIGHT : PLAIN_HEIGHT,
+	}
+}
 
-const widePaneMinimum = (id: string, isStacked: boolean): PaneSize => {
+function widePaneMinimum(id: string, isStacked: boolean): PaneSize {
 	const size = paneMinimum(id, isStacked)
 	return id === 'wide' ? { width: 500, height: 40 } : size
 }

@@ -1,39 +1,42 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Classification } from '@viamrobotics/sdk'
-import { tick } from 'svelte'
+import { type ComponentProps, tick } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { DetectionsContext } from '../context.svelte.ts'
 
 import { createDetectionContext, DETECTIONS_CONTEXT_KEY } from '../context.svelte.ts'
 import Subject from '../Legend.svelte'
-import { classifications } from './__fixtures__/classifications.ts'
-import { detection } from './__fixtures__/detections.ts'
-
-interface LegendProps {
-	classifications?: Classification[]
-	classificationsSupported: boolean
-	detectionsSupported: boolean
-}
-
-const WAGYU_AND_CAVIAR = () => [
-	{ ...detection },
-	{ ...detection, confidence: 0.2 },
-	{ ...detection, className: 'Caviar' },
-]
+import { classifications } from './fixtures/classifications.ts'
+import { detection } from './fixtures/detections.ts'
 
 let cleanup: (() => void) | undefined
 
-const createContext = (
+const detectionsOnly = { classificationsSupported: false, detectionsSupported: true }
+
+function WAGYU_AND_CAVIAR() {
+	return [
+		{ ...detection },
+		{ ...detection, confidence: 0.2 },
+		{ ...detection, className: 'Caviar' },
+	]
+}
+
+function createContext(
 	getDetections: Parameters<typeof createDetectionContext>[0]
-): DetectionsContext => {
+): DetectionsContext {
 	let context: DetectionsContext | undefined
 	cleanup = $effect.root(() => {
 		context = createDetectionContext(getDetections)
 	})
+
 	if (!context) throw new Error('createDetectionContext did not run')
 	return context
+}
+
+function renderLegend(context: DetectionsContext, props: ComponentProps<typeof Subject>) {
+	return render(Subject, { context: new Map([[DETECTIONS_CONTEXT_KEY, context]]), props })
 }
 
 afterEach(() => {
@@ -41,15 +44,10 @@ afterEach(() => {
 	cleanup = undefined
 })
 
-const renderLegend = (context: DetectionsContext, props: LegendProps) =>
-	render(Subject, { context: new Map([[DETECTIONS_CONTEXT_KEY, context]]), props })
-
-const DETECTIONS_ONLY = { classificationsSupported: false, detectionsSupported: true }
-
 describe('<Legend>', () => {
 	it('adds expandable label sections with the count and confidence levels per section', async () => {
 		const user = userEvent.setup()
-		renderLegend(createContext(WAGYU_AND_CAVIAR), DETECTIONS_ONLY)
+		renderLegend(createContext(WAGYU_AND_CAVIAR), detectionsOnly)
 
 		await user.click(screen.getByRole('button', { name: 'Wagyu 2' }))
 
@@ -57,6 +55,7 @@ describe('<Legend>', () => {
 			screen.getByRole('button', { name: 'Wagyu 50%' }),
 			'first Wagyu item'
 		).toBeInTheDocument()
+
 		expect(
 			screen.getByRole('button', { name: 'Wagyu 20%' }),
 			'second Wagyu item'
@@ -71,8 +70,9 @@ describe('<Legend>', () => {
 		const user = userEvent.setup()
 		renderLegend(
 			createContext(() => [{ ...detection }]),
-			DETECTIONS_ONLY
+			detectionsOnly
 		)
+
 		const trigger = screen.getByRole('button', { name: 'Wagyu 1' })
 
 		expect(within(trigger).queryByRole('heading')).not.toBeInTheDocument()
@@ -85,7 +85,7 @@ describe('<Legend>', () => {
 	it('adds the detections of a hovered label to hovered, and clears them when it is left', async () => {
 		const user = userEvent.setup()
 		const context = createContext(WAGYU_AND_CAVIAR)
-		renderLegend(context, DETECTIONS_ONLY)
+		renderLegend(context, detectionsOnly)
 
 		await user.hover(screen.getByRole('button', { name: 'Wagyu 2' }))
 		await tick()
@@ -102,7 +102,7 @@ describe('<Legend>', () => {
 
 	it('expands the label of a selected detection', async () => {
 		const context = createContext(WAGYU_AND_CAVIAR)
-		renderLegend(context, DETECTIONS_ONLY)
+		renderLegend(context, detectionsOnly)
 		expect(screen.queryByRole('list', { name: 'Caviar detections' }), 'before selecting').toBeNull()
 
 		context.selected = context.byLabel['Caviar']?.detections[0]?.id ?? null
@@ -141,6 +141,7 @@ describe('<Legend>', () => {
 			(_, index) =>
 				new Classification({ className: `class-${index.toString()}`, confidence: 1 - index / 200 })
 		)
+
 		renderLegend(
 			createContext(() => []),
 			{
@@ -153,6 +154,7 @@ describe('<Legend>', () => {
 		const items = within(screen.getByRole('list', { name: 'Classifications' })).getAllByRole(
 			'listitem'
 		)
+
 		expect(items).toHaveLength(100)
 		expect(items.at(-1)).toHaveTextContent('class-99 50.50 %')
 		expect(screen.queryByText('class-100')).not.toBeInTheDocument()
@@ -161,7 +163,7 @@ describe('<Legend>', () => {
 	it('offers no Legend view toggle when only detections are supported', () => {
 		renderLegend(
 			createContext(() => [detection]),
-			DETECTIONS_ONLY
+			detectionsOnly
 		)
 
 		expect(screen.queryByRole('radiogroup', { name: 'Legend view' })).not.toBeInTheDocument()
@@ -178,6 +180,7 @@ describe('<Legend>', () => {
 				classifications,
 			}
 		)
+
 		expect(screen.getByRole('radiogroup', { name: 'Legend view' })).toBeInTheDocument()
 		expect(screen.getByRole('radio', { name: 'Labels' })).toBeChecked()
 
@@ -197,6 +200,7 @@ describe('<Legend>', () => {
 				classifications,
 			}
 		)
+
 		await user.click(screen.getByRole('radio', { name: 'Classifications' }))
 		expect(screen.queryByRole('list', { name: 'Labels' }), 'on Classifications').toBeNull()
 
@@ -204,5 +208,25 @@ describe('<Legend>', () => {
 
 		expect(screen.getByRole('list', { name: 'Labels' })).toBeInTheDocument()
 		expect(screen.queryByRole('list', { name: 'Classifications' })).not.toBeInTheDocument()
+	})
+
+	it('drops the picked view when detectionsSupported changes', async () => {
+		const user = userEvent.setup()
+		const { rerender } = renderLegend(
+			createContext(() => [detection]),
+			{
+				classificationsSupported: true,
+				detectionsSupported: true,
+				classifications,
+			}
+		)
+
+		await user.click(screen.getByRole('radio', { name: 'Classifications' }))
+		expect(screen.queryByRole('list', { name: 'Labels' }), 'on Classifications').toBeNull()
+
+		await rerender({ detectionsSupported: false })
+		await rerender({ detectionsSupported: true })
+
+		expect(screen.getByRole('list', { name: 'Labels' })).toBeInTheDocument()
 	})
 })

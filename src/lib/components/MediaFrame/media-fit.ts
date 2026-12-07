@@ -1,6 +1,3 @@
-/** How the media fills its box: at its own ratio, or filling the frame's height. */
-export type MediaFit = 'keep-ratio' | 'fit' | 'stretch' | 'crop'
-
 /** Every fit, for a stream or an image. */
 export const MEDIA_FITS: readonly MediaFit[] = ['keep-ratio', 'fit', 'stretch', 'crop']
 
@@ -14,6 +11,19 @@ export const MEDIA_FIT_LABELS: Record<MediaFit, string> = {
 	crop: 'Crop to fill',
 }
 
-const MEDIA_FIT_SET: ReadonlySet<unknown> = new Set(MEDIA_FITS)
+/** Applied to the media box's children, so the element the host's snippet renders takes it. */
+export const OBJECT_FIT_CLASSES: Record<MediaFit, string | undefined> = {
+	'keep-ratio': undefined,
+	fit: '*:object-contain',
+	stretch: '*:object-fill',
+	crop: '*:object-cover',
+}
 
-export const isMediaFit = (value: unknown): value is MediaFit => MEDIA_FIT_SET.has(value)
+const mediaFitSet: ReadonlySet<unknown> = new Set(MEDIA_FITS)
+
+/** How the media fills its box: at its own ratio, or filling the frame's height. */
+export type MediaFit = 'keep-ratio' | 'fit' | 'stretch' | 'crop'
+
+export function isMediaFit(value: unknown): value is MediaFit {
+	return mediaFitSet.has(value)
+}

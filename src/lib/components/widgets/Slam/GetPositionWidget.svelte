@@ -33,10 +33,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetPosition"
 	api={ResourceTriplets.Slam}
 	queries={[query]}
-	class="grow flex-col gap-2"
 >
 	{#if query.data !== undefined}
 		<Position position={query.data} />

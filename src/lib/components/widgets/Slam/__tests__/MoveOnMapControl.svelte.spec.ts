@@ -1,69 +1,60 @@
-import { render, screen, within } from '@testing-library/svelte'
+import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MotionConfiguration, slamApi, SlamClient, SlamPosition } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { executeButton, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
 	queryRequest,
 	stageQuery,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveOnMapControl.svelte'
+import { endPositionField } from './fixtures/end-position-field.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-slam' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-slam' }
+let user: ReturnType<typeof userEvent.setup>
 
-const POSE = { x: 1000, y: 2000, z: 0, oX: 0, oY: 0, oZ: 1, theta: 90 }
+const pose = { x: 1000, y: 2000, z: 0, oX: 0, oY: 0, oZ: 1, theta: 90 }
 
-const stageSlam = (options: { cloudSlam?: boolean; hasPosition?: boolean } = {}) => {
+function stageSlam(options: { cloudSlam?: boolean; hasPosition?: boolean } = {}) {
 	const { cloudSlam = false, hasPosition = true } = options
 	stageQuery(SlamClient, 'getProperties', {
 		data: new slamApi.GetPropertiesResponse({ cloudSlam }),
 	})
-	stageQuery(
-		SlamClient,
-		'getPosition',
-		hasPosition ? { data: new SlamPosition({ pose: POSE }) } : {}
-	)
+
+	stageQuery(SlamClient, 'getPosition', hasPosition ? { data: new SlamPosition({ pose }) } : {})
 }
 
-const renderSubject = () =>
-	render(InWidgetsProvider, { props: { component: Subject, props: PROPS } })
+function renderSubject() {
+	render(InWidgetsProvider, { props: { component: Subject, props } })
+}
 
-const endPositionField = (axis: 'X' | 'Y') =>
-	within(screen.getByRole('group', { name: 'End position' })).getByRole('spinbutton', {
-		name: axis,
-	})
-
-const executeButton = () => screen.getByRole('button', { name: 'Execute' })
-
-const statusText = () => screen.getByTestId('status-line').textContent.trim()
-
-const sentMove = async () => {
+async function sentMove() {
 	await expect.poll(() => mutationCalls().some((call) => call.method === 'moveOnMap')).toBe(true)
 	return mutationCall('moveOnMap')
 }
 
-const typeDestination = async (user: ReturnType<typeof userEvent.setup>) => {
+async function typeDestination(user: ReturnType<typeof userEvent.setup>) {
 	await user.type(endPositionField('X'), '1')
 	await user.type(endPositionField('Y'), '2')
 }
 
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
+beforeEach(() => {
+	user = userEvent.setup()
+	stageSlam()
+})
+
 describe('Slam MoveOnMap control', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
-	beforeEach(() => {
-		user = userEvent.setup()
-		stageSlam()
-	})
-
 	it('moves to a typed destination in millimeters, keeping the base facing its current way', async () => {
 		renderSubject()
 		await typeDestination(user)
@@ -71,7 +62,7 @@ describe('Slam MoveOnMap control', () => {
 		await user.click(executeButton())
 
 		const move = await sentMove()
-		expect(move.args).toEqual([POSE, expect.anything(), expect.anything()])
+		expect(move.args).toEqual([pose, expect.anything(), expect.anything()])
 	})
 
 	it('reads the position once, with no timer', () => {

@@ -13,43 +13,54 @@
 	import { createMachineConfigs } from './machines/machine-configs.svelte'
 	import PanePlayground from './panes/pane-playground.svelte'
 	import { type PlaygroundView, readPlaygroundView } from './playground-view'
-	import { getDialConf, loadRobots } from './robots'
+	import { buildDialConf, loadRobots } from './robots'
 	import TopBar from './top-bar.svelte'
 
 	const machines = createMachineConfigs(loadRobots())
+
+	let isAddMachineOpen = $state(false)
 
 	const params = $derived(page.url.searchParams)
 	const requestedName = $derived(params.get('machine'))
 	const selectedMachine = $derived(
 		machines.current.find(({ name }) => name === requestedName) ?? machines.current.at(0)
 	)
+
 	const partID = $derived(selectedMachine?.partId)
 	const dialConfigs = $derived(
-		selectedMachine ? { [selectedMachine.partId]: getDialConf(selectedMachine) } : {}
+		selectedMachine ? { [selectedMachine.partId]: buildDialConf(selectedMachine) } : {}
 	)
+
 	const view = $derived(readPlaygroundView(params.get('view')))
 	const resourceKey = $derived(params.get('resource') ?? undefined)
 
-	let isAddMachineOpen = $state(false)
-
-	/** The page's URL with these search params set, or deleted where the value is undefined. */
-	const hrefWith = (changes: Record<string, string | undefined>) => {
+	// The page's URL with these search params set, or deleted where the value is undefined.
+	function hrefWith(changes: Record<string, string | undefined>) {
 		const next = new URLSearchParams(params.toString())
 		for (const [key, value] of Object.entries(changes)) {
 			if (value === undefined) next.delete(key)
 			else next.set(key, value)
 		}
+
 		const query = next.toString()
 		return resolve(query === '' ? '/' : `/?${query}`)
 	}
 
-	const navigate = (changes: Record<string, string | undefined>) =>
-		goto(hrefWith(changes), { reset: false })
+	function navigate(changes: Record<string, string | undefined>) {
+		return goto(hrefWith(changes), { reset: false })
+	}
 
-	const hrefForMachine = (name: string) => hrefWith({ machine: name, resource: undefined })
-	const changeView = (next: PlaygroundView) =>
-		navigate({ view: next === 'panes' ? 'panes' : undefined })
-	const selectResource = (key: string | undefined) => navigate({ resource: key })
+	function hrefForMachine(name: string) {
+		return hrefWith({ machine: name, resource: undefined })
+	}
+
+	function changeView(next: PlaygroundView) {
+		return navigate({ view: next === 'panes' ? 'panes' : undefined })
+	}
+
+	function selectResource(key: string | undefined) {
+		return navigate({ resource: key })
+	}
 </script>
 
 <ViamProvider {dialConfigs}>
@@ -59,7 +70,7 @@
 			selectedName={selectedMachine?.name}
 			{partID}
 			{view}
-			{hrefForMachine}
+			hrefFor={hrefForMachine}
 			onviewchange={changeView}
 			onaddmachine={() => (isAddMachineOpen = true)}
 		/>
@@ -68,22 +79,24 @@
 			<main class="flex flex-1 items-center justify-center p-6">
 				<div class="flex max-w-md flex-col items-center gap-3 text-center">
 					<Icon
+						class="text-gray-6"
 						icon={mdiRobotOutline}
 						size="xl"
 						aria-hidden="true"
-						class="text-gray-6"
 					/>
 					<h1 class="font-space-grotesk text-heading text-lg font-semibold">
 						Add a machine to start
 					</h1>
 					<p class="text-subtle-1 text-sm">
 						Paste the code sample from a machine's <span class="font-roboto-mono">CONNECT</span>
-						tab, or set <span class="font-roboto-mono">VITE_PLAYGROUND_ROBOTS</span> in
-						<span class="font-roboto-mono">.env.local</span>.
+						tab, or set
+						<span class="font-roboto-mono">VITE_PLAYGROUND_ROBOTS</span>
+						in
+						<span class="font-roboto-mono">.env.local</span>
 					</p>
 					<button
-						type="button"
 						class="button button-dark"
+						type="button"
 						onclick={() => (isAddMachineOpen = true)}
 					>
 						<Icon
@@ -98,13 +111,13 @@
 			{#key partID}
 				{#if view === 'panes'}
 					<PanePlayground
-						{partID}
 						bind:selectedKey={() => resourceKey, selectResource}
+						{partID}
 					/>
 				{:else}
 					<CardView
-						{partID}
 						bind:selectedKey={() => resourceKey, selectResource}
+						{partID}
 					/>
 				{/if}
 			{/key}

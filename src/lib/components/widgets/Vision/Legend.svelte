@@ -7,41 +7,37 @@
 
 	import { useDetections } from './context.svelte'
 	import DetectionRow from './DetectionRow.svelte'
+	import { type LegendView, MAX_CLASSIFICATIONS, VIEW_ITEMS } from './legend.ts'
 
 	interface Props {
-		classifications?: Classification[]
 		detectionsSupported: boolean
 		classificationsSupported: boolean
+		classifications?: Classification[]
 	}
 
 	const { classifications = [], detectionsSupported, classificationsSupported }: Props = $props()
 
-	type LegendView = 'detections' | 'classifications'
-
-	const VIEW_ITEMS = [
-		{ value: 'detections', label: 'Labels' },
-		{ value: 'classifications', label: 'Classifications' },
-	]
-
-	const MAX_CLASSIFICATIONS = 100
-
-	const context = useDetections()
-
-	let hoveredLabel = $state<keyof typeof context.byLabel>()
-
 	const expandedLabels = new SvelteSet<string>()
 
-	let selectedView = $derived<LegendView>(detectionsSupported ? 'detections' : 'classifications')
+	const context = useDetections('Legend')
 
-	const isLegendView = (value: string | undefined): value is LegendView =>
-		value === 'detections' || value === 'classifications'
+	let hoveredLabel = $state<keyof typeof context.byLabel>()
+	let viewOverride = $state.raw<{ for: typeof viewKey; view: LegendView }>()
 
-	const getSelectedView = () => selectedView
-	const selectView = (next: string | undefined) => {
-		if (isLegendView(next)) selectedView = next
+	const defaultView = $derived<LegendView>(detectionsSupported ? 'detections' : 'classifications')
+	const viewKey = $derived({ detectionsSupported })
+	const selectedView = $derived(viewOverride?.for === viewKey ? viewOverride.view : defaultView)
+	const sortedClassifications = $derived(classifications.toSorted(compareConfidence))
+
+	function isLegendView(value: string | undefined): value is LegendView {
+		return value === 'detections' || value === 'classifications'
 	}
 
-	const setExpanded = (label: string, isExpanded: boolean) => {
+	function selectView(next: string | undefined) {
+		if (isLegendView(next)) viewOverride = { for: viewKey, view: next }
+	}
+
+	function setExpanded(label: string, isExpanded: boolean) {
 		if (isExpanded) {
 			expandedLabels.add(label)
 		} else {
@@ -73,19 +69,17 @@
 		}
 	})
 
-	const compareConfidence = (a: Classification, b: Classification) => {
+	function compareConfidence(a: Classification, b: Classification) {
 		return b.confidence - a.confidence
 	}
-
-	const sortedClassifications = $derived(classifications.toSorted(compareConfidence))
 </script>
 
 <div class="flex flex-col gap-1 text-xs">
 	{#if detectionsSupported && classificationsSupported}
 		<ToggleButtons
+			bind:value={() => selectedView, selectView}
 			aria-label="Legend view"
 			items={VIEW_ITEMS}
-			bind:value={getSelectedView, selectView}
 		/>
 	{/if}
 
@@ -121,9 +115,9 @@
 						>
 							<span class="flex min-w-0 items-center gap-2">
 								<span
-									aria-hidden="true"
 									class="size-3 shrink-0"
 									style:background-color={color}
+									aria-hidden="true"
 								></span>
 								<span class="min-w-0 truncate">{label}</span>
 								<span class="pill ml-auto">{detections.length}</span>

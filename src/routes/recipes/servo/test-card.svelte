@@ -12,9 +12,9 @@
 <WidgetsProvider>
 	<div class="divide-light @container flex flex-col divide-y">
 		<div
-			role="group"
 			aria-label="At a glance"
 			class="flex flex-wrap items-start justify-between gap-2 p-2"
+			role="group"
 		>
 			<Servo.IsMoving
 				{partID}

@@ -9,30 +9,27 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { toError } from '#lib/to-error.js'
 
+	import {
+		INTERRUPTS_HINT,
+		INTERRUPTS_PLACEHOLDER,
+		type KeyedTick,
+		MAX_TICKS,
+		NANOSECONDS_PER_MILLISECOND,
+		type StreamedTick,
+		STREAMING_REASON,
+		THREE_DIGITS,
+		TWO_DIGITS,
+	} from './stream-ticks'
+
 	interface Props {
 		partID: string
 		resourceName: string
 	}
 
-	interface StreamedTick {
-		pinName: string
-		high: boolean
-		time: number
-	}
-
-	interface KeyedTick extends StreamedTick {
-		key: number
-	}
-
 	const { partID, resourceName }: Props = $props()
 
-	const INTERRUPTS_PLACEHOLDER = 'd1, d2'
-	const INTERRUPTS_HINT = 'Separate names with commas'
-	const STREAMING_REASON = 'A stream is already running.'
-	const MAX_TICKS = 20
-	const NANOSECONDS_PER_MILLISECOND = 1_000_000
-	const TWO_DIGITS = 2
-	const THREE_DIGITS = 3
+	const streamingReasonId = $props.id()
+	let nextTickKey = 0
 
 	const client = createResourceClient(
 		BoardClient,
@@ -40,19 +37,18 @@
 		() => resourceName
 	)
 
-	let interruptNames = $state('')
-	let isStreaming = $state(false)
-	let streamError = $state<Error | null>(null)
-	let statusText = $state('')
-	let controller = $state.raw<AbortController>()
-	let nextTickKey = 0
-	const queue = $state<KeyedTick[]>([])
-
 	const streamState = {
 		get error() {
 			return streamError
 		},
 	}
+
+	let interruptNames = $state('')
+	let isStreaming = $state(false)
+	let streamError = $state<Error | null>(null)
+	let statusText = $state('')
+	let controller = $state.raw<AbortController>()
+	const queue = $state<KeyedTick[]>([])
 
 	const interrupts = $derived(
 		interruptNames
@@ -60,17 +56,19 @@
 			.map((name) => name.trim())
 			.filter((name) => name !== '')
 	)
+
 	const canStart = $derived(client.current !== undefined && !isStreaming && interrupts.length > 0)
 	const startBlockedReason = $derived.by(() => {
 		if (isStreaming) return STREAMING_REASON
 		if (interrupts.length === 0) return 'Enter at least one interrupt name.'
 		return client.current === undefined ? 'The board is not connected.' : undefined
 	})
+
 	const stopBlockedReason = $derived(isStreaming ? undefined : 'No stream is running.')
 	const newestFirst = $derived(queue.toReversed())
 
 	// The SDK pushes each tick onto the array it is given, so the sink keys it and keeps the tail.
-	const createTickSink = (signal: AbortSignal) => {
+	function createTickSink(signal: AbortSignal) {
 		const sink: StreamedTick[] = []
 		sink.push = (...ticks) => {
 			if (signal.aborted) return queue.length
@@ -78,23 +76,28 @@
 				queue.push({ ...tick, key: nextTickKey })
 				nextTickKey += 1
 			}
+
 			if (queue.length > MAX_TICKS) queue.splice(0, queue.length - MAX_TICKS)
 			return queue.length
 		}
+
 		return sink
 	}
 
-	const pad = (value: number, width: number) => String(value).padStart(width, '0')
+	function pad(value: number, width: number) {
+		return String(value).padStart(width, '0')
+	}
 
-	const timeOfDay = (nanoseconds: number) => {
+	function timeOfDay(nanoseconds: number) {
 		const date = new Date(nanoseconds / NANOSECONDS_PER_MILLISECOND)
 		const clock = [date.getHours(), date.getMinutes(), date.getSeconds()]
 			.map((part) => pad(part, TWO_DIGITS))
 			.join(':')
+
 		return `${clock}.${pad(date.getMilliseconds(), THREE_DIGITS)}`
 	}
 
-	const start = async () => {
+	async function start() {
 		const board = client.current
 		if (board === undefined || !canStart) return
 
@@ -125,7 +128,7 @@
 		}
 	}
 
-	const stop = () => {
+	function stop() {
 		if (stopBlockedReason !== undefined) return
 		controller?.abort()
 		controller = undefined
@@ -138,8 +141,6 @@
 		void resourceName
 		return () => controller?.abort()
 	})
-
-	const streamingReasonId = $props.id()
 </script>
 
 <ApiSection
@@ -149,26 +150,28 @@
 	mutations={[streamState]}
 >
 	<TextField
+		bind:value={interruptNames}
 		label="Digital interrupts"
 		placeholder={INTERRUPTS_PLACEHOLDER}
 		hint={INTERRUPTS_HINT}
 		readonly={isStreaming}
 		aria-disabled={isStreaming ? true : undefined}
 		aria-describedby={isStreaming ? streamingReasonId : undefined}
-		bind:value={interruptNames}
 	/>
 	{#if isStreaming}
 		<span
 			id={streamingReasonId}
-			class="sr-only">{STREAMING_REASON}</span
+			class="sr-only"
 		>
+			{STREAMING_REASON}
+		</span>
 	{/if}
 	<div class="flex items-center gap-2">
 		<HeldBack reason={startBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={start}
 				>
@@ -179,8 +182,8 @@
 		<HeldBack reason={stopBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-compact"
+					type="button"
 					{...heldBack}
 					onclick={stop}
 				>
@@ -200,8 +203,8 @@
 					<span class="min-w-0 flex-1 truncate">{tick.pinName}</span>
 					<span class="inline-flex w-10 items-center gap-1">
 						<StatusDot
-							state={tick.high ? 'success' : 'disabled'}
 							label="{tick.pinName} level"
+							state={tick.high ? 'success' : 'disabled'}
 						/>
 						{tick.high ? 'High' : 'Low'}
 					</span>

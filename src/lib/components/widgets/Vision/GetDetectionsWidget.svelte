@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const BUSY_REASON = 'Wait for the detections in flight to finish.'
+</script>
+
 <script lang="ts">
 	import { type Detection, VisionClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
@@ -23,17 +30,15 @@
 
 	const detectionsMutation = createResourceMutation(client, 'getDetections')
 
-	const BUSY_REASON = 'Wait for the detections in flight to finish.'
+	// The image and its detections are kept together, so the boxes always belong to the image drawn.
+	let result = $state.raw<{ image: ChosenImage; detections: Detection[] }>()
 
 	const statusText = $derived.by(() => {
 		if (detectionsMutation.isPending) return 'Getting detections.'
 		return detectionsMutation.isError ? 'Get detections failed' : ''
 	})
 
-	// The image and its detections are kept together, so the boxes always belong to the image drawn.
-	let result = $state.raw<{ image: ChosenImage; detections: Detection[] }>()
-
-	const execute = (image: ChosenImage) => {
+	function execute(image: ChosenImage) {
 		detectionsMutation.mutate([image.bytes, image.width, image.height, image.mimeType], {
 			onSuccess: (detections) => {
 				result = { image, detections }
@@ -43,15 +48,15 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetDetections"
 	api={ResourceTriplets.Vision}
 	mutations={[detectionsMutation]}
-	class="grow flex-col gap-2"
 >
 	<ChosenImageInput
 		blockedReason={detectionsMutation.isPending ? BUSY_REASON : undefined}
 		{statusText}
-		onExecute={execute}
+		onexecute={execute}
 	/>
 	{#if result}
 		<StillImageDetections

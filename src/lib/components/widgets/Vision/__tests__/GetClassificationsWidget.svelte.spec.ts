@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Classification } from '@viamrobotics/sdk'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetClassificationsWidget.svelte'
@@ -13,33 +14,26 @@ import {
 	createImageFile,
 	IMAGE_HEIGHT,
 	IMAGE_WIDTH,
-} from './__fixtures__/choose-image-file'
+} from './fixtures/choose-image-file'
+import { typeCount } from './fixtures/type-count.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-vision' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-vision' }
-
-const executeButton = () => screen.getByRole('button', { name: 'Execute' })
-
-const chooseImage = async (container: HTMLElement) => {
+async function chooseImage(container: HTMLElement) {
 	const file = await createImageFile('cat.png')
 	await chooseFile(container, file)
 	await waitFor(() => expect(executeButton()).toBeEnabled())
 	return file
 }
 
-const typeCount = async (text: string) => {
-	const field = screen.getByRole('spinbutton', { name: 'Count' })
-	await userEvent.clear(field)
-	if (text !== '') await userEvent.type(field, text)
-}
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('GetClassifications widget', () => {
 	it("sends the file's bytes, natural size, mime type, and a Count of 3 to start", async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		const file = await chooseImage(container)
 
 		await userEvent.click(executeButton())
@@ -55,13 +49,13 @@ describe('GetClassifications widget', () => {
 	})
 
 	it('starts with a Count of 3', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(3)
 	})
 
 	it('sends the Count as n', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await chooseImage(container)
 
 		await typeCount('7')
@@ -75,7 +69,7 @@ describe('GetClassifications widget', () => {
 		{ label: 'not a whole number', text: '2.5' },
 		{ label: 'zero', text: '0' },
 	])('holds Execute back while the Count is $label', async ({ text }) => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await chooseImage(container)
 
 		await typeCount(text)
@@ -88,7 +82,7 @@ describe('GetClassifications widget', () => {
 	})
 
 	it('holds Execute back while the classifications are in flight, and drops a press', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await chooseImage(container)
 		await userEvent.click(executeButton())
 
@@ -100,11 +94,12 @@ describe('GetClassifications widget', () => {
 		expect(executeButton()).toHaveAccessibleDescription(
 			'Wait for the classifications in flight to finish.'
 		)
+
 		expect(mutationCalls()).toHaveLength(1)
 	})
 
 	it('draws the chosen image once the response arrives', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await chooseImage(container)
 		await userEvent.click(executeButton())
 
@@ -116,7 +111,7 @@ describe('GetClassifications widget', () => {
 	})
 
 	it('draws a row for each classification in the response', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await chooseImage(container)
 		await userEvent.click(executeButton())
 
@@ -130,7 +125,7 @@ describe('GetClassifications widget', () => {
 	})
 
 	it('says Getting classifications while a fetch is pending', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await chooseImage(container)
 
 		await userEvent.click(executeButton())
@@ -139,7 +134,7 @@ describe('GetClassifications widget', () => {
 	})
 
 	it('says a failed fetch failed', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await chooseImage(container)
 		await userEvent.click(executeButton())
 
@@ -149,13 +144,13 @@ describe('GetClassifications widget', () => {
 	})
 
 	it('reads - before Execute', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('group', { name: 'Classifications' })).toHaveTextContent('-')
 	})
 
 	it("shows the GetClassifications error in the section's error indicator", async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await chooseImage(container)
 		await userEvent.click(executeButton())
 		await mutationCall('getClassifications').reject(new Error('model failed to load'))

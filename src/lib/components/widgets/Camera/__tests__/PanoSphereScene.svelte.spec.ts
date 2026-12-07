@@ -1,5 +1,3 @@
-import type { Object3D } from 'three'
-
 import { cleanup, render } from '@threlte/test'
 import {
 	BackSide,
@@ -11,9 +9,10 @@ import {
 } from 'three'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { PanoCoverage } from '../get-pano-coverage-from-xmp'
+import type { PanoCoverage } from '../compute-pano-coverage-from-xmp'
 
 import Subject from '../PanoSphereScene.svelte'
+import { sphereMeshIn } from './fixtures/sphere-mesh-in.ts'
 
 const FULL_SPHERE_FOV = 75
 
@@ -25,7 +24,7 @@ const cropped: PanoCoverage = {
 	thetaLength: 0.5,
 }
 
-const textureOfSize = (width: number, height: number) => {
+function textureOfSize(width: number, height: number) {
 	const canvas = document.createElement('canvas')
 	canvas.width = width
 	canvas.height = height
@@ -34,13 +33,9 @@ const textureOfSize = (width: number, height: number) => {
 	return texture
 }
 
-const sphereMeshIn = (root: Object3D) => {
-	const found = root.getObjectByProperty('isMesh', true)
-	return found instanceof Mesh ? found : undefined
+function sphereGeometryOf(mesh: Mesh | undefined) {
+	return mesh?.geometry instanceof SphereGeometry ? mesh.geometry : undefined
 }
-
-const sphereGeometryOf = (mesh: Mesh | undefined) =>
-	mesh?.geometry instanceof SphereGeometry ? mesh.geometry : undefined
 
 describe('<PanoSphereScene>', () => {
 	beforeEach(() => cleanup())
@@ -60,6 +55,7 @@ describe('<PanoSphereScene>', () => {
 		expect(mesh?.material).toBeInstanceOf(MeshBasicMaterial)
 		if (!(mesh?.material instanceof MeshBasicMaterial))
 			throw new Error('The sphere has no basic material')
+
 		expect(mesh.material.map).toBe(map)
 		expect(mesh.material.side).toBe(BackSide)
 		expect(mesh.scale.toArray()).toEqual([-1, 1, 1])
@@ -93,6 +89,7 @@ describe('<PanoSphereScene>', () => {
 		expect(camera.current).toBeInstanceOf(PerspectiveCamera)
 		if (!(camera.current instanceof PerspectiveCamera))
 			throw new Error('The scene has no perspective camera')
+
 		expect(camera.current.fov).toBe(FULL_SPHERE_FOV)
 	})
 
@@ -101,6 +98,7 @@ describe('<PanoSphereScene>', () => {
 
 		if (!(camera.current instanceof PerspectiveCamera))
 			throw new Error('The scene has no perspective camera')
+
 		expect(camera.current.fov).toBeCloseTo((cropped.thetaLength * 180) / Math.PI, 5)
 	})
 

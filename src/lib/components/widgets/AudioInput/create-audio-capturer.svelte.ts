@@ -1,13 +1,7 @@
 import { AudioInClient } from '@viamrobotics/sdk'
 import { toError } from '#lib/to-error.js'
 
-type CaptureStatus = 'idle' | 'recording' | 'done' | 'error'
-
-interface CaptureAudioInfo {
-	codec: string
-	sampleRateHz: number
-	numChannels: number
-}
+import type { AudioFormat } from './audio-format.ts'
 
 /** The fields of one returned chunk, without its audio bytes. */
 export interface CaptureChunk {
@@ -18,13 +12,15 @@ export interface CaptureChunk {
 	requestID: string
 }
 
+type CaptureStatus = 'idle' | 'recording' | 'done' | 'error'
+
 type AudioSource = Pick<AudioInClient, 'getAudio' | 'callOptions'>
 
-export const createAudioCapturer = (client: { current: AudioSource | undefined }) => {
+export function createAudioCapturer(client: { current: AudioSource | undefined }) {
 	let captureStatus = $state<CaptureStatus>('idle')
 	let captureError = $state<Error | null>(null)
 	let captureTotalBytes = $state(0)
-	let captureAudioInfo = $state.raw<CaptureAudioInfo>()
+	let captureAudioInfo = $state.raw<AudioFormat>()
 	// Appended to in place, since a long capture returns thousands of chunks.
 	const captureChunks = $state<CaptureChunk[]>([])
 	let captureDownloadUrl = $state<string>()
@@ -42,7 +38,7 @@ export const createAudioCapturer = (client: { current: AudioSource | undefined }
 		}
 	})
 
-	const start = async (codec: string, duration: number, previousTimestamp = 0n) => {
+	async function start(codec: string, duration: number, previousTimestamp = 0n) {
 		if (!client.current || captureStatus === 'recording') return
 
 		captureStatus = 'recording'
@@ -78,6 +74,7 @@ export const createAudioCapturer = (client: { current: AudioSource | undefined }
 					const { codec: chunkCodec, sampleRateHz, numChannels } = chunk.audioInfo
 					captureAudioInfo = { codec: chunkCodec, sampleRateHz, numChannels }
 				}
+
 				captureChunks.push({
 					sequence: chunk.sequence,
 					byteLength: chunk.audioData.byteLength,
@@ -115,12 +112,13 @@ export const createAudioCapturer = (client: { current: AudioSource | undefined }
 				opus: 'audio/ogg',
 				flac: 'audio/flac',
 			}
+
 			const mimeType = mimeTypes[codec] ?? 'audio/octet-stream'
 			captureDownloadUrl = URL.createObjectURL(new Blob([merged], { type: mimeType }))
 		}
 	}
 
-	const stop = () => {
+	function stop() {
 		captureAbortController?.abort()
 	}
 
@@ -140,14 +138,13 @@ export const createAudioCapturer = (client: { current: AudioSource | undefined }
 		get audioInfo() {
 			return captureAudioInfo
 		},
-		/** Every chunk the method returned, oldest first. */
+		// Oldest first.
 		get chunks(): readonly CaptureChunk[] {
 			return captureChunks
 		},
 		get lastChunk() {
 			return captureChunks.at(-1)
 		},
-		/** The codec of the capture the download holds. */
 		get codec() {
 			return captureCodec
 		},

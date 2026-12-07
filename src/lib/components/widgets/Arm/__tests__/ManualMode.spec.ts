@@ -4,8 +4,24 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../ManualMode.svelte'
+import { enableAfterField, enabledForField } from './fixtures/manual-mode-field-locators'
 
 const MAX_SECONDS = 3600
+
+const BUSY_REASON = 'Wait for the manual mode change in flight to finish.'
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
+	return render(Subject, {
+		isManualMode: false,
+		isPending: false,
+		setManualMode: vi.fn(),
+		...props,
+	})
+}
+
+function fieldInput(field: string) {
+	return screen.getByRole('spinbutton', { name: field })
+}
 
 describe('Arm manual mode', () => {
 	beforeEach(() => {
@@ -15,17 +31,6 @@ describe('Arm manual mode', () => {
 	afterEach(() => {
 		vi.useRealTimers()
 	})
-
-	const enabledForField = () => screen.getByRole('spinbutton', { name: 'Enable for, seconds' })
-	const enableAfterField = () => screen.getByRole('spinbutton', { name: 'Enable after, seconds' })
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>> = {}) =>
-		render(Subject, {
-			isManualMode: false,
-			isPending: false,
-			setManualMode: vi.fn(),
-			...props,
-		})
 
 	describe('counting down to enter', () => {
 		it('labels Enter with the seconds remaining and holds it back', async () => {
@@ -211,8 +216,6 @@ describe('Arm manual mode', () => {
 	})
 
 	describe('while a set is pending', () => {
-		const BUSY_REASON = 'Wait for the manual mode change in flight to finish.'
-
 		it.each(['Enter', 'Exit'])('holds back %s, and names why', (name) => {
 			renderSubject({ isPending: true })
 
@@ -271,52 +274,50 @@ describe('Arm manual mode', () => {
 		{ field: 'Enable for, seconds', hint: 'Enable for: Enter 0 to 3600 seconds.' },
 		{ field: 'Enable after, seconds', hint: 'Enable after: Enter 0 to 3600 seconds.' },
 	])('the $field field', ({ field, hint }) => {
-		const input = () => screen.getByRole('spinbutton', { name: field })
-
 		it('has a 0 to 3600 range', () => {
 			renderSubject({})
 
-			expect(input()).toHaveAttribute('min', '0')
-			expect(input()).toHaveAttribute('max', '3600')
+			expect(fieldInput(field)).toHaveAttribute('min', '0')
+			expect(fieldInput(field)).toHaveAttribute('max', '3600')
 		})
 
 		it('shows an error and a hint while a value above the range is typed', async () => {
 			renderSubject({})
 
-			await fireEvent.input(input(), { target: { value: '9999' } })
+			await fireEvent.input(fieldInput(field), { target: { value: '9999' } })
 
-			expect(input()).toHaveAttribute('aria-invalid', 'true')
+			expect(fieldInput(field)).toHaveAttribute('aria-invalid', 'true')
 			expect(screen.getByText(hint)).toBeVisible()
-			expect(input()).toHaveAccessibleDescription(expect.stringContaining(hint))
+			expect(fieldInput(field)).toHaveAccessibleDescription(expect.stringContaining(hint))
 		})
 
 		it('shows the same error for a negative value', async () => {
 			renderSubject({})
 
-			await fireEvent.input(input(), { target: { value: '-5' } })
+			await fireEvent.input(fieldInput(field), { target: { value: '-5' } })
 
-			expect(input()).toHaveAttribute('aria-invalid', 'true')
+			expect(fieldInput(field)).toHaveAttribute('aria-invalid', 'true')
 			expect(screen.getByText(hint)).toBeVisible()
 		})
 
 		it('reads 3600 and clears the error on blur after a value above the range', async () => {
 			renderSubject({})
 
-			input().focus()
-			await fireEvent.input(input(), { target: { value: '9999' } })
-			await fireEvent.blur(input())
+			fieldInput(field).focus()
+			await fireEvent.input(fieldInput(field), { target: { value: '9999' } })
+			await fireEvent.blur(fieldInput(field))
 
-			expect(input()).toHaveValue(MAX_SECONDS)
-			expect(input()).not.toHaveAttribute('aria-invalid')
+			expect(fieldInput(field)).toHaveValue(MAX_SECONDS)
+			expect(fieldInput(field)).not.toHaveAttribute('aria-invalid')
 			expect(screen.queryByText(hint)).not.toBeInTheDocument()
 		})
 
 		it('shows no error for a value inside the range', async () => {
 			renderSubject({})
 
-			await fireEvent.input(input(), { target: { value: '30' } })
+			await fireEvent.input(fieldInput(field), { target: { value: '30' } })
 
-			expect(input()).not.toHaveAttribute('aria-invalid')
+			expect(fieldInput(field)).not.toHaveAttribute('aria-invalid')
 			expect(screen.queryByText(hint)).not.toBeInTheDocument()
 		})
 	})

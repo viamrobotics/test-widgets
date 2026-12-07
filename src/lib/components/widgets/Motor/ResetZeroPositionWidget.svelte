@@ -1,3 +1,12 @@
+<script
+	module
+	lang="ts"
+>
+	const UNSUPPORTED_MESSAGE = 'This motor does not report its position.'
+	const LOADING_MESSAGE = "The motor's properties have not loaded."
+	const EMPTY_OFFSET_MESSAGE = 'Enter an offset in revolutions.'
+</script>
+
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
@@ -13,7 +22,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import { MOTION_BUSY_REASON } from './motion-busy-reason'
-	import { useMotorState } from './motor-state.svelte'
+	import { useMotorState } from './motor-state'
 
 	interface Props {
 		partID: string
@@ -21,10 +30,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const UNSUPPORTED_MESSAGE = 'This motor does not report its position.'
-	const LOADING_MESSAGE = "The motor's properties have not loaded."
-	const EMPTY_OFFSET_MESSAGE = 'Enter an offset in revolutions.'
 
 	const instanceId = $props.id()
 	const unsupportedId = `${instanceId}-unsupported`
@@ -44,9 +49,10 @@
 		() => partID,
 		() => resourceName
 	)
-	const motion = $derived(motionOf().motion)
 
 	let offset = $state<number | undefined>(0)
+
+	const motion = $derived(motionOf().motion)
 
 	const isSupported = $derived(propertiesQuery.data?.positionReporting === true)
 	const isUnsupported = $derived(propertiesQuery.data?.positionReporting === false)
@@ -62,6 +68,7 @@
 		if (validOffset === undefined) return EMPTY_OFFSET_MESSAGE
 		return undefined
 	})
+
 	// A reason that is already visible on the page is pointed at, not drawn again.
 	const heldBackReasonId = $derived.by(() => {
 		if (motion.isBusy) return undefined
@@ -69,12 +76,14 @@
 		if (validOffset === undefined) return offsetErrorId
 		return undefined
 	})
+
 	// The field is held back while the motor's position support is unknown or missing.
 	const fieldHeldBackReason = $derived.by(() => {
 		if (isUnsupported) return UNSUPPORTED_MESSAGE
 		if (!isSupported) return LOADING_MESSAGE
 		return undefined
 	})
+
 	const isLoadingSupport = $derived(!isUnsupported && !isSupported)
 	const fieldDescribedBy = $derived.by(() => {
 		if (isUnsupported) return unsupportedId
@@ -83,7 +92,7 @@
 		return undefined
 	})
 
-	const resetZero = () => {
+	function resetZero() {
 		if (heldBackReason !== undefined || !isSupported || validOffset === undefined) return
 		const offsetToSend = validOffset
 		void motion.run(() => resetMutation.mutateAsync([offsetToSend]))
@@ -91,16 +100,17 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-1"
 	method="ResetZeroPosition"
 	api={ResourceTriplets.Motor}
 	queries={[propertiesQuery]}
 	mutations={[resetMutation]}
-	class="grow flex-col gap-1"
 >
 	<div class="flex flex-wrap items-end gap-2">
 		<NumberField
-			class="min-w-40 flex-1"
+			bind:value={offset}
 			label="Offset"
+			class="min-w-40 flex-1"
 			hint="The offset, in revolutions, from the current position to set as the new zero."
 			suffix="rev"
 			step={0.1}
@@ -109,13 +119,14 @@
 			clearable
 			aria-disabled={fieldHeldBackReason === undefined ? undefined : true}
 			aria-describedby={fieldDescribedBy}
-			bind:value={offset}
 		/>
 		{#if isLoadingSupport}
 			<span
 				id={loadingReasonId}
-				class="sr-only">{LOADING_MESSAGE}</span
+				class="sr-only"
 			>
+				{LOADING_MESSAGE}
+			</span>
 		{/if}
 		<div class="ml-auto">
 			<HeldBack
@@ -124,8 +135,8 @@
 			>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={resetZero}
 					>
@@ -139,8 +150,10 @@
 	{#if isUnsupported}
 		<span
 			id={unsupportedId}
-			class="text-subtle-1 text-xs">{UNSUPPORTED_MESSAGE}</span
+			class="text-subtle-1 text-xs"
 		>
+			{UNSUPPORTED_MESSAGE}
+		</span>
 	{/if}
 	{#if validOffset === undefined}
 		<Hint

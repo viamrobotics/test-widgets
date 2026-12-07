@@ -3,22 +3,27 @@ import userEvent from '@testing-library/user-event'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import type { BoardPinWidgetExtraProps } from '../board-pin-widget-extra-props'
+
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetGpioWidget.svelte'
 import { missingPinReason, PIN_BUSY_REASON } from '../pin-held-back-reason'
 
+const ERROR_INDICATOR = 'GetGPIO: 1 error, copy to clipboard'
+
+function renderSubject(pin?: string) {
+	return renderInPane<BoardPinWidgetExtraProps>(Subject, {
+		props: pin === undefined ? {} : { pin },
+	})
+}
+
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const renderSubject = (pin?: string) =>
-	renderInPane<{ pin?: string }>(Subject, { props: pin === undefined ? {} : { pin } })
-
-const ERROR_INDICATOR = 'GetGPIO: 1 error, copy to clipboard'
 
 describe('Board GetGPIO widget', () => {
 	it('reads - before any Get, and sends nothing', async () => {

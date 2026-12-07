@@ -1,24 +1,12 @@
-import {
-	resourceStatus,
-	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
 import { flushSync } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createCameraChoice, DEFAULT_CAMERA_NAME } from '../camera-choice.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { stageCameras } from './fixtures/stage-cameras.ts'
 
 let cleanup: (() => void) | undefined
 
-const stageCameras = (names: string[]) => {
-	stageResourceStatuses(names.map((name) => resourceStatus({ name, subtype: 'camera' })))
-}
-
-const choose = (names: string[], defaultCamera?: string) => {
+function choose(names: string[], defaultCamera?: string) {
 	stageCameras(names)
 	let choice: ReturnType<typeof createCameraChoice> | undefined
 	cleanup = $effect.root(() => {
@@ -27,9 +15,15 @@ const choose = (names: string[], defaultCamera?: string) => {
 			() => defaultCamera
 		)
 	})
+
 	if (!choice) throw new Error('createCameraChoice did not run')
 	return choice
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 afterEach(() => {
 	cleanup?.()

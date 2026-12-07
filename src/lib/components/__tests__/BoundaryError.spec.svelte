@@ -10,7 +10,7 @@
 
 	let attempts = 0
 
-	const throwError = (): string => {
+	function throwError(): string {
 		attempts += 1
 		if (recovers && attempts > 1) return 'recovered'
 		throw error

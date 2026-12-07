@@ -1,6 +1,6 @@
 import type { RefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 
-import type { PolledQueries } from './board-polled-queries.svelte'
+import type { PolledQueries } from './board-polled-queries'
 
 /** Props of one named row in a board control's list. */
 export interface BoardNameEntryProps {
@@ -12,7 +12,7 @@ export interface BoardNameEntryProps {
 	refetchInterval: RefetchIntervalStore
 	/** Where the row registers its polled queries for the list's Refresh. */
 	polledQueries: PolledQueries
-	onRemove: () => void
+	onremove: () => void
 	/** Receives the row's status text, an empty string when it has none. */
-	onStatusChange: (text: string) => void
+	onstatuschange: (text: string) => void
 }

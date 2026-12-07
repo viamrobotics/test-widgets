@@ -38,14 +38,14 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="IsHoldingSomething"
 	api={ResourceTriplets.Gripper}
-	class="grow flex-col gap-2"
 	queries={[query]}
 >
 	<span
-		role="status"
 		class={['badge w-fit', badgeTone]}
+		role="status"
 	>
 		{badgeText}
 	</span>

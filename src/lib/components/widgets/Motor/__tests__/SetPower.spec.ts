@@ -6,20 +6,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../SetPower.svelte'
 
-describe('Motor SetPower', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let setPower: (power: number) => void
+let user: ReturnType<typeof userEvent.setup>
+let setPower: (power: number) => void
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	render(Subject, {
+		setPower,
+		...props,
+	})
+}
+
+async function enterPower(entered: string) {
+	const numericInput = screen.getByRole('spinbutton', { name: 'Power' })
+	await user.clear(numericInput)
+	await user.paste(entered)
+	return numericInput
+}
+
+describe('Motor SetPower', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		setPower = vi.fn()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			setPower,
-			...props,
-		})
 
 	it('calls setPower with the correct power value when Set power button is clicked', async () => {
 		renderSubject({})
@@ -52,13 +60,6 @@ describe('Motor SetPower', () => {
 		expect(powerInput).toHaveValue(0.6)
 		expect(setPower).not.toHaveBeenCalled()
 	})
-
-	const enterPower = async (entered: string) => {
-		const numericInput = screen.getByRole('spinbutton', { name: 'Power' })
-		await user.clear(numericInput)
-		await user.paste(entered)
-		return numericInput
-	}
 
 	it.each(['', '1.5', '-2'])('does not send a power of "%s"', async (entered) => {
 		renderSubject({})

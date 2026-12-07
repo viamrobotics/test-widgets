@@ -1,47 +1,40 @@
-import type { KinematicsData } from '@viamrobotics/sdk'
-
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient, MotionClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
+import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
 import {
 	mutationCalls,
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
-import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { MoveLog } from './fixtures/move-log'
 
 import Subject from '../ArmJointsControl.svelte'
 import Stop from '../StopWidget.svelte'
-import { stageWorldPose } from './__fixtures__/stage-robot-frames'
+import { stepper } from './fixtures/jog-locators'
+import { kinematics } from './fixtures/kinematics-data'
+import { stageWorldPose } from './fixtures/stage-robot-frames'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const callOptionsHeaders = { 'x-test-call-option': 'carried' }
 
-const CALL_OPTIONS_HEADERS = { 'x-test-call-option': 'carried' }
-const JOINT_DEGREES = [10, 20, 178, 180, 0, 0]
+const jointDegrees = [10, 20, 178, 180, 0, 0]
+
 const HOME_STORAGE_KEY = 'test-part/test-arm/arm-home'
+
 const STEPPER_NAME = /^[−+]5°, Joint \d$/u
+
 const ERROR_INDICATOR_NAME = 'Joints: 1 error, copy to clipboard'
 
-const recorded: { moves: unknown[][] } = { moves: [] }
+let user: ReturnType<typeof userEvent.setup>
 
-const untilAborted = (signal: unknown) =>
-	new Promise<never>((_resolve, reject) => {
-		if (signal instanceof AbortSignal) {
-			signal.addEventListener('abort', () => {
-				reject(new Error('aborted'))
-			})
-		}
-	})
-
-type MoveOutcome = 'hang' | 'succeed' | 'fail'
+const recorded: MoveLog = { moves: [] }
 
 const MOVE_RESULTS: Record<MoveOutcome, (signal: unknown) => Promise<boolean>> = {
 	hang: untilAborted,
@@ -49,38 +42,7 @@ const MOVE_RESULTS: Record<MoveOutcome, (signal: unknown) => Promise<boolean>> =
 	fail: () => Promise.reject(new Error('move failed')),
 }
 
-const stubMotion = (outcome: MoveOutcome = 'hang') => {
-	stubClient(
-		MotionClient,
-		{
-			callOptions: { headers: CALL_OPTIONS_HEADERS },
-			move: (...args: unknown[]): Promise<boolean> => {
-				recorded.moves.push(args)
-				const options = args.at(-1)
-				const signal =
-					typeof options === 'object' && options !== null && 'signal' in options
-						? options.signal
-						: undefined
-				return MOVE_RESULTS[outcome](signal)
-			},
-		},
-		{ name: 'builtin' }
-	)
-}
-
-const kinematics = (joints: { min: number; max: number }[]): KinematicsData => ({
-	name: 'test-arm',
-	kinematic_param_type: 'SVA',
-	joints: joints.map(({ min, max }, index) => ({
-		id: `joint-${index}`,
-		type: 'revolute',
-		parent: 'world',
-		axis: { x: 0, y: 0, z: 1 },
-		min,
-		max,
-	})),
-	links: [],
-})
+type MoveOutcome = 'hang' | 'succeed' | 'fail'
 
 interface ArmStage {
 	hasKinematics?: boolean
@@ -90,44 +52,80 @@ interface ArmStage {
 	motionServiceNames?: string[]
 }
 
-const stageArm = ({
+function untilAborted(signal: unknown) {
+	return new Promise<never>((_resolve, reject) => {
+		if (signal instanceof AbortSignal) {
+			signal.addEventListener('abort', () => {
+				reject(new Error('aborted'))
+			})
+		}
+	})
+}
+
+function stubMotion(outcome: MoveOutcome = 'hang') {
+	stubClient(
+		MotionClient,
+		{
+			callOptions: { headers: callOptionsHeaders },
+			move: (...args: unknown[]): Promise<boolean> => {
+				recorded.moves.push(args)
+				const options = args.at(-1)
+				const signal =
+					typeof options === 'object' && options !== null && 'signal' in options
+						? options.signal
+						: undefined
+
+				return MOVE_RESULTS[outcome](signal)
+			},
+		},
+		{ name: 'builtin' }
+	)
+}
+
+function stageArm({
 	hasKinematics = true,
 	hasJointPositions = true,
 	supportManualMode = false,
 	isManualMode = false,
 	motionServiceNames = ['builtin'],
-}: ArmStage = {}) => {
+}: ArmStage = {}) {
 	stageResourceStatuses(
 		motionServiceNames.map((name) => resourceStatus({ name, subtype: 'motion', type: 'service' }))
 	)
+
 	stageQuery(
 		ArmClient,
 		'getJointPositions',
 		hasJointPositions
-			? { data: new armApi.JointPositions({ values: JOINT_DEGREES }) }
+			? { data: new armApi.JointPositions({ values: jointDegrees }) }
 			: { error: new Error('no joint positions') }
 	)
+
 	stageQuery(
 		ArmClient,
 		'getKinematics',
 		hasKinematics
-			? { data: kinematics(JOINT_DEGREES.map(() => ({ min: -180, max: 180 }))) }
+			? { data: kinematics(jointDegrees.map(() => ({ min: -180, max: 180 }))) }
 			: { error: new Error('no kinematics') }
 	)
+
 	stageQuery(ArmClient, 'getProperties', {
 		data: new armApi.GetPropertiesResponse({ supportManualMode }),
 	})
+
 	stageQuery(ArmClient, 'getManualMode', { data: isManualMode })
 	stageQuery(ArmClient, 'isMoving', { data: false })
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null && !Array.isArray(value)
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
-const isNumberList = (value: unknown): value is number[] =>
-	Array.isArray(value) && value.every((entry) => typeof entry === 'number')
+function isNumberList(value: unknown): value is number[] {
+	return Array.isArray(value) && value.every((entry) => typeof entry === 'number')
+}
 
-const goalRadians = (extra: unknown): number[] | undefined => {
+function goalRadians(extra: unknown): number[] | undefined {
 	if (!isRecord(extra) || !isRecord(extra.goal_state)) return undefined
 	const { configuration } = extra.goal_state
 	if (!isRecord(configuration)) return undefined
@@ -135,40 +133,82 @@ const goalRadians = (extra: unknown): number[] | undefined => {
 	return isNumberList(goal) ? goal : undefined
 }
 
-const movedGoals = () => recorded.moves.map((args) => goalRadians(args[4]))
+function movedGoals() {
+	return recorded.moves.map((args) => goalRadians(args[4]))
+}
 
-const expectGoalCloseTo = (goal: number[] | undefined, expected: number[]) => {
+function expectGoalCloseTo(goal: number[] | undefined, expected: number[]) {
 	expect(goal, 'the goal sent').toHaveLength(expected.length)
 	for (const [joint, radians] of expected.entries()) {
 		expect(goal?.[joint], `joint ${joint} in radians`).toBeCloseTo(radians, 6)
 	}
 }
 
-const stopCalls = () => mutationCalls().filter((call) => call.method === 'stop')
+function stopCalls() {
+	return mutationCalls().filter((call) => call.method === 'stop')
+}
 
-const describedBy = (element: HTMLElement) =>
-	(element.getAttribute('aria-describedby') ?? '')
+function describedBy(element: HTMLElement) {
+	return (element.getAttribute('aria-describedby') ?? '')
 		.split(' ')
 		.map((id) => document.querySelector(`#${CSS.escape(id)}`)?.textContent ?? '')
 		.join(' ')
+}
 
-const renderSubject = () =>
-	render(InWidgetsProvider, {
+function renderSubject() {
+	return render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-arm' } },
 	})
+}
 
-const stepper = (name: string) => screen.getByRole('button', { name })
+function steppers() {
+	return screen.getAllByRole('button', { name: STEPPER_NAME })
+}
 
-const steppers = () => screen.getAllByRole('button', { name: STEPPER_NAME })
-
-const notAriaDisabled = (buttons: HTMLElement[]) =>
-	buttons
+function notAriaDisabled(buttons: HTMLElement[]) {
+	return buttons
 		.filter((button) => button.getAttribute('aria-disabled') !== 'true')
 		.map((button) => button.getAttribute('aria-label'))
+}
+
+async function pressAndHold(name: string) {
+	await user.pointer({ target: stepper(name), keys: '[MouseLeft>]' })
+	await settle()
+}
+
+async function release() {
+	await user.pointer({ keys: '[/MouseLeft]' })
+	await settle()
+}
+
+async function tapAndSend(name: string) {
+	await user.click(stepper(name))
+	await waitOutDebounce()
+}
+
+function jointBadge(joint: number) {
+	return within(screen.getByRole('group', { name: `Joint ${joint}` })).getByTestId('jog-move')
+}
+
+async function dragJoint0To90() {
+	await fireEvent.input(screen.getByRole('slider', { name: 'Joint 0' }), {
+		target: { value: '90' },
+	})
+}
+
+async function holdPastLimit() {
+	await pressAndHold('+5°, Joint 2')
+	await vi.advanceTimersByTimeAsync(
+		DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs + 2 * DEFAULT_JOG_QUEUE_TIMING.holdRepeatIntervalMs
+	)
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('ArmJointsControl', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
 	beforeEach(() => {
 		vi.useFakeTimers()
 		localStorage.clear()
@@ -183,42 +223,14 @@ describe('ArmJointsControl', () => {
 		vi.useRealTimers()
 	})
 
-	const settle = async () => {
-		await vi.advanceTimersByTimeAsync(0)
-		await tick()
-	}
-
-	const pressAndHold = async (name: string) => {
-		await user.pointer({ target: stepper(name), keys: '[MouseLeft>]' })
-		await settle()
-	}
-
-	const release = async () => {
-		await user.pointer({ keys: '[/MouseLeft]' })
-		await settle()
-	}
-
-	const waitOutDebounce = async () => {
-		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
-		await tick()
-	}
-
-	const tapAndSend = async (name: string) => {
-		await user.click(stepper(name))
-		await waitOutDebounce()
-	}
-
-	const jointBadge = (joint: number) =>
-		within(screen.getByRole('group', { name: `Joint ${joint}` })).getByTestId('jog-move')
-
 	it("shows each joint's angle", () => {
 		renderSubject()
 
 		expect(
 			screen
 				.getAllByRole('group', { name: /^Joint \d$/u })
-				.map((group) => /\d+\.\d{2}°/u.exec(group.textContent ?? '')?.[0])
-		).toEqual(['10.00°', '20.00°', '178.00°', '180.00°', '0.00°', '0.00°'])
+				.map((group) => /\d+\.\d{2} °/u.exec(group.textContent ?? '')?.[0])
+		).toEqual(['10.00 °', '20.00 °', '178.00 °', '180.00 °', '0.00 °', '0.00 °'])
 	})
 
 	it('draws a slider per joint once the limits load', () => {
@@ -228,18 +240,12 @@ describe('ArmJointsControl', () => {
 	})
 
 	describe('a joint slider drag', () => {
-		const dragJoint0To90 = async () => {
-			await fireEvent.input(screen.getByRole('slider', { name: 'Joint 0' }), {
-				target: { value: '90' },
-			})
-		}
-
 		it('badges the joint with the dragged target', async () => {
 			renderSubject()
 
 			await dragJoint0To90()
 
-			expect(jointBadge(0)).toMatchTextContent('90.00°')
+			expect(jointBadge(0)).toMatchTextContent('90.00 °')
 		})
 
 		it('sends nothing while the drag holds on', async () => {
@@ -323,20 +329,12 @@ describe('ArmJointsControl', () => {
 	})
 
 	describe('a hold that runs into the limit', () => {
-		const holdPastLimit = async () => {
-			await pressAndHold('+5°, Joint 2')
-			await vi.advanceTimersByTimeAsync(
-				DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs +
-					2 * DEFAULT_JOG_QUEUE_TIMING.holdRepeatIntervalMs
-			)
-		}
-
 		it('stops the badge target at the limit', async () => {
 			renderSubject()
 
 			await holdPastLimit()
 
-			expect(jointBadge(2)).toMatchTextContent('180.00°')
+			expect(jointBadge(2)).toMatchTextContent('180.00 °')
 		})
 
 		it('lists no error', async () => {
@@ -354,7 +352,7 @@ describe('ArmJointsControl', () => {
 
 			await pressAndHold('+5°, Joint 0')
 
-			expect(jointBadge(0)).toMatchTextContent('15.00°')
+			expect(jointBadge(0)).toMatchTextContent('15.00 °')
 		})
 
 		it('draws the queued badge without the pending style', async () => {
@@ -385,6 +383,7 @@ describe('ArmJointsControl', () => {
 				DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs +
 					2 * DEFAULT_JOG_QUEUE_TIMING.holdRepeatIntervalMs
 			)
+
 			await release()
 			await waitOutDebounce()
 
@@ -476,6 +475,7 @@ describe('ArmJointsControl', () => {
 					props: { partID: 'test-part', resourceName: 'test-arm' },
 				},
 			})
+
 			await user.click(stepper('+5°, Joint 0'))
 
 			await user.click(screen.getByRole('button', { name: /^stop$/iu }))
@@ -496,6 +496,7 @@ describe('ArmJointsControl', () => {
 			expect(stepper('+5°, Joint 0')).toHaveAccessibleDescription(
 				expect.stringContaining('Exit manual mode to move')
 			)
+
 			expect(stepper('Zero')).toHaveAccessibleDescription('Exit manual mode to move')
 		})
 
@@ -576,7 +577,7 @@ describe('ArmJointsControl', () => {
 
 			await tapAndSend('+5°, Joint 1')
 
-			expect(recorded.moves[0]?.at(-1)).toMatchObject({ headers: CALL_OPTIONS_HEADERS })
+			expect(recorded.moves[0]?.at(-1)).toMatchObject({ headers: callOptionsHeaders })
 		})
 
 		it('arrive with the move that Zero sends', async () => {
@@ -584,7 +585,7 @@ describe('ArmJointsControl', () => {
 
 			await user.pointer({ target: stepper('Zero'), keys: '[MouseLeft>]' })
 
-			expect(recorded.moves[0]?.at(-1)).toMatchObject({ headers: CALL_OPTIONS_HEADERS })
+			expect(recorded.moves[0]?.at(-1)).toMatchObject({ headers: callOptionsHeaders })
 		})
 	})
 
@@ -711,7 +712,7 @@ describe('ArmJointsControl', () => {
 			expect({
 				text: jointBadge(1).textContent.trim(),
 				isFailed: jointBadge(1).classList.contains('bg-danger-light'),
-			}).toEqual({ text: '25.00°', isFailed: true })
+			}).toEqual({ text: '25.00 °', isFailed: true })
 		})
 
 		it('says the move failed in the status line', async () => {

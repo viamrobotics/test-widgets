@@ -4,9 +4,9 @@ import {
 	useConnectionStatus,
 	useRobotClient,
 } from '@viamrobotics/svelte-sdk'
-import { clientForResource, clientMap } from '#lib/client-map.js'
+import { clientMap, findResourceClient } from '#lib/client-map.js'
 
-/** Every client the UI holds that answers DoCommand and GetStatus. ML model's answers neither. */
+// Every client the UI holds that answers DoCommand and GetStatus. ML model's answers neither.
 type CommonMethodClient = InstanceType<
 	Exclude<(typeof clientMap)[keyof typeof clientMap], typeof MLModelClient>
 >
@@ -15,11 +15,11 @@ type CommonMethodClient = InstanceType<
  * The resource's own client, for the methods every resource API shares. Undefined until the machine
  * connects, and for a resource whose client is ML model's or unknown to the UI.
  */
-export const createCommonMethodClient = (
+export function createCommonMethodClient(
 	resource: () => ResourceName,
 	partID: () => string,
 	resourceName: () => string
-): ResourceClientContext<CommonMethodClient> => {
+): ResourceClientContext<CommonMethodClient> {
 	const robotClient = useRobotClient(partID)
 	const connectionStatus = useConnectionStatus(partID)
 
@@ -27,7 +27,7 @@ export const createCommonMethodClient = (
 		if (!robotClient.current) return
 		if (connectionStatus.current !== MachineConnectionEvent.CONNECTED) return
 
-		const constructor = clientForResource(resource())
+		const constructor = findResourceClient(resource())
 		if (!constructor) return
 		if (constructor === MLModelClient) return
 

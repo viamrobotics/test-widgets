@@ -1,30 +1,35 @@
 import { fireEvent, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { mutationCall } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import type { BoardPinWidgetExtraProps } from '../board-pin-widget-extra-props'
+
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import { missingPinReason } from '../pin-held-back-reason'
 import Subject from '../PwmWidget.svelte'
+import { queryButton } from './fixtures/get-button'
+
+function renderSubject(pin?: string) {
+	return renderInPane<BoardPinWidgetExtraProps>(Subject, {
+		props: pin === undefined ? {} : { pin },
+	})
+}
+
+function dutyCycle() {
+	return within(screen.getByRole('group', { name: 'Duty cycle' })).getByRole('status')
+}
+
+async function readPin(pin: string, reading: number) {
+	await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), pin)
+	await userEvent.click(queryButton())
+	await mutationCall('getPWM').resolve(reading)
+}
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const renderSubject = (pin?: string) =>
-	renderInPane<{ pin?: string }>(Subject, { props: pin === undefined ? {} : { pin } })
-
-const dutyCycle = () =>
-	within(screen.getByRole('group', { name: 'Duty cycle' })).getByRole('status')
-
-const getButton = () => screen.getByRole('button', { name: 'Get' })
-
-const readPin = async (pin: string, reading: number) => {
-	await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), pin)
-	await userEvent.click(getButton())
-	await mutationCall('getPWM').resolve(reading)
-}
 
 describe('Board PWM widget', () => {
 	it.each(['', ' '])('holds Get back with the reason while the pin is %j', async (typed) => {
@@ -34,12 +39,12 @@ describe('Board PWM widget', () => {
 			target: { value: typed },
 		})
 
-		expect(getButton()).toBeDisabled()
-		expect(getButton()).not.toHaveAttribute('disabled')
-		expect(getButton()).not.toHaveAttribute('aria-busy')
-		expect(getButton()).toHaveAccessibleDescription(missingPinReason(true))
+		expect(queryButton()).toBeDisabled()
+		expect(queryButton()).not.toHaveAttribute('disabled')
+		expect(queryButton()).not.toHaveAttribute('aria-busy')
+		expect(queryButton()).toHaveAccessibleDescription(missingPinReason(true))
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '11')
-		expect(getButton()).not.toBeDisabled()
+		expect(queryButton()).not.toBeDisabled()
 	})
 
 	it('shows - with its % suffix before any Get', async () => {
@@ -72,7 +77,7 @@ describe('Board PWM widget', () => {
 		await renderSubject()
 
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), ' 11 ')
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		expect(mutationCall('getPWM').args).toEqual(['11'])
 	})
@@ -92,7 +97,7 @@ describe('Board PWM widget', () => {
 
 		expect(screen.queryByRole('textbox', { name: 'Pin' })).not.toBeInTheDocument()
 		expect(screen.queryByText(missingPinReason(false))).not.toBeInTheDocument()
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 
 		expect(mutationCall('getPWM').args).toEqual(['7'])
 	})
@@ -100,17 +105,17 @@ describe('Board PWM widget', () => {
 	it('holds Get back with the hint for an empty passed pin', async () => {
 		await renderSubject('')
 
-		expect(getButton()).toBeDisabled()
-		expect(getButton()).not.toHaveAttribute('disabled')
-		expect(getButton()).not.toHaveAttribute('aria-busy')
-		expect(getButton()).toHaveAccessibleDescription(missingPinReason(false))
+		expect(queryButton()).toBeDisabled()
+		expect(queryButton()).not.toHaveAttribute('disabled')
+		expect(queryButton()).not.toHaveAttribute('aria-busy')
+		expect(queryButton()).toHaveAccessibleDescription(missingPinReason(false))
 	})
 
 	it('leaves the dash when a read fails', async () => {
 		await renderSubject()
 
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '11')
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 		await mutationCall('getPWM').reject(new Error('board refused'))
 		await screen.findByRole('button', { name: 'PWM: 1 error, copy to clipboard' })
 
@@ -121,7 +126,7 @@ describe('Board PWM widget', () => {
 		await renderSubject()
 
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '11')
-		await userEvent.click(getButton())
+		await userEvent.click(queryButton())
 		await mutationCall('getPWM').reject(new Error('board refused'))
 		await fireEvent.focusIn(
 			await screen.findByRole('button', { name: 'PWM: 1 error, copy to clipboard' })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { readPastedConnection } from '../read-pasted-connection'
 
-const TYPESCRIPT_SAMPLE = `import * as VIAM from '@viamrobotics/sdk';
+const typescriptSample = `import * as VIAM from '@viamrobotics/sdk';
 
 const main = async () => {
   const host = 'rover-main.abc123.viam.cloud';
@@ -18,22 +18,24 @@ const main = async () => {
   });
 };`
 
-const PYTHON_SAMPLE = `async def connect():
+const pythonSample = `async def connect():
     opts = RobotClient.Options.with_api_key(
         api_key='secret-key',
         api_key_id='key-id'
     )
     return await RobotClient.at_address('rover-main.abc123.viam.cloud', opts)`
 
-const config = (name: string) => ({
-	host: `${name}.example.com`,
-	partId: `${name}-part`,
-	signalingAddress: 'https://app.viam.com:443',
-})
+function config(name: string) {
+	return {
+		host: `${name}.example.com`,
+		partId: `${name}-part`,
+		signalingAddress: 'https://app.viam.com:443',
+	}
+}
 
 describe(readPastedConnection, () => {
 	it('reads the host, the API key, and the signaling address from the TypeScript sample', () => {
-		expect(readPastedConnection(TYPESCRIPT_SAMPLE)).toEqual({
+		expect(readPastedConnection(typescriptSample)).toEqual({
 			kind: 'details',
 			details: {
 				name: 'rover-main',
@@ -46,7 +48,7 @@ describe(readPastedConnection, () => {
 	})
 
 	it('reads the host and the API key from the Python sample', () => {
-		expect(readPastedConnection(PYTHON_SAMPLE)).toEqual({
+		expect(readPastedConnection(pythonSample)).toEqual({
 			kind: 'details',
 			details: {
 				name: 'rover-main',
@@ -58,10 +60,9 @@ describe(readPastedConnection, () => {
 	})
 
 	it('skips the key placeholders the CONNECT tab prints while the key is hidden', () => {
-		const hidden = TYPESCRIPT_SAMPLE.replace('secret-key', '<API-KEY>').replace(
-			'key-id',
-			'<API-KEY-ID>'
-		)
+		const hidden = typescriptSample
+			.replace('secret-key', '<API-KEY>')
+			.replace('key-id', '<API-KEY-ID>')
 
 		const pasted = readPastedConnection(hidden)
 

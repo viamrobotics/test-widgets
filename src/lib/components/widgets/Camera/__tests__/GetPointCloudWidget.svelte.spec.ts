@@ -6,33 +6,35 @@ import {
 	queryRequest,
 	refetchCall,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { pcd } from '../../PCD/__tests__/__fixtures__/pcd'
+import { pcd } from '../../PCD/__tests__/fixtures/pcd'
 import Subject from '../GetPointCloudWidget.svelte'
-import Host from './__fixtures__/GetWidgetHost.svelte'
+import Host from './fixtures/GetWidgetHost.svelte'
 
-vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')),
-	createStreamClient: vi.fn(),
-}))
+const pointCloud = new TextEncoder().encode(pcd)
 
-const POINT_CLOUD = new TextEncoder().encode(pcd)
-
-const getPointCloud = () => userEvent.click(screen.getByRole('button', { name: 'Get point cloud' }))
-
-const stagePointCloud = () => {
-	stageQuery(CameraClient, 'getPointCloud', { data: POINT_CLOUD })
+function pressGetPointCloud() {
+	return userEvent.click(screen.getByRole('button', { name: 'Get point cloud' }))
 }
 
-const renderWithFetchInFlight = async () => {
+function stagePointCloud() {
+	stageQuery(CameraClient, 'getPointCloud', { data: pointCloud })
+}
+
+async function renderWithFetchInFlight() {
 	stageQuery(CameraClient, 'getPointCloud', { settled: true })
 	render(Host, { props: { widget: Subject } })
-	await getPointCloud()
+	await pressGetPointCloud()
 	holdRefetches('getPointCloud')
-	await getPointCloud()
+	await pressGetPointCloud()
 }
+
+vi.mock('@viamrobotics/svelte-sdk', async () => ({
+	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
+	createStreamClient: vi.fn(),
+}))
 
 describe('Camera GetPointCloud widget', () => {
 	it('fetches nothing before Get point cloud is pressed', () => {
@@ -53,15 +55,15 @@ describe('Camera GetPointCloud widget', () => {
 		stagePointCloud()
 		render(Host, { props: { widget: Subject } })
 
-		await getPointCloud()
+		await pressGetPointCloud()
 
 		expect(await screen.findByRole('group', { name: 'test-camera' })).toBeInTheDocument()
 	})
 
 	it('offers Add to dataset for getPointCloud and the camera through the dialog', async () => {
 		stagePointCloud()
-		render(Host, { props: { widget: Subject, onConfirmCapture: async () => {} } })
-		await getPointCloud()
+		render(Host, { props: { widget: Subject, onconfirmcapture: async () => {} } })
+		await pressGetPointCloud()
 
 		await userEvent.click(await screen.findByRole('button', { name: 'Add to dataset' }))
 
@@ -74,7 +76,7 @@ describe('Camera GetPointCloud widget', () => {
 		stagePointCloud()
 		render(Host, { props: { widget: Subject } })
 
-		await getPointCloud()
+		await pressGetPointCloud()
 
 		await screen.findByRole('group', { name: 'test-camera' })
 		expect(screen.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
@@ -83,7 +85,7 @@ describe('Camera GetPointCloud widget', () => {
 	it('drops a second press of Get point cloud while a fetch is in flight', async () => {
 		await renderWithFetchInFlight()
 
-		await getPointCloud()
+		await pressGetPointCloud()
 
 		expect(queryRequest('getPointCloud').fetches).toBe(2)
 	})
@@ -107,7 +109,7 @@ describe('Camera GetPointCloud widget', () => {
 	it('releases Get point cloud once the fetch settles', async () => {
 		holdRefetches('getPointCloud')
 		render(Host, { props: { widget: Subject } })
-		await getPointCloud()
+		await pressGetPointCloud()
 		stagePointCloud()
 
 		await refetchCall('getPointCloud').resolve()
@@ -120,7 +122,7 @@ describe('Camera GetPointCloud widget', () => {
 		stageQuery(CameraClient, 'getPointCloud', { error: new Error('no depth sensor') })
 		render(Host, { props: { widget: Subject } })
 
-		await getPointCloud()
+		await pressGetPointCloud()
 
 		expect(await screen.findByText('Get point cloud failed')).toBeInTheDocument()
 		expect(screen.getByRole('button', { name: 'Get point cloud' })).not.toBeDisabled()

@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const BUSY_REASON = 'Wait for the push in flight to finish.'
+</script>
+
 <script lang="ts">
 	import { ButtonClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
@@ -24,33 +31,34 @@
 
 	// One guard per widget. Its promise settles with the call itself, so a change of resource mid-call cannot leave Push held back.
 	const guard = createInFlightGuard()
+
 	let statusText = $state('')
 
-	const BUSY_REASON = 'Wait for the push in flight to finish.'
 	const busyReason = $derived(guard.isBusy ? BUSY_REASON : undefined)
 
-	const push = async () => {
+	async function push() {
 		const outcome = await guard.run(() => {
 			statusText = 'Pushing'
 			return pushMutation.mutateAsync([])
 		})
+
 		if (outcome === undefined) return
 		statusText = outcome === 'succeeded' ? 'Pushed' : 'Push failed'
 	}
 </script>
 
 <ApiSection
+	class="grow-0 flex-col gap-1"
 	method="Push"
 	api={ResourceTriplets.Button}
 	mutations={[pushMutation]}
-	class="grow-0 flex-col gap-1"
 >
 	<div class="flex">
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={push}
 				>

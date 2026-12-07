@@ -16,6 +16,8 @@
 
 	const { partID, resourceName }: Props = $props()
 
+	const labelId = $props.id()
+
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
 		() => resourceName,
@@ -34,25 +36,25 @@
 
 	const inputs = $derived(currentInputsQuery.data ?? [])
 	const hasInputs = $derived(inputs.length > 0)
-
-	const labelId = $props.id()
 </script>
 
 <ApiSection
+	class="min-w-0 grow flex-col gap-2"
 	method="GetCurrentInputs"
 	api={ResourceTriplets.Gripper}
 	queries={[currentInputsQuery]}
-	class="min-w-0 grow flex-col gap-2"
 >
 	<div
-		role="group"
 		aria-labelledby={labelId}
 		class="field-grid gap-y-1"
+		role="group"
 	>
 		<span
 			id={labelId}
-			class="sr-only">Current inputs</span
+			class="sr-only"
 		>
+			Current inputs
+		</span>
 		{#if hasInputs}
 			<!-- inputs are just the index in the list of values, we need to use index for the key -->
 			{#each inputs as input, index (index)}

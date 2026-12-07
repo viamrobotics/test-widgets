@@ -12,9 +12,9 @@
 
 	let { detection, label }: Props = $props()
 
-	const context = useDetections()
-
 	let node: HTMLElement | undefined
+
+	const context = useDetections('DetectionRow')
 
 	const isSelected = $derived(context.selected === detection.id)
 
@@ -27,12 +27,12 @@
 
 <button
 	bind:this={node}
-	type="button"
-	aria-pressed={isSelected}
 	class={[
 		'button button-ghost button-compact w-full justify-start',
 		(context.hovered.has(detection.id) || isSelected) && 'bg-light',
 	]}
+	type="button"
+	aria-pressed={isSelected}
 	onpointerenter={() => context.hovered.add(detection.id)}
 	onpointerleave={() => context.hovered.delete(detection.id)}
 	onclick={() => {

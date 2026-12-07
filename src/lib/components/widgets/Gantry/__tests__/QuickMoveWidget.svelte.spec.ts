@@ -1,44 +1,61 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GantryClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
+import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
+import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
+	mutationArgs,
 	mutationCall,
 	mutationCalls,
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
-import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../QuickMoveWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+let user: ReturnType<typeof userEvent.setup>
 
-const renderSubject = (extra: { axisNames?: string[]; defaultSpeedsMmPerSec?: number[] } = {}) =>
+function renderSubject(extra: { axisNames?: string[]; defaultSpeedsMmPerSec?: number[] } = {}) {
 	render(InWidgetsProvider, {
 		props: {
 			component: Subject,
 			props: { partID: 'test-part', resourceName: 'test-gantry', ...extra },
 		},
 	})
+}
 
-const stepper = (name: string) => screen.getByRole('button', { name })
-const statusLine = () => screen.getByTestId('status-line')
-const moveArgs = () => mutationCalls().map((call) => call.args)
-const axisSlider = (name: string) => screen.getByRole('slider', { name })
-const dragAxis = async (name: string, value: string) => {
+function stepper(name: string) {
+	return screen.getByRole('button', { name })
+}
+
+function axisSlider(name: string) {
+	return screen.getByRole('slider', { name })
+}
+
+async function dragAxis(name: string, value: string) {
 	await fireEvent.input(axisSlider(name), { target: { value } })
 }
 
-describe('Gantry QuickMove control', () => {
-	let user: ReturnType<typeof userEvent.setup>
+async function tap(name: string) {
+	await user.click(stepper(name))
+	await waitOutDebounce()
+}
 
+function axisBadge(name: string) {
+	return within(screen.getByRole('group', { name })).getByTestId('jog-move')
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
+describe('Gantry QuickMove control', () => {
 	beforeEach(() => {
 		vi.useFakeTimers()
 		user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -50,29 +67,16 @@ describe('Gantry QuickMove control', () => {
 		vi.useRealTimers()
 	})
 
-	const settle = async () => {
-		await vi.advanceTimersByTimeAsync(0)
-		await tick()
-	}
-
-	const waitOutDebounce = async () => {
-		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
-		await tick()
-	}
-
-	const tap = async (name: string) => {
-		await user.click(stepper(name))
-		await waitOutDebounce()
-	}
-
-	const axisBadge = (name: string) =>
-		within(screen.getByRole('group', { name })).getByTestId('jog-move')
-
 	it('renders a jog row for each axis from the current positions', () => {
 		renderSubject()
 
-		expect(screen.getByRole('group', { name: 'Axis 0' })).toHaveTextContent('−10 mm +10 mm 11.00mm')
-		expect(screen.getByRole('group', { name: 'Axis 1' })).toHaveTextContent('−10 mm +10 mm 22.00mm')
+		expect(screen.getByRole('group', { name: 'Axis 0' })).toHaveTextContent(
+			'−10 mm +10 mm 11.00 mm'
+		)
+
+		expect(screen.getByRole('group', { name: 'Axis 1' })).toHaveTextContent(
+			'−10 mm +10 mm 22.00 mm'
+		)
 	})
 
 	it.each([
@@ -93,7 +97,7 @@ describe('Gantry QuickMove control', () => {
 
 			await tap(button)
 
-			expect(moveArgs()).toEqual([[goal, [50, 50]]])
+			expect(mutationArgs()).toEqual([[goal, [50, 50]]])
 		}
 	)
 
@@ -104,7 +108,7 @@ describe('Gantry QuickMove control', () => {
 
 		await tap('+50 mm, Axis 1')
 
-		expect(moveArgs()).toEqual([
+		expect(mutationArgs()).toEqual([
 			[
 				[11, 72],
 				[50, 50],
@@ -120,7 +124,7 @@ describe('Gantry QuickMove control', () => {
 
 		await tap('+10 mm, Axis 0')
 
-		expect(moveArgs()).toEqual([
+		expect(mutationArgs()).toEqual([
 			[
 				[21, 22],
 				[20, 20],
@@ -136,7 +140,7 @@ describe('Gantry QuickMove control', () => {
 		await user.click(stepper('+10 mm, Axis 1'))
 		await waitOutDebounce()
 
-		expect(moveArgs()).toEqual([
+		expect(mutationArgs()).toEqual([
 			[
 				[11, 52],
 				[50, 50],
@@ -150,8 +154,8 @@ describe('Gantry QuickMove control', () => {
 		await user.click(stepper('+10 mm, Axis 1'))
 		await user.click(stepper('+10 mm, Axis 1'))
 
-		expect(axisBadge('Axis 1')).toHaveTextContent('42.00mm')
-		expect(moveArgs()).toEqual([])
+		expect(axisBadge('Axis 1')).toHaveTextContent('42.00 mm')
+		expect(mutationArgs()).toEqual([])
 	})
 
 	it('keeps adding while a stepper is held and sends the total once after release', async () => {
@@ -161,10 +165,11 @@ describe('Gantry QuickMove control', () => {
 		await vi.advanceTimersByTimeAsync(
 			DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs + 2 * DEFAULT_JOG_QUEUE_TIMING.holdRepeatIntervalMs
 		)
+
 		await user.pointer({ keys: '[/MouseLeft]' })
 		await waitOutDebounce()
 
-		expect(moveArgs()).toEqual([
+		expect(mutationArgs()).toEqual([
 			[
 				[11, 52],
 				[50, 50],
@@ -178,7 +183,7 @@ describe('Gantry QuickMove control', () => {
 
 		await tap('+10 mm, Axis 1')
 
-		expect(moveArgs()).toEqual([
+		expect(mutationArgs()).toEqual([
 			[
 				[11, 600],
 				[50, 50],
@@ -193,7 +198,7 @@ describe('Gantry QuickMove control', () => {
 
 		await tap('+10 mm, Axis 1')
 
-		expect(moveArgs()).toEqual([
+		expect(mutationArgs()).toEqual([
 			[
 				[11, 605],
 				[50, 50],
@@ -207,7 +212,7 @@ describe('Gantry QuickMove control', () => {
 
 		await tap('−10 mm, Axis 0')
 
-		expect(moveArgs()).toEqual([
+		expect(mutationArgs()).toEqual([
 			[
 				[0, 22],
 				[50, 50],
@@ -232,6 +237,7 @@ describe('Gantry QuickMove control', () => {
 		expect(screen.getByRole('spinbutton', { name: 'Speed' })).toHaveAccessibleDescription(
 			expect.stringContaining('Enter a speed above 0 mm/s.')
 		)
+
 		expect(screen.getByText('Enter a speed above 0 mm/s.')).toBeVisible()
 	})
 
@@ -356,7 +362,7 @@ describe('Gantry QuickMove control', () => {
 
 		await tap('+10 mm, Axis 1')
 
-		expect(axisBadge('Axis 1')).toHaveTextContent('32.00mm')
+		expect(axisBadge('Axis 1')).toHaveTextContent('32.00 mm')
 	})
 
 	it('names the move in flight on the status line', async () => {
@@ -401,7 +407,7 @@ describe('Gantry QuickMove control', () => {
 	it('names the jog buttons from axisNames', () => {
 		renderSubject({ axisNames: ['x', 'y'] })
 
-		expect(screen.getByRole('group', { name: 'x' })).toHaveTextContent('−10 mm +10 mm 11.00mm')
+		expect(screen.getByRole('group', { name: 'x' })).toHaveTextContent('−10 mm +10 mm 11.00 mm')
 		expect(stepper('+10 mm, y')).toBeInTheDocument()
 	})
 
@@ -431,7 +437,7 @@ describe('Gantry QuickMove control', () => {
 
 		await tap('+10 mm, Axis 0')
 
-		expect(moveArgs()).toEqual([
+		expect(mutationArgs()).toEqual([
 			[
 				[21, 22],
 				[20, 20],
@@ -445,7 +451,7 @@ describe('Gantry QuickMove control', () => {
 
 			await dragAxis('Axis 1', '300')
 
-			expect(axisBadge('Axis 1')).toHaveTextContent('300.00mm')
+			expect(axisBadge('Axis 1')).toHaveTextContent('300.00 mm')
 		})
 
 		it('sends nothing while the drag holds on', async () => {
@@ -454,7 +460,7 @@ describe('Gantry QuickMove control', () => {
 			await dragAxis('Axis 1', '300')
 			await waitOutDebounce()
 
-			expect(moveArgs()).toEqual([])
+			expect(mutationArgs()).toEqual([])
 		})
 
 		it('sends one MoveToPosition to the dragged target once the drag lets go', async () => {
@@ -464,7 +470,7 @@ describe('Gantry QuickMove control', () => {
 			await fireEvent.change(axisSlider('Axis 1'))
 			await waitOutDebounce()
 
-			expect(moveArgs()).toEqual([
+			expect(mutationArgs()).toEqual([
 				[
 					[11, 300],
 					[50, 50],
@@ -480,7 +486,7 @@ describe('Gantry QuickMove control', () => {
 			await fireEvent.change(axisSlider('Axis 1'))
 			await waitOutDebounce()
 
-			expect(moveArgs()).toEqual([])
+			expect(mutationArgs()).toEqual([])
 		})
 	})
 
@@ -516,6 +522,7 @@ describe('Gantry QuickMove control in a 320 px pane', () => {
 		await expect
 			.poll(() => statusLine().textContent, { message: 'the move, sent once its debounce ends' })
 			.toBe('Moving Axis 2 to 1244.56 mm')
+
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
@@ -532,6 +539,7 @@ describe('Gantry QuickMove control in a 320 px pane', () => {
 			const cell = control.closest('.field-row')?.lastElementChild
 			if (!cell)
 				throw new Error(`${control.getAttribute('role') ?? 'control'} sits in no field row`)
+
 			return Math.round(cell.getBoundingClientRect().left)
 		})
 

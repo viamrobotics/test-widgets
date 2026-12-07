@@ -1,39 +1,37 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { armApi, ArmClient } from '@viamrobotics/sdk'
-import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import { ArmClient } from '@viamrobotics/sdk'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetManualModeWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { stageManualModeSupport } from './fixtures/stage-manual-mode-support'
 
 const UNSUPPORTED_HINT = 'This arm does not support manual mode.'
 
-const stageSupport = (supportManualMode: boolean) => {
-	stageQuery(ArmClient, 'getProperties', {
-		data: new armApi.GetPropertiesResponse({ supportManualMode }),
+function renderSubject() {
+	return render(Subject, {
+		props: { partID: 'test-part', resourceName: 'test-arm' },
 	})
 }
 
-const renderSubject = () =>
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-arm' },
-	})
+function manualModeGroup() {
+	return screen.getByRole('group', { name: 'Manual mode' })
+}
 
-const manualModeGroup = () => screen.getByRole('group', { name: 'Manual mode' })
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm GetManualMode widget', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		stageSupport(true)
+		stageManualModeSupport(true)
 		stageQuery(ArmClient, 'getManualMode', { data: true })
 	})
 
@@ -55,7 +53,7 @@ describe('Arm GetManualMode widget', () => {
 	})
 
 	it('shows - when the arm does not support manual mode', () => {
-		stageSupport(false)
+		stageManualModeSupport(false)
 
 		renderSubject()
 
@@ -63,7 +61,7 @@ describe('Arm GetManualMode widget', () => {
 	})
 
 	it('names the unsupported reason from the group, with no focus stop on the dash', () => {
-		stageSupport(false)
+		stageManualModeSupport(false)
 
 		renderSubject()
 
@@ -118,7 +116,7 @@ describe('Arm GetManualMode widget', () => {
 	])(
 		'polls getManualMode every second with enabled $enabled when support is $supported',
 		({ supported, enabled }) => {
-			stageSupport(supported)
+			stageManualModeSupport(supported)
 
 			renderSubject()
 
@@ -158,7 +156,7 @@ describe('Arm GetManualMode widget', () => {
 	})
 
 	it('draws no poll control when the arm does not support manual mode', () => {
-		stageSupport(false)
+		stageManualModeSupport(false)
 
 		renderSubject()
 
@@ -180,7 +178,7 @@ describe('Arm GetManualMode widget', () => {
 describe('Arm GetManualMode widget in a pane', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		stageSupport(true)
+		stageManualModeSupport(true)
 		stageQuery(ArmClient, 'getManualMode', { data: true })
 	})
 

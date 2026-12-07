@@ -1,48 +1,55 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GripperClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GoToInputsWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
 const BUSY_REASON = 'Wait for the gripper to finish moving.'
+
 const DRIFT_MESSAGE = 'Gripper moved 0.32 since you edited Input 0.'
 
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-gripper' } },
 	})
+}
 
-const field = (index: number) => screen.getByRole('spinbutton', { name: `Input ${index}` })
-const execute = () => screen.getByRole('button', { name: /execute/iu })
+function field(index: number) {
+	return screen.getByRole('spinbutton', { name: `Input ${index}` })
+}
 
-const emptyField = (index: number) => fireEvent.input(field(index), { target: { value: '' } })
+function emptyField(index: number) {
+	return fireEvent.input(field(index), { target: { value: '' } })
+}
 
-const driftInput0 = async () => {
+async function driftInput0() {
 	await fireEvent.input(field(0), { target: { value: '0.9' } })
 	stageQuery(GripperClient, 'getCurrentInputs', { data: [0.3, 0.38] })
 	await tick()
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Gripper GoToInputs widget', () => {
 	beforeEach(async () => {
 		await vi.waitFor(() => {
 			expect(screen.queryAllByRole('tooltip')).toHaveLength(0)
 		})
+
 		stageQuery(GripperClient, 'getCurrentInputs', { data: [0.62, 0.38] })
 	})
 
@@ -55,6 +62,7 @@ describe('Gripper GoToInputs widget', () => {
 			'aria-disabled',
 			'true'
 		)
+
 		expect(screen.getByRole('button', { name: /Reset Input 1/u })).toHaveAttribute(
 			'aria-disabled',
 			'true'
@@ -101,7 +109,7 @@ describe('Gripper GoToInputs widget', () => {
 	it('sends goToInputs with the live values when nothing is edited', async () => {
 		renderSubject()
 
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
 
 		expect(mutationCalls()).toHaveLength(1)
 		expect(mutationCall('goToInputs').args).toEqual([[0.62, 0.38]])
@@ -111,7 +119,7 @@ describe('Gripper GoToInputs widget', () => {
 		renderSubject()
 
 		await fireEvent.input(field(0), { target: { value: '0.8' } })
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
 
 		expect(mutationCall('goToInputs').args).toEqual([[0.8, 0.38]])
 	})
@@ -147,7 +155,7 @@ describe('Gripper GoToInputs widget', () => {
 		renderSubject()
 
 		await emptyField(0)
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
 
 		expect(mutationCalls()).toEqual([])
 	})
@@ -162,13 +170,13 @@ describe('Gripper GoToInputs widget', () => {
 
 	it('holds Execute back with the reason while a field is empty', async () => {
 		renderSubject()
-		expect(execute()).toBeEnabled()
+		expect(executeButton()).toBeEnabled()
 
 		await emptyField(1)
 
-		expect(execute()).toBeDisabled()
-		expect(execute()).not.toHaveAttribute('disabled')
-		expect(execute()).toHaveAccessibleDescription('Enter a value for Input 1 to execute.')
+		expect(executeButton()).toBeDisabled()
+		expect(executeButton()).not.toHaveAttribute('disabled')
+		expect(executeButton()).toHaveAccessibleDescription('Enter a value for Input 1 to execute.')
 	})
 
 	it('names the first empty field when two are empty', async () => {
@@ -178,38 +186,38 @@ describe('Gripper GoToInputs widget', () => {
 		await emptyField(0)
 
 		expect(field(0)).toHaveAccessibleDescription('Enter a value for Input 0 to execute.')
-		expect(execute()).toHaveAccessibleDescription('Enter a value for Input 0 to execute.')
+		expect(executeButton()).toHaveAccessibleDescription('Enter a value for Input 0 to execute.')
 	})
 
 	it('holds Execute back and says why while goToInputs is in flight', async () => {
 		renderSubject()
 
-		await fireEvent.click(execute())
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
+		await fireEvent.click(executeButton())
 
 		expect(mutationCalls()).toHaveLength(1)
-		expect(execute()).toBeDisabled()
-		expect(execute()).not.toHaveAttribute('disabled')
-		expect(execute()).not.toHaveAttribute('aria-busy')
-		expect(execute()).toHaveAccessibleDescription(BUSY_REASON)
+		expect(executeButton()).toBeDisabled()
+		expect(executeButton()).not.toHaveAttribute('disabled')
+		expect(executeButton()).not.toHaveAttribute('aria-busy')
+		expect(executeButton()).toHaveAccessibleDescription(BUSY_REASON)
 	})
 
 	it('lets Execute send again once goToInputs settles', async () => {
 		renderSubject()
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
 
 		await mutationCall('goToInputs').resolve()
 
-		expect(execute()).toBeEnabled()
+		expect(executeButton()).toBeEnabled()
 	})
 
 	it('lets Execute send again once goToInputs fails', async () => {
 		renderSubject()
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
 
 		await mutationCall('goToInputs').reject(new Error('gripper refused goToInputs'))
 
-		expect(execute()).toBeEnabled()
+		expect(executeButton()).toBeEnabled()
 	})
 
 	it('steps a cleared field up from zero when it is focused again', async () => {
@@ -262,7 +270,7 @@ describe('Gripper GoToInputs widget', () => {
 
 	it("shows the goToInputs error in the section's error indicator", async () => {
 		renderSubject()
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
 		await mutationCall('goToInputs').reject(new Error('gripper refused goToInputs'))
 
 		await fireEvent.focusIn(

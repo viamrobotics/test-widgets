@@ -1,3 +1,11 @@
+<script
+	module
+	lang="ts"
+>
+	const PIN_PLACEHOLDER = 'a1'
+	const VALUE_HINT = 'Enter a whole number to execute.'
+</script>
+
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField, TextField } from '@viamrobotics/prime-controls'
@@ -9,7 +17,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useBoardState } from './board-state.svelte'
+	import { useBoardState } from './board-state'
 	import { missingPinReason, PIN_BUSY_REASON } from './pin-held-back-reason'
 
 	interface Props {
@@ -21,10 +29,8 @@
 
 	const { partID, resourceName, pin: hostPin }: Props = $props()
 
-	const PIN_PLACEHOLDER = 'a1'
 	const id = $props.id()
 	const valueHintId = `${id}-value`
-	const VALUE_HINT = 'Enter a whole number to execute.'
 
 	const client = createResourceClient(
 		BoardClient,
@@ -50,7 +56,7 @@
 		return guard.isBusy ? PIN_BUSY_REASON : undefined
 	})
 
-	const execute = () => {
+	function execute() {
 		if (!canExecute || value === undefined) return
 		const valueToSend = value
 		void guard.run(() => writeAnalogMutation.mutateAsync([activePin, valueToSend]))
@@ -66,24 +72,26 @@
 	<div class="field-grid gap-y-2">
 		{#if !hasHostPin}
 			<TextField
+				bind:value={ownPin}
 				label="Pin"
 				placeholder={PIN_PLACEHOLDER}
-				bind:value={ownPin}
 			/>
 		{/if}
 		<NumberField
+			bind:value
 			label="Value"
 			step={1}
 			state={isValueValid ? undefined : 'error'}
-			aria-describedby={isValueValid ? undefined : valueHintId}
 			clearable
-			bind:value
+			aria-describedby={isValueValid ? undefined : valueHintId}
 		/>
 		{#if !isValueValid}
 			<span
 				id={valueHintId}
-				class="text-subtle-1 text-xs">{VALUE_HINT}</span
+				class="text-subtle-1 text-xs"
 			>
+				{VALUE_HINT}
+			</span>
 		{/if}
 	</div>
 	<div class="flex justify-end">
@@ -93,8 +101,8 @@
 		>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={execute}
 				>

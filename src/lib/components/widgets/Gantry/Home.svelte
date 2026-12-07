@@ -37,7 +37,7 @@
 	// The last successful result, kept through a later failure so the readout stays truthful.
 	let lastHomed = $state<boolean>()
 
-	const setHoming = (isInFlight: boolean) => {
+	function setHoming(isInFlight: boolean) {
 		isHoming = isInFlight
 		homing.isHoming = isInFlight
 		homing.busyStatus = isInFlight ? HOMING_STATUS : ''
@@ -49,7 +49,7 @@
 		return undefined
 	})
 
-	const home = async () => {
+	async function home() {
 		const outcome = await motion.run(() => {
 			failedText = ''
 			setHoming(true)
@@ -57,6 +57,7 @@
 				lastHomed = isHomed
 			})
 		})
+
 		if (outcome === undefined) return
 		setHoming(false)
 		if (outcome === 'failed') failedText = 'Home failed'
@@ -73,8 +74,8 @@
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={home}
 				>

@@ -3,24 +3,53 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 import { userEvent } from 'vitest/browser'
 
 import { createMicrophoneCapture } from '../create-microphone-capture.svelte.ts'
-import { createOscillatorMicrophones } from './__fixtures__/create-oscillator-microphones.ts'
-
-type Handlers = Parameters<typeof createMicrophoneCapture>[0]
+import { createOscillatorMicrophones } from './fixtures/create-oscillator-microphones.ts'
 
 const DEVICE_SAMPLE_RATE_HZ = 16_000
 
 const RealAudioContext = globalThis.AudioContext
+
 const contexts: AudioContext[] = []
+
 const microphones = createOscillatorMicrophones()
 
-class RecordedAudioContext extends RealAudioContext {
-	constructor(options?: AudioContextOptions) {
-		super(options)
-		contexts.push(this)
-	}
+let getUserMedia: Mock<MediaDevices['getUserMedia']>
+
+type Handlers = Parameters<typeof createMicrophoneCapture>[0]
+
+function deferred<TValue>() {
+	let resolve: (value: TValue) => void = () => undefined
+	const promise = new Promise<TValue>((settle) => {
+		resolve = settle
+	})
+
+	return { promise, resolve }
 }
 
-let getUserMedia: Mock<MediaDevices['getUserMedia']>
+function makeCapture() {
+	const anyQuantumArrived = deferred<void>()
+	const toneQuantumArrived = deferred<void>()
+	const onSamples = vi.fn<Handlers['onSamples']>((_session, samples) => {
+		anyQuantumArrived.resolve()
+		if (samples.some((sample) => sample !== 0)) toneQuantumArrived.resolve()
+	})
+
+	const onReleased = vi.fn<Handlers['onReleased']>()
+	let capture: ReturnType<typeof createMicrophoneCapture> | undefined
+	const cleanup = $effect.root(() => {
+		capture = createMicrophoneCapture({ onSamples, onReleased })
+	})
+
+	if (capture === undefined) throw new Error('The capture was not created')
+	return {
+		capture,
+		cleanup,
+		onSamples,
+		onReleased,
+		anyQuantumArrived: anyQuantumArrived.promise,
+		toneQuantumArrived: toneQuantumArrived.promise,
+	}
+}
 
 beforeEach(async () => {
 	await userEvent.click(document.body)
@@ -37,30 +66,11 @@ afterEach(async () => {
 	await microphones.close()
 })
 
-const deferred = <TValue>() => {
-	let resolve: (value: TValue) => void = () => undefined
-	const promise = new Promise<TValue>((settle) => {
-		resolve = settle
-	})
-	return { promise, resolve }
-}
-
-const makeCapture = () => {
-	// The worklet's first quanta can be silence while the microphone's track fills, so a case
-	// waits for the first quantum it needs: any at all (`sampled`), or one with the tone (`heard`).
-	const sampled = deferred<void>()
-	const heard = deferred<void>()
-	const onSamples = vi.fn<Handlers['onSamples']>((_session, samples) => {
-		sampled.resolve()
-		if (samples.some((sample) => sample !== 0)) heard.resolve()
-	})
-	const onReleased = vi.fn<Handlers['onReleased']>()
-	let capture: ReturnType<typeof createMicrophoneCapture> | undefined
-	const cleanup = $effect.root(() => {
-		capture = createMicrophoneCapture({ onSamples, onReleased })
-	})
-	if (capture === undefined) throw new Error('The capture was not created')
-	return { capture, cleanup, onSamples, onReleased, sampled: sampled.promise, heard: heard.promise }
+class RecordedAudioContext extends RealAudioContext {
+	constructor(options?: AudioContextOptions) {
+		super(options)
+		contexts.push(this)
+	}
 }
 
 describe('createMicrophoneCapture', () => {
@@ -94,11 +104,11 @@ describe('createMicrophoneCapture', () => {
 	})
 
 	it('hands each captured quantum of samples to onSamples with its session', async () => {
-		const { capture, cleanup, onSamples, heard } = makeCapture()
+		const { capture, cleanup, onSamples, toneQuantumArrived } = makeCapture()
 
 		try {
 			capture.press(DEVICE_SAMPLE_RATE_HZ)
-			await heard
+			await toneQuantumArrived
 			expect(onSamples).toHaveBeenCalled()
 
 			const [session, samples] = onSamples.mock.calls[0] ?? []
@@ -127,11 +137,11 @@ describe('createMicrophoneCapture', () => {
 	})
 
 	it('releases once: stops the microphone, closes the context, and calls onReleased', async () => {
-		const { capture, cleanup, onSamples, onReleased, sampled } = makeCapture()
+		const { capture, cleanup, onSamples, onReleased, anyQuantumArrived } = makeCapture()
 
 		try {
 			capture.press(DEVICE_SAMPLE_RATE_HZ)
-			await sampled
+			await anyQuantumArrived
 			expect(onSamples).toHaveBeenCalled()
 			capture.release()
 			flushSync()
@@ -200,7 +210,7 @@ describe('createMicrophoneCapture', () => {
 
 	it('clears the last failure on the next press', async () => {
 		getUserMedia.mockRejectedValueOnce(new Error('Permission denied'))
-		const { capture, cleanup, onSamples, sampled } = makeCapture()
+		const { capture, cleanup, onSamples, anyQuantumArrived } = makeCapture()
 
 		try {
 			capture.press(DEVICE_SAMPLE_RATE_HZ)
@@ -211,7 +221,7 @@ describe('createMicrophoneCapture', () => {
 
 			expect(capture.error).toBeNull()
 			expect(capture.isHeld).toBe(true)
-			await sampled
+			await anyQuantumArrived
 			expect(onSamples).toHaveBeenCalled()
 		} finally {
 			cleanup()
@@ -227,6 +237,7 @@ describe('createMicrophoneCapture', () => {
 				}
 			}
 		)
+
 		const { capture, cleanup } = makeCapture()
 
 		try {
@@ -242,10 +253,10 @@ describe('createMicrophoneCapture', () => {
 	})
 
 	it('releases on unmount', async () => {
-		const { capture, cleanup, onSamples, onReleased, sampled } = makeCapture()
+		const { capture, cleanup, onSamples, onReleased, anyQuantumArrived } = makeCapture()
 
 		capture.press(DEVICE_SAMPLE_RATE_HZ)
-		await sampled
+		await anyQuantumArrived
 		expect(onSamples).toHaveBeenCalled()
 		cleanup()
 

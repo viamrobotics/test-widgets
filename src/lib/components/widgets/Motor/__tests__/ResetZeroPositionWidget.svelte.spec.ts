@@ -1,32 +1,33 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MotorClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
 	mutationCalls,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../ResetZeroPositionWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { resetZeroButton } from './fixtures/reset-zero-button.js'
 
 const UNSUPPORTED_MESSAGE = 'This motor does not report its position.'
+
 const EMPTY_OFFSET_MESSAGE = 'Enter an offset in revolutions.'
 
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-motor' } },
 	})
+}
 
-const resetZeroButton = () => screen.getByRole('button', { name: 'Reset zero' })
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Motor ResetZeroPosition widget', () => {
 	beforeEach(() => {
@@ -211,6 +212,7 @@ describe('Motor ResetZeroPosition widget in a 320 px pane', () => {
 		expect(root.scrollWidth, 'widget root at the 320 px pane floor').toBeLessThanOrEqual(
 			root.clientWidth
 		)
+
 		expect(pane.scrollWidth, 'pane at the 320 px pane floor').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

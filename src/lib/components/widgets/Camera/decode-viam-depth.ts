@@ -1,22 +1,18 @@
+import type { PixelSize } from '#lib/components/pixel-size.js'
+
 /** MIME type used by Viam's custom 16-bit depth format. */
 export const VIAM_DEPTH_MIME_TYPE = 'image/vnd.viam.dep'
 
 const HEADER_BYTES = 24
 
+interface DecodedDepth extends PixelSize {
+	pixels: Uint8ClampedArray
+}
+
 // Hue sweep used by RDK's ToPrettyPicture: near = warm (~30°), far = cool (~230°).
 const HUE_NEAR = 30
-const HUE_FAR = 230
 
-const hueToRgb = (hue: number): [number, number, number] => {
-	const sector = hue / 60
-	const x = Math.round((1 - Math.abs((sector % 2) - 1)) * 255)
-	if (sector < 1) return [255, x, 0]
-	if (sector < 2) return [x, 255, 0]
-	if (sector < 3) return [0, 255, x]
-	if (sector < 4) return [0, x, 255]
-	if (sector < 5) return [x, 0, 255]
-	return [255, 0, x]
-}
+const HUE_FAR = 230
 
 /**
  * Decode the Viam depth format (`image/vnd.viam.dep`) and return a colorized
@@ -41,9 +37,7 @@ const hueToRgb = (hue: number): [number, number, number] => {
  *
  * Returns undefined if the buffer is too short to be a valid depth image.
  */
-export const decodeViamDepth = (
-	bytes: Uint8Array
-): { width: number; height: number; pixels: Uint8ClampedArray } | undefined => {
+export function decodeViamDepth(bytes: Uint8Array): DecodedDepth | undefined {
 	if (bytes.length < HEADER_BYTES) {
 		return undefined
 	}
@@ -72,6 +66,7 @@ export const decodeViamDepth = (
 		if (depth < min) min = depth
 		if (depth > max) max = depth
 	}
+
 	const span = Number.isFinite(min) ? Math.max(1, max - min) : 1
 	const base = Number.isFinite(min) ? min : 0
 	const hueSpan = HUE_FAR - HUE_NEAR
@@ -82,9 +77,10 @@ export const decodeViamDepth = (
 		const idx = i * 4
 		pixels[idx + 3] = 255
 		if (depth === 0) {
-			// Unmeasured pixel — leave RGB at 0 (black) to match RDK.
+			// An unmeasured pixel stays black, as in RDK.
 			continue
 		}
+
 		const ratio = (depth - base) / span
 		const [r, g, b] = hueToRgb(HUE_NEAR + ratio * hueSpan)
 		pixels[idx] = r
@@ -101,7 +97,7 @@ export const decodeViamDepth = (
  *
  * Returns `undefined` if the buffer is too short or a canvas context is unavailable.
  */
-export const getBlobForViamDepth = (bytes: Uint8Array): Promise<Blob | undefined> => {
+export function encodeViamDepthBlob(bytes: Uint8Array): Promise<Blob | undefined> {
 	const decoded = decodeViamDepth(bytes)
 	if (!decoded) return Promise.resolve(undefined)
 
@@ -118,4 +114,15 @@ export const getBlobForViamDepth = (bytes: Uint8Array): Promise<Blob | undefined
 	return new Promise<Blob | undefined>((resolve) => {
 		offscreen.toBlob((blob) => resolve(blob ?? undefined), 'image/png')
 	})
+}
+
+function hueToRgb(hue: number): [red: number, green: number, blue: number] {
+	const sector = hue / 60
+	const x = Math.round((1 - Math.abs((sector % 2) - 1)) * 255)
+	if (sector < 1) return [255, x, 0]
+	if (sector < 2) return [x, 255, 0]
+	if (sector < 3) return [0, 255, x]
+	if (sector < 4) return [0, x, 255]
+	if (sector < 5) return [x, 0, 255]
+	return [255, 0, x]
 }

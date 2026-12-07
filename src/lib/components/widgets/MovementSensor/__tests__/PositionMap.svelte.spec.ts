@@ -1,19 +1,23 @@
 import { fireEvent, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import {
-	MovementSensorClient,
-	MovementSensorPosition,
-	MovementSensorProperties,
-} from '@viamrobotics/sdk'
+import { commonApi, MovementSensorClient, MovementSensorProperties } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../PositionMap.svelte'
+import { stagePosition } from './fixtures/stage-position'
+
+const { directionalMarkers, plainMarkers } = vi.hoisted(
+	(): { directionalMarkers: DirectionalMarkerProps[]; plainMarkers: PlainMarkerProps[] } => ({
+		directionalMarkers: [],
+		plainMarkers: [],
+	})
+)
 
 interface DirectionalMarkerProps {
 	lat: number
@@ -26,56 +30,47 @@ interface PlainMarkerProps {
 	lng: number
 }
 
-const { directionalMarkers, plainMarkers } = vi.hoisted(
-	(): { directionalMarkers: DirectionalMarkerProps[]; plainMarkers: PlainMarkerProps[] } => ({
-		directionalMarkers: [],
-		plainMarkers: [],
+function seed(properties: { positionSupported: boolean; compassHeadingSupported: boolean }) {
+	stageQuery(MovementSensorClient, 'getProperties', {
+		data: new MovementSensorProperties(properties),
 	})
-)
+
+	stagePosition(new commonApi.GeoPoint({ latitude: 40.5, longitude: -73.25 }))
+	stageQuery(MovementSensorClient, 'getCompassHeading', { data: 90 })
+}
+
+function follow() {
+	return screen.getByRole('checkbox', { name: 'Follow' })
+}
 
 vi.mock('@viamrobotics/prime-map', async () => {
 	const [center, follow, map, satellite] = await Promise.all([
-		import('./__fixtures__/CenterStub.svelte'),
-		import('./__fixtures__/FollowStub.svelte'),
-		import('./__fixtures__/MapStub.svelte'),
-		import('./__fixtures__/SatelliteStub.svelte'),
+		import('./fixtures/CenterStub.svelte'),
+		import('./fixtures/FollowStub.svelte'),
+		import('./fixtures/MapStub.svelte'),
+		import('./fixtures/SatelliteStub.svelte'),
 	])
+
 	return {
 		CenterControls: center.default,
+		FollowControls: follow.default,
+		MapLibre: map.default,
+		MapProviders: { googleMaps: 'google-maps' },
+		SatelliteControls: satellite.default,
 		DirectionalMarker: (_anchor: unknown, props: DirectionalMarkerProps) => {
 			directionalMarkers.push(props)
 		},
-		FollowControls: follow.default,
-		MapLibre: map.default,
 		MapLibreMarker: (_anchor: unknown, props: PlainMarkerProps) => {
 			plainMarkers.push(props)
 		},
-		MapProviders: { googleMaps: 'google-maps' },
 		NavigationControls: () => undefined,
-		SatelliteControls: satellite.default,
 	}
 })
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const stagePosition = (coordinate: { latitude: number; longitude: number }) => {
-	stageQuery(MovementSensorClient, 'getPosition', {
-		data: new MovementSensorPosition({ coordinate, altitudeM: 12 }),
-	})
-}
-
-const seed = (properties: { positionSupported: boolean; compassHeadingSupported: boolean }) => {
-	stageQuery(MovementSensorClient, 'getProperties', {
-		data: new MovementSensorProperties(properties),
-	})
-	stagePosition({ latitude: 40.5, longitude: -73.25 })
-	stageQuery(MovementSensorClient, 'getCompassHeading', { data: 90 })
-}
-
-const follow = () => screen.getByRole('checkbox', { name: 'Follow' })
 
 describe('MovementSensor PositionMap widget', () => {
 	beforeEach(() => {
@@ -124,6 +119,7 @@ describe('MovementSensor PositionMap widget', () => {
 			section.clientWidth -
 			Number.parseFloat(style.paddingLeft) -
 			Number.parseFloat(style.paddingRight)
+
 		const rect = region.getBoundingClientRect()
 
 		expect(rect.width, 'section inner width').toBeCloseTo(innerWidth, 0)
@@ -157,6 +153,7 @@ describe('MovementSensor PositionMap widget', () => {
 		stageQuery(MovementSensorClient, 'getProperties', {
 			error: new Error('properties failed'),
 		})
+
 		await renderInPane(Subject)
 
 		await fireEvent.focusIn(screen.getByRole('button', { name: 'Map: 1 error, copy to clipboard' }))
@@ -210,7 +207,7 @@ describe('MovementSensor PositionMap widget', () => {
 		seed({ positionSupported: true, compassHeadingSupported: false })
 		await renderInPane(Subject)
 
-		stagePosition({ latitude: 41.5, longitude: -72.25 })
+		stagePosition(new commonApi.GeoPoint({ latitude: 41.5, longitude: -72.25 }))
 		await tick()
 
 		const marker = plainMarkers.at(-1)
@@ -222,7 +219,7 @@ describe('MovementSensor PositionMap widget', () => {
 		['an infinite longitude', { latitude: 40.5, longitude: Number.POSITIVE_INFINITY }, 'data-lng'],
 	])('draws no marker and hands Follow no point for %s', async (_name, coordinate, rejected) => {
 		seed({ positionSupported: true, compassHeadingSupported: true })
-		stagePosition(coordinate)
+		stagePosition(new commonApi.GeoPoint(coordinate))
 		await renderInPane(Subject)
 
 		expect(directionalMarkers).toHaveLength(0)

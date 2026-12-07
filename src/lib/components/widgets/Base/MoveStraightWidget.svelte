@@ -5,7 +5,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useBaseState } from './base-state.svelte'
+	import { useBaseState } from './base-state'
 	import MoveStraight from './MoveStraight.svelte'
 
 	interface Props {
@@ -25,7 +25,7 @@
 
 	const { motion } = untrack(() => useBaseState(partID, resourceName))
 
-	const moveStraight = (distanceMm: number, mmPerSec: number) => {
+	function moveStraight(distanceMm: number, mmPerSec: number) {
 		void motion.run(() => moveStraightMutation.mutateAsync([distanceMm, mmPerSec]))
 	}
 </script>

@@ -1,12 +1,10 @@
-import { EncoderPositionType, EncoderProperties } from '@viamrobotics/sdk'
+import { EncoderPositionType } from '@viamrobotics/sdk'
 import { describe, expect, it } from 'vitest'
 
-import { getEncoderPositionArgs } from '../encoder-position-type'
+import { buildEncoderPositionArgs } from '../encoder-position-type'
+import { supports } from './fixtures/encoder-properties'
 
-const supports = (angleDegreesSupported: boolean, ticksCountSupported: boolean) =>
-	new EncoderProperties({ angleDegreesSupported, ticksCountSupported })
-
-describe('getEncoderPositionArgs', () => {
+describe('buildEncoderPositionArgs', () => {
 	it.each([
 		{
 			name: 'angle and ticks',
@@ -34,6 +32,6 @@ describe('getEncoderPositionArgs', () => {
 			expected: [EncoderPositionType.UNSPECIFIED],
 		},
 	])('requests $expected for an encoder with $name', ({ properties, expected }) => {
-		expect(getEncoderPositionArgs(properties)).toEqual(expected)
+		expect(buildEncoderPositionArgs(properties)).toEqual(expected)
 	})
 })

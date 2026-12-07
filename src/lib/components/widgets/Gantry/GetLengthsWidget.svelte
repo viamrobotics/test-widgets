@@ -26,15 +26,15 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-1"
 	method="GetLengths"
 	api={ResourceTriplets.Gantry}
 	queries={[lengthsQuery]}
-	class="grow flex-col gap-1"
 >
 	<div
-		role="group"
 		aria-label="Axis lengths"
 		class="flex min-w-0 flex-col gap-1"
+		role="group"
 	>
 		{#each lengths as length, index (index)}
 			<ReadoutRow

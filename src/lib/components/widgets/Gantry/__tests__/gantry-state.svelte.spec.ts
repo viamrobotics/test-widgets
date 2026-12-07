@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GantryClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { executeButton, stopButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
-	mutationCalls,
+	mutationMethods,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,18 +16,18 @@ import MoveToPosition from '../MoveToPositionWidget.svelte'
 import QuickMove from '../QuickMoveWidget.svelte'
 import Stop from '../StopWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-gantry' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-gantry' }
 const HOMING_STATUS = 'Homing. Steps resume when it finishes'
 
-const executeButton = () => screen.getByRole('button', { name: /execute/iu })
-const homeButton = () => screen.getByRole('button', { name: 'Home' })
-const stopButton = () => screen.getByRole('button', { name: /^stop$/iu })
-const methods = () => mutationCalls().map((call) => call.method)
+function homeButton() {
+	return screen.getByRole('button', { name: 'Home' })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Gantry widgets sharing one WidgetsProvider', () => {
 	afterEach(() => {
@@ -40,7 +41,7 @@ describe('Gantry widgets sharing one WidgetsProvider', () => {
 
 	it('holds QuickMove and MoveToPosition back while Home is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [Home, QuickMove, MoveToPosition], props: PROPS },
+			props: { component: [Home, QuickMove, MoveToPosition], props },
 		})
 
 		await fireEvent.click(homeButton())
@@ -55,16 +56,16 @@ describe('Gantry widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('sends Stop while Home is in flight', async () => {
-		render(InWidgetsProvider, { props: { component: [Home, Stop], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Home, Stop], props } })
 		await fireEvent.click(homeButton())
 
 		await fireEvent.click(stopButton())
 
-		expect(methods()).toEqual(['home', 'stop'])
+		expect(mutationMethods()).toEqual(['home', 'stop'])
 	})
 
 	it('keeps the homing status while Stop is pressed', async () => {
-		render(InWidgetsProvider, { props: { component: [Home, QuickMove, Stop], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Home, QuickMove, Stop], props } })
 		await fireEvent.click(homeButton())
 
 		await fireEvent.click(stopButton())
@@ -73,16 +74,16 @@ describe('Gantry widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('drops a Home press made while MoveToPosition is in flight', async () => {
-		render(InWidgetsProvider, { props: { component: [Home, MoveToPosition], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Home, MoveToPosition], props } })
 		await fireEvent.click(executeButton())
 
 		await fireEvent.click(homeButton())
 
-		expect(methods()).toEqual(['moveToPosition'])
+		expect(mutationMethods()).toEqual(['moveToPosition'])
 	})
 
 	it('enables Home and Execute again once MoveToPosition settles', async () => {
-		render(InWidgetsProvider, { props: { component: [Home, MoveToPosition], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Home, MoveToPosition], props } })
 		await fireEvent.click(executeButton())
 
 		await mutationCall('moveToPosition').resolve()
@@ -90,19 +91,20 @@ describe('Gantry widgets sharing one WidgetsProvider', () => {
 		await waitFor(() => {
 			expect(executeButton()).not.toBeDisabled()
 		})
+
 		expect(homeButton()).not.toBeDisabled()
 	})
 
 	it('drops a QuickMove target not yet sent when Stop is pressed', async () => {
 		vi.useFakeTimers()
 		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-		render(InWidgetsProvider, { props: { component: [QuickMove, Stop], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [QuickMove, Stop], props } })
 		await user.click(screen.getByRole('button', { name: '+10 mm, Axis 0' }))
 
 		await fireEvent.click(stopButton())
 		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
 
-		expect(methods()).toEqual(['stop'])
+		expect(mutationMethods()).toEqual(['stop'])
 	})
 
 	it('shares no group across two gantries', async () => {
@@ -112,12 +114,13 @@ describe('Gantry widgets sharing one WidgetsProvider', () => {
 					MoveToPosition,
 					{
 						component: MoveToPosition,
-						props: { ...PROPS, resourceName: 'other-gantry' },
+						props: { ...props, resourceName: 'other-gantry' },
 					},
 				],
-				props: PROPS,
+				props,
 			},
 		})
+
 		const [first, second] = screen.getAllByRole('button', { name: /execute/iu })
 		if (first === undefined || second === undefined) throw new Error('Expected two Execute buttons')
 
@@ -136,10 +139,10 @@ describe('Gantry widgets sharing one WidgetsProvider', () => {
 					Home,
 					{
 						component: MoveToPosition,
-						props: { ...PROPS, partID: 'other-part' },
+						props: { ...props, partID: 'other-part' },
 					},
 				],
-				props: PROPS,
+				props,
 			},
 		})
 

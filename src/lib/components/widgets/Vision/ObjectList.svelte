@@ -3,6 +3,15 @@
 Lists the objects a vision service segmented: each object's point count and its geometries' values.
 With `withPreview`, each row has a Preview button that opens the object alone in a scene.
 -->
+<script
+	module
+	lang="ts"
+>
+	// A PCD header names its point count on a `POINTS` line, ahead of the point data.
+	const PCD_HEADER_BYTES = 1024
+	const POINTS_LINE = /^POINTS\s+(\d+)/m
+</script>
+
 <script lang="ts">
 	import type { PointCloudObject } from '@viamrobotics/sdk'
 
@@ -20,11 +29,7 @@ With `withPreview`, each row has a Preview button that opens the object alone in
 
 	const { objects, withPreview }: Props = $props()
 
-	// A PCD header names its point count on a `POINTS` line, ahead of the point data.
-	const PCD_HEADER_BYTES = 1024
-	const POINTS_LINE = /^POINTS\s+(\d+)/m
-
-	const countPoints = ({ pointCloud }: PointCloudObject): string | undefined => {
+	function countPoints({ pointCloud }: PointCloudObject): string | undefined {
 		const header = new TextDecoder().decode(pointCloud.subarray(0, PCD_HEADER_BYTES))
 		return POINTS_LINE.exec(header)?.[1]
 	}

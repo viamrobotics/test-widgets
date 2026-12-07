@@ -1,35 +1,34 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import type { BoardPinWidgetExtraProps } from '../board-pin-widget-extra-props'
+
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import { missingPinReason, PIN_BUSY_REASON } from '../pin-held-back-reason'
 import SetGpioWidget from '../SetGpioWidget.svelte'
 import Subject from '../SetPwmFrequencyWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const renderSubject = (pin?: string) =>
-	renderInPane<{ pin?: string }>(Subject, { props: pin === undefined ? {} : { pin } })
+import { enterFrequency } from './fixtures/frequency-entry'
+import { frequencyField } from './fixtures/pin-fields'
 
 const VALUE_HINT = 'Enter a whole number of hertz to execute.'
 
-const executeButton = () => screen.getByRole('button', { name: /execute/iu })
-
-const frequencyField = () => screen.getByRole('spinbutton', { name: 'Frequency' })
-
-const enterFrequency = async (text: string) => {
-	await userEvent.clear(frequencyField())
-	if (text !== '') await userEvent.type(frequencyField(), text)
+function renderSubject(pin?: string) {
+	return renderInPane<BoardPinWidgetExtraProps>(Subject, {
+		props: pin === undefined ? {} : { pin },
+	})
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board SetPWMFrequency widget', () => {
 	it.each(['', ' '])('holds Execute back with the reason while the pin is %j', async (typed) => {
@@ -119,9 +118,11 @@ describe('Board SetPWMFrequency widget', () => {
 				props: { partID: 'test-part', resourceName: 'test-board', pin: '7' },
 			},
 		})
+
 		const [setFrequencyExecute, setGpioExecute] = screen.getAllByRole('button', {
 			name: /execute/iu,
 		})
+
 		if (setFrequencyExecute === undefined || setGpioExecute === undefined) {
 			throw new Error('Both widgets should draw an Execute button')
 		}
@@ -156,6 +157,7 @@ describe('Board SetPWMFrequency widget', () => {
 		await waitFor(() => {
 			expect(executeButton()).not.toBeDisabled()
 		})
+
 		await userEvent.click(executeButton())
 
 		expect(mutationCalls()).toHaveLength(2)

@@ -1,5 +1,3 @@
-import type { Object3D } from 'three'
-
 import { cleanup, render } from '@threlte/test'
 import { commonApi } from '@viamrobotics/sdk'
 import { tick } from 'svelte'
@@ -7,8 +5,39 @@ import { BackSide, Mesh, MeshBasicMaterial, SphereGeometry } from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../ThreeSixtyCameraView.svelte'
+import { capturedAtOf } from './fixtures/captured-at-of.ts'
+import { sphereMeshIn } from './fixtures/sphere-mesh-in.ts'
 
 const textureLoads = vi.hoisted((): { pending: PromiseLike<unknown>[] } => ({ pending: [] }))
+
+const capturedAt = capturedAtOf(new commonApi.ResponseMetadata({ capturedAt: {} }))
+
+function responseOf(images: Awaited<ReturnType<typeof imageOfSize>>[]) {
+	return {
+		images,
+		metadata: { capturedAt },
+	}
+}
+
+async function textureLoaded() {
+	await tick()
+	await Promise.all(textureLoads.pending.splice(0))
+	await tick()
+}
+
+async function imageOfSize(width: number, height: number, mimeType = 'image/png') {
+	const canvas = new OffscreenCanvas(width, height)
+	canvas.getContext('2d')?.fillRect(0, 0, width, height)
+	const blob = await canvas.convertToBlob({ type: mimeType })
+	return { sourceName: 'color', mimeType, image: new Uint8Array(await blob.arrayBuffer()) }
+}
+
+function textureSizeOf(mesh: Mesh | undefined) {
+	if (!(mesh?.material instanceof MeshBasicMaterial)) return undefined
+	const image: unknown = mesh.material.map?.image
+	if (!(image instanceof ImageBitmap || image instanceof HTMLImageElement)) return undefined
+	return { width: image.width, height: image.height }
+}
 
 vi.mock('@threlte/extras', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('@threlte/extras')>()
@@ -21,39 +50,6 @@ vi.mock('@threlte/extras', async (importOriginal) => {
 		},
 	}
 })
-
-const textureLoaded = async () => {
-	await tick()
-	await Promise.all(textureLoads.pending.splice(0))
-	await tick()
-}
-
-const imageOfSize = async (width: number, height: number, mimeType = 'image/png') => {
-	const canvas = new OffscreenCanvas(width, height)
-	canvas.getContext('2d')?.fillRect(0, 0, width, height)
-	const blob = await canvas.convertToBlob({ type: mimeType })
-	return { sourceName: 'color', mimeType, image: new Uint8Array(await blob.arrayBuffer()) }
-}
-
-const { capturedAt: CAPTURED_AT } = new commonApi.ResponseMetadata({ capturedAt: {} })
-if (CAPTURED_AT === undefined) throw new Error('ResponseMetadata built no capturedAt')
-
-const responseOf = (images: Awaited<ReturnType<typeof imageOfSize>>[]) => ({
-	images,
-	metadata: { capturedAt: CAPTURED_AT },
-})
-
-const sphereMeshIn = (root: Object3D) => {
-	const found = root.getObjectByProperty('isMesh', true)
-	return found instanceof Mesh ? found : undefined
-}
-
-const textureSizeOf = (mesh: Mesh | undefined) => {
-	if (!(mesh?.material instanceof MeshBasicMaterial)) return undefined
-	const image: unknown = mesh.material.map?.image
-	if (!(image instanceof ImageBitmap || image instanceof HTMLImageElement)) return undefined
-	return { width: image.width, height: image.height }
-}
 
 describe('<ThreeSixtyCameraView>', () => {
 	beforeEach(() => {
@@ -77,6 +73,7 @@ describe('<ThreeSixtyCameraView>', () => {
 		expect(mesh?.material).toBeInstanceOf(MeshBasicMaterial)
 		if (!(mesh?.material instanceof MeshBasicMaterial))
 			throw new Error('The sphere has no basic material')
+
 		expect(mesh.material.side).toBe(BackSide)
 		expect(textureSizeOf(mesh)).toEqual({ width: 16, height: 8 })
 	})
@@ -89,6 +86,7 @@ describe('<ThreeSixtyCameraView>', () => {
 			thetaStart: 1,
 			thetaLength: 0.5,
 		}
+
 		const { scene } = render(Subject, { data: responseOf([await imageOfSize(16, 8)]), coverage })
 
 		await textureLoaded()
@@ -104,6 +102,7 @@ describe('<ThreeSixtyCameraView>', () => {
 		const { scene, rerender } = render(Subject, {
 			data: responseOf([await imageOfSize(16, 8)]),
 		})
+
 		await textureLoaded()
 		expect(sphereMeshIn(scene), 'the sphere appears first').toBeDefined()
 
@@ -121,6 +120,7 @@ describe('<ThreeSixtyCameraView>', () => {
 		await vi.waitFor(() => {
 			expect(create, 'the frame gets a URL').toHaveBeenCalledTimes(1)
 		})
+
 		const url = create.mock.results[0]?.value
 		expect(revoke, 'the URL stays while the frame shows').not.toHaveBeenCalledWith(url)
 
@@ -138,6 +138,7 @@ describe('<ThreeSixtyCameraView>', () => {
 		await vi.waitFor(() => {
 			expect(create).toHaveBeenCalledTimes(1)
 		})
+
 		const [blob] = create.mock.calls[0] ?? []
 		expect(blob instanceof Blob ? blob.type : undefined).toBe('image/jpeg')
 	})
@@ -146,6 +147,7 @@ describe('<ThreeSixtyCameraView>', () => {
 		const { context, scene, advance, unmount } = render(Subject, {
 			data: responseOf([await imageOfSize(16, 8)]),
 		})
+
 		const { memory } = context.renderer.info
 		const baselineGeometries = memory.geometries
 		const baselineTextures = memory.textures

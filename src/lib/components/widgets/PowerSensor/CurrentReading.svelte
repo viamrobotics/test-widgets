@@ -2,13 +2,13 @@
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
+	import { POWER_READING_DECIMALS } from './power-reading'
+
 	interface Props {
-		data: readonly [number, boolean] | undefined
+		data: readonly [amps: number, isAc: boolean] | undefined
 	}
 
 	const { data }: Props = $props()
-
-	const POWER_READING_DECIMALS = 4
 
 	const value = $derived(
 		data === undefined ? undefined : formatNumeric(data[0], POWER_READING_DECIMALS)

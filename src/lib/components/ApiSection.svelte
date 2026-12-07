@@ -5,7 +5,7 @@
 
 	import { untrack } from 'svelte'
 
-	import type { SectionMutation, SectionQuery } from './Section/use-section-errors.svelte'
+	import type { Sources } from './api-section.ts'
 
 	import { Section } from './Section'
 	import {
@@ -15,24 +15,16 @@
 		type SectionScopeSources,
 	} from './Section/section-scope-context.svelte'
 
-	/**
-	 * What the section reads or writes. At least one list is required, so every section's errors
-	 * reach its indicator. Query errors are distinct per query, mutation errors per mutation.
-	 */
-	type Sources =
-		| { queries: SectionQuery[]; mutations?: SectionMutation[] }
-		| { queries?: SectionQuery[]; mutations: SectionMutation[] }
-
 	type Props = HTMLAttributes<HTMLElement> &
 		Sources & {
 			/** RDK method name in PascalCase. */
 			method: string
 			api: ResourceTriplet
-			subheading?: Snippet
 			/**
 			 * @deprecated Exists only for the migration. Removed once every section passes it.
 			 */
 			skeleton?: boolean
+			subheading?: Snippet
 		}
 
 	const {
@@ -46,21 +38,23 @@
 		...rest
 	}: Props = $props()
 
-	const getSources = (): SectionScopeSources => ({
-		method,
-		api,
-		queries,
-		mutations,
-	})
+	function buildSources(): SectionScopeSources {
+		return {
+			method,
+			api,
+			queries,
+			mutations,
+		}
+	}
 
 	// Inside a host's `Section.Scope`, the host's header draws the method, docs, and errors.
 	const hostScope = claimSectionHostScope()
 	const isUnderHostHeader = hostScope !== undefined
-	const scope = hostScope ?? provideSectionScope(createSectionScope(getSources))
+	const scope = hostScope ?? provideSectionScope(createSectionScope(buildSources))
 
 	$effect(() => {
 		// Registering writes the scope's contributors, so it must not subscribe this effect to them.
-		return untrack(() => hostScope?.register(getSources))
+		return untrack(() => hostScope?.register(buildSources))
 	})
 </script>
 

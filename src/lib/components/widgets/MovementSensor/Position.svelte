@@ -1,3 +1,11 @@
+<script
+	module
+	lang="ts"
+>
+	const COORDINATE_DECIMALS = 6
+	const DEFAULT_DECIMALS = 2
+</script>
+
 <script lang="ts">
 	import type { MovementSensorPosition } from '@viamrobotics/sdk'
 
@@ -10,11 +18,9 @@
 
 	const { data }: Props = $props()
 
-	const COORDINATE_DECIMALS = 6
-	const DEFAULT_DECIMALS = 2
-
-	const formatOrUndefined = (value: number | undefined, decimals = DEFAULT_DECIMALS) =>
-		value === undefined ? undefined : formatNumeric(value, decimals)
+	function formatOrUndefined(value: number | undefined, decimals = DEFAULT_DECIMALS) {
+		return value === undefined ? undefined : formatNumeric(value, decimals)
+	}
 </script>
 
 <div class="field-grid min-w-0 gap-y-2">

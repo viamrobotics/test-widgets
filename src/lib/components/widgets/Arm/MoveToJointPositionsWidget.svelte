@@ -9,10 +9,10 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useArmState } from './arm-state.svelte'
-	import { getJointPositionLimits, kinematicsOf } from './joint-position-limits'
+	import { useArmState } from './arm-state'
+	import { collectJointPositionLimits, kinematicsOf } from './joint-position-limits'
 	import MoveToJointPositions from './MoveToJointPositions.svelte'
-	import { useArmMotionTracking } from './use-arm-motion-tracking.svelte'
+	import { useArmMotionTracking } from './useArmMotionTracking.svelte'
 
 	interface Props {
 		partID: string
@@ -27,8 +27,9 @@
 		() => resourceName
 	)
 
-	const moveToJointPosMutation = createResourceMutation(client, 'moveToJointPositions')
 	const { motion: motionGuard } = untrack(() => useArmState(partID, resourceName))
+
+	const moveToJointPosMutation = createResourceMutation(client, 'moveToJointPositions')
 
 	// A move from any widget in the motion group locks the editor, the same as this widget's own.
 	const motionTracking = useArmMotionTracking(client, {
@@ -46,26 +47,27 @@
 	})
 
 	// The editors read a rejection as a failed move. A press dropped while the group is busy moved nothing either.
-	const moveToJointPositions = async (jointPositionsList: number[]) => {
+	async function moveToJointPositions(jointPositionsList: number[]) {
 		const outcome = await motionGuard.run(() =>
 			moveToJointPosMutation.mutateAsync([jointPositionsList])
 		)
+
 		if (outcome !== 'succeeded') {
 			throw new Error('The arm did not move to the joint positions.')
 		}
 	}
 
 	const jointLimitsDegrees = $derived(
-		kinematicsQuery.data ? getJointPositionLimits(kinematicsOf(kinematicsQuery.data)) : []
+		kinematicsQuery.data ? collectJointPositionLimits(kinematicsOf(kinematicsQuery.data)) : []
 	)
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="MoveToJointPositions"
 	api={ResourceTriplets.Arm}
 	queries={[jointPositionsQuery, kinematicsQuery]}
 	mutations={[moveToJointPosMutation]}
-	class="grow flex-col gap-2"
 >
 	{#if jointPositionsQuery.data}
 		<MoveToJointPositions

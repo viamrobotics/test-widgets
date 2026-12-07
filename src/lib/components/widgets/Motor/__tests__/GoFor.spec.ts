@@ -6,20 +6,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GoFor.svelte'
 
-describe('Motor GoFor', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let goFor: (rpm: number, revolutions: number) => void
+let user: ReturnType<typeof userEvent.setup>
+let goFor: (rpm: number, revolutions: number) => void
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	render(Subject, {
+		goFor,
+		...props,
+	})
+}
+
+describe('Motor GoFor', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		goFor = vi.fn()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			goFor,
-			...props,
-		})
 
 	it('calls goFor with the correct rpm and revolutions values when Go for button is clicked', async () => {
 		renderSubject({})
@@ -27,6 +28,7 @@ describe('Motor GoFor', () => {
 		const revolutionsInput = screen.getByRole('spinbutton', {
 			name: /^revolutions/iu,
 		})
+
 		await user.clear(revolutionsInput)
 		await user.type(revolutionsInput, '10')
 

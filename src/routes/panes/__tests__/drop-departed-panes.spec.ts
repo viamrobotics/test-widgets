@@ -1,10 +1,9 @@
-import type { LayoutNode, PaneNode } from '@viamrobotics/prime-panes'
+import type { LayoutNode } from '@viamrobotics/prime-panes'
 
 import { describe, expect, it } from 'vitest'
 
 import { dropDepartedPanes } from '../drop-departed-panes'
-
-const pane = (id: string): PaneNode<string> => ({ type: 'pane', id, data: id })
+import { pane } from './fixtures/pane-node'
 
 const base: LayoutNode<string> = {
 	type: 'split',
@@ -22,7 +21,7 @@ const layout: LayoutNode<string> = {
 	floats: [{ id: 'window', rect: { x: 0, y: 0, width: 10, height: 10 }, content: pane('d') }],
 }
 
-const EXPECTED: LayoutNode<string> = {
+const expected: LayoutNode<string> = {
 	type: 'split',
 	id: 'split',
 	direction: 'row',
@@ -37,7 +36,7 @@ describe('dropDepartedPanes', () => {
 	})
 
 	it('removes the panes that are not live, wherever they sit', () => {
-		expect(dropDepartedPanes(layout, new Set(['a', 'c']))).toEqual(EXPECTED)
+		expect(dropDepartedPanes(layout, new Set(['a', 'c']))).toEqual(expected)
 	})
 
 	it('keeps the base of a float whose only window pane is dropped', () => {

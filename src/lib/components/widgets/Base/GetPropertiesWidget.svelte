@@ -33,8 +33,9 @@
 
 	const properties = $derived(propertiesQuery.data)
 
-	const format = (meters: number | undefined) =>
-		meters === undefined ? undefined : formatNumeric(meters)
+	function format(meters: number | undefined) {
+		return meters === undefined ? undefined : formatNumeric(meters)
+	}
 
 	const rows = $derived([
 		{ label: 'Width', value: format(properties?.widthMeters) },
@@ -44,10 +45,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetProperties"
 	api={ResourceTriplets.Base}
 	queries={[propertiesQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="flex flex-col gap-1">
 		{#each rows as row (row.label)}

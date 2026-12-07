@@ -1,21 +1,17 @@
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { commonApi, MachineConnectionEvent, robotApi } from '@viamrobotics/sdk'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	queryRequest,
 	stageConnectionStatus,
 	stageRobotQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import MotionWidget from '../MoveMotionWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
 
 const pose = { x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 45 }
 
@@ -29,8 +25,18 @@ const widestPose = {
 	theta: -179.99,
 }
 
-const frameConfig = (referenceFrame: string, parentFrame?: string) =>
-	new robotApi.FrameSystemConfig({
+const frames = [
+	frameConfig('arm', 'base'),
+	frameConfig('base', 'world'),
+	frameConfig('gripper', 'arm'),
+]
+
+const STORAGE_KEY = 'test-part/test-motion/motion-move'
+
+let user: ReturnType<typeof userEvent.setup>
+
+function frameConfig(referenceFrame: string, parentFrame?: string) {
+	return new robotApi.FrameSystemConfig({
 		frame: new commonApi.Transform({
 			referenceFrame,
 			poseInObserverFrame:
@@ -39,30 +45,32 @@ const frameConfig = (referenceFrame: string, parentFrame?: string) =>
 					: new commonApi.PoseInFrame({ referenceFrame: parentFrame }),
 		}),
 	})
+}
 
-const frames = [
-	frameConfig('arm', 'base'),
-	frameConfig('base', 'world'),
-	frameConfig('gripper', 'arm'),
-]
-
-const stagePose = (fields: ConstructorParameters<typeof commonApi.Pose>[0]) => {
+function stagePose(fields: ConstructorParameters<typeof commonApi.Pose>[0]) {
 	stageRobotQuery('getPose', {
 		data: new commonApi.PoseInFrame({ referenceFrame: 'world', pose: new commonApi.Pose(fields) }),
 	})
 }
 
-const STORAGE_KEY = 'test-part/test-motion/motion-move'
+function renderWidget() {
+	return renderInPane(MotionWidget, { resourceName: 'test-motion' })
+}
 
-const renderWidget = () => renderInPane(MotionWidget, { resourceName: 'test-motion' })
+function component() {
+	return screen.getByRole('combobox', { name: 'Component' })
+}
 
-const execute = () => screen.getByRole('button', { name: /execute/iu })
-const component = () => screen.getByRole('combobox', { name: 'Component' })
-const destination = () => screen.getByRole('combobox', { name: 'Destination frame' })
+function destination() {
+	return screen.getByRole('combobox', { name: 'Destination frame' })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Motion Move widget', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
 	beforeEach(() => {
 		localStorage.clear()
 		user = userEvent.setup()
@@ -109,7 +117,7 @@ describe('Motion Move widget', () => {
 		await user.click(destination())
 		await user.click(screen.getByRole('option', { name: 'world' }))
 
-		await user.click(execute())
+		await user.click(executeButton())
 
 		expect(mutationCall('move').args).toEqual([
 			{ referenceFrame: 'world', pose },
@@ -123,7 +131,7 @@ describe('Motion Move widget', () => {
 		localStorage.setItem(`${STORAGE_KEY}/world-state`, JSON.stringify('{'))
 		await renderWidget()
 
-		await user.click(execute())
+		await user.click(executeButton())
 
 		expect(screen.getByTestId('status-line')).toHaveTextContent('Move failed')
 	})
@@ -139,8 +147,8 @@ describe('Motion Move widget', () => {
 
 		await renderWidget()
 
-		expect(execute()).toHaveAttribute('aria-disabled', 'true')
-		expect(execute()).toHaveAccessibleDescription('Choose a component to move.')
+		expect(executeButton()).toHaveAttribute('aria-disabled', 'true')
+		expect(executeButton()).toHaveAccessibleDescription('Choose a component to move.')
 	})
 
 	it('shows the offline notice and no move form while the machine is not connected', async () => {
@@ -189,6 +197,7 @@ describe('Motion Move widget in a 320 px pane', () => {
 		stageRobotQuery('frameSystemConfig', {
 			data: [frameConfig('my-arm-with-a-long-frame-name'), frameConfig('my-gripper')],
 		})
+
 		stagePose(widestPose)
 	})
 

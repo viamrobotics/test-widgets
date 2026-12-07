@@ -1,5 +1,5 @@
 /** The codecs whose chunks are raw interleaved little-endian samples Web Audio plays with no decoder. */
-export const PLAYABLE_CODECS: ReadonlySet<string> = new Set(['pcm16', 'pcm32', 'pcm32_float'])
+export const playableCodecSet: ReadonlySet<string> = new Set(['pcm16', 'pcm32', 'pcm32_float'])
 
 /** Thrown when a chunk's bytes cannot be read as PCM samples for its codec and channel count. */
 export class PcmDecodeError extends Error {
@@ -15,7 +15,7 @@ const INT16_SCALE = 32_768
 const INT32_SCALE = 2_147_483_648
 const LITTLE_ENDIAN = true
 
-const SAMPLE_FORMATS: Record<string, SampleFormat> = {
+const sampleFormats: Record<string, SampleFormat> = {
 	pcm16: {
 		bytesPerSample: 2,
 		read: (view, offset) => view.getInt16(offset, LITTLE_ENDIAN) / INT16_SCALE,
@@ -36,15 +36,16 @@ const SAMPLE_FORMATS: Record<string, SampleFormat> = {
  * @throws {PcmDecodeError} When the codec is not PCM, the channel count is below 1, or the bytes
  * are not a whole number of frames.
  */
-export const decodePcm = (
+export function decodePcm(
 	bytes: Uint8Array,
 	codec: string,
 	channelCount: number
-): Float32Array<ArrayBuffer>[] => {
-	const format = SAMPLE_FORMATS[codec]
+): Float32Array<ArrayBuffer>[] {
+	const format = sampleFormats[codec]
 	if (format === undefined) {
 		throw new PcmDecodeError(`Cannot play ${codec} audio in this browser`)
 	}
+
 	if (!Number.isInteger(channelCount) || channelCount < 1) {
 		throw new PcmDecodeError(`Cannot play audio with ${String(channelCount)} channels`)
 	}
@@ -63,6 +64,7 @@ export const decodePcm = (
 		for (let frame = 0; frame < frameCount; frame++) {
 			samples[frame] = format.read(view, frame * frameBytes + channel * format.bytesPerSample)
 		}
+
 		return samples
 	})
 }

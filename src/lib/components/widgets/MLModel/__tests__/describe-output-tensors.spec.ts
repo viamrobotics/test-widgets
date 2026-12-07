@@ -3,24 +3,25 @@ import type { FlatTensors } from '@viamrobotics/sdk'
 import { describe, expect, it } from 'vitest'
 
 import { describeOutputTensors } from '../describe-output-tensors'
+import { isFlatTensors } from './fixtures/is-flat-tensors.ts'
 
-const isFlatTensors = (value: unknown): value is FlatTensors =>
-	typeof value === 'object' && value !== null && 'tensors' in value
-
-const flatTensorsOf = (tensors: object): FlatTensors => {
+function flatTensorsOf(tensors: object): FlatTensors {
 	const output: unknown = { tensors }
 	if (!isFlatTensors(output)) throw new Error('Output tensors are not a name-indexed map')
 	return output
 }
 
-const outputOf = (tensorCase: string | undefined, data: unknown, shape: bigint[]): FlatTensors =>
-	flatTensorsOf({ out: { shape, tensor: { case: tensorCase, value: { data } } } })
+function outputOf(tensorCase: string | undefined, data: unknown, shape: bigint[]): FlatTensors {
+	return flatTensorsOf({ out: { shape, tensor: { case: tensorCase, value: { data } } } })
+}
 
-const floatOutput = (data: number[]): FlatTensors =>
-	outputOf('floatTensor', data, [BigInt(data.length)])
+function floatOutput(data: number[]): FlatTensors {
+	return outputOf('floatTensor', data, [BigInt(data.length)])
+}
 
-const countingTo = (count: number): number[] =>
-	Array.from({ length: count }, (_, index) => index + 1)
+function countingTo(count: number): number[] {
+	return Array.from({ length: count }, (_, index) => index + 1)
+}
 
 describe('describeOutputTensors', () => {
 	it.each([

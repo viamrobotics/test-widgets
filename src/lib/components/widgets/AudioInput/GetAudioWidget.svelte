@@ -1,3 +1,11 @@
+<script
+	module
+	lang="ts"
+>
+	const DURATION_HINT = 'Enter a duration of 0 or more.'
+	const TIMESTAMP_HINT = 'Enter the previous timestamp as whole nanoseconds.'
+</script>
+
 <script lang="ts">
 	import { mdiDownload, mdiPlayCircleOutline, mdiStopCircleOutline } from '@mdi/js'
 	import { NumberField, Select, TextField } from '@viamrobotics/prime-controls'
@@ -11,6 +19,7 @@
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
+	import { BYTES_PER_KIBIBYTE, DEFAULT_CODEC } from './audio-input-defaults'
 	import { type CaptureChunk, createAudioCapturer } from './create-audio-capturer.svelte.ts'
 
 	interface Props {
@@ -19,11 +28,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const BYTES_PER_KB = 1024
-	const DEFAULT_CODEC = 'pcm16'
-	const DURATION_HINT = 'Enter a duration of 0 or more.'
-	const TIMESTAMP_HINT = 'Enter the previous timestamp as whole nanoseconds.'
 
 	const client = createResourceClient(
 		AudioInClient,
@@ -36,6 +40,12 @@
 
 	const capture = createAudioCapturer(client)
 
+	const idPrefix = $props.id()
+	const durationHintId = `${idPrefix}-duration`
+	const timestampHintId = `${idPrefix}-timestamp`
+	const chunksLabelId = `${idPrefix}-chunks`
+	const fieldReasonId = `${idPrefix}-field-reason`
+
 	let pickedCodec = $state('')
 	let duration = $state<number | undefined>(3)
 	let previousTimestamp = $state('')
@@ -44,10 +54,11 @@
 		const supported = propertiesQuery.data?.supportedCodecs ?? []
 		return supported.length > 0 ? supported : [DEFAULT_CODEC]
 	})
+
 	const codecItems = $derived(codecs.map((codec) => ({ value: codec, label: codec })))
 	const selectedCodec = $derived(codecs.includes(pickedCodec) ? pickedCodec : codecs[0]!)
 
-	const setCodec = (next: string | undefined) => {
+	function setCodec(next: string | undefined) {
 		if (next !== undefined) pickedCodec = next
 	}
 
@@ -72,33 +83,30 @@
 	})
 
 	// The button stays focusable while held back, so a press then is dropped here.
-	const startCapture = () => {
+	function startCapture() {
 		if (isStreaming || blockedReason !== undefined) return
 		if (parsedTimestamp === undefined || validDuration === undefined) return
 		void capture.start(selectedCodec, validDuration, parsedTimestamp)
 	}
 
-	const idPrefix = $props.id()
-	const durationHintId = `${idPrefix}-duration`
-	const timestampHintId = `${idPrefix}-timestamp`
-	const chunksLabelId = `${idPrefix}-chunks`
-	const fieldReasonId = `${idPrefix}-field-reason`
 	const fieldAriaDisabled = $derived(fieldHeldBackReason === undefined ? undefined : true)
 	const fieldReasonDescription = $derived(
 		fieldHeldBackReason === undefined ? undefined : fieldReasonId
 	)
 
 	const kilobytesText = $derived(
-		capture.chunkCount > 0 ? (capture.totalBytes / BYTES_PER_KB).toFixed(1) : undefined
+		capture.chunkCount > 0 ? (capture.totalBytes / BYTES_PER_KIBIBYTE).toFixed(1) : undefined
 	)
+
 	const info = $derived(capture.audioInfo)
 	const lastChunk = $derived(capture.lastChunk)
 	const endTimestampText = $derived(lastChunk && String(lastChunk.endTimeNs))
-	const chunkText = (chunk: CaptureChunk) => {
+	function chunkText(chunk: CaptureChunk) {
 		const times = `${chunk.startTimeNs} to ${chunk.endTimeNs} ns`
 		const request = chunk.requestID === '' ? '' : `, request ${chunk.requestID}`
 		return `Sequence ${chunk.sequence}: ${chunk.byteLength} B, ${times}${request}`
 	}
+
 	const hasReadouts = $derived(capture.status !== 'idle')
 
 	const statusText = $derived.by(() => {
@@ -108,21 +116,22 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetAudio"
 	api={ResourceTriplets.AudioInput}
 	queries={[propertiesQuery]}
 	mutations={[capture]}
-	class="grow flex-col gap-2"
 >
 	<div class="field-grid w-full gap-y-1">
 		<Select
-			items={codecItems}
 			bind:value={() => selectedCodec, setCodec}
 			label="Codec"
+			items={codecItems}
 			aria-disabled={fieldAriaDisabled}
 			aria-describedby={fieldReasonDescription}
 		/>
 		<NumberField
+			bind:value={duration}
 			label="Duration"
 			hint="0 streams until stopped"
 			suffix="s"
@@ -132,7 +141,6 @@
 			state={validDuration === undefined ? 'error' : undefined}
 			aria-disabled={fieldAriaDisabled}
 			aria-describedby={validDuration === undefined ? durationHintId : fieldReasonDescription}
-			bind:value={duration}
 		/>
 		{#if validDuration === undefined}
 			<Hint
@@ -143,6 +151,7 @@
 			</Hint>
 		{/if}
 		<TextField
+			bind:value={previousTimestamp}
 			label="Previous timestamp"
 			hint="In nanoseconds (ns). Empty starts from the beginning."
 			placeholder="ns"
@@ -150,7 +159,6 @@
 			state={parsedTimestamp === undefined ? 'error' : undefined}
 			aria-disabled={fieldAriaDisabled}
 			aria-describedby={parsedTimestamp === undefined ? timestampHintId : fieldReasonDescription}
-			bind:value={previousTimestamp}
 		/>
 		{#if parsedTimestamp === undefined}
 			<Hint
@@ -163,16 +171,18 @@
 		{#if fieldHeldBackReason !== undefined}
 			<span
 				id={fieldReasonId}
-				class="sr-only">{fieldHeldBackReason}</span
+				class="sr-only"
 			>
+				{fieldHeldBackReason}
+			</span>
 		{/if}
 		<div class="flex justify-end">
 			<!-- One button for both states, so keyboard focus stays on it when the capture starts or ends. -->
 			<HeldBack reason={isStreaming ? undefined : blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={isStreaming ? capture.stop : startCapture}
 					>
@@ -187,9 +197,9 @@
 
 	{#if hasReadouts}
 		<div
-			role="group"
 			aria-label="Capture"
 			class="field-grid gap-y-1"
+			role="group"
 		>
 			<ReadoutRow
 				label="Captured"
@@ -215,9 +225,9 @@
 			/>
 		</div>
 		<div
-			role="group"
 			aria-label="Last chunk"
 			class="field-grid gap-y-1"
+			role="group"
 		>
 			<span class="text-xs font-semibold">Last chunk</span>
 			<ReadoutRow
@@ -279,10 +289,10 @@
 	{#if capture.downloadUrl && !isStreaming}
 		<div class="flex justify-end">
 			<a
+				class="button button-compact"
 				href={capture.downloadUrl}
 				download="audio-capture.{capture.codec ?? selectedCodec}"
 				rel="external"
-				class="button button-compact"
 			>
 				<Icon icon={mdiDownload} />
 				Download

@@ -2,33 +2,34 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MAX_MOUNT_WAIT_FRAMES, waitForMount } from '../wait-for-mount.ts'
 
+let queued: Map<number, FrameRequestCallback>
+let lastId: number
+
+function runQueuedFrames() {
+	const frames = [...queued.values()]
+	queued = new Map()
+	for (const frame of frames) frame(0)
+}
+
+beforeEach(() => {
+	queued = new Map()
+	lastId = 0
+	vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+		lastId += 1
+		queued.set(lastId, callback)
+		return lastId
+	})
+
+	vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+		queued.delete(id)
+	})
+})
+
+afterEach(() => {
+	vi.unstubAllGlobals()
+})
+
 describe('waitForMount', () => {
-	let queued: Map<number, FrameRequestCallback>
-	let lastId: number
-
-	const runQueuedFrames = () => {
-		const frames = [...queued.values()]
-		queued = new Map()
-		for (const frame of frames) frame(0)
-	}
-
-	beforeEach(() => {
-		queued = new Map()
-		lastId = 0
-		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-			lastId += 1
-			queued.set(lastId, callback)
-			return lastId
-		})
-		vi.stubGlobal('cancelAnimationFrame', (id: number) => {
-			queued.delete(id)
-		})
-	})
-
-	afterEach(() => {
-		vi.unstubAllGlobals()
-	})
-
 	it('settles on the first frame where the mount is there', () => {
 		const onSettled = vi.fn()
 		let isMounted = false

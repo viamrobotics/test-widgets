@@ -1,65 +1,76 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MachineConnectionEvent } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
-import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	mutationCall,
 	mutationCalls,
 	stageConnectionStatus,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../QuickMoveWidget.svelte'
 import Spin from '../SpinWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { forwardPad, toggle } from './fixtures/quick-move-locators.js'
 
 const SECOND_ZERO_DELAY_MS = 50
 
-const FORWARD = { x: 0, y: 0.5, z: 0 }
-const LEFT = { x: 0, y: 0, z: 0.5 }
-const ZERO = { x: 0, y: 0, z: 0 }
+const forward = { x: 0, y: 0.5, z: 0 }
 
-afterEach(() => {
-	vi.useRealTimers()
-})
+const left = { x: 0, y: 0, z: 0.5 }
 
-const useFakeClock = () => {
+const zero = { x: 0, y: 0, z: 0 }
+
+function useFakeClock() {
 	vi.useFakeTimers()
 	return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
 }
 
-const setPowerCalls = () =>
-	mutationCalls()
+function setPowerCalls() {
+	return mutationCalls()
 		.filter(({ method }) => method === 'setPower')
 		.map(({ args }) => args)
+}
 
-const firstSetPower = () => {
+function firstSetPower() {
 	const call = mutationCalls().find(({ method }) => method === 'setPower')
 	if (!call) throw new Error('setPower was never called')
 	return call
 }
 
-const settleAndFlush = async (call: ReturnType<typeof firstSetPower>) => {
+async function settleAndFlush(call: ReturnType<typeof firstSetPower>) {
 	await call.resolve()
 	await vi.advanceTimersByTimeAsync(0)
 }
 
-const toggle = () => screen.getByRole('button', { name: 'Keyboard control' })
-const forwardPad = () => screen.getByRole('button', { name: 'Forward (W)' })
-
-const engageKeyboard = async (user: ReturnType<typeof userEvent.setup>) => {
+async function engageKeyboard(user: ReturnType<typeof userEvent.setup>) {
 	await user.click(toggle())
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-base' } },
 	})
+}
+
+function renderWithSpin() {
+	render(InWidgetsProvider, {
+		props: {
+			component: [Spin, Subject],
+			props: { partID: 'test-part', resourceName: 'test-base' },
+		},
+	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
+afterEach(() => {
+	vi.useRealTimers()
+})
 
 describe('Base QuickMove widget', () => {
 	it('renders the Quick move section heading', () => {
@@ -74,7 +85,7 @@ describe('Base QuickMove widget', () => {
 
 		await user.pointer({ target: forwardPad(), keys: '[MouseLeft>]' })
 
-		expect(mutationCall('setPower').args).toEqual([FORWARD, ZERO])
+		expect(mutationCall('setPower').args).toEqual([forward, zero])
 	})
 
 	it('sends the base Stop when capture ends with a drive key held', async () => {
@@ -134,7 +145,7 @@ describe('Base QuickMove widget while its own drive is in flight', () => {
 
 		await user.keyboard('{a>}')
 
-		expect(setPowerCalls()).toEqual([[FORWARD, ZERO]])
+		expect(setPowerCalls()).toEqual([[forward, zero]])
 	})
 
 	it('sends the power held now once the call settles', async () => {
@@ -148,8 +159,8 @@ describe('Base QuickMove widget while its own drive is in flight', () => {
 
 		await vi.waitFor(() => {
 			expect(setPowerCalls()).toEqual([
-				[FORWARD, ZERO],
-				[FORWARD, LEFT],
+				[forward, zero],
+				[forward, left],
 			])
 		})
 	})
@@ -162,17 +173,18 @@ describe('Base QuickMove widget while its own drive is in flight', () => {
 		await mutationCall('setPower').resolve()
 		await vi.waitFor(() => {
 			expect(setPowerCalls()).toEqual([
-				[FORWARD, ZERO],
-				[FORWARD, LEFT],
+				[forward, zero],
+				[forward, left],
 			])
 		})
+
 		await user.keyboard('{s>}')
 		await user.keyboard('{/s}{/a}')
 
 		await mutationCall('setPower').resolve()
 
 		await vi.waitFor(() => {
-			expect(setPowerCalls().at(-1)).toEqual([FORWARD, ZERO])
+			expect(setPowerCalls().at(-1)).toEqual([forward, zero])
 		})
 	})
 
@@ -188,8 +200,8 @@ describe('Base QuickMove widget while its own drive is in flight', () => {
 		await vi.advanceTimersByTimeAsync(SECOND_ZERO_DELAY_MS)
 
 		expect(setPowerCalls().slice(1)).toEqual([
-			[ZERO, ZERO],
-			[ZERO, ZERO],
+			[zero, zero],
+			[zero, zero],
 		])
 	})
 
@@ -203,7 +215,7 @@ describe('Base QuickMove widget while its own drive is in flight', () => {
 
 		await settleAndFlush(firstSetPower())
 
-		expect(setPowerCalls()).toEqual([[FORWARD, ZERO]])
+		expect(setPowerCalls()).toEqual([[forward, zero]])
 	})
 
 	it('sends nothing more when the held power did not change', async () => {
@@ -225,6 +237,7 @@ describe('Base QuickMove widget while its own drive is in flight', () => {
 				props: { partID: 'test-part', resourceName: 'test-base' },
 			},
 		})
+
 		await user.pointer({ target: forwardPad(), keys: '[MouseLeft>]' })
 		expect(screen.getByRole('button', { name: /execute/iu }), 'Spin Execute').toBeDisabled()
 
@@ -237,14 +250,6 @@ describe('Base QuickMove widget while its own drive is in flight', () => {
 })
 
 describe('Base QuickMove widget while another base widget moves the base', () => {
-	const renderWithSpin = () =>
-		render(InWidgetsProvider, {
-			props: {
-				component: [Spin, Subject],
-				props: { partID: 'test-part', resourceName: 'test-base' },
-			},
-		})
-
 	it('reads its pads as disabled and sends no drive', async () => {
 		const user = userEvent.setup()
 		renderWithSpin()
@@ -287,7 +292,7 @@ describe('Base QuickMove widget while another base widget moves the base', () =>
 
 		await user.keyboard('{/w}')
 
-		expect(setPowerCalls().at(-1)).toEqual([ZERO, ZERO])
+		expect(setPowerCalls().at(-1)).toEqual([zero, zero])
 	})
 })
 
@@ -300,6 +305,7 @@ describe('Base QuickMove widget in a 320 px pane', () => {
 		await expect
 			.poll(() => root.scrollWidth - root.clientWidth, { message: 'widget root overflow' })
 			.toBeLessThanOrEqual(0)
+
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

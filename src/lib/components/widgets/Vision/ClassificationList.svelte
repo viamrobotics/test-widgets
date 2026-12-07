@@ -1,3 +1,11 @@
+<script
+	module
+	lang="ts"
+>
+	const PERCENT = 100
+	const CONFIDENCE_DECIMALS = 2
+</script>
+
 <script lang="ts">
 	import type { Classification } from '@viamrobotics/sdk'
 
@@ -9,9 +17,6 @@
 	}
 
 	const { classifications }: Props = $props()
-
-	const PERCENT = 100
-	const CONFIDENCE_DECIMALS = 2
 </script>
 
 {#if classifications.length === 0}

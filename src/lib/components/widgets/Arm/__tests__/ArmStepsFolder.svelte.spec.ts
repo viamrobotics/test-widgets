@@ -6,14 +6,30 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { type ArmJogSteps, createArmJogSteps } from '../arm-jog-steps.svelte'
 import Subject, { type ArmStepField } from '../ArmStepsFolder.svelte'
 
-const renderOpen = async (steps: ArmJogSteps, fields: readonly ArmStepField[]) => {
+let steps: ArmJogSteps
+
+function stepInput(label: string) {
+	return screen.getByRole('spinbutton', { name: label })
+}
+
+async function typeValue(label: string, value: string) {
+	await userEvent.tripleClick(stepInput(label))
+	await userEvent.keyboard(value)
+}
+
+function outOfRangeCases(min: number, max: number) {
+	return [
+		{ side: 'above', typed: String(max * 10), written: max },
+		{ side: 'below', typed: '-3', written: min },
+	]
+}
+
+async function renderOpen(steps: ArmJogSteps, fields: readonly ArmStepField[]) {
 	render(Subject, { props: { steps, fields } })
 	await userEvent.click(screen.getByRole('button', { name: /Steps/u }))
 }
 
 describe('ArmStepsFolder', () => {
-	let steps: ArmJogSteps
-
 	beforeEach(() => {
 		steps = createArmJogSteps()
 	})
@@ -67,56 +83,44 @@ describe('ArmStepsFolder', () => {
 			hint: 'Joint step: enter 1 to 45 °.',
 		},
 	] as const)('the $label field', ({ field, label, key, min, max, hint }) => {
-		const input = () => screen.getByRole('spinbutton', { name: label })
-
-		const typeValue = async (value: string) => {
-			await userEvent.tripleClick(input())
-			await userEvent.keyboard(value)
-		}
-
 		it('has its range', async () => {
 			await renderOpen(steps, [field])
 
-			expect(input()).toHaveAttribute('min', String(min))
-			expect(input()).toHaveAttribute('max', String(max))
+			expect(stepInput(label)).toHaveAttribute('min', String(min))
+			expect(stepInput(label)).toHaveAttribute('max', String(max))
 		})
 
 		it('writes a value inside its range', async () => {
 			await renderOpen(steps, [field])
 
-			await typeValue('7')
+			await typeValue(label, '7')
 
 			expect(steps[key]).toBe(7)
-			expect(input()).not.toHaveAttribute('aria-invalid')
+			expect(stepInput(label)).not.toHaveAttribute('aria-invalid')
 			expect(screen.queryByText(hint)).not.toBeInTheDocument()
 		})
 
-		const outOfRangeCases = [
-			{ side: 'above', typed: String(max * 10), written: max },
-			{ side: 'below', typed: '-3', written: min },
-		]
-
-		it.each(outOfRangeCases)(
+		it.each(outOfRangeCases(min, max))(
 			'writes $written for a value typed $side its range',
 			async ({ typed, written }) => {
 				await renderOpen(steps, [field])
 
-				await typeValue(typed)
+				await typeValue(label, typed)
 
 				expect(steps[key]).toBe(written)
 			}
 		)
 
-		it.each(outOfRangeCases)(
+		it.each(outOfRangeCases(min, max))(
 			'says why while a value typed $side its range is in the field',
 			async ({ typed }) => {
 				await renderOpen(steps, [field])
 
-				await typeValue(typed)
+				await typeValue(label, typed)
 
-				expect(input()).toHaveAttribute('aria-invalid', 'true')
+				expect(stepInput(label)).toHaveAttribute('aria-invalid', 'true')
 				expect(screen.getByText(hint)).toBeVisible()
-				expect(input()).toHaveAccessibleDescription(expect.stringContaining(hint))
+				expect(stepInput(label)).toHaveAccessibleDescription(expect.stringContaining(hint))
 			}
 		)
 
@@ -127,12 +131,12 @@ describe('ArmStepsFolder', () => {
 
 			await tick()
 
-			expect(input()).toHaveValue(max - 1)
+			expect(stepInput(label)).toHaveValue(max - 1)
 		})
 
 		it('steps by one on ArrowUp', async () => {
 			await renderOpen(steps, [field])
-			await typeValue('7')
+			await typeValue(label, '7')
 
 			await userEvent.keyboard('{ArrowUp}')
 
@@ -141,7 +145,7 @@ describe('ArmStepsFolder', () => {
 
 		it('steps by one on ArrowDown', async () => {
 			await renderOpen(steps, [field])
-			await typeValue('7')
+			await typeValue(label, '7')
 
 			await userEvent.keyboard('{ArrowDown}')
 
@@ -151,7 +155,7 @@ describe('ArmStepsFolder', () => {
 		it('writes a non-integer entry as typed', async () => {
 			await renderOpen(steps, [field])
 
-			await typeValue('2.5')
+			await typeValue(label, '2.5')
 
 			expect(steps[key]).toBe(2.5)
 		})
@@ -159,32 +163,32 @@ describe('ArmStepsFolder', () => {
 		it('shows the written value and drops the error once it loses focus', async () => {
 			await renderOpen(steps, [field])
 
-			await typeValue(String(max * 10))
+			await typeValue(label, String(max * 10))
 			await userEvent.tab()
 
-			expect(input()).toHaveValue(max)
-			expect(input()).not.toHaveAttribute('aria-invalid')
+			expect(stepInput(label)).toHaveValue(max)
+			expect(stepInput(label)).not.toHaveAttribute('aria-invalid')
 			expect(screen.queryByText(hint)).not.toBeInTheDocument()
 		})
 
 		it('drops the error when the typed value comes back inside the range', async () => {
 			await renderOpen(steps, [field])
 
-			await typeValue(String(max * 10))
+			await typeValue(label, String(max * 10))
 			await userEvent.keyboard('{Backspace}')
 
-			expect(input()).not.toHaveAttribute('aria-invalid')
+			expect(stepInput(label)).not.toHaveAttribute('aria-invalid')
 			expect(screen.queryByText(hint)).not.toBeInTheDocument()
 		})
 
 		it('keeps the last written step while the field is emptied', async () => {
 			await renderOpen(steps, [field])
-			await typeValue('7')
+			await typeValue(label, '7')
 
-			await userEvent.clear(input())
+			await userEvent.clear(stepInput(label))
 
 			expect(steps[key]).toBe(7)
-			expect(input()).not.toHaveAttribute('aria-invalid')
+			expect(stepInput(label)).not.toHaveAttribute('aria-invalid')
 		})
 	})
 

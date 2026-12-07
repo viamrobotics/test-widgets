@@ -1,23 +1,23 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Struct } from '@viamrobotics/sdk'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	resourceStatus,
 	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { flushSync, mount, unmount } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 
 import Subject from '../ResourceDoCommand.svelte'
+import { inputEditor } from './fixtures/do-command-input-editor'
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const execute = () => screen.getByRole('button', { name: 'Execute' })
-const inputEditor = () => screen.getByRole('textbox', { name: 'Input' })
 
 describe('ResourceDoCommand', () => {
 	beforeEach(() => {
@@ -29,9 +29,10 @@ describe('ResourceDoCommand', () => {
 			resourceStatus({ name: 'other-arm', subtype: 'arm' }),
 			resourceStatus({ name: 'my-arm', subtype: 'arm' }),
 		])
+
 		render(Subject, { partID: 'part-id', resourceName: 'my-arm' })
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 
 		expect(mutationCall('doCommand').name).toBe('my-arm')
 	})
@@ -51,26 +52,35 @@ describe('ResourceDoCommand', () => {
 
 	it('starts from the input a host saved', async () => {
 		stageResourceStatuses([resourceStatus({ name: 'my-arm', subtype: 'arm' })])
-		render(Subject, { partID: 'part-id', resourceName: 'my-arm', initialInput: '{"saved": 1}' })
+		render(Subject, { partID: 'part-id', resourceName: 'my-arm', input: '{"saved": 1}' })
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 
 		expect(mutationCall('doCommand').args).toEqual([Struct.fromJsonString('{"saved": 1}')])
 	})
 
-	it('reports each edit to the input so a host can save it', async () => {
+	it('writes each edit to the input a host binds', async () => {
 		stageResourceStatuses([resourceStatus({ name: 'my-arm', subtype: 'arm' })])
-		const onInputChange = vi.fn<(input: string) => void>()
-		render(Subject, {
-			partID: 'part-id',
-			resourceName: 'my-arm',
-			initialInput: '{"a": 1}',
-			onInputChange,
+		let input = $state('{"a": 1}')
+		const component = mount(Subject, {
+			target: document.body,
+			props: {
+				partID: 'part-id',
+				resourceName: 'my-arm',
+				get input() {
+					return input
+				},
+				set input(value: string) {
+					input = value
+				},
+			},
 		})
+		flushSync()
 
 		await browserUserEvent.click(inputEditor())
 		await browserUserEvent.keyboard('{End} ')
 
-		await expect.poll(() => onInputChange.mock.lastCall).toEqual(['{"a": 1} '])
+		await expect.poll(() => input).toBe('{"a": 1} ')
+		void unmount(component)
 	})
 })

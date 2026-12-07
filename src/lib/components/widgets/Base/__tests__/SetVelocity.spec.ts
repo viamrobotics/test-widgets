@@ -5,44 +5,45 @@ import '../../../../../app.css'
 
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { WIDTH_CLASS_PX } from '#lib/widget-size.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../SetVelocity.svelte'
 
-describe('Base SetVelocity', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let setVelocity: (linear: Vector3, angular: Vector3) => void
+let user: ReturnType<typeof userEvent.setup>
+let setVelocity: (linear: Vector3, angular: Vector3) => void
 
+async function replaceValue(input: HTMLElement, text: string) {
+	await user.clear(input)
+	await user.type(input, text)
+}
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	render(Subject, {
+		setVelocity,
+		...props,
+	})
+}
+
+async function setVector(group: RegExp, x: string, y: string, z: string) {
+	const fields = within(screen.getByRole('group', { name: group }))
+	await replaceValue(fields.getByRole('spinbutton', { name: /^X/u }), x)
+	await replaceValue(fields.getByRole('spinbutton', { name: /^Y/u }), y)
+	await replaceValue(fields.getByRole('spinbutton', { name: /^Z/u }), z)
+}
+
+describe('Base SetVelocity', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		setVelocity = vi.fn()
 	})
 
-	const replaceValue = async (input: HTMLElement, text: string) => {
-		await user.clear(input)
-		await user.type(input, text)
-	}
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			setVelocity,
-			...props,
-		})
-
-	const setVector = async (group: RegExp, x: string, y: string, z: string) => {
-		const fields = within(screen.getByRole('group', { name: group }))
-		await replaceValue(fields.getByRole('spinbutton', { name: /^X/u }), x)
-		await replaceValue(fields.getByRole('spinbutton', { name: /^Y/u }), y)
-		await replaceValue(fields.getByRole('spinbutton', { name: /^Z/u }), z)
-	}
-
-	const execute = () => screen.getByRole('button', { name: /execute/iu })
-
 	it('sends the default vectors when Execute is clicked untouched', async () => {
 		renderSubject({})
 
-		await user.click(execute())
+		await user.click(executeButton())
 
 		expect(setVelocity).toHaveBeenCalledWith({ x: 0, y: 50, z: 0 }, { x: 0, y: 0, z: 15 })
 	})
@@ -52,7 +53,7 @@ describe('Base SetVelocity', () => {
 		await setVector(/^linear/iu, '10', '20', '30')
 		await setVector(/^angular/iu, '5', '10', '15')
 
-		await user.click(execute())
+		await user.click(executeButton())
 
 		expect(setVelocity).toHaveBeenCalledWith({ x: 10, y: 20, z: 30 }, { x: 5, y: 10, z: 15 })
 	})
@@ -62,7 +63,7 @@ describe('Base SetVelocity', () => {
 		const linear = screen.getByRole('group', { name: /^linear/iu })
 
 		await replaceValue(within(linear).getByRole('spinbutton', { name: /^Y/u }), '-25')
-		await user.click(execute())
+		await user.click(executeButton())
 
 		expect(setVelocity).toHaveBeenCalledWith({ x: 0, y: -25, z: 0 }, { x: 0, y: 0, z: 15 })
 	})
@@ -72,7 +73,7 @@ describe('Base SetVelocity', () => {
 		const linear = screen.getByRole('group', { name: /^linear/iu })
 
 		await user.clear(within(linear).getByRole('spinbutton', { name: /^Y/u }))
-		await user.click(execute())
+		await user.click(executeButton())
 
 		expect(setVelocity).toHaveBeenCalledWith({ x: 0, y: 50, z: 0 }, { x: 0, y: 0, z: 15 })
 	})
@@ -96,12 +97,9 @@ describe('Base SetVelocity', () => {
 	it('holds Execute back while another call moves the base, and says why', async () => {
 		renderSubject({ isBusy: true })
 
-		await user.click(execute())
+		await user.click(executeButton())
 
-		expect(execute()).toBeDisabled()
-		expect(execute()).not.toHaveAttribute('disabled')
-		expect(execute()).not.toHaveAttribute('aria-busy')
-		expect(execute()).toHaveAccessibleDescription('Wait for the base to finish its current move.')
+		expectHeldBack(executeButton(), 'Wait for the base to finish its current move.')
 		expect(setVelocity).not.toHaveBeenCalled()
 	})
 
@@ -130,8 +128,8 @@ describe('Base SetVelocity', () => {
 		await setVector(/^angular/iu, '-1000', '-1000', '-1000')
 		await document.fonts.ready
 
-		const overflowing = () =>
-			screen
+		function overflowing() {
+			return screen
 				.getAllByRole('spinbutton')
 				.filter((field) => {
 					const frame = field.closest('[data-field-state], .input-group') ?? field.parentElement
@@ -141,6 +139,7 @@ describe('Base SetVelocity', () => {
 					)
 				})
 				.map((field) => field.getAttribute('aria-label'))
+		}
 
 		await expect
 			.poll(overflowing, {

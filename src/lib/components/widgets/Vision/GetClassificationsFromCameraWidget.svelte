@@ -1,3 +1,12 @@
+<script
+	module
+	lang="ts"
+>
+	const DEFAULT_COUNT = 3
+	const MIN_COUNT = 1
+	const INVALID_COUNT_HINT = 'Enter a whole count of at least 1.'
+</script>
+
 <script lang="ts">
 	import { NumberField } from '@viamrobotics/prime-controls'
 	import { Hint } from '@viamrobotics/prime-ui'
@@ -16,6 +25,7 @@
 		partID: string
 		resourceName: string
 		/** The camera to read. Set, the widget draws no `Camera` row, and `''` is the service's default camera. */
+		// Set, the widget draws no Camera row. An empty string is the service's default camera.
 		cameraName?: string
 	}
 
@@ -26,26 +36,24 @@
 		() => resourceName,
 		'vision/getClassificationsFromCamera'
 	)
-	const DEFAULT_COUNT = 3
-	const MIN_COUNT = 1
-	const INVALID_COUNT_HINT = 'Enter a whole count of at least 1.'
-
-	let count = $state<number | undefined>(DEFAULT_COUNT)
 
 	const countErrorId = $props.id()
 
-	// `n` is a count of results, so only a whole number of at least one is sent.
-	const validCount = $derived(
-		count !== undefined && Number.isInteger(count) && count >= MIN_COUNT ? count : undefined
-	)
-
 	const choice = createCameraChoice(() => partID)
-	const activeCameraName = $derived(cameraName ?? choice.cameraName)
 
 	const client = createResourceClient(
 		VisionClient,
 		() => partID,
 		() => resourceName
+	)
+
+	let count = $state<number | undefined>(DEFAULT_COUNT)
+
+	const activeCameraName = $derived(cameraName ?? choice.cameraName)
+
+	// `n` is a count of results, so only a whole number of at least one is sent.
+	const validCount = $derived(
+		count !== undefined && Number.isInteger(count) && count >= MIN_COUNT ? count : undefined
 	)
 
 	const classificationsQuery = createResourceQuery(
@@ -60,24 +68,24 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetClassificationsFromCamera"
 	api={ResourceTriplets.Vision}
 	queries={[classificationsQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="flex flex-col gap-2">
 		{#if cameraName === undefined}
 			<CameraSelect {choice} />
 		{/if}
 		<NumberField
+			bind:value={count}
 			label="Count"
 			class="max-w-60"
 			min={MIN_COUNT}
 			step={1}
 			state={validCount === undefined ? 'error' : undefined}
-			aria-describedby={validCount === undefined ? countErrorId : undefined}
 			clearable
-			bind:value={count}
+			aria-describedby={validCount === undefined ? countErrorId : undefined}
 		/>
 		{#if validCount === undefined}
 			<Hint

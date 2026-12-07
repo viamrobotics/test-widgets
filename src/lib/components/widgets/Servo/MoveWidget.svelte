@@ -20,12 +20,14 @@
 		 * The lowest angle Execute sends. A host fills it from the servo config's `min_angle_deg`.
 		 * Outside 0 to 360, or not below `maxDegrees`, it is ignored. @default 0
 		 */
+		// The lowest angle Execute sends, from `min_angle_deg`. Outside 0 to 360, or not below `maxDegrees`, it is ignored. Default 0.
 		minDegrees?: number
 		/**
 		 * The highest angle Execute sends. A host fills it from the servo config's `max_angle_deg`.
 		 * Outside 0 to 360, or not above `minDegrees`, it is ignored. Without it, the highest angle
 		 * is the Max the user set in MoveTo. @default 180
 		 */
+		// The highest angle Execute sends, from `max_angle_deg`. Outside 0 to 360, or not above `minDegrees`, it is ignored. Default 180, or the Max set in MoveTo.
 		maxDegrees?: number
 	}
 
@@ -40,6 +42,7 @@
 	const positionQuery = createResourceQuery(client, 'getPosition', {
 		refetchInterval: 500,
 	})
+
 	const moveMutation = createResourceMutation(client, 'move')
 
 	const { motion, limits, commanded } = untrack(() => useServoState(partID, resourceName))
@@ -47,7 +50,7 @@
 	const range = $derived(resolveServoRange(minDegrees, maxDegrees))
 	const highest = $derived(effectiveServoMax(range, limits.userMaxDegrees))
 
-	const moveTo = async (angle: number) => {
+	async function moveTo(angle: number) {
 		const outcome = await motion.run(() => moveMutation.mutateAsync([angle]))
 		if (outcome === undefined) return
 		recordServoMove(commanded, angle, outcome)
@@ -65,7 +68,7 @@
 		currentPosition={positionQuery.data}
 		min={range.min}
 		max={highest}
-		{moveTo}
+		move={moveTo}
 		isBusy={motion.isBusy}
 	/>
 </ApiSection>

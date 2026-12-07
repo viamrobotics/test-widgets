@@ -1,40 +1,75 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte'
 import { armApi, ArmClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../ManualModeWidget.svelte'
 import SetManualModeWidget from '../SetManualModeWidget.svelte'
+import { enableAfterField, enabledForField } from './fixtures/manual-mode-field-locators'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const WIDE_PANE_WIDTH_PX = 640
 
-const stageManualMode = ({
+const CONTAINER_THRESHOLD_PX = 584
+
+const MIDLINE_TOLERANCE_PX = 2
+
+const LONGEST_SECONDS = '3600'
+
+function stageManualMode({
 	supportManualMode = true,
 	manualMode = false,
-}: { supportManualMode?: boolean; manualMode?: boolean } = {}) => {
+}: { supportManualMode?: boolean; manualMode?: boolean } = {}) {
 	stageQuery(ArmClient, 'getProperties', {
 		data: new armApi.GetPropertiesResponse({ supportManualMode }),
 	})
+
 	stageQuery(ArmClient, 'getManualMode', { data: manualMode })
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-arm' } },
 	})
+}
 
-const enableAfterField = () => screen.getByRole('spinbutton', { name: 'Enable after, seconds' })
-const enabledForField = () => screen.getByRole('spinbutton', { name: 'Enable for, seconds' })
+async function enterWidestState() {
+	await fireEvent.input(enabledForField(), { target: { value: LONGEST_SECONDS } })
+	await fireEvent.input(enableAfterField(), { target: { value: LONGEST_SECONDS } })
+	await fireEvent.click(screen.getByRole('button', { name: 'Enter' }))
+}
+
+function middle(element: HTMLElement) {
+	const { top, height } = element.getBoundingClientRect()
+	return top + height / 2
+}
+
+function containerOf(root: HTMLElement) {
+	const container = root.querySelector(String.raw`.\@container`)
+	if (!(container instanceof HTMLElement)) throw new Error('The widget drew no container')
+	return container
+}
+
+async function renderAtContainerWidth(paneWidthFor: (paddingPx: number) => number) {
+	stageManualMode()
+	const probe = await renderInPane(Subject, { width: WIDE_PANE_WIDTH_PX })
+	const paddingPx = probe.pane.clientWidth - containerOf(probe.root).clientWidth
+	cleanup()
+	const rendered = await renderInPane(Subject, { width: paneWidthFor(paddingPx) })
+	await enterWidestState()
+	return { ...rendered, container: containerOf(rendered.root) }
+}
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm ManualModeWidget', () => {
 	beforeEach(() => {
@@ -102,6 +137,7 @@ describe('Arm ManualModeWidget', () => {
 				refetchInterval: 1000,
 				enabled,
 			})
+
 			expect(queryRequest('getManualMode').fetches).toBe(fetches)
 		}
 	)
@@ -166,10 +202,9 @@ describe('Arm ManualModeWidget', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
 
 		await mutationCall('setManualMode').reject(new Error('arm refused manual mode'))
-		// The guard reports the outcome a few microtasks after the rejection.
 		await tick()
 
-		expect(screen.getByTestId('status-line').textContent?.trim()).toBe('Set manual mode failed')
+		expect(statusText()).toBe('Set manual mode failed')
 	})
 
 	it('shows manual mode on from the polled state', () => {
@@ -182,38 +217,6 @@ describe('Arm ManualModeWidget', () => {
 })
 
 describe('Arm ManualModeWidget layout', () => {
-	const WIDE_PANE_WIDTH_PX = 640
-	const CONTAINER_THRESHOLD_PX = 584
-	const MIDLINE_TOLERANCE_PX = 2
-	const LONGEST_SECONDS = '3600'
-
-	const enterWidestState = async () => {
-		await fireEvent.input(enabledForField(), { target: { value: LONGEST_SECONDS } })
-		await fireEvent.input(enableAfterField(), { target: { value: LONGEST_SECONDS } })
-		await fireEvent.click(screen.getByRole('button', { name: 'Enter' }))
-	}
-
-	const middle = (element: HTMLElement) => {
-		const { top, height } = element.getBoundingClientRect()
-		return top + height / 2
-	}
-
-	const containerOf = (root: HTMLElement) => {
-		const container = root.querySelector(String.raw`.\@container`)
-		if (!(container instanceof HTMLElement)) throw new Error('The widget drew no container')
-		return container
-	}
-
-	const renderAtContainerWidth = async (paneWidthFor: (paddingPx: number) => number) => {
-		stageManualMode()
-		const probe = await renderInPane(Subject, { width: WIDE_PANE_WIDTH_PX })
-		const paddingPx = probe.pane.clientWidth - containerOf(probe.root).clientWidth
-		cleanup()
-		const rendered = await renderInPane(Subject, { width: paneWidthFor(paddingPx) })
-		await enterWidestState()
-		return { ...rendered, container: containerOf(rendered.root) }
-	}
-
 	it('does not scroll horizontally in a 320 px pane', async () => {
 		stageManualMode()
 		const { pane, root } = await renderInPane(Subject)
@@ -237,6 +240,7 @@ describe('Arm ManualModeWidget layout', () => {
 				message: 'timing midline against Enter',
 			})
 			.toBeLessThan(MIDLINE_TOLERANCE_PX)
+
 		expect(Math.abs(middle(status) - middle(enter)), 'status midline against Enter').toBeLessThan(
 			MIDLINE_TOLERANCE_PX
 		)

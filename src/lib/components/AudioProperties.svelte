@@ -8,12 +8,23 @@ widgets differ only in their client and API triplet.
 <AudioProperties {partID} {resourceName} {client} api={ResourceTriplets.AudioInput} />
 ```
 -->
+<script
+	lang="ts"
+	module
+>
+	import { ResourceTriplets } from '#lib/resource-triplet.js'
+
+	const POLL_KEYS = {
+		[ResourceTriplets.AudioInput]: 'audio-input/getProperties',
+		[ResourceTriplets.AudioOutput]: 'audio-output/getProperties',
+	}
+</script>
+
 <script lang="ts">
 	import type { AudioInClient, AudioOutClient } from '@viamrobotics/sdk'
 	import type { ResourceClientContext } from '@viamrobotics/svelte-sdk'
 
 	import { createResourceQuery } from '@viamrobotics/svelte-sdk'
-	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
 	import ApiSection from './ApiSection.svelte'
@@ -29,11 +40,6 @@ widgets differ only in their client and API triplet.
 	}
 
 	const { partID, resourceName, client, api }: Props = $props()
-
-	const POLL_KEYS = {
-		[ResourceTriplets.AudioInput]: 'audio-input/getProperties',
-		[ResourceTriplets.AudioOutput]: 'audio-output/getProperties',
-	}
 
 	// The API is fixed for the widget's life, so its key is read once.
 	const pollKey = untrack(() => POLL_KEYS[api])
@@ -61,15 +67,15 @@ widgets differ only in their client and API triplet.
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetProperties"
 	{api}
 	queries={[query]}
-	class="grow flex-col gap-2"
 >
 	<div
-		role="group"
 		aria-label="Properties"
 		class="field-grid gap-y-1"
+		role="group"
 	>
 		<ReadoutRow
 			label="Sample rate"

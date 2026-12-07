@@ -1,64 +1,88 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { follows } from '#lib/components/__tests__/fixtures/dom-order.js'
+import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import { createRawSnippet, tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SectionErrorReporter } from '../../Section/section-error-reporter'
+import type { StubImagePayload } from './fixtures/stub-image-payload'
 
 import { MediaFrame } from '../index'
 import MediaFrameFit from '../MediaFrameFit.svelte'
-import { fixedFit } from './__fixtures__/fixed-fit'
-import Host from './__fixtures__/MediaFrameHost.svelte'
+import { fixedFit } from './fixtures/fixed-fit'
+import Host from './fixtures/MediaFrameHost.svelte'
+import { recordingReporter } from './fixtures/recording-reporter'
 
-vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')),
-	createStreamClient: () => ({ mediaStream: undefined }),
-}))
+const noop = createRawSnippet(() => ({ render: () => '<i></i>' }))
+
+const streamRows = [
+	{ source: 'a host stream', stream: () => document.createElement('canvas').captureStream() },
+	{ source: 'no host stream', stream: undefined },
+]
+
+const pngCapture = { binaryData: new Uint8Array([1, 2, 3]), mimeType: 'image/png' }
 
 type Scope = ReturnType<typeof within>
 
-const PNG_CAPTURE = { binaryData: new Uint8Array([1, 2, 3]), mimeType: 'image/png' }
-
-const addToDataset = () => ({
-	capture: vi.fn(async () => PNG_CAPTURE),
-	onConfirm: vi.fn(async () => {}),
-	resourceName: 'camera-1',
-	methodName: 'getImages',
-})
-
-const getFrame = () => screen.getByRole('group', { name: 'GetImages' })
-
-const statusLine = () => screen.getByTestId('status-line')
-
-const follows = (first: HTMLElement, second: HTMLElement) =>
-	Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
-
-const recordingReporter = () => {
-	const reported: (() => Error | null)[] = []
-	const reporter: SectionErrorReporter = {
-		report: (getError) => {
-			reported.push(getError)
-			return () => {}
-		},
+function addToDataset() {
+	return {
+		captureFrame: vi.fn(async () => pngCapture),
+		onconfirm: vi.fn(async () => {}),
+		resourceName: 'camera-1',
+		methodName: 'getImages',
 	}
-	return { reporter, messages: () => reported.map((getError) => getError()?.message) }
 }
 
-const stubDownloadClick = () => {
+function queryFrame() {
+	return screen.getByRole('group', { name: 'GetImages' })
+}
+
+function stubDownloadClick() {
 	const downloads: string[] = []
 	vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
 		this: HTMLAnchorElement
 	) {
 		downloads.push(this.download)
 	})
+
 	return downloads
+}
+
+vi.mock('@viamrobotics/svelte-sdk', async () => ({
+	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
+	createStreamClient: () => ({ mediaStream: undefined }),
+}))
+
+function splashProps() {
+	return {
+		running: false,
+		onstart: vi.fn(),
+		startLabel: 'Start point cloud',
+		fps: 12,
+		pictureInPicture: { key: 'camera-1' },
+		addToDataset: addToDataset(),
+		withOverlay: true,
+		captureFrame: async () => pngCapture,
+	}
+}
+
+function stubPictureInPicture(open: () => Promise<PictureInPictureWindow>) {
+	vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(
+		HTMLMediaElement.HAVE_ENOUGH_DATA
+	)
+
+	vi.spyOn(HTMLVideoElement.prototype, 'requestPictureInPicture').mockImplementation(open)
+}
+
+function openingWindow() {
+	return Promise.resolve(Object.assign(new EventTarget(), { width: 1, height: 1, onresize: null }))
 }
 
 describe('MediaFrame', () => {
 	it('renders the media and an empty status line when no part is rendered', () => {
 		render(Host)
 
-		expect(within(getFrame()).getByTestId('media')).toBeVisible()
+		expect(within(queryFrame()).getByTestId('media')).toBeVisible()
 		expect(statusLine().textContent?.trim()).toBe('')
 	})
 
@@ -80,7 +104,7 @@ describe('MediaFrame', () => {
 	it('draws the fps rounded to one decimal', () => {
 		render(Host, { props: { fps: 29.97 } })
 
-		expect(within(getFrame()).getByText('30.0fps')).toBeVisible()
+		expect(within(queryFrame()).getByText('30.0fps')).toBeVisible()
 	})
 
 	it.each([
@@ -96,7 +120,7 @@ describe('MediaFrame', () => {
 		},
 		{
 			part: 'Screenshot',
-			props: () => ({ screenshot: async () => PNG_CAPTURE }),
+			props: () => ({ captureFrame: async () => pngCapture }),
 			find: (frame: Scope) =>
 				within(frame.getByRole('group', { name: 'Actions' })).getByRole('button', {
 					name: 'Screenshot',
@@ -137,7 +161,7 @@ describe('MediaFrame', () => {
 		render(Host, { props: props() })
 		await tick()
 
-		expect(find(within(getFrame()))).toBeVisible()
+		expect(find(within(queryFrame()))).toBeVisible()
 	})
 
 	it('draws the host children, then the status line, after the media, with Fit before the children', () => {
@@ -168,11 +192,12 @@ describe('MediaFrame', () => {
 	it('draws Fit in the actions row when wide', async () => {
 		render(Host, {
 			props: {
-				screenshot: async () => PNG_CAPTURE,
 				fit: fixedFit('keep-ratio'),
 				paneClass: 'w-[672px]',
+				captureFrame: async () => pngCapture,
 			},
 		})
+
 		await document.fonts.ready
 
 		const actions = screen.getByRole('group', { name: 'Actions' }).getBoundingClientRect()
@@ -185,18 +210,20 @@ describe('MediaFrame', () => {
 	it('draws both checkboxes in one row below the actions when wide', async () => {
 		render(Host, {
 			props: {
-				screenshot: async () => PNG_CAPTURE,
 				startAutomatically: false,
 				cursorPosition: false,
 				paneClass: 'w-[672px]',
+				captureFrame: async () => pngCapture,
 			},
 		})
+
 		await document.fonts.ready
 
 		const actions = screen.getByRole('group', { name: 'Actions' }).getBoundingClientRect()
 		const start = screen
 			.getByRole('checkbox', { name: 'Start feed automatically' })
 			.getBoundingClientRect()
+
 		const cursor = screen
 			.getByRole('checkbox', { name: 'Mouse position tooltip' })
 			.getBoundingClientRect()
@@ -240,6 +267,7 @@ describe('MediaFrame', () => {
 		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
 			'Mozilla/5.0 (Macintosh; rv:132.0) Gecko/20100101 Firefox/132.0'
 		)
+
 		render(Host, { props: { pictureInPicture: { key: 'camera-1' } } })
 		await tick()
 
@@ -253,12 +281,11 @@ describe('MediaFrame', () => {
 		expect(screen.getByRole('button', { name: 'Picture-in-picture' })).toBeVisible()
 	})
 
-	const noop = createRawSnippet(() => ({ render: () => '<i></i>' }))
-
 	it.each([
 		{
 			part: 'Screenshot',
-			draw: () => render(MediaFrame.Screenshot, { props: { screenshot: async () => PNG_CAPTURE } }),
+			draw: () =>
+				render(MediaFrame.Screenshot, { props: { captureFrame: async () => pngCapture } }),
 		},
 		{
 			part: 'PictureInPicture',
@@ -284,22 +311,11 @@ describe('MediaFrame', () => {
 			draw: () => render(MediaFrame.CursorPosition, { props: { checked: false } }),
 		},
 	])('throws a clear error when $part is rendered outside a root', ({ part, draw }) => {
-		expect(draw).toThrow(`MediaFrame.${part} must be used inside MediaFrame.Root.`)
+		expect(draw).toThrow(`MediaFrame.${part} must be rendered inside a MediaFrame.Root.`)
 	})
 })
 
 describe('MediaFrame splash', () => {
-	const splashProps = () => ({
-		running: false,
-		onStart: vi.fn(),
-		startLabel: 'Start point cloud',
-		fps: 12,
-		screenshot: async () => PNG_CAPTURE,
-		pictureInPicture: { key: 'camera-1' },
-		addToDataset: addToDataset(),
-		withOverlay: true,
-	})
-
 	it.each(['Screenshot', 'Picture-in-picture', 'Add to dataset'])(
 		'holds %s back until the media runs',
 		async (name) => {
@@ -317,30 +333,30 @@ describe('MediaFrame splash', () => {
 		expect(screen.queryByText('12.0fps')).not.toBeInTheDocument()
 	})
 
-	it('calls onStart when the start button is pressed', async () => {
+	it('calls onstart when the start button is pressed', async () => {
 		const user = userEvent.setup()
 		const props = splashProps()
 		render(Host, { props })
 
 		await user.click(screen.getByRole('button', { name: 'Start point cloud' }))
 
-		expect(props.onStart).toHaveBeenCalledOnce()
+		expect(props.onstart).toHaveBeenCalledOnce()
 	})
 
 	it('reads Start feed by default', () => {
-		render(Host, { props: { running: false, onStart: vi.fn() } })
+		render(Host, { props: { running: false, onstart: vi.fn() } })
 
 		expect(screen.getByRole('button', { name: 'Start feed' })).toBeVisible()
 	})
 
-	it('shows no splash without onStart', () => {
+	it('shows no splash without onstart', () => {
 		render(Host, { props: { running: false } })
 
 		expect(screen.queryByRole('button', { name: 'Start feed' })).not.toBeInTheDocument()
 	})
 
 	it('shows no splash once running', () => {
-		render(Host, { props: { running: true, onStart: vi.fn() } })
+		render(Host, { props: { running: true, onstart: vi.fn() } })
 
 		expect(screen.queryByRole('button', { name: 'Start feed' })).not.toBeInTheDocument()
 	})
@@ -353,7 +369,7 @@ describe('MediaFrame actions', () => {
 		render(Host, {
 			props: {
 				label: 'GetImages',
-				screenshot: async () => ({ binaryData: new Uint8Array([1]), mimeType: 'image/jpeg' }),
+				captureFrame: async () => ({ binaryData: new Uint8Array([1]), mimeType: 'image/jpeg' }),
 			},
 		})
 
@@ -370,13 +386,14 @@ describe('MediaFrame actions', () => {
 			render(Host, {
 				props: {
 					running: false,
-					onStart: () => {},
 					startLabel: 'Start point cloud',
-					screenshot: async () => PNG_CAPTURE,
 					pictureInPicture: { key: 'camera-1' },
 					addToDataset: addToDataset(),
+					onstart: () => {},
+					captureFrame: async () => pngCapture,
 				},
 			})
+
 			await tick()
 			const button = screen.getByRole('button', { name })
 
@@ -393,44 +410,45 @@ describe('MediaFrame actions', () => {
 		'takes no capture and opens no dialog when %s is pressed on the splash',
 		async (name) => {
 			const user = userEvent.setup()
-			const screenshot = vi.fn(async () => PNG_CAPTURE)
+			const captureFrame = vi.fn(async () => pngCapture)
 			const dataset = addToDataset()
 			render(Host, {
-				props: { running: false, onStart: () => {}, screenshot, addToDataset: dataset },
+				props: { running: false, captureFrame, addToDataset: dataset, onstart: () => {} },
 			})
 
 			await user.click(screen.getByRole('button', { name }))
 
-			expect(screenshot).not.toHaveBeenCalled()
-			expect(dataset.capture).not.toHaveBeenCalled()
+			expect(captureFrame).not.toHaveBeenCalled()
+			expect(dataset.captureFrame).not.toHaveBeenCalled()
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 		}
 	)
 
 	it('moves focus to the frame when the start button it sat on goes away', async () => {
-		const { rerender } = render(Host, { props: { running: false, onStart: () => {} } })
+		const { rerender } = render(Host, { props: { running: false, onstart: () => {} } })
 		screen.getByRole('button', { name: 'Start feed' }).focus()
 
-		await rerender({ running: true, onStart: () => {} })
+		await rerender({ running: true, onstart: () => {} })
 
-		expect(getFrame()).toHaveFocus()
+		expect(queryFrame()).toHaveFocus()
 	})
 
 	it('moves focus to the start button when a stop brings the splash back', async () => {
 		const { rerender } = render(Host, {
-			props: { running: true, onStart: () => {}, withOverlay: true },
+			props: { running: true, withOverlay: true, onstart: () => {} },
 		})
+
 		screen.getByRole('button', { name: 'Legend' }).focus()
 
-		await rerender({ running: false, onStart: () => {} })
+		await rerender({ running: false, onstart: () => {} })
 
 		expect(screen.getByRole('button', { name: 'Start feed' })).toHaveFocus()
 	})
 
 	it('leaves focus alone when it was outside the frame', async () => {
-		const { rerender } = render(Host, { props: { running: false, onStart: () => {} } })
+		const { rerender } = render(Host, { props: { running: false, onstart: () => {} } })
 
-		await rerender({ running: true, onStart: () => {} })
+		await rerender({ running: true, onstart: () => {} })
 
 		expect(document.body).toHaveFocus()
 	})
@@ -438,8 +456,8 @@ describe('MediaFrame actions', () => {
 	it('holds Screenshot back with a reason while its capture is in flight', async () => {
 		const user = userEvent.setup()
 		stubDownloadClick()
-		const capture = Promise.withResolvers<{ binaryData: Uint8Array; mimeType: string }>()
-		render(Host, { props: { screenshot: () => capture.promise } })
+		const capture = Promise.withResolvers<StubImagePayload>()
+		render(Host, { props: { captureFrame: () => capture.promise } })
 		const button = screen.getByRole('button', { name: 'Screenshot' })
 
 		await user.click(button)
@@ -452,8 +470,8 @@ describe('MediaFrame actions', () => {
 	it('says it is saving the screenshot while its capture is in flight', async () => {
 		const user = userEvent.setup()
 		stubDownloadClick()
-		const capture = Promise.withResolvers<{ binaryData: Uint8Array; mimeType: string }>()
-		render(Host, { props: { screenshot: () => capture.promise } })
+		const capture = Promise.withResolvers<StubImagePayload>()
+		render(Host, { props: { captureFrame: () => capture.promise } })
 
 		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
 
@@ -463,7 +481,7 @@ describe('MediaFrame actions', () => {
 	it('says the screenshot saved once its capture settles', async () => {
 		const user = userEvent.setup()
 		stubDownloadClick()
-		render(Host, { props: { screenshot: async () => PNG_CAPTURE } })
+		render(Host, { props: { captureFrame: async () => pngCapture } })
 
 		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
 		await tick()
@@ -478,7 +496,8 @@ describe('MediaFrame actions', () => {
 		vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
 			revokedAtClick.push(revoke.mock.calls.length)
 		})
-		render(Host, { props: { screenshot: async () => PNG_CAPTURE } })
+
+		render(Host, { props: { captureFrame: async () => pngCapture } })
 
 		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
 
@@ -490,18 +509,18 @@ describe('MediaFrame actions', () => {
 	it('drops a Screenshot press while a capture is in flight, then frees the button', async () => {
 		const user = userEvent.setup()
 		const downloads = stubDownloadClick()
-		const capture = Promise.withResolvers<{ binaryData: Uint8Array; mimeType: string }>()
-		const screenshot = vi.fn(() => capture.promise)
-		render(Host, { props: { screenshot } })
+		const capture = Promise.withResolvers<StubImagePayload>()
+		const captureFrame = vi.fn(() => capture.promise)
+		render(Host, { props: { captureFrame } })
 		const button = screen.getByRole('button', { name: 'Screenshot' })
 		await user.click(button)
 
 		await user.click(button)
-		capture.resolve(PNG_CAPTURE)
+		capture.resolve(pngCapture)
 		await tick()
 
 		expect(button).not.toHaveAttribute('aria-disabled')
-		expect(screenshot).toHaveBeenCalledOnce()
+		expect(captureFrame).toHaveBeenCalledOnce()
 		expect(downloads).toHaveLength(1)
 	})
 
@@ -509,7 +528,7 @@ describe('MediaFrame actions', () => {
 		const user = userEvent.setup()
 		render(Host, {
 			props: {
-				screenshot: async () => {
+				captureFrame: async () => {
 					throw new Error('GetImages timed out')
 				},
 			},
@@ -527,7 +546,7 @@ describe('MediaFrame actions', () => {
 		render(Host, {
 			props: {
 				reporter,
-				screenshot: async () => {
+				captureFrame: async () => {
 					throw new Error('GetImages timed out')
 				},
 			},
@@ -543,11 +562,12 @@ describe('MediaFrame actions', () => {
 		const user = userEvent.setup()
 		stubDownloadClick()
 		const { reporter, messages } = recordingReporter()
-		const screenshot = vi
-			.fn<() => Promise<typeof PNG_CAPTURE>>()
+		const captureFrame = vi
+			.fn<() => Promise<typeof pngCapture>>()
 			.mockRejectedValueOnce(new Error('GetImages timed out'))
-			.mockResolvedValue(PNG_CAPTURE)
-		render(Host, { props: { reporter, screenshot } })
+			.mockResolvedValue(pngCapture)
+
+		render(Host, { props: { reporter, captureFrame } })
 		const button = screen.getByRole('button', { name: 'Screenshot' })
 		await user.click(button)
 		await tick()
@@ -561,21 +581,6 @@ describe('MediaFrame actions', () => {
 })
 
 describe('MediaFrame picture-in-picture', () => {
-	const stubPictureInPicture = (open: () => Promise<PictureInPictureWindow>) => {
-		vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(
-			HTMLMediaElement.HAVE_ENOUGH_DATA
-		)
-		vi.spyOn(HTMLVideoElement.prototype, 'requestPictureInPicture').mockImplementation(open)
-	}
-
-	const openingWindow = () =>
-		Promise.resolve(Object.assign(new EventTarget(), { width: 1, height: 1, onresize: null }))
-
-	const streamRows = [
-		{ source: 'a host stream', stream: () => document.createElement('canvas').captureStream() },
-		{ source: 'no host stream', stream: undefined },
-	]
-
 	it.each(streamRows)(
 		'holds the button back while picture-in-picture opens from $source',
 		async ({ stream }) => {
@@ -647,15 +652,16 @@ describe('MediaFrame in a 320 px pane', () => {
 				paneClass: 'w-80',
 				fps: 30,
 				startAutomatically: true,
-				screenshot: async () => PNG_CAPTURE,
 				pictureInPicture: { key: 'camera-1' },
 				addToDataset: addToDataset(),
 				cursorPosition: false,
 				fit: fixedFit('keep-ratio'),
 				withOverlay: true,
 				withChildren: true,
+				captureFrame: async () => pngCapture,
 			},
 		})
+
 		await document.fonts.ready
 		const pane = screen.getByTestId('pane')
 		const root = pane.firstElementChild

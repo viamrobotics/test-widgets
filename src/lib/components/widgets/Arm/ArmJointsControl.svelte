@@ -28,17 +28,31 @@
 	import type { JogPose } from './jog-pose-goal'
 
 	import { createArmHome } from './arm-home.svelte'
-	import { useArmState } from './arm-state.svelte'
+	import {
+		BUILTIN_MOTION_SERVICE,
+		BUSY_REASON,
+		DEGREES_UNIT,
+		type HeldControl,
+		HOME_LABEL,
+		LOADING_LIMITS_TEXT,
+		NO_POSE_REASON,
+		NO_POSITIONS_REASON,
+		ZERO_LABEL,
+	} from './arm-joints-control'
+	import { READOUT_DECIMALS } from './arm-readout-decimals'
+	import { MANUAL_MODE_REFETCH_INTERVAL_MS } from './arm-refetch-intervals'
+	import { useArmState } from './arm-state'
+	import { MANUAL_MODE_TEXT } from './arm-widget-reasons'
 	import ArmStepsFolder from './ArmStepsFolder.svelte'
-	import { getJointPositionLimits, kinematicsOf } from './joint-position-limits'
+	import { collectJointPositionLimits, kinematicsOf } from './joint-position-limits'
 	import { jointGoalMoveArgs } from './motion-jog-request'
 	import { moveMotionServiceName } from './move-control-mode'
-	import { useArmMotionTracking } from './use-arm-motion-tracking.svelte'
+	import { useArmMotionTracking } from './useArmMotionTracking.svelte'
 	import {
 		type RunWhileHeldDriver,
 		SEGMENTS_PER_EXECUTE,
 		useSegmentedHold,
-	} from './use-segmented-hold.svelte'
+	} from './useSegmentedHold.svelte'
 
 	interface Props {
 		partID: string
@@ -47,46 +61,8 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	type HeldControl = { kind: 'zero' } | { kind: 'home' }
-
-	const BUILTIN_MOTION_SERVICE = 'builtin'
-	const MANUAL_MODE_REFETCH_INTERVAL_MS = 1000
-	const READOUT_DECIMALS = 2
-	const DEGREES_UNIT = '°'
-	const MANUAL_MODE_TEXT = 'Exit manual mode to move'
-	const LOADING_LIMITS_TEXT = 'Waiting for the joint limits to load.'
-	const BUSY_REASON = 'Wait for the move in flight to finish.'
-	const NO_POSE_REASON = 'Wait for the arm pose to load.'
-	const NO_POSITIONS_REASON = 'Wait for the joint positions to load.'
-	const ZERO_LABEL = 'Zero'
-	const HOME_LABEL = 'Home'
-
 	const instanceId = $props.id()
 	const manualModeHintId = `${instanceId}-manual-mode`
-
-	const motionServices = useResourceStatuses(() => partID, 'motion')
-	const motionServiceName = $derived(
-		moveMotionServiceName(
-			motionServices.current
-				.map((service) => service.name?.name)
-				.filter((name): name is string => name !== undefined)
-		)
-	)
-	const isBuiltin = $derived(motionServiceName === BUILTIN_MOTION_SERVICE)
-
-	const armClient = createResourceClient(
-		ArmClient,
-		() => partID,
-		() => resourceName
-	)
-	const motionClient = createResourceClient(
-		MotionClient,
-		() => partID,
-		() => motionServiceName ?? ''
-	)
-	const robotClient = useRobotClient(() => partID)
-
-	const stopMutation = createResourceMutation(armClient, 'stop')
 
 	const {
 		motion: motionGuard,
@@ -94,83 +70,94 @@
 		holdCancel,
 	} = untrack(() => useArmState(partID, resourceName))
 
+	const motionServices = useResourceStatuses(() => partID, 'motion')
+
+	const armClient = createResourceClient(
+		ArmClient,
+		() => partID,
+		() => resourceName
+	)
+
+	const motionClient = createResourceClient(
+		MotionClient,
+		() => partID,
+		() => motionServiceName ?? ''
+	)
+
+	const robotClient = useRobotClient(() => partID)
+
+	const stopMutation = createResourceMutation(armClient, 'stop')
+
 	const hold = useSegmentedHold({
 		guard: motionGuard,
-		stop: () => stopMutation.mutateAsync([]),
 		holdDelayMs: DEFAULT_JOG_QUEUE_TIMING.holdRepeatDelayMs,
 		segmentsPerExecute: SEGMENTS_PER_EXECUTE,
-	})
-
-	$effect(() => () => {
-		hold.release()
+		stop: () => stopMutation.mutateAsync([]),
 	})
 
 	let jogFailure = $state<Error | undefined>()
+	let pressedControl = $state.raw<HeldControl | undefined>()
+
+	const motionServiceName = $derived(
+		moveMotionServiceName(
+			motionServices.current
+				.map((service) => service.name?.name)
+				.filter((name): name is string => name !== undefined)
+		)
+	)
+
+	const isBuiltin = $derived(motionServiceName === BUILTIN_MOTION_SERVICE)
 
 	// Clicks and holds on a joint row add up to one move, sent once the row goes quiet.
 	const queue = useJogQueue<number>({
 		send: (targets) => moveJointsTo(targets),
 	})
 
-	$effect(() => queue.dispose)
-
-	// Stop raises it, from wherever on the page it renders.
-	$effect(() =>
-		holdCancel.subscribe(() => {
-			hold.cancel()
-			queue.cancel()
-		})
-	)
-
 	const motionTracking = useArmMotionTracking(armClient, {
 		isMovePending: () => motionGuard.isBusy,
 		refetchPosition: () => jointPositionsQuery.refetch(),
 	})
+
 	const refetchInterval = $derived(motionTracking.refetchInterval)
 
 	const jointPositionsQuery = createResourceQuery(armClient, 'getJointPositions', () => ({
 		refetchInterval,
 	}))
+
 	const kinematicsQuery = createResourceQuery(armClient, 'getKinematics', {
 		refetchInterval: false,
 	})
+
 	const poseQuery = createRobotQuery(
 		robotClient,
 		'getPose',
 		() => [resourceName, 'world', []] satisfies Parameters<RobotClient['getPose']>,
 		() => ({ refetchInterval, enabled: isBuiltin })
 	)
+
 	const propertiesQuery = createResourceQuery(armClient, 'getProperties')
 	const supportsManualMode = $derived(propertiesQuery.data?.supportManualMode === true)
+
 	const manualModeQuery = createResourceQuery(armClient, 'getManualMode', () => ({
 		refetchInterval: MANUAL_MODE_REFETCH_INTERVAL_MS,
 		enabled: supportsManualMode,
 	}))
-	const isManualMode = $derived(manualModeQuery.data === true)
-
-	$effect(() => {
-		if (isManualMode) {
-			untrack(() => {
-				hold.cancel()
-				queue.cancel()
-			})
-		}
-	})
 
 	const armHome = createArmHome(() => ({ partID, resourceName }))
-
-	const jointLimits = $derived(
-		kinematicsQuery.data ? getJointPositionLimits(kinematicsOf(kinematicsQuery.data)) : []
-	)
-	const jointDegrees: number[] | undefined = $derived(jointPositionsQuery.data?.values)
-	const currentPose: JogPose | undefined = $derived(poseQuery.data?.pose)
 
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [jointPositionsQuery, kinematicsQuery, poseQuery, propertiesQuery, manualModeQuery],
 		mutations: [stopMutation, { error: hold.failure ?? null }, { error: jogFailure ?? null }],
 	}))
 
-	let pressedControl = $state.raw<HeldControl | undefined>()
+	const isManualMode = $derived(manualModeQuery.data === true)
+
+	const jointLimits = $derived(
+		kinematicsQuery.data ? collectJointPositionLimits(kinematicsOf(kinematicsQuery.data)) : []
+	)
+
+	const jointDegrees: number[] | undefined = $derived(jointPositionsQuery.data?.values)
+	const currentPose: JogPose | undefined = $derived(poseQuery.data?.pose)
 	const heldControl = $derived(hold.phase === 'idle' ? undefined : pressedControl)
 
 	const isMoveBlocked = $derived(isManualMode || currentPose === undefined)
@@ -178,12 +165,6 @@
 	const isLoadingLimits = $derived(kinematicsQuery.data === undefined)
 	const isJogBlocked = $derived(isMoveBlocked || isLoadingLimits)
 	const isGroupBusy = $derived(motionGuard.isBusy || isJogBlocked)
-
-	const jointLabel = (joint: number) => `Joint ${joint}`
-	const formatDegrees = (value: number) => value.toFixed(READOUT_DECIMALS)
-
-	const movingText = (control: HeldControl) =>
-		`Moving to ${control.kind === 'zero' ? ZERO_LABEL : HOME_LABEL}`
 
 	const jointEntries = $derived(
 		(jointDegrees ?? [])
@@ -196,29 +177,76 @@
 		if (sending !== undefined) {
 			return `Moving ${jointLabel(sending.key)} to ${formatDegrees(queuedTarget(sending))}${DEGREES_UNIT}`
 		}
+
 		return jointEntries.some((entry) => entry.status === 'failed') ? 'Move failed' : ''
 	})
 
 	const statusText = $derived(heldControl === undefined ? jogStatusText : movingText(heldControl))
 
-	const connectedMotionClient = () => {
+	// Why the joint rows are held back, when a hint below says so. Otherwise the row says the move is busy.
+	const jogBlockedReason = $derived.by(() => {
+		if (isManualMode) return MANUAL_MODE_TEXT
+		if (isLoadingLimits) return LOADING_LIMITS_TEXT
+		return undefined
+	})
+
+	const setHomeReason = $derived(jointDegrees === undefined ? NO_POSITIONS_REASON : undefined)
+
+	$effect(() => () => {
+		hold.release()
+	})
+
+	$effect(() => queue.dispose)
+
+	// Stop raises it, from wherever on the page it renders.
+	$effect(() =>
+		holdCancel.subscribe(() => {
+			hold.cancel()
+			queue.cancel()
+		})
+	)
+
+	$effect(() => {
+		if (isManualMode) {
+			untrack(() => {
+				hold.cancel()
+				queue.cancel()
+			})
+		}
+	})
+
+	function jointLabel(joint: number) {
+		return `Joint ${joint}`
+	}
+
+	function formatDegrees(value: number) {
+		return value.toFixed(READOUT_DECIMALS)
+	}
+
+	function movingText(control: HeldControl) {
+		return `Moving to ${control.kind === 'zero' ? ZERO_LABEL : HOME_LABEL}`
+	}
+
+	function connectedMotionClient() {
 		const client = motionClient.current
 		if (client === undefined) {
 			throw new Error('The motion service is not connected.')
 		}
+
 		return client
 	}
 
-	const moveToJointGoal = async (
+	async function moveToJointGoal(
 		goal: readonly number[],
 		pose: JogPose,
 		signal: AbortSignal | undefined
-	) => {
+	) {
 		const [destination, componentName, worldState, constraints, extra] = jointGoalMoveArgs({
 			armName: resourceName,
 			currentPose: pose,
 			jointDegrees: goal,
 		})
+
 		const motion = connectedMotionClient()
 		await motion.move(destination, componentName, worldState, constraints, extra, {
 			...motion.callOptions,
@@ -227,12 +255,13 @@
 	}
 
 	// Rows not in `targets` keep their live angle. A press dropped while the group is busy moved nothing, so it fails.
-	const moveJointsTo = async (targets: ReadonlyMap<number, number>) => {
+	async function moveJointsTo(targets: ReadonlyMap<number, number>) {
 		const start = jointDegrees
 		const pose = currentPose
 		if (start === undefined || pose === undefined) {
 			throw new Error('The joint positions and the arm pose are not loaded.')
 		}
+
 		const goal = start.map((degrees, joint) => targets.get(joint) ?? degrees)
 		jogFailure = undefined
 		const outcome = await motionGuard.run(async () => {
@@ -243,78 +272,79 @@
 				throw error
 			}
 		})
+
 		if (outcome !== 'succeeded') {
 			throw new Error('The arm did not move the joints.')
 		}
 	}
 
-	const jointGoalDriver = (goal: readonly number[], pose: JogPose): RunWhileHeldDriver => ({
-		kind: 'run-while-held',
-		run: (signal) => moveToJointGoal(goal, pose, signal),
-	})
+	function jointGoalDriver(goal: readonly number[], pose: JogPose): RunWhileHeldDriver {
+		return {
+			kind: 'run-while-held',
+			run: (signal) => moveToJointGoal(goal, pose, signal),
+		}
+	}
 
-	const rangeFor = (joint: number): JogRange => ({
-		start: jointDegrees?.[joint] ?? 0,
-		min: jointLimits.at(joint)?.minDegrees ?? Number.NEGATIVE_INFINITY,
-		max: jointLimits.at(joint)?.maxDegrees ?? Number.POSITIVE_INFINITY,
-	})
+	function rangeFor(joint: number): JogRange {
+		return {
+			start: jointDegrees?.[joint] ?? 0,
+			min: jointLimits.at(joint)?.minDegrees ?? Number.NEGATIVE_INFINITY,
+			max: jointLimits.at(joint)?.maxDegrees ?? Number.POSITIVE_INFINITY,
+		}
+	}
 
-	const pressJoint = (joint: number, direction: JogDirection) => {
+	function pressJoint(joint: number, direction: JogDirection) {
 		if (jointDegrees === undefined || isJogBlocked) {
 			return
 		}
+
 		const step = direction === 'decrease' ? -steps.jointDegrees : steps.jointDegrees
 		queue.beginHold(joint, step, rangeFor(joint))
 	}
 
-	const seekJoint = (joint: number, target: number) => {
+	function seekJoint(joint: number, target: number) {
 		if (jointDegrees === undefined || isJogBlocked) {
 			return
 		}
+
 		queue.seek(joint, target, rangeFor(joint))
 	}
 
-	const pressGoal = (control: HeldControl, goal: readonly number[] | undefined) => {
+	function pressGoal(control: HeldControl, goal: readonly number[] | undefined) {
 		const pose = currentPose
 		if (goal === undefined || pose === undefined || isMoveBlocked) {
 			return
 		}
+
 		if (hold.press(jointGoalDriver(goal, pose))) {
 			pressedControl = control
 		}
 	}
 
-	const zeroGoal = () => jointDegrees?.map(() => 0)
+	function zeroGoal() {
+		return jointDegrees?.map(() => 0)
+	}
 
 	// Only the control whose press the engine took may end the hold, so a refused press never releases another's.
-	const releaseIf = (isPressed: (control: HeldControl) => boolean) => {
+	function releaseIf(isPressed: (control: HeldControl) => boolean) {
 		if (pressedControl !== undefined && isPressed(pressedControl)) {
 			hold.release()
 		}
 	}
 
-	// Why the joint rows are held back, when a hint below says so. Otherwise the row says the move is busy.
-	const jogBlockedReason = $derived.by(() => {
-		if (isManualMode) return MANUAL_MODE_TEXT
-		if (isLoadingLimits) return LOADING_LIMITS_TEXT
-		return undefined
-	})
-
-	const goalReason = (kind: HeldControl['kind']) => {
+	function goalReason(kind: HeldControl['kind']) {
 		if (isManualMode) return MANUAL_MODE_TEXT
 		if (currentPose === undefined) return NO_POSE_REASON
 		if (motionGuard.isBusy && heldControl?.kind !== kind) return BUSY_REASON
 		return undefined
 	}
 
-	const jogMoveFor = (joint: number) => {
+	function jogMoveFor(joint: number) {
 		const entry = queue.entryFor(joint)
 		return entry && { target: queuedTarget(entry), status: entry.status }
 	}
 
-	const setHomeReason = $derived(jointDegrees === undefined ? NO_POSITIONS_REASON : undefined)
-
-	const setCurrentAsHome = () => {
+	function setCurrentAsHome() {
 		if (jointDegrees !== undefined) {
 			armHome.save(jointDegrees)
 		}
@@ -334,8 +364,8 @@
 	>
 		{#snippet children(heldBack)}
 			<button
-				type="button"
 				class="button button-xs touch-none"
+				type="button"
 				{...heldBack}
 				{@attach pressAndHold({
 					onPress: () => {
@@ -360,38 +390,38 @@
 
 <ControlSection
 	title="Joints"
-	{sectionErrors}
 	class="grow flex-col gap-2"
+	{sectionErrors}
 >
 	<Section.Body isLoading={sectionErrors.isLoading}>
 		{#if isBuiltin}
 			<div class="flex w-full min-w-0 flex-col gap-2">
 				<div class="flex min-w-0 flex-col gap-2">
 					<div
-						role="group"
 						aria-label="Joints"
 						class="field-grid min-w-0 gap-y-1"
+						role="group"
 					>
 						{#each jointDegrees ?? [] as degrees, joint (joint)}
 							<JogRow
 								label={jointLabel(joint)}
-								value={degrees}
 								formatValue={formatDegrees}
 								unit={DEGREES_UNIT}
 								step={steps.jointDegrees}
 								min={jointLimits.at(joint)?.minDegrees}
 								max={jointLimits.at(joint)?.maxDegrees}
+								value={degrees}
 								isBusy={isGroupBusy}
 								move={jogMoveFor(joint)}
 								blockedReason={jogBlockedReason}
-								onPress={(direction) => {
+								onpress={(direction) => {
 									pressJoint(joint, direction)
 								}}
-								onRelease={queue.endHold}
-								onSeek={(target) => {
+								onrelease={queue.endHold}
+								onseek={(target) => {
 									seekJoint(joint, target)
 								}}
-								onSeekEnd={() => {
+								onseekend={() => {
 									queue.endSeek(joint)
 								}}
 							/>
@@ -405,8 +435,8 @@
 						<HeldBack reason={setHomeReason}>
 							{#snippet children(heldBack)}
 								<button
-									type="button"
 									class="button button-xs"
+									type="button"
 									{...heldBack}
 									onclick={() => {
 										if (setHomeReason === undefined) setCurrentAsHome()

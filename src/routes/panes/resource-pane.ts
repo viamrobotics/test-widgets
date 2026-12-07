@@ -4,7 +4,7 @@ import type { ResourceWidgetDefinition, ResourceWidgetKind } from '#lib/resource
 
 import { supportsDoCommand } from '#lib/client-map.js'
 import { commonWidgets } from '#lib/common-widgets.js'
-import { getResourceAPI } from '#lib/get-resource-api.js'
+import { formatResourceAPI } from '#lib/format-resource-api.js'
 import { type ResourceTriplet, ResourceTriplets } from '#lib/resource-triplet.js'
 import { widgetsForResource } from '#lib/resource-widgets.js'
 
@@ -23,25 +23,24 @@ export interface ResourcePane {
 	definition: ResourceWidgetDefinition
 }
 
-const resourceTriplet = (resource: ResourceName): ResourceTriplet | undefined =>
-	Object.values(ResourceTriplets).find((api) => api === getResourceAPI(resource))
-
 /** The pane's resource API triplet, or undefined when the widgets table does not know the resource. */
-export const resourcePaneAPI = (pane: ResourcePane): ResourceTriplet | undefined =>
-	resourceTriplet(pane.resource)
+export function resourcePaneAPI(pane: ResourcePane): ResourceTriplet | undefined {
+	return resourceTriplet(pane.resource)
+}
 
 /**
  * One pane per widget of the resource, in the entry's order, then one per common widget. The id
  * holds the API, the name, and the key, since two resources of different APIs can share a name.
  */
-export const resourcePanes = (resource: ResourceName): PaneNode<ResourcePane>[] => {
+export function resourcePanes(resource: ResourceName): PaneNode<ResourcePane>[] {
 	const ownWidgets = widgetsForResource(resource)?.widgets ?? {}
 	// A resource whose client the UI lacks, such as ML model's, would only draw the unsupported notice.
 	const sharedWidgets: Record<string, ResourceWidgetDefinition> = supportsDoCommand(resource)
 		? commonWidgets.widgets
 		: {}
+
 	const widgets: Record<string, ResourceWidgetDefinition> = { ...ownWidgets, ...sharedWidgets }
-	const api = getResourceAPI(resource)
+	const api = formatResourceAPI(resource)
 	return Object.entries(widgets).map(([key, definition]) => ({
 		type: 'pane',
 		id: `${api}/${resource.name}::${key}`,
@@ -56,9 +55,15 @@ export const resourcePanes = (resource: ResourceName): PaneNode<ResourcePane>[] 
 }
 
 /** The method an `api` pane's breadcrumb title ends with, or undefined for a control. */
-export const resourcePaneMethod = (pane: ResourcePane): string | undefined =>
-	pane.kind === 'api' ? pane.title : undefined
+export function resourcePaneMethod(pane: ResourcePane): string | undefined {
+	return pane.kind === 'api' ? pane.title : undefined
+}
 
 /** The name a pane goes by in tabs, triggers, and announcements, unique across one resource. */
-export const resourcePaneLabel = (pane: ResourcePane): string =>
-	`${pane.resource.name} ${pane.title}`
+export function resourcePaneLabel(pane: ResourcePane): string {
+	return `${pane.resource.name} ${pane.title}`
+}
+
+function resourceTriplet(resource: ResourceName): ResourceTriplet | undefined {
+	return Object.values(ResourceTriplets).find((api) => api === formatResourceAPI(resource))
+}

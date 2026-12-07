@@ -4,17 +4,24 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SectionError from '../SectionError.svelte'
-import { namedError } from './__fixtures__/section-errors'
+import { namedError } from './fixtures/section-errors'
 import Subject from './SectionError.spec.svelte'
 
-const notPowered = () => namedError('RpcError', 'gripper is not powered')
+function notPowered() {
+	return namedError('RpcError', 'gripper is not powered')
+}
 
-const indicator = (name: string) => screen.getByRole('button', { name })
+function indicator(name: string) {
+	return screen.getByRole('button', { name })
+}
 
-const inlineLine = () => screen.queryByRole('button', { name: 'Copy error' })
+function inlineLine() {
+	return screen.queryByRole('button', { name: 'Copy error' })
+}
 
-const copyIconPath = () =>
-	screen.getByRole('button', { name: 'Copy error' }).querySelector('path')?.getAttribute('d')
+function copyIconPath() {
+	return screen.getByRole('button', { name: 'Copy error' }).querySelector('path')?.getAttribute('d')
+}
 
 describe('<Section.Error>', () => {
 	it("adds an inner form's error to the section's indicator instead of rendering it inline", () => {

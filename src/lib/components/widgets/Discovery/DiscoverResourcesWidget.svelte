@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const BUSY_REASON = 'Wait for the discovery in flight to finish.'
+</script>
+
 <script lang="ts">
 	import { Folder } from '@viamrobotics/prime-controls'
 	import { CodeSnippet } from '@viamrobotics/prime-ui'
@@ -29,17 +36,16 @@
 		refetchInterval: false,
 	}))
 
-	const isBusy = $derived(discoverQuery.isFetching)
+	let failedTarget = $state<string>()
 
-	const BUSY_REASON = 'Wait for the discovery in flight to finish.'
+	const isBusy = $derived(discoverQuery.isFetching)
 
 	// The service whose last discovery failed, so the failure does not show against another one.
 	const target = $derived(JSON.stringify([partID, resourceName]))
-	let failedTarget = $state<string>()
 	const hasLastDiscoveryFailed = $derived(failedTarget === target)
 
 	// The button stays focusable while a discovery is in flight, so a press then is dropped here.
-	const discover = async () => {
+	async function discover() {
 		if (isBusy) return
 		const pressedTarget = target
 		failedTarget = undefined
@@ -64,27 +70,30 @@
 		)
 	)
 
-	const configJson = (config: (typeof configs)[number]) => JSON.stringify(config.toJson(), null, 2)
+	function configJson(config: (typeof configs)[number]) {
+		return JSON.stringify(config.toJson(), null, 2)
+	}
 
-	const attributesJson = (config: (typeof configs)[number]) =>
-		JSON.stringify({ attributes: config.attributes?.toJson() ?? {} }, null, 2)
+	function attributesJson(config: (typeof configs)[number]) {
+		return JSON.stringify({ attributes: config.attributes?.toJson() ?? {} }, null, 2)
+	}
 
 	const countText = $derived(discoverQuery.data && String(configs.length))
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="DiscoverResources"
 	api={ResourceTriplets.Discovery}
 	queries={[discoverQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="flex flex-col gap-2">
 		<div class="flex">
 			<HeldBack reason={isBusy ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={discover}
 					>
@@ -122,12 +131,12 @@
 					<div class="flex min-w-0 flex-col gap-2">
 						<div class="flex min-w-0 items-start justify-between gap-2">
 							<div class="flex min-w-0 flex-col gap-0.5">
-								<span class="text-subtle-1 font-roboto-mono text-xs wrap-anywhere"
-									>{config.api}</span
-								>
-								<span class="text-subtle-1 font-roboto-mono text-xs wrap-anywhere"
-									>{config.model}</span
-								>
+								<span class="text-subtle-1 font-roboto-mono text-xs wrap-anywhere">
+									{config.api}
+								</span>
+								<span class="text-subtle-1 font-roboto-mono text-xs wrap-anywhere">
+									{config.model}
+								</span>
 							</div>
 							<CopyButton
 								data={configJson(config)}
@@ -135,9 +144,9 @@
 							/>
 						</div>
 						<CodeSnippet
+							class="min-w-0"
 							language="json"
 							code={attributesJson(config)}
-							class="min-w-0"
 						/>
 					</div>
 				</Folder>

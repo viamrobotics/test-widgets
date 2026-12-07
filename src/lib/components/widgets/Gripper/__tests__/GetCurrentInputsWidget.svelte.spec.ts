@@ -4,22 +4,23 @@ import { GripperClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetCurrentInputsWidget.svelte'
+
+function renderSubject() {
+	return render(Subject, {
+		props: { partID: 'test-part', resourceName: 'test-gripper' },
+	})
+}
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const renderSubject = () =>
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-gripper' },
-	})
 
 describe('Gripper GetCurrentInputs widget', () => {
 	beforeEach(() => {
@@ -33,9 +34,11 @@ describe('Gripper GetCurrentInputs widget', () => {
 		expect(
 			within(screen.getByRole('group', { name: 'Input 0' })).getByText('0.62')
 		).toBeInTheDocument()
+
 		expect(
 			within(screen.getByRole('group', { name: 'Input 1' })).getByText('0.38')
 		).toBeInTheDocument()
+
 		expect(screen.queryByText('mm')).toBeNull()
 	})
 
@@ -59,6 +62,7 @@ describe('Gripper GetCurrentInputs widget', () => {
 		expect(
 			within(screen.getByRole('group', { name: 'Input 0' })).getByText('0.10')
 		).toBeInTheDocument()
+
 		expect(
 			within(screen.getByRole('group', { name: 'Input 1' })).getByText('0.90')
 		).toBeInTheDocument()

@@ -13,7 +13,7 @@ export interface CameraChoice {
 	 * `DEFAULT_CAMERA_NAME` when the machine lists none.
 	 */
 	readonly cameraName: string
-	pick(cameraName: string): void
+	pick: (cameraName: string) => void
 }
 
 /**
@@ -22,10 +22,10 @@ export interface CameraChoice {
  * @param partID Reads the part whose cameras are listed.
  * @param defaultCameraName Reads the service's `defaultCamera`. An empty or unknown name is ignored.
  */
-export const createCameraChoice = (
+export function createCameraChoice(
 	partID: () => string,
 	defaultCameraName: () => string | undefined = () => undefined
-): CameraChoice => {
+): CameraChoice {
 	const statuses = useResourceStatuses(partID, 'camera')
 
 	const cameras = $derived(
@@ -40,14 +40,17 @@ export const createCameraChoice = (
 		if (defaultName && cameras.includes(defaultName)) return defaultName
 		return cameras[0] ?? DEFAULT_CAMERA_NAME
 	})
+
 	// The default camera is always on offer, the named cameras only while the machine lists them.
 	const isPickListed = $derived(
 		pickedName !== undefined && (pickedName === DEFAULT_CAMERA_NAME || cameras.includes(pickedName))
 	)
+
 	// A pick that left the list is dropped for good, so it does not retake the pick on return.
 	$effect(() => {
 		if (pickedName !== undefined && !isPickListed) pickedName = undefined
 	})
+
 	const cameraName = $derived(
 		isPickListed && pickedName !== undefined ? pickedName : preselectedName
 	)

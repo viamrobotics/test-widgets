@@ -7,7 +7,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useArmState } from './arm-state.svelte'
+	import { useArmState } from './arm-state'
 
 	interface Props {
 		partID: string
@@ -26,12 +26,13 @@
 
 	const { holdCancel } = untrack(() => useArmState(partID, resourceName))
 
-	// Stop is in no group, so it always sends. It ends Jog's and Joints' holds first, so no further segment goes out.
-	let statusText = $state('')
 	let latestPress = 0
 
+	// Stop is in no group, so it always sends. It ends Jog's and Joints' holds first, so no further segment goes out.
+	let statusText = $state('')
+
 	// A press clears the last failure. Only the newest press writes one, since Stop can overlap itself.
-	const sendStop = async () => {
+	async function sendStop() {
 		holdCancel.raise()
 		latestPress += 1
 		const press = latestPress
@@ -44,7 +45,7 @@
 		}
 	}
 
-	const stop = () => {
+	function stop() {
 		void sendStop()
 	}
 </script>
@@ -55,6 +56,6 @@
 	api={ResourceTriplets.Arm}
 	mutations={[stopMutation]}
 >
-	<StopButton onStop={stop} />
+	<StopButton onstop={stop} />
 	<StatusLine text={statusText} />
 </ApiSection>

@@ -4,34 +4,36 @@ import { screen } from '@testing-library/svelte'
 import { robotApi } from '@viamrobotics/sdk'
 import { describe, expect, it } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../SessionsTable.svelte'
 
 const NARROW_PX = 320
 const WIDE_PX = 672
 
+function createMockSession(
+	id: string,
+	type: robotApi.PeerConnectionType,
+	remoteAddress: string,
+	localAddress: string
+): robotApi.Session {
+	return new robotApi.Session({
+		id,
+		peerConnectionInfo: {
+			type,
+			remoteAddress,
+			localAddress,
+		},
+	})
+}
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>, width: number = WIDE_PX) {
+	return renderInPane<ComponentProps<typeof Subject>>(Subject, {
+		width,
+		props: { sessions: [], ourSessionId: undefined, ...props },
+	})
+}
+
 describe('SessionsTable', () => {
-	const createMockSession = (
-		id: string,
-		type: robotApi.PeerConnectionType,
-		remoteAddress: string,
-		localAddress: string
-	): robotApi.Session =>
-		new robotApi.Session({
-			id,
-			peerConnectionInfo: {
-				type,
-				remoteAddress,
-				localAddress,
-			},
-		})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>, width: number = WIDE_PX) =>
-		renderInPane<ComponentProps<typeof Subject>>(Subject, {
-			width,
-			props: { sessions: [], ourSessionId: undefined, ...props },
-		})
-
 	it('displays a message when no sessions are available', async () => {
 		await renderSubject({})
 
@@ -144,6 +146,7 @@ describe('SessionsTable', () => {
 			},
 			NARROW_PX
 		)
+
 		await screen.findByRole('list', { name: 'Sessions' })
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
@@ -161,12 +164,14 @@ describe('SessionsTable', () => {
 				),
 			],
 		})
+
 		await screen.findByRole('table')
 
 		expect(
 			root.scrollWidth,
 			'widget root at 672 px, the 42 rem @2xl breakpoint'
 		).toBeLessThanOrEqual(root.clientWidth)
+
 		expect(pane.scrollWidth, 'pane at 672 px, the 42 rem @2xl breakpoint').toBeLessThanOrEqual(
 			pane.clientWidth
 		)

@@ -32,9 +32,9 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetPosition"
 	api={ResourceTriplets.Switch}
-	class="grow flex-col gap-2"
 	queries={[positionQuery]}
 >
 	<ReadoutRow

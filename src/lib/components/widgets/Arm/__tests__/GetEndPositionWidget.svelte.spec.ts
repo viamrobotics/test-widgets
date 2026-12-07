@@ -1,19 +1,14 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { ArmClient, commonApi } from '@viamrobotics/sdk'
-import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetEndPositionWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
 
 const pose = new commonApi.Pose({ x: 312.4, y: 152.5, z: 420, oX: 0, oY: 0, oZ: 1, theta: 90 })
 
@@ -29,10 +24,18 @@ const longestPose = new commonApi.Pose({
 
 const ROW_LABELS = ['X', 'Y', 'Z', 'OX', 'OY', 'OZ', 'Theta']
 
-const renderWidget = () =>
-	render(Subject, { props: { partID: 'test-part', resourceName: 'test-arm' } })
+function renderWidget() {
+	return render(Subject, { props: { partID: 'test-part', resourceName: 'test-arm' } })
+}
 
-const positionGroup = () => within(screen.getByRole('group', { name: 'Current Position' }))
+function positionGroup() {
+	return within(screen.getByRole('group', { name: 'Current Position' }))
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm GetEndPosition widget', () => {
 	beforeEach(() => {

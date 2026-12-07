@@ -15,41 +15,47 @@ export interface ImageData {
 	componentName: string
 	methodName: string
 	mimeType: string
-	dataRequestTimes: [Date, Date]
+	dataRequestTimes: [from: Date, to: Date]
 }
 
 /**
  * The host app's own Add to dataset form and the save it performs.
- * `onConfirm` resolves to close the dialog and rejects to keep it open with the error shown.
+ * `onconfirm` resolves to close the dialog and rejects to keep it open with the error shown.
  */
 export interface AddImageToDatasetForm {
 	form: Snippet<[DatasetFormProps]>
-	onConfirm: (capture: MediaFrameCapture) => Promise<void>
+	onconfirm: (capture: MediaFrameCapture) => Promise<void>
 }
 
 type AddImageToDatasetHandler = ((imageData: ImageData) => void) | AddImageToDatasetForm
 
 interface AddImageToDatasetContext {
-	addImageToDataset: (imageData: ImageData) => void
 	handler: AddImageToDatasetHandler | undefined
+	addImageToDataset: (imageData: ImageData) => void
+}
+
+interface AddToDatasetActionArgs {
+	partID: string
+	cameraName: string
+	methodName: string
 }
 
 /**
  * Provides Add to dataset to the widgets below the calling component.
- * A function is the legacy `onAddImage` and receives a complete `ImageData`.
- * A `{ form, onConfirm }` object shows the host's form in the dialog, and
+ * A function is the legacy `onaddimage` and receives a complete `ImageData`.
+ * A `{ form, onconfirm }` object shows the host's form in the dialog, and
  * `addImageToDataset` does nothing for it.
  */
-export const createAddImageToDatasetContext = (handler?: AddImageToDatasetHandler) => {
-	const addImageToDataset = (imageData: ImageData) => {
+export function createAddImageToDatasetContext(handler?: AddImageToDatasetHandler) {
+	function addImageToDataset(imageData: ImageData) {
 		if (typeof handler === 'function') {
 			handler(imageData)
 		}
 	}
 
 	const context: AddImageToDatasetContext = {
-		addImageToDataset,
 		handler,
+		addImageToDataset,
 	}
 
 	setContext<AddImageToDatasetContext>(key, context)
@@ -60,25 +66,19 @@ export const createAddImageToDatasetContext = (handler?: AddImageToDatasetHandle
 /**
  * Noop fallback is created because the context is provided in userland outside the SDK.
  */
-export const useAddImageToDataset = (): AddImageToDatasetContext => {
+export function useAddImageToDataset(): AddImageToDatasetContext {
 	return getContext<AddImageToDatasetContext | undefined>(key) ?? createAddImageToDatasetContext()
 }
 
-interface AddToDatasetActionArgs {
-	partID: string
-	cameraName: string
-	methodName: string
-}
-
 /**
- * Reads the dataset context for a frame's Add to dataset action. The host supplies `capture`.
+ * Reads the dataset context for a frame's Add to dataset action. The host supplies `captureFrame`.
  * The getter returns `undefined` when the app provided no context, or a context with no handler,
  * which hides the action. It does not create a noop context.
- * With a legacy `onAddImage`, confirming builds an `ImageData` and calls it, and `form` is `undefined`.
+ * With a legacy `onaddimage`, confirming builds an `ImageData` and calls it, and `form` is `undefined`.
  */
-export const useAddToDatasetAction = (
+export function useAddToDatasetAction(
 	getArgs: () => AddToDatasetActionArgs
-): (() => Omit<MediaFrameAddToDataset, 'capture'> | undefined) => {
+): () => Omit<MediaFrameAddToDataset, 'captureFrame'> | undefined {
 	const context = getContext<AddImageToDatasetContext | undefined>(key)
 
 	return () => {
@@ -92,7 +92,7 @@ export const useAddToDatasetAction = (
 		if (typeof handler !== 'function') {
 			return {
 				form: handler.form,
-				onConfirm: handler.onConfirm,
+				onconfirm: handler.onconfirm,
 				resourceName: cameraName,
 				methodName,
 			}
@@ -100,7 +100,9 @@ export const useAddToDatasetAction = (
 
 		return {
 			form: undefined,
-			onConfirm: async ({ binaryData, mimeType }) => {
+			resourceName: cameraName,
+			methodName,
+			onconfirm: async ({ binaryData, mimeType }) => {
 				const confirmedAt = new Date()
 				context.addImageToDataset({
 					binaryData,
@@ -112,8 +114,6 @@ export const useAddToDatasetAction = (
 					dataRequestTimes: [confirmedAt, confirmedAt],
 				})
 			},
-			resourceName: cameraName,
-			methodName,
 		}
 	}
 }

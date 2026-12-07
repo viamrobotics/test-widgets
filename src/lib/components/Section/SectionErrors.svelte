@@ -2,6 +2,7 @@
 	import { mdiAlertCircle, mdiAlertCircleOutline, mdiCheck } from '@mdi/js'
 	import { Icon, Tooltip } from '@viamrobotics/prime-ui'
 
+	import { RESULT_MS } from '../clipboard-result'
 	import { errorKey } from './error-key'
 	import { useSectionScope } from './section-scope-context.svelte'
 
@@ -14,19 +15,21 @@
 
 	const { errors: ownErrors, label: ownLabel }: Props = $props()
 
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined
+	// The cue replays and the live region re-announces only when the held set changes to a non-empty
+	// one, so a steady failing poll fires once and each new distinct error or failed attempt fires again.
+	let lastKeys = ''
+	let arrivals = 0
+
 	const scope = useSectionScope()
 
+	let copied = $state(false)
+
 	const errors = $derived(ownErrors ?? scope?.errors ?? [])
-
-	const COPIED_MS = 750
-
 	const count = $derived(errors.length)
 	const hasErrors = $derived(count > 0)
 	const summary = $derived(hasErrors ? `${count} ${count === 1 ? 'error' : 'errors'}` : 'No errors')
 	const text = $derived(errors.map((error) => `${error.name}: ${error.message}`).join('\n'))
-
-	let copied = $state(false)
-	let copiedTimer: ReturnType<typeof setTimeout> | undefined
 
 	// Errors the caller passes belong to the caller, so the scope's method does not name them. The
 	// caller's label does.
@@ -49,10 +52,6 @@
 		return hasErrors ? mdiAlertCircle : mdiAlertCircleOutline
 	})
 
-	// The cue replays and the live region re-announces only when the held set changes to a non-empty
-	// one, so a steady failing poll fires once and each new distinct error or failed attempt fires again.
-	let lastKeys = ''
-	let arrivals = 0
 	const arrival = $derived.by(() => {
 		const keys = errors.map((error) => errorKey(error)).join('\0\0')
 		if (keys !== lastKeys) {
@@ -63,7 +62,7 @@
 		return arrivals
 	})
 
-	const copy = async () => {
+	async function copy() {
 		if (!hasErrors) return
 		try {
 			await globalThis.navigator.clipboard.writeText(text)
@@ -71,7 +70,7 @@
 			clearTimeout(copiedTimer)
 			copiedTimer = setTimeout(() => {
 				copied = false
-			}, COPIED_MS)
+			}, RESULT_MS)
 		} catch (error) {
 			console.error('Failed to copy errors to clipboard', error)
 		}
@@ -81,8 +80,8 @@
 </script>
 
 <span
-	aria-live="polite"
 	class="sr-only"
+	aria-live="polite"
 >
 	{#key arrival}
 		{announcement}
@@ -91,9 +90,7 @@
 <Tooltip>
 	<Tooltip.Trigger>
 		<button
-			type="button"
 			aria-label={label}
-			onclick={copy}
 			class={[
 				// The pseudo-element pads the hit area to 24px (WCAG 2.5.8) without growing the heading row.
 				'relative inline-flex items-center gap-0.5 p-0.5 after:absolute after:-inset-0.5',
@@ -103,6 +100,8 @@
 					'text-success-dark': copied,
 				},
 			]}
+			type="button"
+			onclick={copy}
 		>
 			{#key arrival}
 				<span class={['inline-flex rounded-full', arrival > 0 && 'arrival']}>

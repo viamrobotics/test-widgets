@@ -1,18 +1,22 @@
 <!--
 @component
 One named analog reader in `Board.AnalogReader`'s list: its polled value on a range track from the
-reader's minimum to maximum. Reads only. Status text goes to `onStatusChange` and every error to the
+reader's minimum to maximum. Reads only. Status text goes to `onstatuschange` and every error to the
 enclosing section's indicator.
 -->
 <script lang="ts">
 	import { BoardClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
-	import { useReportedError } from '#lib/components/MediaFrame/use-reported-error.svelte.js'
+	import { useReportedError } from '#lib/components/MediaFrame/useReportedError.svelte.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
+	import type { NamedEntryArgs } from './board-entry-args'
 	import type { BoardNameEntryProps } from './board-name-entry-props'
+	import type { PollOptions } from './board-poll-options'
 
+	import { MISSING_VALUE } from '../../missing-value'
+	import { PERCENT } from '../../percent'
 	import BoardNamedEntry from './BoardNamedEntry.svelte'
 	import { retryKeepingFocus } from './retry-keeping-focus'
 
@@ -22,12 +26,9 @@ enclosing section's indicator.
 		name,
 		refetchInterval,
 		polledQueries,
-		onRemove,
-		onStatusChange,
+		onremove,
+		onstatuschange,
 	}: BoardNameEntryProps = $props()
-
-	const PERCENT = 100
-	const MISSING_VALUE = '-'
 
 	const client = createResourceClient(
 		BoardClient,
@@ -39,25 +40,7 @@ enclosing section's indicator.
 	let isPolling = $state(true)
 	let readoutRow = $state<HTMLDivElement>()
 
-	const readerArgs = (): [name: string] => [name]
-	const pollOptions = (): { refetchInterval: number | false } => ({
-		refetchInterval: isPolling ? refetchInterval.current : false,
-	})
-
 	const readQuery = createResourceQuery(client, 'readAnalogReader', readerArgs, pollOptions)
-
-	$effect(() => polledQueries.register(name, () => [readQuery]))
-
-	useReportedError(() => readQuery.error)
-
-	$effect(() => {
-		if (readQuery.isError) isPolling = false
-	})
-
-	const retry = async () => {
-		const result = await readQuery.refetch()
-		if (result.isSuccess) isPolling = true
-	}
 
 	const reading = $derived(readQuery.isError ? undefined : readQuery.data)
 	const hasRange = $derived(reading !== undefined && reading.maxRange > reading.minRange)
@@ -68,25 +51,49 @@ enclosing section's indicator.
 		return Math.min(PERCENT, Math.max(0, fraction * PERCENT))
 	})
 
-	const formatReading = (value: number | undefined) =>
-		value === undefined ? MISSING_VALUE : formatNumeric(value, 0)
-
 	const statusText = $derived(readQuery.isError ? `${name} is not polling` : '')
 
+	$effect(() => polledQueries.register(name, () => [readQuery]))
+
+	useReportedError(() => readQuery.error)
+
 	$effect(() => {
-		onStatusChange(statusText)
+		if (readQuery.isError) isPolling = false
 	})
+
+	$effect(() => {
+		onstatuschange(statusText)
+	})
+
+	function readerArgs(): NamedEntryArgs {
+		return [name]
+	}
+
+	function pollOptions(): PollOptions {
+		return {
+			refetchInterval: isPolling ? refetchInterval.current : false,
+		}
+	}
+
+	async function retry() {
+		const result = await readQuery.refetch()
+		if (result.isSuccess) isPolling = true
+	}
+
+	function formatReading(value: number | undefined) {
+		return value === undefined ? MISSING_VALUE : formatNumeric(value, 0)
+	}
 </script>
 
 <BoardNamedEntry
 	{name}
 	removeLabel={`Remove analog reader ${name}`}
-	{onRemove}
+	{onremove}
 >
 	<div
 		bind:this={readoutRow}
-		tabindex="-1"
 		class="outline-none"
+		tabindex="-1"
 	>
 		<ReadoutRow
 			label="Value"
@@ -94,9 +101,9 @@ enclosing section's indicator.
 		>
 			{#if readQuery.isError}
 				<button
-					type="button"
-					class="button button-dark button-xs"
 					aria-label={`Retry value of analog reader ${name}`}
+					class="button button-dark button-xs"
+					type="button"
 					onclick={(event) => retryKeepingFocus(event.currentTarget, retry, () => readoutRow)}
 				>
 					Retry
@@ -107,13 +114,13 @@ enclosing section's indicator.
 
 	{#if reading !== undefined && hasRange}
 		<div
-			role="group"
 			aria-label={`Range of analog reader ${name}`}
 			class="flex flex-col gap-1"
+			role="group"
 		>
 			<div
-				aria-hidden="true"
 				class="bg-gray-3 relative mt-1 h-1 rounded-sm"
+				aria-hidden="true"
 			>
 				<!-- Clamped by its own 0.125rem width, so the marker at the maximum stays on the track. -->
 				<span

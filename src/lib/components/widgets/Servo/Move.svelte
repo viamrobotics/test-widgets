@@ -1,8 +1,21 @@
+<script
+	module
+	lang="ts"
+>
+	const EMPTY_MESSAGE = 'Enter a desired angle'
+	// The Servo API takes a whole number of degrees.
+	const FRACTION_MESSAGE = 'Desired angle must be a whole number of degrees'
+</script>
+
 <script lang="ts">
+	import type { InputElementEvent } from '#lib/components/input-element-event.js'
+
 	import { mdiBackupRestore, mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
 	import { type FieldState, Hint, Icon } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+
+	import { MOVE_IN_FLIGHT_REASON } from './servo-busy-reason'
 
 	interface Props {
 		/** The live angle. Undefined until the first read, when the field starts empty. */
@@ -11,21 +24,18 @@
 		min: number
 		/** The highest angle Execute sends. */
 		max: number
-		moveTo: (angle: number) => void
 		/**
 		 * True while another servo move is in flight, which holds back Execute. Execute is also held
 		 * back, with the reason in a tooltip, while the angle is empty or not a whole number. A typed
 		 * angle outside `min` to `max` is set to the nearest limit.
 		 */
 		isBusy: boolean
+		move: (angle: number) => void
 	}
 
-	const EMPTY_MESSAGE = 'Enter a desired angle'
-	// The Servo API takes a whole number of degrees.
-	const FRACTION_MESSAGE = 'Desired angle must be a whole number of degrees'
-	const BUSY_REASON = 'Wait for the move in flight to finish.'
+	const { currentPosition, min, max, move, isBusy }: Props = $props()
 
-	const { currentPosition, min, max, moveTo, isBusy }: Props = $props()
+	const messageId = $props.id()
 
 	// Until the user edits, the field follows the live position. An emptied field is held as NaN,
 	// so it stays empty while typing and Execute waits.
@@ -45,40 +55,46 @@
 		if (!Number.isInteger(desiredAngle)) return FRACTION_MESSAGE
 		return undefined
 	})
+
 	const fieldMessage = $derived(isOutOfRange ? rangeMessage : blockedReason)
-	const heldBackReason = $derived(isBusy ? BUSY_REASON : blockedReason)
+	const heldBackReason = $derived(isBusy ? MOVE_IN_FLIGHT_REASON : blockedReason)
 
 	const fieldState = $derived<FieldState | undefined>(
 		fieldMessage === undefined ? undefined : 'error'
 	)
 
-	const messageId = $props.id()
-
-	const execute = () => {
+	function execute() {
 		if (heldBackReason !== undefined) return
-		moveTo(desiredAngle)
+		move(desiredAngle)
 	}
 
 	const current = $derived(currentPosition === undefined ? undefined : `${currentPosition}°`)
 
-	const clamp = (angle: number) => Math.min(Math.max(angle, min), max)
+	function clamp(angle: number) {
+		return Math.min(Math.max(angle, min), max)
+	}
 
-	const getField = () => (Number.isNaN(desiredAngle) ? undefined : desiredAngle)
+	function resolveField() {
+		return Number.isNaN(desiredAngle) ? undefined : desiredAngle
+	}
+
 	// The field writes each typed number, so one outside the range is stored at the nearest limit.
-	const setField = (value: number | undefined) => {
+	function setField(value: number | undefined) {
 		if (value === undefined || !Number.isFinite(value)) {
 			edited = Number.NaN
 			return
 		}
+
 		edited = clamp(value)
 	}
 
 	// A typed number that matches the stored one writes nothing, so the draft is read from the input.
-	const readDraft = (event: Event & { currentTarget: HTMLInputElement }) => {
+	function readDraft(event: InputElementEvent) {
 		const { valueAsNumber } = event.currentTarget
 		typed = Number.isNaN(valueAsNumber) ? undefined : valueAsNumber
 	}
-	const clearDraft = () => {
+
+	function clearDraft() {
 		typed = undefined
 	}
 </script>
@@ -87,6 +103,7 @@
 	<div class="flex flex-wrap items-end gap-2">
 		<div class="flex min-w-40 flex-1 flex-col gap-1">
 			<NumberField
+				bind:value={resolveField, setField}
 				label="Desired angle"
 				hint="Accepts angles between {min}-{max} degrees"
 				suffix="°"
@@ -94,12 +111,6 @@
 				{min}
 				{max}
 				state={fieldState}
-				aria-describedby={fieldMessage === undefined ? undefined : messageId}
-				oninput={(event) => {
-					readDraft(event)
-					if (event.currentTarget.value === '') setField(undefined)
-				}}
-				onblur={clearDraft}
 				action={{
 					icon: mdiBackupRestore,
 					label: `Reset desired angle to ${current ?? '-'}`,
@@ -108,7 +119,12 @@
 						edited = undefined
 					},
 				}}
-				bind:value={getField, setField}
+				aria-describedby={fieldMessage === undefined ? undefined : messageId}
+				oninput={(event) => {
+					readDraft(event)
+					if (event.currentTarget.value === '') setField(undefined)
+				}}
+				onblur={clearDraft}
 			/>
 			{#if fieldMessage !== undefined}
 				<Hint
@@ -123,8 +139,8 @@
 			<HeldBack reason={heldBackReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={execute}
 					>

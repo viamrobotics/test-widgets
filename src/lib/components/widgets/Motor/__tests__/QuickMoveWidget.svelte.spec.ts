@@ -1,55 +1,50 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MotorClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
-	mutationCalls,
+	mutationMethods,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../QuickMoveWidget.svelte'
 import SetPower from '../SetPowerWidget.svelte'
+import { reportPosition } from './fixtures/report-position.js'
+import { rpmField } from './fixtures/rpm-field.js'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const PROPS = { partID: 'test-part', resourceName: 'test-motor' }
-
-const renderSubject = (
-	props: { maxRpm?: number; minPowerPct?: number; maxPowerPct?: number } = {}
-) =>
-	render(InWidgetsProvider, {
-		props: {
-			component: Subject,
-			props: { ...PROPS, ...props },
-		},
-	})
+const motorProps = { partID: 'test-part', resourceName: 'test-motor' }
 
 let user: ReturnType<typeof userEvent.setup>
 
-const press = async (name: RegExp) => {
+function renderSubject(
+	props: { maxRpm?: number; minPowerPct?: number; maxPowerPct?: number } = {}
+) {
+	render(InWidgetsProvider, {
+		props: {
+			component: Subject,
+			props: { ...motorProps, ...props },
+		},
+	})
+}
+
+async function press(name: RegExp) {
 	await user.pointer({
 		target: screen.getByRole('button', { name }),
 		keys: '[MouseLeft>]',
 	})
 }
 
-const release = async () => {
+async function release() {
 	await user.pointer({ keys: '[/MouseLeft]' })
 }
 
-const methodsCalled = () => mutationCalls().map((call) => call.method)
-
-const reportPosition = (positionReporting: boolean) => {
-	stageQuery(MotorClient, 'getProperties', { data: { positionReporting } })
-}
-
-const rpmField = () => screen.getByRole('spinbutton', { name: /rpm/iu })
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Motor QuickMove control', () => {
 	beforeEach(() => {
@@ -119,7 +114,7 @@ describe('Motor QuickMove control', () => {
 
 			await release()
 
-			await expect.poll(methodsCalled).toEqual(['setPower', 'stop'])
+			await expect.poll(mutationMethods).toEqual(['setPower', 'stop'])
 		})
 	})
 
@@ -129,9 +124,9 @@ describe('Motor QuickMove control', () => {
 
 		await release()
 
-		expect(methodsCalled(), 'the start call is still in flight').toEqual(['setPower'])
+		expect(mutationMethods(), 'the start call is still in flight').toEqual(['setPower'])
 		await mutationCall('setPower').resolve()
-		await expect.poll(methodsCalled).toEqual(['setPower', 'stop'])
+		await expect.poll(mutationMethods).toEqual(['setPower', 'stop'])
 	})
 
 	it('still sends stop after a start call that fails', async () => {
@@ -141,17 +136,17 @@ describe('Motor QuickMove control', () => {
 
 		await mutationCall('setPower').reject(new Error('motor refused to move'))
 
-		await expect.poll(methodsCalled).toEqual(['setPower', 'stop'])
+		await expect.poll(mutationMethods).toEqual(['setPower', 'stop'])
 	})
 
 	it('sends no stop when a held-back button is released while another call is in flight', async () => {
-		render(InWidgetsProvider, { props: { component: [SetPower, Subject], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [SetPower, Subject], props: motorProps } })
 		await user.click(screen.getByRole('button', { name: 'Set power' }))
 
 		await press(/forward/iu)
 		await release()
 
-		expect(methodsCalled()).toEqual(['setPower'])
+		expect(mutationMethods()).toEqual(['setPower'])
 	})
 
 	describe('on a motor that reports its position', () => {
@@ -189,7 +184,7 @@ describe('Motor QuickMove control', () => {
 
 			await release()
 
-			await expect.poll(methodsCalled).toEqual(['setRPM', 'stop'])
+			await expect.poll(mutationMethods).toEqual(['setRPM', 'stop'])
 		})
 	})
 
@@ -222,7 +217,7 @@ describe('Motor QuickMove control', () => {
 			await press(/forward/iu)
 			await mutationCall('setPower').resolve()
 			await release()
-			await expect.poll(methodsCalled).toEqual(['setPower', 'stop'])
+			await expect.poll(mutationMethods).toEqual(['setPower', 'stop'])
 
 			await mutationCall('stop').reject(new Error('motor refused to stop'))
 
@@ -265,7 +260,7 @@ describe('Motor QuickMove control', () => {
 
 				await press(/forward/iu)
 
-				expect(methodsCalled()).toEqual([])
+				expect(mutationMethods()).toEqual([])
 			})
 
 			it('sends a value within maxRpm', async () => {

@@ -1,12 +1,24 @@
+<script
+	module
+	lang="ts"
+>
+	const BASE_SPRITE_SIZE = 15.5
+	const DEFAULT_POINT_SIZE = 0.03
+	const INITIAL_CAMERA_ZOOM = 10
+</script>
+
 <script lang="ts">
 	import { T, useThrelte } from '@threlte/core'
 	import { MathUtils, OrthographicCamera, type Vector2, Vector3 } from 'three'
 	import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 
+	import type { MapPose } from './map-pose'
+	import type { SceneUpdateEvent } from './scene-update-event'
+
 	import BaseMarker from './base-marker.txt?raw'
 	import DestMarker from './destination-marker.txt?raw'
 	import Helpers from './Helpers.svelte'
-	import { useRaycastClick } from './hooks/use-raycast-click'
+	import { useRaycastClick } from './hooks/useRaycastClick'
 	import Marker from './Marker.svelte'
 	import MotionPath from './MotionPath.svelte'
 	import Points from './Points.svelte'
@@ -14,10 +26,10 @@
 	interface Props {
 		helpers: boolean
 		pointcloud: Uint8Array | undefined
-		basePose?: { x: number; y: number; theta: number } | undefined
 		destination: Vector2 | undefined
+		basePose?: MapPose | undefined
 		motionPath?: Float32Array | undefined
-		onClick: (value: Vector3) => void
+		onclick: (value: Vector3) => void
 	}
 
 	const {
@@ -26,35 +38,26 @@
 		basePose = undefined,
 		destination,
 		motionPath = undefined,
-		onClick,
+		onclick,
 	}: Props = $props()
 
-	useRaycastClick((vec3) => onClick(vec3))
+	const camera = Object.assign(new OrthographicCamera(), { zoom: INITIAL_CAMERA_ZOOM })
 
 	const { renderer, invalidate, dom } = useThrelte()
+	useRaycastClick((vec3) => onclick(vec3))
 
-	const baseSpriteSize = 15.5
-	const defaultPointSize = 0.03
-
-	const camera = new OrthographicCamera()
-	camera.zoom = 10
-
+	// Reads `dom` from `useThrelte` at creation.
 	const controls = new MapControls(camera, dom)
 
 	let userControlling = $state(false)
 	let zoom = $state(camera.zoom)
 
-	const handleControlsChange = () => {
+	function onchange() {
 		invalidate()
 		zoom = camera.zoom
 	}
 
-	interface UpdateEvent {
-		radius: number
-		center: { x: number; y: number }
-	}
-
-	const handlePointsUpdate = ({ center, radius }: UpdateEvent) => {
+	function onupdate({ center, radius }: SceneUpdateEvent) {
 		if (!userControlling) {
 			camera.position.set(center.x, center.y, 1)
 			camera.lookAt(center.x, center.y, 0)
@@ -67,13 +70,14 @@
 
 			camera.zoom =
 				aspect > 1 ? viewHeight / (radius * aspectInverse) : viewWidth / (radius * aspectInverse)
+
 			camera.updateProjectionMatrix()
 
 			zoom = camera.zoom
 		}
 	}
 
-	const markerScale = $derived(baseSpriteSize / zoom)
+	const markerScale = $derived(BASE_SPRITE_SIZE / zoom)
 </script>
 
 <T
@@ -81,13 +85,13 @@
 	makeDefault
 	near={0.1}
 	far={2}
-	zoom={10}
+	zoom={INITIAL_CAMERA_ZOOM}
 >
 	<T
 		is={controls}
 		enableRotate={false}
 		screenSpacePanning={true}
-		onchange={handleControlsChange}
+		{onchange}
 		onstart={() => (userControlling = true)}
 	/>
 </T>
@@ -99,8 +103,8 @@
 {#if pointcloud}
 	<Points
 		{pointcloud}
-		size={zoom * defaultPointSize * window.devicePixelRatio}
-		onUpdate={handlePointsUpdate}
+		size={zoom * DEFAULT_POINT_SIZE * window.devicePixelRatio}
+		{onupdate}
 	/>
 {/if}
 

@@ -4,17 +4,12 @@ import { slamApi, SlamClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPropertiesWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const stageProperties = (overrides: Partial<slamApi.GetPropertiesResponse> = {}) => {
+function stageProperties(overrides: Partial<slamApi.GetPropertiesResponse> = {}) {
 	stageQuery(SlamClient, 'getProperties', {
 		data: new slamApi.GetPropertiesResponse({
 			cloudSlam: false,
@@ -26,10 +21,16 @@ const stageProperties = (overrides: Partial<slamApi.GetPropertiesResponse> = {})
 	})
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-slam' },
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('SLAM GetProperties widget', () => {
 	beforeEach(() => {

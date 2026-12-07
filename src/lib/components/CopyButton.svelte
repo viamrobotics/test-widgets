@@ -1,6 +1,13 @@
 <script lang="ts">
-	import { mdiCheck, mdiClose, mdiContentCopy } from '@mdi/js'
+	import { mdiContentCopy } from '@mdi/js'
 	import { Icon, Tooltip } from '@viamrobotics/prime-ui'
+
+	import {
+		COPY_RESULT_ICON,
+		COPY_RESULT_TEXT,
+		type CopyResult,
+		RESULT_MS,
+	} from './clipboard-result.ts'
 
 	interface Props {
 		data: string
@@ -9,22 +16,18 @@
 
 	const { data, ariaLabel = 'Copy to clipboard' }: Props = $props()
 
-	type CopyResult = 'copied' | 'failed'
-
-	const RESULT_MS = 750
-	const RESULT_TEXT: Record<CopyResult, string> = { copied: 'Copied', failed: 'Copy failed' }
-	const RESULT_ICON: Record<CopyResult, string> = { copied: mdiCheck, failed: mdiClose }
-
-	let result = $state<CopyResult>()
 	let resultTimer: ReturnType<typeof setTimeout> | undefined
 
-	const icon = $derived(result === undefined ? mdiContentCopy : RESULT_ICON[result])
-	const announcement = $derived(result === undefined ? '' : RESULT_TEXT[result])
+	let result = $state<CopyResult>()
 
-	export const copyToClipboard = (copiedData: string) =>
-		globalThis.navigator.clipboard.writeText(copiedData)
+	const icon = $derived(result === undefined ? mdiContentCopy : COPY_RESULT_ICON[result])
+	const announcement = $derived(result === undefined ? '' : COPY_RESULT_TEXT[result])
 
-	const showResult = (next: CopyResult) => {
+	export function copyToClipboard(copiedData: string) {
+		return globalThis.navigator.clipboard.writeText(copiedData)
+	}
+
+	function showResult(next: CopyResult) {
 		result = next
 		clearTimeout(resultTimer)
 		resultTimer = setTimeout(() => {
@@ -32,7 +35,7 @@
 		}, RESULT_MS)
 	}
 
-	const handleCopyClick = async (event: Event) => {
+	async function onclick(event: Event) {
 		event.stopPropagation()
 		event.preventDefault()
 		try {
@@ -41,6 +44,7 @@
 			showResult('failed')
 			return
 		}
+
 		showResult('copied')
 	}
 
@@ -50,16 +54,18 @@
 </script>
 
 <span
+	class="sr-only"
 	aria-live="polite"
-	class="sr-only">{announcement}</span
 >
+	{announcement}
+</span>
 <Tooltip>
 	<Tooltip.Trigger>
 		<button
-			type="button"
-			class="icon-button size-6"
 			aria-label={ariaLabel}
-			onclick={handleCopyClick}
+			class="icon-button size-6"
+			type="button"
+			{onclick}
 		>
 			<Icon
 				{icon}

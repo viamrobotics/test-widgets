@@ -15,7 +15,6 @@ class TalkCaptureProcessor extends AudioWorkletProcessor {
 registerProcessor('${CAPTURE_PROCESSOR_NAME}', TalkCaptureProcessor)
 `
 
-/** One press of a held microphone, from `press` to its release. */
 interface TalkSession {
 	context: AudioContext
 	chunks: Float32Array[]
@@ -23,20 +22,6 @@ interface TalkSession {
 	isReleased: boolean
 }
 
-const stopTracks = (stream: MediaStream | undefined) => {
-	for (const track of stream?.getTracks() ?? []) track.stop()
-}
-
-const loadCaptureProcessor = async (context: AudioContext) => {
-	const url = URL.createObjectURL(new Blob([CAPTURE_PROCESSOR_SOURCE], { type: 'text/javascript' }))
-	try {
-		await context.audioWorklet.addModule(url)
-	} finally {
-		URL.revokeObjectURL(url)
-	}
-}
-
-/** What a held microphone does with each captured quantum, and once it is released. */
 interface CaptureHandlers {
 	onSamples: (session: TalkSession, samples: Float32Array) => void
 	onReleased: (session: TalkSession) => void
@@ -47,13 +32,13 @@ interface CaptureHandlers {
  * `AudioContext` at the given sample rate and asks for the microphone, so neither happens before a
  * press. `release` ends the capture and calls `onReleased`. Unmount is a release.
  */
-export const createMicrophoneCapture = ({ onSamples, onReleased }: CaptureHandlers) => {
+export function createMicrophoneCapture({ onSamples, onReleased }: CaptureHandlers) {
 	let isHeld = $state(false)
 	let error = $state<Error | null>(null)
 
 	let session: TalkSession | undefined
 
-	const endSession = (current: TalkSession) => {
+	function endSession(current: TalkSession) {
 		current.isReleased = true
 		stopTracks(current.stream)
 		void current.context.close()
@@ -63,7 +48,7 @@ export const createMicrophoneCapture = ({ onSamples, onReleased }: CaptureHandle
 		}
 	}
 
-	const capture = async (current: TalkSession) => {
+	async function capture(current: TalkSession) {
 		const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
 		current.stream = stream
 		if (current.isReleased) {
@@ -80,15 +65,17 @@ export const createMicrophoneCapture = ({ onSamples, onReleased }: CaptureHandle
 			channelCountMode: 'explicit',
 			numberOfOutputs: 0,
 		})
+
 		node.port.addEventListener('message', (event: MessageEvent<unknown>) => {
 			if (current.isReleased || !(event.data instanceof Float32Array)) return
 			onSamples(current, event.data)
 		})
+
 		node.port.start()
 		source.connect(node)
 	}
 
-	const fail = (current: TalkSession, caught: unknown) => {
+	function fail(current: TalkSession, caught: unknown) {
 		// A release while the microphone or the worklet was still loading closes the context,
 		// which is the person letting go, not a failure.
 		if (current.isReleased) return
@@ -96,7 +83,7 @@ export const createMicrophoneCapture = ({ onSamples, onReleased }: CaptureHandle
 		endSession(current)
 	}
 
-	const press = (sampleRateHz: number) => {
+	function press(sampleRateHz: number) {
 		if (session !== undefined) return
 		error = null
 
@@ -116,7 +103,7 @@ export const createMicrophoneCapture = ({ onSamples, onReleased }: CaptureHandle
 		})
 	}
 
-	const release = () => {
+	function release() {
 		const current = session
 		if (current === undefined) return
 		endSession(current)
@@ -130,11 +117,24 @@ export const createMicrophoneCapture = ({ onSamples, onReleased }: CaptureHandle
 		get isHeld() {
 			return isHeld
 		},
-		/** The last failure to open the microphone or start recording, cleared by the next press. */
+		// Cleared by the next press.
 		get error() {
 			return error
 		},
 		press,
 		release,
+	}
+}
+
+function stopTracks(stream: MediaStream | undefined) {
+	for (const track of stream?.getTracks() ?? []) track.stop()
+}
+
+async function loadCaptureProcessor(context: AudioContext) {
+	const url = URL.createObjectURL(new Blob([CAPTURE_PROCESSOR_SOURCE], { type: 'text/javascript' }))
+	try {
+		await context.audioWorklet.addModule(url)
+	} finally {
+		URL.revokeObjectURL(url)
 	}
 }

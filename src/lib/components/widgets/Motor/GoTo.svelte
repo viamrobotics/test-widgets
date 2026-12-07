@@ -8,9 +8,9 @@
 	import { MOTION_BUSY_REASON } from './motion-busy-reason'
 
 	interface Props {
-		goTo: (rpm: number, pos: number) => void
 		/** True while another motion call is in flight, which holds back Go to. @default false */
 		isBusy?: boolean
+		goTo: (rpm: number, pos: number) => void
 	}
 
 	const { goTo, isBusy = false }: Props = $props()
@@ -26,6 +26,7 @@
 	const validRpm: number | undefined = $derived(
 		rpm !== undefined && Number.isFinite(rpm) ? rpm : undefined
 	)
+
 	const validTargetPosition: number | undefined = $derived(
 		targetPosition !== undefined && Number.isFinite(targetPosition) ? targetPosition : undefined
 	)
@@ -35,10 +36,11 @@
 		if (validRpm === undefined || validTargetPosition === undefined) {
 			return 'Enter an RPM and a target position.'
 		}
+
 		return undefined
 	})
 
-	const execute = () => {
+	function execute() {
 		if (
 			heldBackReason !== undefined ||
 			validRpm === undefined ||
@@ -46,18 +48,19 @@
 		) {
 			return
 		}
+
 		goTo(validRpm, validTargetPosition)
 	}
 </script>
 
 <div class="field-grid w-full gap-y-1">
 	<NumberField
+		bind:value={rpm}
 		label="RPM"
 		hint="Speed at which the motor will move in revolutions per minute. Absolute value."
 		state={validRpm === undefined ? 'error' : undefined}
-		aria-describedby={validRpm === undefined ? rpmErrorId : undefined}
 		clearable
-		bind:value={rpm}
+		aria-describedby={validRpm === undefined ? rpmErrorId : undefined}
 	/>
 	{#if validRpm === undefined}
 		<Hint
@@ -68,13 +71,13 @@
 		</Hint>
 	{/if}
 	<NumberField
+		bind:value={targetPosition}
 		label="Target position"
 		hint="Target position the motor will turn to in revolutions from home/zero."
 		step={0.1}
 		state={validTargetPosition === undefined ? 'error' : undefined}
-		aria-describedby={validTargetPosition === undefined ? positionErrorId : undefined}
 		clearable
-		bind:value={targetPosition}
+		aria-describedby={validTargetPosition === undefined ? positionErrorId : undefined}
 	/>
 	{#if validTargetPosition === undefined}
 		<Hint
@@ -88,8 +91,8 @@
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={execute}
 				>

@@ -1,5 +1,15 @@
+<script
+	module
+	lang="ts"
+>
+	const METHOD = 'CaptureAllFromCamera'
+	const BUSY_REASON = 'Wait for the capture in flight to finish.'
+	const PROPERTIES_REASON = 'Wait for GetProperties to answer.'
+</script>
+
 <script lang="ts">
 	import type { MediaFrameCapture } from '#lib/components/MediaFrame/media-frame-capture.js'
+	import type { PixelSize } from '#lib/components/pixel-size.js'
 
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { MultiSelect } from '@viamrobotics/prime-controls'
@@ -17,6 +27,15 @@
 
 	import { createCameraChoice } from './camera-choice.svelte'
 	import CameraSelect from './CameraSelect.svelte'
+	import {
+		classificationsFlag,
+		detections3dFlag,
+		detectionsFlag,
+		imageFlag,
+		objectPointCloudsFlag,
+		type ReturnFlag,
+		returnFlags,
+	} from './capture-all-from-camera.ts'
 	import ClassificationList from './ClassificationList.svelte'
 	import Detection3dList from './Detection3dList.svelte'
 	import DetectionList from './DetectionList.svelte'
@@ -26,50 +45,13 @@
 		partID: string
 		resourceName: string
 		/** The camera to read. Set, the widget draws no `Camera` row, and `''` is the service's default camera. */
+		// Set, the widget draws no Camera row. An empty string is the service's default camera.
 		cameraName?: string
 	}
 
 	const { partID, resourceName, cameraName }: Props = $props()
 
-	const METHOD = 'CaptureAllFromCamera'
-	const BUSY_REASON = 'Wait for the capture in flight to finish.'
-	const PROPERTIES_REASON = 'Wait for GetProperties to answer.'
-
-	type VisionProperties = Awaited<ReturnType<VisionClient['getProperties']>>
-
-	interface ReturnFlag {
-		value: string
-		label: string
-		/** `undefined` until GetProperties answers. */
-		isSupported: (properties: VisionProperties | undefined) => boolean | undefined
-	}
-
-	// GetProperties reports no image capability, so an image is always supported.
-	const IMAGE: ReturnFlag = { value: 'image', label: 'Image', isSupported: () => true }
-	const DETECTIONS: ReturnFlag = {
-		value: 'detections',
-		label: 'Detections',
-		isSupported: (properties) => properties?.detectionsSupported,
-	}
-	const CLASSIFICATIONS: ReturnFlag = {
-		value: 'classifications',
-		label: 'Classifications',
-		isSupported: (properties) => properties?.classificationsSupported,
-	}
-	const OBJECT_POINT_CLOUDS: ReturnFlag = {
-		value: 'object-point-clouds',
-		label: 'Object point clouds',
-		isSupported: (properties) => properties?.objectPointCloudsSupported,
-	}
-	const DETECTIONS_3D: ReturnFlag = {
-		value: 'detections-3d',
-		label: '3D detections',
-		isSupported: (properties) => properties?.detections3dSupported,
-	}
-	const RETURN_FLAGS = [IMAGE, DETECTIONS, CLASSIFICATIONS, OBJECT_POINT_CLOUDS, DETECTIONS_3D]
-
 	const choice = createCameraChoice(() => partID)
-	const activeCameraName = $derived(cameraName ?? choice.cameraName)
 
 	const client = createResourceClient(
 		VisionClient,
@@ -79,32 +61,21 @@
 
 	const propertiesQuery = createResourceQuery(client, 'getProperties')
 
-	const isUnsupported = (flag: ReturnFlag) => flag.isSupported(propertiesQuery.data) === false
+	function isUnsupported(flag: ReturnFlag) {
+		return flag.isSupported(propertiesQuery.data) === false
+	}
 
-	const returnItems = $derived(
-		RETURN_FLAGS.map((flag) => ({
-			value: flag.value,
-			label: flag.label,
-			disabled: isUnsupported(flag),
-		}))
-	)
+	function isOffered(value: string) {
+		for (const flag of returnFlags) {
+			if (flag.value === value && !isUnsupported(flag)) return true
+		}
 
-	// The user's own pick. Until there is one, every flag GetProperties reports supported is on.
-	let pickedFlags = $state<string[]>()
+		return false
+	}
 
-	const defaultFlags = $derived(
-		RETURN_FLAGS.filter((flag) => flag.isSupported(propertiesQuery.data) === true).map(
-			(flag) => flag.value
-		)
-	)
-
-	const selectedFlags = $derived(
-		(pickedFlags ?? defaultFlags).filter((value) =>
-			RETURN_FLAGS.some((flag) => flag.value === value && !isUnsupported(flag))
-		)
-	)
-
-	const isReturning = (flag: ReturnFlag) => selectedFlags.includes(flag.value)
+	function isReturning(flag: ReturnFlag) {
+		return selectedFlags.includes(flag.value)
+	}
 
 	const captureQuery = createResourceQuery(
 		client,
@@ -112,17 +83,66 @@
 		(): Parameters<VisionClient['captureAllFromCamera']> => [
 			activeCameraName,
 			{
-				returnImage: isReturning(IMAGE),
-				returnDetections: isReturning(DETECTIONS),
-				returnClassifications: isReturning(CLASSIFICATIONS),
-				returnObjectPointClouds: isReturning(OBJECT_POINT_CLOUDS),
-				returnDetections3d: isReturning(DETECTIONS_3D),
+				returnImage: isReturning(imageFlag),
+				returnDetections: isReturning(detectionsFlag),
+				returnClassifications: isReturning(classificationsFlag),
+				returnObjectPointClouds: isReturning(objectPointCloudsFlag),
+				returnDetections3d: isReturning(detections3dFlag),
 			},
 		],
 		{ enabled: false }
 	)
 
+	// The button stays focusable while it is held back, so a press then is dropped here.
+	async function capture() {
+		if (blockedReason) return
+		hasLastCaptureFailed = false
+		const { error } = await captureQuery.refetch()
+		hasLastCaptureFailed = Boolean(error)
+	}
+
+	function onload(event: Event) {
+		if (!(event.currentTarget instanceof HTMLImageElement)) return
+		naturalSize = {
+			width: event.currentTarget.naturalWidth,
+			height: event.currentTarget.naturalHeight,
+		}
+	}
+
+	// The response's own bytes, so Screenshot and Add to dataset keep its format and resolution.
+	async function captureImage(): Promise<MediaFrameCapture> {
+		if (!image) throw new Error('No image has been captured yet')
+		return { binaryData: image.image, mimeType: image.mimeType }
+	}
+
+	const readAddToDatasetAction = useAddToDatasetAction(() => ({
+		partID,
+		cameraName: capturedCameraName,
+		methodName: 'captureAllFromCamera',
+	}))
+
+	// The user's own pick. Until there is one, every flag GetProperties reports supported is on.
+	let pickedFlags = $state<string[]>()
 	let hasLastCaptureFailed = $state(false)
+	let naturalSize = $state<PixelSize>()
+
+	const activeCameraName = $derived(cameraName ?? choice.cameraName)
+
+	const returnItems = $derived(
+		returnFlags.map((flag) => ({
+			value: flag.value,
+			label: flag.label,
+			disabled: isUnsupported(flag),
+		}))
+	)
+
+	const defaultFlags = $derived(
+		returnFlags
+			.filter((flag) => flag.isSupported(propertiesQuery.data) === true)
+			.map((flag) => flag.value)
+	)
+
+	const selectedFlags = $derived((pickedFlags ?? defaultFlags).filter((value) => isOffered(value)))
 
 	// The capture arguments follow the flags GetProperties reports, so a capture sent before it
 	// settles would be dropped when the query key moves.
@@ -130,14 +150,6 @@
 		if (captureQuery.isFetching) return BUSY_REASON
 		return propertiesQuery.isSuccess || propertiesQuery.isError ? undefined : PROPERTIES_REASON
 	})
-
-	// The button stays focusable while it is held back, so a press then is dropped here.
-	const capture = async () => {
-		if (blockedReason) return
-		hasLastCaptureFailed = false
-		const { error } = await captureQuery.refetch()
-		hasLastCaptureFailed = Boolean(error)
-	}
 
 	const statusText = $derived.by(() => {
 		if (captureQuery.isFetching) return 'Capturing.'
@@ -157,48 +169,26 @@
 			: ''
 	)
 
-	$effect(() => {
-		const url = imageUrl
-		return () => {
-			URL.revokeObjectURL(url)
-		}
-	})
-
-	let naturalSize = $state<{ width: number; height: number }>()
-
-	const handleImageLoad = (event: Event) => {
-		if (!(event.currentTarget instanceof HTMLImageElement)) return
-		naturalSize = {
-			width: event.currentTarget.naturalWidth,
-			height: event.currentTarget.naturalHeight,
-		}
-	}
-
 	const aspectRatio = $derived(
 		naturalSize ? `${naturalSize.width.toString()} / ${naturalSize.height.toString()}` : undefined
 	)
-
-	// The response's own bytes, so Screenshot and Add to dataset keep its format and resolution.
-	const captureImage = async (): Promise<MediaFrameCapture> => {
-		if (!image) throw new Error('No image has been captured yet')
-		return { binaryData: image.image, mimeType: image.mimeType }
-	}
 
 	// `Default camera` sends an empty name, and the service resolves it to its own default camera.
 	const capturedCameraName = $derived(
 		activeCameraName || (propertiesQuery.data?.defaultCamera ?? '')
 	)
 
-	const getAddToDatasetAction = useAddToDatasetAction(() => ({
-		partID,
-		cameraName: capturedCameraName,
-		methodName: 'captureAllFromCamera',
-	}))
-
 	const addToDataset = $derived.by(() => {
-		const action = getAddToDatasetAction()
+		const action = readAddToDatasetAction()
 		if (!action) return undefined
-		return { ...action, capture: captureImage }
+		return { ...action, captureFrame: captureImage }
+	})
+
+	$effect(() => {
+		const url = imageUrl
+		return () => {
+			URL.revokeObjectURL(url)
+		}
 	})
 </script>
 
@@ -207,10 +197,10 @@
 {/snippet}
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method={METHOD}
 	api={ResourceTriplets.Vision}
 	queries={[propertiesQuery, captureQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="flex flex-col gap-2">
 		{#if cameraName === undefined}
@@ -219,10 +209,10 @@
 
 		<div class="max-w-60 min-w-40">
 			<MultiSelect
-				items={returnItems}
-				label="Return"
-				placeholder="None"
 				bind:value={() => selectedFlags, (next) => (pickedFlags = next)}
+				label="Return"
+				items={returnItems}
+				placeholder="None"
 			/>
 		</div>
 
@@ -230,8 +220,8 @@
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={capture}
 					>
@@ -254,14 +244,14 @@
 		>
 			{#snippet media()}
 				<img
+					class="block h-full w-full object-contain"
 					src={imageUrl}
 					alt="Captured from {capturedCameraName || 'the default camera'}"
-					class="block h-full w-full object-contain"
-					onload={handleImageLoad}
+					{onload}
 				/>
 			{/snippet}
 			<MediaFrame.Actions>
-				<MediaFrame.Screenshot screenshot={captureImage} />
+				<MediaFrame.Screenshot captureFrame={captureImage} />
 				{#if addToDataset}
 					<MediaFrame.AddToDataset {addToDataset} />
 				{/if}
@@ -270,7 +260,7 @@
 	{/if}
 
 	<div class="flex flex-col gap-2">
-		{#if !isUnsupported(DETECTIONS)}
+		{#if !isUnsupported(detectionsFlag)}
 			{@const detections = captureQuery.data?.detections ?? []}
 			{#if detections.length > 0}
 				{@render listHeading('Detections')}
@@ -278,7 +268,7 @@
 			<DetectionList {detections} />
 		{/if}
 
-		{#if !isUnsupported(CLASSIFICATIONS)}
+		{#if !isUnsupported(classificationsFlag)}
 			{@const classifications = captureQuery.data?.classifications ?? []}
 			{#if classifications.length > 0}
 				{@render listHeading('Classifications')}
@@ -286,7 +276,7 @@
 			<ClassificationList {classifications} />
 		{/if}
 
-		{#if !isUnsupported(OBJECT_POINT_CLOUDS)}
+		{#if !isUnsupported(objectPointCloudsFlag)}
 			{@const objects = captureQuery.data?.objectPointClouds ?? []}
 			{#if objects.length > 0}
 				{@render listHeading('Objects')}
@@ -297,7 +287,7 @@
 			/>
 		{/if}
 
-		{#if !isUnsupported(DETECTIONS_3D)}
+		{#if !isUnsupported(detections3dFlag)}
 			{@const detections3d = captureQuery.data?.detections3d ?? []}
 			{#if detections3d.length > 0}
 				{@render listHeading('3D detections')}

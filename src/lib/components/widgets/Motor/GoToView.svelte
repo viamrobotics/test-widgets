@@ -5,7 +5,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import GoTo from './GoTo.svelte'
-	import { useMotorState } from './motor-state.svelte'
+	import { useMotorState } from './motor-state'
 
 	interface Props {
 		partID: string
@@ -26,9 +26,10 @@
 		() => partID,
 		() => resourceName
 	)
+
 	const motion = $derived(motionOf().motion)
 
-	const goTo = (rpm: number, pos: number) => {
+	function goTo(rpm: number, pos: number) {
 		void motion.run(() => goToMutation.mutateAsync([rpm, pos]))
 	}
 </script>

@@ -8,6 +8,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
+	import { RESET_IN_FLIGHT_REASON } from './encoder-busy-reason'
 	import { useEncoderState } from './encoder-state.svelte'
 
 	interface Props {
@@ -16,8 +17,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const BUSY_REASON = 'Wait for the reset in flight to finish.'
 
 	const client = createResourceClient(
 		EncoderClient,
@@ -29,7 +28,7 @@
 	const encoderState = untrack(() => useEncoderState(partID, resourceName))
 	const resetGuard = encoderState.reset
 
-	const busyReason = $derived(resetGuard.isBusy ? BUSY_REASON : undefined)
+	const busyReason = $derived(resetGuard.isBusy ? RESET_IN_FLIGHT_REASON : undefined)
 	// Another widget for this encoder can send the reset, and it reads the same here.
 	const statusText = $derived.by(() => {
 		if (resetGuard.isBusy) return 'Resetting'
@@ -38,7 +37,7 @@
 		return ''
 	})
 
-	const reset = () => {
+	function reset() {
 		void encoderState.runReset(() => resetMutation.mutateAsync([]))
 	}
 </script>
@@ -54,8 +53,8 @@
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={reset}
 				>

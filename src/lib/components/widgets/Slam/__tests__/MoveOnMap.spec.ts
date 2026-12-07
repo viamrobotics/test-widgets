@@ -1,38 +1,38 @@
 import type { ComponentProps } from 'svelte'
 
-import { render, screen, within } from '@testing-library/svelte'
+import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveOnMap.svelte'
+import { endPositionField } from './fixtures/end-position-field.ts'
 
-const endPositionField = (axis: 'X' | 'Y') =>
-	within(screen.getByRole('group', { name: 'End position' })).getByRole('spinbutton', {
-		name: axis,
+const moveOnMap = vi.fn()
+
+const stopPlan = vi.fn()
+
+let user: ReturnType<typeof userEvent.setup>
+
+function planDeviationField() {
+	return screen.getByRole('spinbutton', { name: 'Plan deviation' })
+}
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	return render(Subject, {
+		moveOnMap,
+		stopPlan,
+		isMoving: false,
+		isWaitingForPosition: false,
+		statusText: '',
+		...props,
 	})
+}
 
-const planDeviationField = () => screen.getByRole('spinbutton', { name: 'Plan deviation' })
+beforeEach(() => {
+	user = userEvent.setup()
+})
 
 describe('Slam move on map', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
-	beforeEach(() => {
-		user = userEvent.setup()
-	})
-
-	const moveOnMap = vi.fn()
-	const stopPlan = vi.fn()
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			moveOnMap,
-			stopPlan,
-			isMoving: false,
-			isWaitingForPosition: false,
-			statusText: '',
-			...props,
-		})
-
 	it('holds back execute without a destination', async () => {
 		renderSubject({})
 

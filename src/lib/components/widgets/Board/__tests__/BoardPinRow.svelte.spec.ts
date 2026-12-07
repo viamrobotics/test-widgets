@@ -1,81 +1,159 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { BoardClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
 	queryRequests,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { flushSync, tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../BoardPinRow.svelte'
 import SetGpio from '../SetGpioWidget.svelte'
+import { enterFrequency } from './fixtures/frequency-entry'
+import { dutyCycleField, frequencyField } from './fixtures/pin-fields'
+import { rowHeadings } from './fixtures/row-headings'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const POLL_MS = 1000
+
+const STORAGE_KEY = 'board-controls/test-part/test-board/pins'
+
+const BUSY_REASON = 'Wait for the call in flight on this pin to finish.'
+
+const FREQUENCY_REASON = 'Enter a whole number of hertz.'
+
+const DUTY_HINT = 'Enter a duty cycle from 0 to 100.'
+
+const ERROR_INDICATOR = 'Pin: 1 error, copy to clipboard'
+
+const writeActions: WriteAction[] = [
+	{
+		label: 'Read',
+		method: 'getGPIO',
+		failure: 'Read 11 level failed',
+		press: () => userEvent.click(button('Read level of pin 11')),
+	},
+	{
+		label: 'duty cycle send',
+		method: 'setPWM',
+		failure: 'Set 11 duty cycle failed',
+		press: () => typeDuty('30{Enter}'),
+	},
+	{
+		label: 'frequency send',
+		method: 'setPWMFrequency',
+		failure: 'Set 11 frequency failed',
+		press: () => userEvent.click(setFrequencyButton()),
+	},
+	{
+		label: 'High',
+		method: 'setGPIO',
+		failure: 'Set 11 high failed',
+		press: () => userEvent.click(button('High')),
+	},
+]
+
+const errorSources = [
+	...writeActions.map((action) => ({ label: action.label, fail: failingWrite(action) })),
+	{ label: 'duty cycle read', fail: failingRead('getPWM') },
+	{ label: 'frequency read', fail: failingRead('getPWMFrequency') },
+]
+
+const polledReads: PolledRead[] = [
+	{
+		label: 'duty cycle',
+		method: 'getPWM',
+		otherMethod: 'getPWMFrequency',
+		data: 0.5,
+		retry: 'Retry duty cycle of pin 11',
+		control: () => screen.queryByRole('slider', { name: 'Duty cycle' }),
+	},
+	{
+		label: 'frequency',
+		method: 'getPWMFrequency',
+		otherMethod: 'getPWM',
+		data: 1000,
+		retry: 'Retry frequency of pin 11',
+		control: () => screen.queryByRole('spinbutton', { name: 'Frequency' }),
+	},
+]
 
 type PolledMethod = 'getPWM' | 'getPWMFrequency'
 
-const POLL_MS = 1000
-const STORAGE_KEY = 'board-controls/test-part/test-board/pins'
-const BUSY_REASON = 'Wait for the call in flight on this pin to finish.'
-const FREQUENCY_REASON = 'Enter a whole number of hertz.'
-const DUTY_HINT = 'Enter a duty cycle from 0 to 100.'
-const ERROR_INDICATOR = 'Pin: 1 error, copy to clipboard'
+interface WriteAction {
+	label: string
+	method: string
+	failure: string
+	press: () => Promise<void>
+}
 
-const stageBoard = () => {
+interface PolledRead {
+	label: string
+	method: PolledMethod
+	otherMethod: PolledMethod
+	data: number
+	retry: string
+	control: () => HTMLElement | null
+}
+
+function stageBoard() {
 	stageQuery(BoardClient, 'getPWM', { data: 0.5 })
 	stageQuery(BoardClient, 'getPWMFrequency', { data: 1000 })
 }
 
-const requestFor = (method: PolledMethod, pin = '11') => {
+function requestFor(method: PolledMethod, pin = '11') {
 	const request = queryRequests().findLast(
 		(entry) => entry.method === method && entry.args?.[0] === pin
 	)
+
 	if (request === undefined) throw new Error(`No ${method} query was created for pin ${pin}`)
 	return request
 }
 
-const pollIntervalsOf = (pins: string[]) =>
-	pins.flatMap((pin) => [
+function pollIntervalsOf(pins: string[]) {
+	return pins.flatMap((pin) => [
 		requestFor('getPWM', pin).options.refetchInterval,
 		requestFor('getPWMFrequency', pin).options.refetchInterval,
 	])
+}
 
-const fetchCountsOf = (pins: string[]) =>
-	pins.flatMap((pin) => [
+function fetchCountsOf(pins: string[]) {
+	return pins.flatMap((pin) => [
 		requestFor('getPWM', pin).fetches,
 		requestFor('getPWMFrequency', pin).fetches,
 	])
+}
 
-const renderEmpty = () => renderInPane(Subject, { resourceName: 'test-board' })
+function renderEmpty() {
+	return renderInPane(Subject, { resourceName: 'test-board' })
+}
 
-const addPin = async (pin: string) => {
+async function addPin(pin: string) {
 	const field = screen.getByRole('textbox', { name: 'Pin' })
 	await userEvent.clear(field)
 	await userEvent.type(field, pin)
 	await userEvent.click(screen.getByRole('button', { name: 'Add pin' }))
 }
 
-const renderWithPins = async (...pins: string[]) => {
+async function renderWithPins(...pins: string[]) {
 	const result = await renderEmpty()
 	for (const pin of pins) await addPin(pin)
 	return result
 }
 
-const renderBesideSetGpio = async () => {
+async function renderBesideSetGpio() {
 	render(InWidgetsProvider, {
 		props: {
 			component: [Subject, SetGpio],
 			props: { partID: 'test-part', resourceName: 'test-board' },
 		},
 	})
+
 	const [pinControlField, setGpioField] = screen.getAllByRole('textbox', { name: 'Pin' })
 	if (!pinControlField || !setGpioField) throw new Error('Both Pin fields should render')
 	await userEvent.type(pinControlField, '11')
@@ -83,102 +161,62 @@ const renderBesideSetGpio = async () => {
 	await userEvent.type(setGpioField, '11')
 }
 
-const rowHeadings = () =>
-	screen.queryAllByRole('heading', { level: 4 }).map((heading) => heading.textContent?.trim())
-
-const levelReadout = () => screen.getByRole('status', { name: 'Level' })
-
-const lastStatus = () => screen.getByTestId('status-line').textContent?.trim()
-
-const dutySlider = () => screen.getByRole('slider', { name: 'Duty cycle' })
-
-const dutyReadout = () => screen.getByRole('spinbutton', { name: 'Duty cycle' })
-
-const frequencyField = () => screen.getByRole('spinbutton', { name: 'Frequency' })
-
-const setFrequencyButton = () => screen.getByRole('button', { name: 'Set frequency of pin 11' })
-
-const button = (name: string) => screen.getByRole('button', { name })
-
-const typeDuty = async (text: string) => {
-	await userEvent.clear(dutyReadout())
-	await userEvent.type(dutyReadout(), text)
+function levelReadout() {
+	return screen.getByRole('status', { name: 'Level' })
 }
 
-const typeFrequency = async (text: string) => {
-	await userEvent.clear(frequencyField())
-	if (text !== '') await userEvent.type(frequencyField(), text)
+function dutySlider() {
+	return screen.getByRole('slider', { name: 'Duty cycle' })
 }
 
-const pressRangeKey = async (range: HTMLElement, value: string, isRepeat: boolean) => {
+function setFrequencyButton() {
+	return screen.getByRole('button', { name: 'Set frequency of pin 11' })
+}
+
+function button(name: string) {
+	return screen.getByRole('button', { name })
+}
+
+async function typeDuty(text: string) {
+	await userEvent.clear(dutyCycleField())
+	await userEvent.type(dutyCycleField(), text)
+}
+
+async function pressRangeKey(range: HTMLElement, value: string, isRepeat: boolean) {
 	await fireEvent.keyDown(range, { key: 'ArrowRight', repeat: isRepeat })
 	await fireEvent.input(range, { target: { value } })
 	await fireEvent.change(range)
 }
 
-const dragDutyTo = async (value: string) => {
+async function dragDutyTo(value: string) {
 	await fireEvent.pointerDown(dutySlider())
 	await fireEvent.input(dutySlider(), { target: { value } })
 }
 
-const finishWrite = async (method: string) => {
+async function finishWrite(method: string) {
 	await mutationCall(method).resolve()
 	await waitFor(() => {
-		expect(lastStatus(), 'status once the write settles').toBe('')
+		expect(statusText(), 'status once the write settles').toBe('')
 	})
 }
 
-const failWrite = async (method: string) => {
+async function failWrite(method: string) {
 	await mutationCall(method).reject(new Error('pin refused'))
 }
 
-const stageReadError = (method: PolledMethod) => {
+function stageReadError(method: PolledMethod) {
 	stageQuery(BoardClient, method, { error: new Error('no pin named 11') })
 	flushSync()
 }
 
-const expectHeldBack = (target: HTMLElement, reason: string) => {
+function expectHeldBack(target: HTMLElement, reason: string) {
 	expect(target, 'aria-disabled').toBeDisabled()
 	expect(target, 'native disabled').not.toHaveAttribute('disabled')
 	expect(target, 'aria-busy').not.toHaveAttribute('aria-busy', 'true')
 	expect(target, 'reason').toHaveAccessibleDescription(reason)
 }
 
-interface WriteAction {
-	label: string
-	method: string
-	press: () => Promise<void>
-	failure: string
-}
-
-const WRITE_ACTIONS: WriteAction[] = [
-	{
-		label: 'Read',
-		method: 'getGPIO',
-		press: () => userEvent.click(button('Read level of pin 11')),
-		failure: 'Read 11 level failed',
-	},
-	{
-		label: 'duty cycle send',
-		method: 'setPWM',
-		press: () => typeDuty('30{Enter}'),
-		failure: 'Set 11 duty cycle failed',
-	},
-	{
-		label: 'frequency send',
-		method: 'setPWMFrequency',
-		press: () => userEvent.click(setFrequencyButton()),
-		failure: 'Set 11 frequency failed',
-	},
-	{
-		label: 'High',
-		method: 'setGPIO',
-		press: () => userEvent.click(button('High')),
-		failure: 'Set 11 high failed',
-	},
-]
-
-const pressRetryAfter = async (name: string, restage: () => void) => {
+async function pressRetryAfter(name: string, restage: () => void) {
 	const retry = button(name)
 	retry.focus()
 	restage()
@@ -186,49 +224,24 @@ const pressRetryAfter = async (name: string, restage: () => void) => {
 	await tick()
 }
 
-const failingWrite = (action: WriteAction) => async () => {
-	await action.press()
-	await failWrite(action.method)
+function failingWrite(action: WriteAction) {
+	return async () => {
+		await action.press()
+		await failWrite(action.method)
+	}
 }
 
-const failingRead = (method: PolledMethod) => async () => {
-	stageReadError(method)
-	await tick()
+function failingRead(method: PolledMethod) {
+	return async () => {
+		stageReadError(method)
+		await tick()
+	}
 }
 
-const ERROR_SOURCES = [
-	...WRITE_ACTIONS.map((action) => ({ label: action.label, fail: failingWrite(action) })),
-	{ label: 'duty cycle read', fail: failingRead('getPWM') },
-	{ label: 'frequency read', fail: failingRead('getPWMFrequency') },
-]
-
-interface PolledRead {
-	label: string
-	method: PolledMethod
-	otherMethod: PolledMethod
-	data: number
-	control: () => HTMLElement | null
-	retry: string
-}
-
-const POLLED_READS: PolledRead[] = [
-	{
-		label: 'duty cycle',
-		method: 'getPWM',
-		otherMethod: 'getPWMFrequency',
-		data: 0.5,
-		control: () => screen.queryByRole('slider', { name: 'Duty cycle' }),
-		retry: 'Retry duty cycle of pin 11',
-	},
-	{
-		label: 'frequency',
-		method: 'getPWMFrequency',
-		otherMethod: 'getPWM',
-		data: 1000,
-		control: () => screen.queryByRole('spinbutton', { name: 'Frequency' }),
-		retry: 'Retry frequency of pin 11',
-	},
-]
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board Pin', () => {
 	beforeEach(() => {
@@ -255,7 +268,7 @@ describe('Board Pin', () => {
 			expect(frequencyField()).toHaveValue(1000)
 		})
 
-		it.each(POLLED_READS)('polls the $label every 1000 ms', async ({ method }) => {
+		it.each(polledReads)('polls the $label every 1000 ms', async ({ method }) => {
 			await renderWithPins('11')
 
 			expect(requestFor(method).options.refetchInterval).toBe(POLL_MS)
@@ -264,7 +277,7 @@ describe('Board Pin', () => {
 		it('says nothing on the status line while both reads work', async () => {
 			await renderWithPins('11')
 
-			expect(lastStatus()).toBe('')
+			expect(statusText()).toBe('')
 		})
 
 		it('creates no polled GetGPIO read, since a read turns the pin into an input', async () => {
@@ -274,11 +287,12 @@ describe('Board Pin', () => {
 				queryRequests().filter((request) => request.method === 'getGPIO'),
 				'getGPIO queries'
 			).toEqual([])
+
 			expect(mutationCalls(), 'sent calls').toEqual([])
 		})
 	})
 
-	describe.each(POLLED_READS)('a failed $label read', (read) => {
+	describe.each(polledReads)('a failed $label read', (read) => {
 		it('stops polling that read, keeps the other, and says so on the status line', async () => {
 			await renderWithPins('11')
 
@@ -288,7 +302,7 @@ describe('Board Pin', () => {
 			expect(requestFor(read.otherMethod).options.refetchInterval, 'other read poll').toBe(POLL_MS)
 			expect(read.control(), 'control').not.toBeInTheDocument()
 			expect(screen.queryByText('no pin named 11'), 'error text').not.toBeInTheDocument()
-			expect(lastStatus(), 'status line').toBe('11 is not polling')
+			expect(statusText(), 'status line').toBe('11 is not polling')
 		})
 
 		it('resumes polling when Retry succeeds', async () => {
@@ -303,9 +317,10 @@ describe('Board Pin', () => {
 			await waitFor(() => {
 				expect(requestFor(read.method).options.refetchInterval, 'poll interval').toBe(POLL_MS)
 			})
+
 			expect(requestFor(read.method).fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(read.control(), 'control').toBeInTheDocument()
-			expect(lastStatus(), 'status line').toBe('')
+			expect(statusText(), 'status line').toBe('')
 		})
 
 		it('moves focus to its control when a focused Retry succeeds', async () => {
@@ -337,6 +352,7 @@ describe('Board Pin', () => {
 				await waitFor(() => {
 					expect(levelReadout(), 'level').toHaveTextContent(press)
 				})
+
 				expect(mutationCall('setGPIO').args, 'sent arguments').toEqual(['11', level])
 				expect(
 					mutationCalls().map((call) => call.method),
@@ -354,6 +370,7 @@ describe('Board Pin', () => {
 			await waitFor(() => {
 				expect(levelReadout(), 'level').toHaveTextContent('High')
 			})
+
 			expect(mutationCall('getGPIO').args, 'sent arguments').toEqual(['11'])
 			expect(
 				mutationCalls().map((call) => call.method),
@@ -390,6 +407,7 @@ describe('Board Pin', () => {
 				mutationCalls().map((call) => call.method),
 				'sent methods'
 			).toEqual(['setGPIO'])
+
 			await finishWrite('setGPIO')
 		})
 
@@ -398,7 +416,7 @@ describe('Board Pin', () => {
 
 			await userEvent.click(button('High'))
 
-			expect(lastStatus()).toBe('Sending 11 high.')
+			expect(statusText()).toBe('Sending 11 high.')
 			await finishWrite('setGPIO')
 		})
 
@@ -485,21 +503,21 @@ describe('Board Pin', () => {
 
 			await userEvent.click(screen.getByRole('button', { name: /execute/iu }))
 
-			expect(lastStatus(), 'status line').toBe(BUSY_REASON)
+			expect(statusText(), 'status line').toBe(BUSY_REASON)
 			expect(frequencyField(), 'frequency field').toHaveAttribute('readonly')
 			await finishWrite('setGPIO')
 		})
 	})
 
 	describe('a failed action', () => {
-		it.each(WRITE_ACTIONS)('says $label failed on the status line', async (action) => {
+		it.each(writeActions)('says $label failed on the status line', async (action) => {
 			await renderWithPins('11')
 
 			await action.press()
 			await failWrite(action.method)
 
 			await waitFor(() => {
-				expect(lastStatus()).toBe(action.failure)
+				expect(statusText()).toBe(action.failure)
 			})
 		})
 
@@ -508,16 +526,16 @@ describe('Board Pin', () => {
 			await userEvent.click(button('High'))
 			await failWrite('setGPIO')
 			await waitFor(() => {
-				expect(lastStatus(), 'status after the failure').toBe('Set 11 high failed')
+				expect(statusText(), 'status after the failure').toBe('Set 11 high failed')
 			})
 
 			await userEvent.click(button('Low'))
 			await finishWrite('setGPIO')
 
-			expect(lastStatus()).toBe('')
+			expect(statusText()).toBe('')
 		})
 
-		it.each(ERROR_SOURCES)('reports a failed $label to the section indicator', async (source) => {
+		it.each(errorSources)('reports a failed $label to the section indicator', async (source) => {
 			await renderWithPins('11')
 
 			await source.fail()
@@ -543,7 +561,7 @@ describe('Board Pin', () => {
 
 			await dragDutyTo('70')
 
-			expect(lastStatus()).toBe('Release to send 11 duty cycle 70%')
+			expect(statusText()).toBe('Release to send 11 duty cycle 70%')
 		})
 
 		it('sends one SetPWM with the value over 100 on release, then shows the board value', async () => {
@@ -572,7 +590,7 @@ describe('Board Pin', () => {
 			await fireEvent.pointerCancel(window)
 
 			expect(dutySlider(), 'shown value after the cancel').toHaveValue('20')
-			expect(lastStatus(), 'status line').toBe('')
+			expect(statusText(), 'status line').toBe('')
 		})
 
 		it('clamps a duty cycle typed above 100', async () => {
@@ -588,7 +606,7 @@ describe('Board Pin', () => {
 
 			await typeDuty('150')
 
-			expect(dutyReadout(), 'invalid').toHaveAttribute('aria-invalid', 'true')
+			expect(dutyCycleField(), 'invalid').toHaveAttribute('aria-invalid', 'true')
 			expect(screen.getByText(DUTY_HINT), 'hint').toBeVisible()
 			expect(mutationCalls(), 'sent calls').toEqual([])
 		})
@@ -610,7 +628,7 @@ describe('Board Pin', () => {
 			await userEvent.keyboard('{Enter}')
 
 			expect(screen.queryByText(DUTY_HINT), 'hint').not.toBeInTheDocument()
-			expect(dutyReadout(), 'invalid').not.toHaveAttribute('aria-invalid')
+			expect(dutyCycleField(), 'invalid').not.toHaveAttribute('aria-invalid')
 			await finishWrite('setPWM')
 		})
 
@@ -625,7 +643,7 @@ describe('Board Pin', () => {
 
 		it('steps the duty cycle by 1 for ArrowUp on the readout, and sends the step on Enter', async () => {
 			await renderWithPins('11')
-			dutyReadout().focus()
+			dutyCycleField().focus()
 
 			await userEvent.keyboard('{ArrowUp}')
 
@@ -681,13 +699,14 @@ describe('Board Pin', () => {
 			expect(dutySlider(), 'shown value while typing').toHaveValue('30')
 
 			await fireEvent.click(screen.getByRole('button', { name: /execute/iu }))
-			await fireEvent.keyDown(dutyReadout(), { key: 'Enter' })
+			await fireEvent.keyDown(dutyCycleField(), { key: 'Enter' })
 
 			expect(dutySlider(), 'shown value').toHaveValue('50')
 			expect(
 				mutationCalls().map((call) => call.method),
 				'sent methods'
 			).toEqual(['setGPIO'])
+
 			await finishWrite('setGPIO')
 		})
 
@@ -701,14 +720,15 @@ describe('Board Pin', () => {
 			await waitFor(() => {
 				expect(dutySlider(), 'shown value').toHaveValue('50')
 			})
-			expect(dutyReadout(), 'focus').toHaveFocus()
+
+			expect(dutyCycleField(), 'focus').toHaveFocus()
 		})
 	})
 
 	describe('the frequency', () => {
 		it('sends one SetPWMFrequency for Set and shows the frequency the refetch returns', async () => {
 			await renderWithPins('11')
-			await typeFrequency('250')
+			await enterFrequency('250')
 			const fetchesBefore = requestFor('getPWMFrequency').fetches
 
 			await userEvent.click(setFrequencyButton())
@@ -719,6 +739,7 @@ describe('Board Pin', () => {
 			await waitFor(() => {
 				expect(frequencyField(), 'shown value after the refetch').toHaveValue(250)
 			})
+
 			expect(requestFor('getPWMFrequency').fetches - fetchesBefore, 'reads after the send').toBe(1)
 		})
 
@@ -738,14 +759,14 @@ describe('Board Pin', () => {
 		])('holds Set back for a frequency that is $case, and says why', async ({ typed }) => {
 			await renderWithPins('11')
 
-			await typeFrequency(typed)
+			await enterFrequency(typed)
 
 			expectHeldBack(setFrequencyButton(), FREQUENCY_REASON)
 		})
 
 		it('keeps the typed frequency when a poll arrives while the field is edited', async () => {
 			await renderWithPins('11')
-			await typeFrequency('250')
+			await enterFrequency('250')
 
 			stageQuery(BoardClient, 'getPWMFrequency', { data: 2000 })
 			flushSync()
@@ -810,11 +831,11 @@ describe('Board Pin', () => {
 
 			stageReadError('getPWM')
 
-			expect(lastStatus(), 'with both pins stopped').toBe('12 is not polling')
+			expect(statusText(), 'with both pins stopped').toBe('12 is not polling')
 
 			await userEvent.click(button('Remove pin 12'))
 
-			expect(lastStatus(), 'after pin 12 is removed').toBe('11 is not polling')
+			expect(statusText(), 'after pin 12 is removed').toBe('11 is not polling')
 		})
 	})
 

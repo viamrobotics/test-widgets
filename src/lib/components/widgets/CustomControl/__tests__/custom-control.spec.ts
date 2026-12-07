@@ -4,64 +4,55 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { loadCustomControl, prepareArtifact } from '../custom-control'
 
-type DoCommand = Parameters<typeof loadCustomControl>[0]['doCommand']
-
-const CSP =
+const csp =
 	"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
 
-const META = `<meta http-equiv="Content-Security-Policy" content="${CSP}">`
+const meta = `<meta http-equiv="Content-Security-Policy" content="${csp}">`
 
-const clientReturning = (reply: JsonValue) => ({
-	doCommand: vi.fn<DoCommand>().mockResolvedValue(reply),
-})
-
-const parseFirstHeadElement = (html: string) =>
-	new DOMParser().parseFromString(html, 'text/html').head.firstElementChild
-
-const PREPARED = [
+const prepared = [
 	{
 		name: 'a head',
 		html: '<!doctype html><html><head><title>t</title></head><body><p>x</p></body></html>',
-		expected: `<!doctype html><html><head>${META}<title>t</title></head><body><p>x</p></body></html>`,
+		expected: `<!doctype html><html><head>${meta}<title>t</title></head><body><p>x</p></body></html>`,
 	},
 	{
 		name: 'an uppercase head with attributes',
 		html: '<HTML><HEAD lang="en"><title>t</title></HEAD><BODY></BODY></HTML>',
-		expected: `<HTML><HEAD lang="en">${META}<title>t</title></HEAD><BODY></BODY></HTML>`,
+		expected: `<HTML><HEAD lang="en">${meta}<title>t</title></HEAD><BODY></BODY></HTML>`,
 	},
 	{
 		name: 'no head',
 		html: '<!doctype html><html lang="en"><body><p>x</p></body></html>',
-		expected: `<!doctype html><html lang="en"><head>${META}</head><body><p>x</p></body></html>`,
+		expected: `<!doctype html><html lang="en"><head>${meta}</head><body><p>x</p></body></html>`,
 	},
 	{
 		name: 'a bare fragment',
 		html: '<p>x</p>',
-		expected: `<head>${META}</head><p>x</p>`,
+		expected: `<head>${meta}</head><p>x</p>`,
 	},
 	{
 		name: 'a header element, which is not a head',
 		html: '<header>h</header>',
-		expected: `<head>${META}</head><header>h</header>`,
+		expected: `<head>${meta}</head><header>h</header>`,
 	},
 	{
 		name: 'a doctype and leading comments',
 		html: '<!-- built --><!doctype html><p>x</p>',
-		expected: `<!-- built --><!doctype html><head>${META}</head><p>x</p>`,
+		expected: `<!-- built --><!doctype html><head>${meta}</head><p>x</p>`,
 	},
 	{
 		name: 'an uppercase doctype',
 		html: '<!DOCTYPE html><p>x</p>',
-		expected: `<!DOCTYPE html><head>${META}</head><p>x</p>`,
+		expected: `<!DOCTYPE html><head>${meta}</head><p>x</p>`,
 	},
 	{
 		name: 'a comment between the html and head tags',
 		html: '<html><!-- c --><head><title>t</title></head></html>',
-		expected: `<html><!-- c --><head>${META}<title>t</title></head></html>`,
+		expected: `<html><!-- c --><head>${meta}<title>t</title></head></html>`,
 	},
 ]
 
-const HOSTILE = [
+const hostile = [
 	{ name: 'a head inside a comment', html: '<!-- <head> --><p>x</p>' },
 	{
 		name: 'a head inside a script string',
@@ -81,12 +72,24 @@ const HOSTILE = [
 		name: 'a head after a comment that closes with --!>',
 		html: '<!-- a --!> <head> --><p>x</p>',
 	},
-	{ name: 'the exact meta inside a comment', html: `<!-- ${META} --><p>x</p>` },
+	{ name: 'the exact meta inside a comment', html: `<!-- ${meta} --><p>x</p>` },
 	{
 		name: 'the exact meta inside a script',
-		html: `<script>const s = '${META}'</script><p>x</p>`,
+		html: `<script>const s = '${meta}'</script><p>x</p>`,
 	},
 ]
+
+type DoCommand = Parameters<typeof loadCustomControl>[0]['doCommand']
+
+function clientReturning(reply: JsonValue) {
+	return {
+		doCommand: vi.fn<DoCommand>().mockResolvedValue(reply),
+	}
+}
+
+function parseFirstHeadElement(html: string) {
+	return new DOMParser().parseFromString(html, 'text/html').head.firstElementChild
+}
 
 describe('loadCustomControl', () => {
 	it('returns html and revision from the reply', async () => {
@@ -156,11 +159,11 @@ describe('loadCustomControl', () => {
 })
 
 describe('prepareArtifact', () => {
-	it.each(PREPARED)('puts the policy first in the head for $name', ({ html, expected }) => {
+	it.each(prepared)('puts the policy first in the head for $name', ({ html, expected }) => {
 		expect(prepareArtifact(html)).toBe(expected)
 	})
 
-	it.each(PREPARED)('is idempotent for $name', ({ html }) => {
+	it.each(prepared)('is idempotent for $name', ({ html }) => {
 		const once = prepareArtifact(html)
 
 		expect(prepareArtifact(once)).toBe(once)
@@ -172,13 +175,13 @@ describe('prepareArtifact', () => {
 		expect(new DOMParser().parseFromString(out, 'text/html').compatMode).toBe('CSS1Compat')
 	})
 
-	it.each([...PREPARED, ...HOSTILE])(
+	it.each([...prepared, ...hostile])(
 		'has the browser parse the meta as the first head element for $name',
 		({ html }) => {
 			const first = parseFirstHeadElement(prepareArtifact(html))
 
 			expect(first?.getAttribute('http-equiv')).toBe('Content-Security-Policy')
-			expect(first?.getAttribute('content')).toBe(CSP)
+			expect(first?.getAttribute('content')).toBe(csp)
 		}
 	)
 })

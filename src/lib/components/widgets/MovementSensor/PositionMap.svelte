@@ -1,3 +1,12 @@
+<script
+	module
+	lang="ts"
+>
+	const POLL_INTERVAL_MS = 500
+	// Street level: close enough to see the marker move, wide enough to keep the surroundings.
+	const MAP_ZOOM = 15
+</script>
+
 <script lang="ts">
 	import { Folder, Panel } from '@viamrobotics/prime-controls'
 	import {
@@ -25,10 +34,6 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const POLL_INTERVAL_MS = 500
-	// Street level: close enough to see the marker move, wide enough to keep the surroundings.
-	const MAP_ZOOM = 15
-
 	const client = createResourceClient(
 		MovementSensorClient,
 		() => partID,
@@ -38,6 +43,10 @@
 	// The properties do not change while the sensor runs, so they are read once.
 	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
 
+	const centerReasonId = $props.id()
+
+	let isFollowing = $state(true)
+
 	const isPositionSupported = $derived(propertiesQuery.data?.positionSupported === true)
 	const isHeadingSupported = $derived(propertiesQuery.data?.compassHeadingSupported === true)
 
@@ -45,6 +54,7 @@
 		enabled: isPositionSupported,
 		refetchInterval: POLL_INTERVAL_MS,
 	}))
+
 	const compassHeadingQuery = createResourceQuery(client, 'getCompassHeading', () => ({
 		enabled: isPositionSupported && isHeadingSupported,
 		refetchInterval: POLL_INTERVAL_MS,
@@ -64,27 +74,24 @@
 		isPositionSupported && isHeadingSupported ? compassHeadingQuery.data : undefined
 	)
 
-	let isFollowing = $state(true)
-
 	const centerHeldBackReason = $derived(
 		isFollowing ? 'Stop following the sensor to move the map.' : undefined
 	)
-	const centerReasonId = $props.id()
 </script>
 
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
 		title="Map"
-		{sectionErrors}
 		class="min-w-0 grow flex-col gap-3 p-2"
+		{sectionErrors}
 	>
 		<Section.Body isLoading={sectionErrors.isLoading}>
 			{#if propertiesQuery.data !== undefined}
 				{#if isPositionSupported}
 					<div
-						role="region"
 						aria-label="Map"
 						class="relative aspect-4/3 w-full"
+						role="region"
 					>
 						<MapLibre
 							zoom={MAP_ZOOM}
@@ -119,8 +126,10 @@
 											{#if centerHeldBackReason !== undefined}
 												<span
 													id={centerReasonId}
-													class="sr-only">{centerHeldBackReason}</span
+													class="sr-only"
 												>
+													{centerHeldBackReason}
+												</span>
 											{/if}
 											<SatelliteControls />
 										</div>

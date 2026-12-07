@@ -7,9 +7,8 @@ import { decodePcm, PcmDecodeError } from './pcm-decode'
 interface ListenSession {
 	controller: AbortController
 	context: AudioContext
-	/** When the next chunk starts, on the context's clock, so chunks play back to back. */
+	// On the context's clock, in seconds, so chunks play back to back.
 	nextStartTime: number
-	/** The newest audio info a chunk carried. */
 	audioInfo?: AudioChunk['audioInfo']
 }
 
@@ -18,18 +17,12 @@ interface RecordingDownload {
 	fileName: string
 }
 
-const peakLevel = (samples: Float32Array) => {
-	let peak = 0
-	for (const sample of samples) peak = Math.max(peak, Math.abs(sample))
-	return Math.min(1, peak)
-}
-
 /**
  * Plays an audio input live: GetAudio at duration 0, each PCM chunk decoded by its own audio info
  * and scheduled after the one before. The `AudioContext` is created by `listen`, so nothing plays
  * before a press. Record keeps the raw chunk bytes for a download once it is released.
  */
-export const createAudioListener = (client: { current: AudioInClient | undefined }) => {
+export function createAudioListener(client: { current: AudioInClient | undefined }) {
 	let isListening = $state(false)
 	let isRecording = $state(false)
 	let hasHeardChunk = $state(false)
@@ -43,12 +36,12 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 	let recordingCodec = ''
 	let recordedChunks: Uint8Array<ArrayBuffer>[] = []
 
-	const revokeDownload = () => {
+	function revokeDownload() {
 		if (download) URL.revokeObjectURL(download.url)
 		download = undefined
 	}
 
-	const stopRecording = () => {
+	function stopRecording() {
 		if (!isRecording) return
 		isRecording = false
 		if (recordedChunks.length === 0) return
@@ -57,10 +50,11 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 			url: URL.createObjectURL(blob),
 			fileName: `audio-recording.${recordingCodec}`,
 		}
+
 		recordedChunks = []
 	}
 
-	const endSession = (endingSession: ListenSession) => {
+	function endSession(endingSession: ListenSession) {
 		if (session !== endingSession) return
 		session = undefined
 		endingSession.controller.abort()
@@ -71,18 +65,19 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 		stopRecording()
 	}
 
-	const keepRecorded = (chunk: AudioChunk, frameCount: number, sampleRateHz: number) => {
+	function keepRecorded(chunk: AudioChunk, frameCount: number, sampleRateHz: number) {
 		recordedChunks.push(new Uint8Array(chunk.audioData))
 		recordedBytes += chunk.audioData.byteLength
 		elapsedSeconds += frameCount / sampleRateHz
 	}
 
-	const play = (current: ListenSession, chunk: AudioChunk) => {
+	function play(current: ListenSession, chunk: AudioChunk) {
 		// A device may describe the stream on its first chunk only, so later chunks reuse that info.
 		const info = chunk.audioInfo ?? current.audioInfo
 		if (info === undefined) {
 			throw new PcmDecodeError('The first audio chunk arrived without audio info')
 		}
+
 		current.audioInfo = info
 
 		const channels = decodePcm(chunk.audioData, info.codec, info.numChannels)
@@ -97,6 +92,7 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 		for (const [channel, samples] of channels.entries()) {
 			buffer.copyToChannel(samples, channel)
 		}
+
 		const source = context.createBufferSource()
 		source.buffer = buffer
 		source.connect(context.destination)
@@ -105,7 +101,7 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 		current.nextStartTime = startTime + buffer.duration
 	}
 
-	const listen = async (codec: string) => {
+	async function listen(codec: string) {
 		const audioIn = client.current
 		if (audioIn === undefined || session !== undefined) return
 
@@ -114,6 +110,7 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 			context: new AudioContext(),
 			nextStartTime: 0,
 		}
+
 		session = current
 		recordingCodec = codec
 		isListening = true
@@ -129,6 +126,7 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 				{},
 				{ ...audioIn.callOptions, signal: current.controller.signal }
 			)
+
 			for await (const chunk of stream) {
 				if (current.controller.signal.aborted) break
 				play(current, chunk)
@@ -141,11 +139,11 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 		}
 	}
 
-	const stop = () => {
+	function stop() {
 		if (session) endSession(session)
 	}
 
-	const startRecording = () => {
+	function startRecording() {
 		if (session === undefined || !hasHeardChunk || isRecording) return
 		revokeDownload()
 		recordedChunks = []
@@ -166,14 +164,14 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 		get isListening() {
 			return isListening
 		},
-		/** True once Listen has decoded a chunk. Reset when Listen stops. */
+		// Resets when Listen stops.
 		get hasHeardChunk() {
 			return hasHeardChunk
 		},
 		get isRecording() {
 			return isRecording
 		},
-		/** Each channel's peak in the latest chunk, from 0 to 1. Empty while not listening. */
+		// Each channel's peak in the latest chunk, from 0 to 1. Empty while not listening.
 		get levels() {
 			return levels
 		},
@@ -183,11 +181,9 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 		get recordedBytes() {
 			return recordedBytes
 		},
-		/** Seconds of audio recorded, counted from the recorded samples. */
 		get elapsedSeconds() {
 			return elapsedSeconds
 		},
-		/** The last recording, once Record is released. */
 		get download() {
 			return download
 		},
@@ -196,4 +192,10 @@ export const createAudioListener = (client: { current: AudioInClient | undefined
 		startRecording,
 		stopRecording,
 	}
+}
+
+function peakLevel(samples: Float32Array) {
+	let peak = 0
+	for (const sample of samples) peak = Math.max(peak, Math.abs(sample))
+	return Math.min(1, peak)
 }

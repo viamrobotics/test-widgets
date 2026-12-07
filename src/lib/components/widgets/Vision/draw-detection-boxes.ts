@@ -7,21 +7,21 @@ export const INACTIVE_BOX_COLOR = '#aaa'
 export const BOX_BORDER_WIDTH_PX = 2
 
 interface DrawDetectionBoxesOptions {
-	/** Whether a detection is hovered or selected, which draws its border in its label color. */
-	isActive: (detection: Detection) => boolean
-	/** The on-screen scale of the image, as `getImageSize` reports it, so borders keep their on-screen width. */
+	// The on-screen scale of the image, as measureImageSize reports it, so borders keep their on-screen width.
 	factor: number
+	// Whether a detection is hovered or selected, which draws its border in its label color.
+	isActive: (detection: Detection) => boolean
 }
 
 /**
  * Draws each detection's box onto a 2D canvas holding the image at its natural size, as the boxes
  * canvas shows them on screen. Box coordinates are in the image's own pixels.
  */
-export const drawDetectionBoxes = (
+export function drawDetectionBoxes(
 	context: CanvasRenderingContext2D,
 	detections: Detection[],
 	{ isActive, factor }: DrawDetectionBoxesOptions
-) => {
+) {
 	const lineWidth = factor > 0 ? BOX_BORDER_WIDTH_PX / factor : BOX_BORDER_WIDTH_PX
 	context.lineWidth = lineWidth
 	for (const detection of detections) {

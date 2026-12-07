@@ -7,24 +7,16 @@
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
+	import { MISSING_VALUE } from '../../missing-value'
+	import { PERCENT } from '../../percent'
+	import { type AnalogReading, MISSING_NAME_REASON, READER_PLACEHOLDER } from './read-analog-reader'
+
 	interface Props {
 		partID: string
 		resourceName: string
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const MISSING_VALUE = '-'
-	const MISSING_NAME_REASON = 'Enter an analog reader name.'
-	const READER_PLACEHOLDER = 'a1'
-	const PERCENT = 100
-
-	interface AnalogReading {
-		value: number
-		minRange: number
-		maxRange: number
-		stepSize: number
-	}
 
 	const client = createResourceClient(
 		BoardClient,
@@ -44,6 +36,7 @@
 	const reading = $derived(
 		latestReading?.reader === trimmedReader ? latestReading.value : undefined
 	)
+
 	const hasRange = $derived(reading !== undefined && reading.maxRange > reading.minRange)
 
 	const markerPercent = $derived.by(() => {
@@ -53,10 +46,11 @@
 		return Math.min(PERCENT, Math.max(0, fraction * PERCENT))
 	})
 
-	const formatReadingValue = (value: number | undefined) =>
-		value === undefined ? MISSING_VALUE : formatNumeric(value, 0)
+	function formatReadingValue(value: number | undefined) {
+		return value === undefined ? MISSING_VALUE : formatNumeric(value, 0)
+	}
 
-	const read = async () => {
+	async function read() {
 		if (trimmedReader === '') return
 		const readerToRead = trimmedReader
 		try {
@@ -76,17 +70,17 @@
 >
 	<div class="flex flex-wrap items-end gap-2">
 		<TextField
-			class="min-w-40 flex-1"
-			label="Analog reader"
-			placeholder={READER_PLACEHOLDER}
 			bind:value={reader}
+			label="Analog reader"
+			class="min-w-40 flex-1"
+			placeholder={READER_PLACEHOLDER}
 		/>
 		<div class="ml-auto">
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={read}
 					>
@@ -97,9 +91,9 @@
 		</div>
 	</div>
 	<div
-		role="group"
 		aria-label="Value"
 		class="flex items-center gap-2"
+		role="group"
 	>
 		<span class="text-subtle-1 text-xs">Value</span>
 		<output class="readout font-roboto-mono">
@@ -108,14 +102,14 @@
 	</div>
 	{#if reading !== undefined && hasRange}
 		<div
-			role="group"
 			aria-label="Range"
 			class="flex flex-col gap-1"
+			role="group"
 		>
 			<span class="text-subtle-1 text-xs">Range</span>
 			<div
-				aria-hidden="true"
 				class="bg-gray-3 relative mt-1 h-1 rounded-sm"
+				aria-hidden="true"
 			>
 				<!-- Clamped by its own 0.125rem width, so the marker at the maximum stays on the track. -->
 				<span
@@ -130,9 +124,9 @@
 		</div>
 	{/if}
 	<div
-		role="group"
 		aria-label="Step size"
 		class="flex items-center gap-2"
+		role="group"
 	>
 		<span class="text-subtle-1 text-xs">Step size</span>
 		<output class="readout font-roboto-mono">

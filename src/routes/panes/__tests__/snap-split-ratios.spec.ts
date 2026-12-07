@@ -6,45 +6,51 @@ import type { PaneSize } from '../layout-minimum'
 
 import { snapSplitRatios, splitRatiosKey } from '../snap-split-ratios'
 
-const pane = (id: string, minWidth: number, minHeight = 100): PaneNode<PaneSize> => ({
-	type: 'pane',
-	id,
-	data: { width: minWidth, height: minHeight },
-})
+const splitBox = { width: 1000, height: 600 }
 
-const rowSplit = (
+function pane(id: string, minWidth: number, minHeight = 100): PaneNode<PaneSize> {
+	return {
+		type: 'pane',
+		id,
+		data: { width: minWidth, height: minHeight },
+	}
+}
+
+function rowSplit(
 	ratio: number,
 	first: LayoutNode<PaneSize>,
 	second: LayoutNode<PaneSize>
-): LayoutNode<PaneSize> => ({ type: 'split', id: 'row', direction: 'row', ratio, first, second })
+): LayoutNode<PaneSize> {
+	return { type: 'split', id: 'row', direction: 'row', ratio, first, second }
+}
 
-const ownMinimum = (size: PaneSize) => size
-
-const BOX = { width: 1000, height: 600 }
+function ownMinimum(size: PaneSize) {
+	return size
+}
 
 describe('snapSplitRatios', () => {
 	it('leaves a split whose sides both clear their minimums untouched', () => {
 		const layout = rowSplit(0.5, pane('a', 200), pane('b', 200))
 
-		expect(snapSplitRatios(layout, BOX, ownMinimum)).toBe(layout)
+		expect(snapSplitRatios(layout, splitBox, ownMinimum)).toBe(layout)
 	})
 
 	it('pushes a first side dragged under its minimum back out to it', () => {
 		const layout = rowSplit(0.1, pane('a', 250), pane('b', 200))
 
-		expect(snapSplitRatios(layout, BOX, ownMinimum)).toMatchObject({ ratio: 0.25 })
+		expect(snapSplitRatios(layout, splitBox, ownMinimum)).toMatchObject({ ratio: 0.25 })
 	})
 
 	it('pulls a second side dragged under its minimum back out to it', () => {
 		const layout = rowSplit(0.95, pane('a', 200), pane('b', 300))
 
-		expect(snapSplitRatios(layout, BOX, ownMinimum)).toMatchObject({ ratio: 0.7 })
+		expect(snapSplitRatios(layout, splitBox, ownMinimum)).toMatchObject({ ratio: 0.7 })
 	})
 
 	it('keeps the ratio and leaves the bodies to scroll when the box fits neither minimum pair', () => {
 		const layout = rowSplit(0.1, pane('a', 700), pane('b', 700))
 
-		expect(snapSplitRatios(layout, BOX, ownMinimum)).toBe(layout)
+		expect(snapSplitRatios(layout, splitBox, ownMinimum)).toBe(layout)
 	})
 
 	it('sizes a stack by its widest pane', () => {
@@ -54,7 +60,7 @@ describe('snapSplitRatios', () => {
 			pane('c', 100)
 		)
 
-		expect(snapSplitRatios(layout, BOX, ownMinimum)).toMatchObject({ ratio: 0.4 })
+		expect(snapSplitRatios(layout, splitBox, ownMinimum)).toMatchObject({ ratio: 0.4 })
 	})
 
 	it('snaps a nested column split against the height its parent gives it', () => {
@@ -67,7 +73,7 @@ describe('snapSplitRatios', () => {
 			second: pane('bottom', 100, 120),
 		}
 
-		const snapped = snapSplitRatios(rowSplit(0.5, pane('a', 100), column), BOX, ownMinimum)
+		const snapped = snapSplitRatios(rowSplit(0.5, pane('a', 100), column), splitBox, ownMinimum)
 
 		expect(snapped).toMatchObject({ second: { ratio: 0.8 } })
 	})
@@ -86,7 +92,7 @@ describe('snapSplitRatios', () => {
 			],
 		}
 
-		expect(snapSplitRatios(float, BOX, ownMinimum)).toMatchObject({
+		expect(snapSplitRatios(float, splitBox, ownMinimum)).toMatchObject({
 			base: { ratio: 0.25 },
 			floats: [{ content: { ratio: 0.5 } }],
 		})
@@ -101,7 +107,7 @@ describe('snapSplitRatios', () => {
 	it('leaves the input layout unchanged when it snaps a ratio', () => {
 		const layout = rowSplit(0.1, pane('a', 250), pane('b', 200))
 
-		snapSplitRatios(layout, BOX, ownMinimum)
+		snapSplitRatios(layout, splitBox, ownMinimum)
 
 		expect(layout).toEqual(rowSplit(0.1, pane('a', 250), pane('b', 200)))
 	})

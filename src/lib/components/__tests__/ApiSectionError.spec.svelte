@@ -4,7 +4,7 @@
 	import ApiSection from '../ApiSection.svelte'
 	import { Section } from '../Section'
 
-	const throwError = (): string => {
+	function throwError(): string {
 		throw new Error('bad news bears')
 	}
 
