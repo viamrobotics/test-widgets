@@ -68,10 +68,10 @@
 	interface Props {
 		pose: Pose
 		heading: Snippet
-		/** `changedKeys` lists every field the change set: one for a typed edit, all seven for a paste. */
-		onposechange: (pose: Pose, changedKeys: PoseKey[]) => void
 		fieldStatus?: (key: keyof Pose) => PoseFieldStatus
 		onfieldreset?: (key: keyof Pose) => void
+		/** `changedKeys` lists every field the change set: one for a typed edit, all seven for a paste. */
+		onposechange: (pose: Pose, changedKeys: PoseKey[]) => void
 	}
 
 	const { pose, heading, fieldStatus, onfieldreset, onposechange }: Props = $props()
@@ -264,7 +264,7 @@
 				y: { state: indicators.y?.state, describedBy: indicators.y && statusId('y') },
 				z: { state: indicators.z?.state, describedBy: indicators.z && statusId('z') },
 			}}
-			action={fieldStatus && onfieldreset ? positionResetAction : undefined}
+			resolveAction={fieldStatus && onfieldreset ? positionResetAction : undefined}
 		>
 			{#snippet details(axis)}
 				{@render pointDetails(POSITION_KEYS, axis)}

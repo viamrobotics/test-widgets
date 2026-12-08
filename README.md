@@ -233,7 +233,7 @@ A widget renders its body only, so a host can draw the frame. Wrap a pane's head
 {/snippet}
 ```
 
-Keep every field in the body. The whole header is the drag handle, and a press on a control there starts a drag after a 250 ms hold. A control with a gesture of its own, such as a scrubbing number field, takes `dragIgnore` from `@viamrobotics/prime-panes`, as in `<input {@attach dragIgnore} />`. A press inside that element never starts a pane drag. The playground's Panes view is a full example, with split, stacked, and floating panes beside a resource sidebar. `@viamrobotics/prime-panes` is the playground's choice, not a dependency of this package.
+Keep every field in the body. The whole header is the drag handle, and a press on a control there starts a drag after a 250 ms hold. A control with a gesture of its own, such as a scrubbing number field, takes `ignoreDrag` from `@viamrobotics/prime-panes`, as in `<input {@attach ignoreDrag} />`. A press inside that element never starts a pane drag. The playground's Panes view is a full example, with split, stacked, and floating panes beside a resource sidebar. `@viamrobotics/prime-panes` is the playground's choice, not a dependency of this package.
 
 ## Playground
 
