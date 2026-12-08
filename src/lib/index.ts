@@ -8,6 +8,10 @@ export {
 
 export { findResourceClient, supportsDoCommand } from './client-map'
 export * from './components'
+export {
+	type SectionScope,
+	useSectionScope,
+} from './components/Section/section-scope-context.svelte'
 
 export {
 	CenterControls,
