@@ -1,0 +1,56 @@
+---
+title: Gripper
+description: The Gripper widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/gripper/test-card.svelte?raw'
+import controlInterface from '$recipes/gripper/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Gripper` widgets open, close, and stop a Viam gripper and read its state.
+
+<WidgetList namespace="Gripper" />
+
+## Usage
+
+Wrap the widgets for one gripper in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with the gripper's state and [`Gripper.Stop`](#gripper-stop), the one action that always works. The test card shows the state as [`Gripper.IsMoving`](#gripper-is-moving) and [`Gripper.IsHoldingSomething`](#gripper-is-holding-something), and the control interface as one [`Gripper.Status`](#gripper-status) pill.
+2. The mutators, the widgets that move the gripper.
+3. The queries, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Gripper.Status`](#gripper-status) reads IsMoving and IsHoldingSomething as one pill. [`Gripper.OpenGrab`](#gripper-open-grab) holds Open and Grab in one section. It shares the motion group, so a press in it disables [`Gripper.GoToInputs`](#gripper-go-to-inputs), [`Gripper.Open`](#gripper-open), and [`Gripper.Grab`](#gripper-grab).
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every widget that moves the gripper shares one group, the motion group. Its members are [`Gripper.OpenGrab`](#gripper-open-grab), [`Gripper.Open`](#gripper-open), [`Gripper.Grab`](#gripper-grab), and [`Gripper.GoToInputs`](#gripper-go-to-inputs).
+
+While one call is in flight the other members are disabled. A press during an in-flight call is dropped and never queued. [`Gripper.Stop`](#gripper-stop) joins no group and always sends.
+
+## API
+
+<WidgetApi namespace="Gripper" />

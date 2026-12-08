@@ -1,3 +1,7 @@
+<!--
+@component
+Shows whether the gantry is moving, with `isMoving`. It is a read, so it joins no conflict group and stays live while a move is in flight. It takes no config props.
+-->
 <script lang="ts">
 	import { GantryClient } from '@viamrobotics/sdk'
 	import IsMoving from '#lib/components/IsMoving.svelte'

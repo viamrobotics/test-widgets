@@ -1,3 +1,7 @@
+<!--
+@component
+Moves the servo to an angle chosen on a slider, using `move`, and offers a button that moves it back to the minimum. It reads `getPosition` every 500 ms to place the thumb, and sends a move when a drag, a key step, or a typed value in the readout ends. It joins the `motion` conflict group, so while another move is in flight the slider and the button are held back and a press is dropped, never queued. `minDegrees` and `maxDegrees` take the servo config's `min_angle_deg` and `max_angle_deg`. A configured `maxDegrees` removes the Max field. Without one, the Max the user sets here is shared with `Servo.Move` and `Servo.QuickMove` as their highest angle.
+-->
 <script lang="ts">
 	import { mdiBackupRestore } from '@mdi/js'
 	import { NumberField, Slider } from '@viamrobotics/prime-controls'

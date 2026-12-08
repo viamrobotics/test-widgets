@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the robot's pose on the map, using `getPosition`, and polls it at a rate the person picks. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script lang="ts">
 	import { SlamClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

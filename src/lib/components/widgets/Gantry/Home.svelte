@@ -1,3 +1,7 @@
+<!--
+@component
+Sends the gantry to its origin with `home`, and shows whether the last call reported it homed. It joins the motion conflict group, since homing moves every axis and contradicts any other move. While it is in flight, the group's other members are disabled and a press on one is dropped, never queued. [`Gantry.QuickMove`](#gantry-quick-move)'s status line reads Home's progress meanwhile, so a dropped press explains itself. It takes no config props.
+-->
 <script lang="ts">
 	import { mdiHomeOutline } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'

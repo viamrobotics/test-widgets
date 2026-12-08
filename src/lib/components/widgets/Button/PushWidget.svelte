@@ -1,3 +1,7 @@
+<!--
+@component
+Pushes the button, using `push`. It shares no state with another widget and joins no conflict group. It ignores a press while its own push is in flight, and the press is dropped, never queued. Its status line reports whether the push succeeded or failed.
+-->
 <script
 	module
 	lang="ts"

@@ -1,3 +1,7 @@
+<!--
+@component
+Opens the gripper, using `open`. It shares the motion group with Grab, GoToInputs, and OpenGrab, since opening contradicts each of them. While one call is in flight the others are disabled, and a press is dropped, never queued.
+-->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

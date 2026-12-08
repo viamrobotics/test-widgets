@@ -1,3 +1,7 @@
+<!--
+@component
+Stops the gantry immediately, using `stop`. It joins no conflict group, so it always sends, even while a move or a homing is in flight. It also ends a `Gantry.QuickMove` hold in progress first, so no further step goes out. It takes no config props.
+-->
 <script lang="ts">
 	import { GantryClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the accuracy figures the sensor reports for its readings, using `getAccuracy`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It takes no config props.
+-->
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

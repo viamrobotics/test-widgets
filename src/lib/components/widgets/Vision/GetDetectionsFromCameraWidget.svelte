@@ -1,3 +1,7 @@
+<!--
+@component
+Lists the detections the vision service finds in a camera's current image, using `getDetectionsFromCamera`, and polls at a rate the person picks. It is a read, so it joins no conflict group. It takes `cameraName`, which fixes the camera and removes the Camera row. It needs a service that reports detection support in `getProperties`.
+-->
 <script lang="ts">
 	import { VisionClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

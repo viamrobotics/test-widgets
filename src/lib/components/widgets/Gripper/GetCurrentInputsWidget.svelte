@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the gripper's current inputs as one readout per input, using `getCurrentInputs`. It only reads, so it joins no conflict group. It polls, with Pause and Refresh to control the rate. The gripper must report inputs, or the list stays empty.
+-->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

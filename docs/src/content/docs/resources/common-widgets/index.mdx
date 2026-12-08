@@ -1,0 +1,19 @@
+---
+title: Common widgets
+description: The DoCommand and GetStatus widgets that apply to any resource.
+---
+
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The common widgets send `DoCommand` and read `GetStatus`, the methods every resource API shares.
+
+<WidgetList namespace="commonWidgets" />
+
+## Usage
+
+The two widgets apply to any resource, one with its own entry or not. A host reaches them through `commonWidgets` or `resolveResourceWidget`, which the [catalog guide](../../guides/catalog/) covers. Statically they import as `ResourceDoCommandWidget` and `ResourceGetStatusWidget`. Like any widget, they go inside a `<WidgetsProvider>` and take the `partID` and `resourceName` of the resource.
+
+## API
+
+<WidgetApi namespace="commonWidgets" />

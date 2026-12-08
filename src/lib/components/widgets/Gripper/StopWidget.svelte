@@ -1,3 +1,7 @@
+<!--
+@component
+Stops the gripper immediately, using `stop`. It joins no conflict group, so it always sends, even while another motion call is in flight.
+-->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
 	import Stop from '#lib/components/Stop.svelte'

@@ -1,0 +1,44 @@
+---
+title: Sizes
+description: The WidgetSize a catalog entry carries, and how a host uses it to size a widget's box.
+sidebar:
+  order: 2
+---
+
+Every [catalog](../catalog/) entry carries a `size` of type `WidgetSize`.
+
+A host uses it to size, snap, or cap the box it renders a widget in. Each size is the widget's own box, without any header, padding, or border the host draws around it.
+
+```ts
+interface WidgetSize {
+	width: { min: WidthClass; max: WidthClass | 'fill' }
+	height: HeightBand
+}
+```
+
+## Width
+
+A width class is named for Tailwind's container sizes. Most widgets switch layout at exactly these widths through `@xs:` and `@2xl:` container classes. `Base.QuickMove` switches at 448 px, and `Arm.ManualMode` at 584 px.
+
+`min` is the class floor. A box narrower than it makes the widget overflow. `max` is the class past which the widget adds only empty space, and `fill` means it takes any width. `WIDTH_CLASS_PX` maps each class to px:
+
+| Class | px  |
+| ----- | --- |
+| `xs`  | 320 |
+| `2xl` | 672 |
+| `4xl` | 896 |
+
+## Height
+
+A height band is the band the widget's height falls in at its class floor. `HEIGHT_BAND_PX` maps each bounded band to its tallest height in px:
+
+| Band | px                                               |
+| ---- | ------------------------------------------------ |
+| `sm` | 120                                              |
+| `md` | 240                                              |
+| `lg` | 480                                              |
+| `xl` | no bound, scrolls inside the box a host gives it |
+
+## Exports
+
+`WIDTH_CLASS_PX`, `HEIGHT_BAND_PX`, and the `WidgetSize`, `WidthClass`, and `HeightBand` types are root exports.

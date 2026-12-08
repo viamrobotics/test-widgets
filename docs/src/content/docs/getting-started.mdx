@@ -1,0 +1,117 @@
+---
+title: Getting started
+description: Install the widgets and their peers, import the stylesheets, mount the providers, and pick an entry point.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components'
+import { Code } from 'starlight-theme-nova/components'
+
+Install the package and its peers, import the stylesheets, mount two providers, then render a widget.
+
+## Installation
+
+<Steps>
+
+1. Install the package and its 17 peers. The ranges come from the package's `peerDependencies`.
+
+   <Tabs syncKey="pkg">
+   	<TabItem label="pnpm">
+   		<Code
+   			code="pnpm add @viamrobotics/test-widgets '@sentry/svelte@>=8' '@tanstack/svelte-query@>=6' '@threlte/core@>=8.6.1' '@threlte/extras@>=9.22.3' '@viamrobotics/prime-controls@>=0.13' '@viamrobotics/prime-editor@>=0.2' '@viamrobotics/prime-ui@>=0.10' '@viamrobotics/sdk@>=0.79.2' '@viamrobotics/svelte-sdk@>=1.5' '@viamrobotics/tailwind-config@>=1.16' '@viamrobotics/visualization@>=4' 'lodash-es@>=4' 'maplibre-gl@^6' 'runed@>=0.28' 'svelte@>=5' 'three@>=0.185' 'threlte-uikit@>=2'"
+   			lang="sh"
+   		/>
+   	</TabItem>
+   	<TabItem label="npm">
+   		<Code
+   			code="npm install @viamrobotics/test-widgets '@sentry/svelte@>=8' '@tanstack/svelte-query@>=6' '@threlte/core@>=8.6.1' '@threlte/extras@>=9.22.3' '@viamrobotics/prime-controls@>=0.13' '@viamrobotics/prime-editor@>=0.2' '@viamrobotics/prime-ui@>=0.10' '@viamrobotics/sdk@>=0.79.2' '@viamrobotics/svelte-sdk@>=1.5' '@viamrobotics/tailwind-config@>=1.16' '@viamrobotics/visualization@>=4' 'lodash-es@>=4' 'maplibre-gl@^6' 'runed@>=0.28' 'svelte@>=5' 'three@>=0.185' 'threlte-uikit@>=2'"
+   			lang="sh"
+   		/>
+   	</TabItem>
+   	<TabItem label="yarn">
+   		<Code
+   			code="yarn add @viamrobotics/test-widgets '@sentry/svelte@>=8' '@tanstack/svelte-query@>=6' '@threlte/core@>=8.6.1' '@threlte/extras@>=9.22.3' '@viamrobotics/prime-controls@>=0.13' '@viamrobotics/prime-editor@>=0.2' '@viamrobotics/prime-ui@>=0.10' '@viamrobotics/sdk@>=0.79.2' '@viamrobotics/svelte-sdk@>=1.5' '@viamrobotics/tailwind-config@>=1.16' '@viamrobotics/visualization@>=4' 'lodash-es@>=4' 'maplibre-gl@^6' 'runed@>=0.28' 'svelte@>=5' 'three@>=0.185' 'threlte-uikit@>=2'"
+   			lang="sh"
+   		/>
+   	</TabItem>
+   </Tabs>
+
+2. Import the stylesheets once, in this order. The widgets use Tailwind 4 utility classes, and Tailwind skips `node_modules` when it scans for classes. Each prime stylesheet imports `@viamrobotics/tailwind-config` and points Tailwind at its own compiled components. The package stylesheet points Tailwind at the compiled widgets and imports prime-map's stylesheet, so do not import `@viamrobotics/prime-map/styles.css` by hand.
+
+   ```css
+   @import 'tailwindcss';
+   @import '@viamrobotics/prime-ui/styles.css';
+   @import '@viamrobotics/prime-controls/styles.css';
+   @import '@viamrobotics/visualization/styles.css';
+   @import '@viamrobotics/test-widgets/styles.css';
+   ```
+
+</Steps>
+
+`three` is a peer of this package and of `@viamrobotics/visualization`. Two copies break `instanceof`, so dedupe it in your Vite config:
+
+```ts
+export default defineConfig({
+	resolve: {
+		dedupe: ['three'],
+	},
+})
+```
+
+## Providers
+
+Mount two providers once, above any widget:
+
+- `ViamProvider` from `@viamrobotics/svelte-sdk`, with `dialConfigs` for each part a widget talks to. A widget outside it throws.
+- `WidgetsProvider` from `@viamrobotics/test-widgets`, once per page, below `ViamProvider`. It also runs the page's Picture-in-picture player. A widget with resource state or a media frame throws outside it. Arm, AudioOutput, Base, Board, Encoder, Gantry, Gripper, Motor, Servo, Slam, and Switch have resource state. A pure read of one RDK method, such as `Servo.GetPosition`, has none.
+
+Each widget takes the `partID` and `resourceName` of the resource it controls.
+
+```svelte
+<script lang="ts">
+	import { ViamProvider } from '@viamrobotics/svelte-sdk'
+	import { Arm, WidgetsProvider } from '@viamrobotics/test-widgets'
+
+	const { dialConfigs, partID } = $props()
+</script>
+
+<ViamProvider {dialConfigs}>
+	<WidgetsProvider>
+		<Arm.Jog
+			{partID}
+			resourceName="arm-1"
+		/>
+	</WidgetsProvider>
+</ViamProvider>
+```
+
+## Entry points
+
+The package has a root entry and a `/widgets` entry. Which one you use depends on whether you name widgets statically or resolve them at runtime.
+
+### Static use
+
+Each resource has a namespace on the root, and each widget is a member of it. Wrap the page in one `WidgetsProvider`, then render the widgets you need, as the example above does.
+
+Widgets for the same `partID` and `resourceName` find each other through the provider. That is how they share a conflict group. Importing one widget from the root pulls in only that widget, so the root stays tree-shakeable.
+
+### Dynamic use
+
+Import from `@viamrobotics/test-widgets/widgets` when you resolve widgets at runtime from a resource. A control panel that lists every widget of every resource on a scanned machine is the typical host.
+
+```ts
+import { resourceWidgets, widgetsForResource } from '@viamrobotics/test-widgets/widgets'
+```
+
+`resourceWidgets` is every resource's widgets, keyed by API triplet. `widgetsForResource` returns the entry for a `ResourceName`, or `undefined` for a resource with no widgets.
+
+The catalog is its own entry because it references every widget. Importing it pulls all widgets into your build, and keeping it out of the root is what lets the root tree-shake. The [catalog guide](../guides/catalog/) covers keys, kinds, the common widgets, and how to convert saved widget keys.
+
+### maplibre-gl
+
+`maplibre-gl` is a required peer and by far the heaviest one. The map API on the root comes from `@viamrobotics/prime-map`, a dependency of this package that takes `maplibre-gl` as its own peer. That API includes `MapLibre`, its controls and markers, the projection functions, and the Three.js hooks.
+
+`maplibre-gl` reaches your bundle through the `MovementSensor.PositionMap` widget and those map exports. The `/widgets` entry imports every widget, so it always pulls `maplibre-gl` in. From the root, it is tree-shaken out unless you import one of them.
+
+## Layouts
+
+A widget does one job. To lay out several for one resource, such as a test card or a control interface, follow the Usage section on that resource's page. The Resources group in the sidebar has one page per resource, for example [Arm](../resources/arm/).

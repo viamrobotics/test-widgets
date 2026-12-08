@@ -1,0 +1,58 @@
+---
+title: Arm
+description: The Arm widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/arm/test-card.svelte?raw'
+import controlInterface from '$recipes/arm/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Arm` widgets command a Viam arm and read its state.
+
+<WidgetList namespace="Arm" />
+
+## Usage
+
+Wrap the widgets for one arm in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with [`Arm.IsMoving`](#arm-is-moving) and [`Arm.Stop`](#arm-stop), the arm's state and the one action that always works.
+2. The mutators, the widgets that move the arm or change its mode.
+3. The queries, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. The two move widgets sit side by side from a 672 px container, and so do the two position readouts.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Arm.Jog`](#arm-jog) moves the end effector and [`Arm.Joints`](#arm-joints) moves one joint at a time. They read the same step sizes and share the motion group, so a hold in one disables the other. [`Arm.ManualMode`](#arm-manual-mode) renders nothing for an arm without manual mode.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every widget that moves the arm shares one group, the motion group. Its members are [`Arm.Jog`](#arm-jog), [`Arm.Joints`](#arm-joints), [`Arm.MoveToJointPositions`](#arm-move-to-joint-positions), and [`Arm.MoveToPosition`](#arm-move-to-position).
+
+[`Arm.ManualMode`](#arm-manual-mode) and [`Arm.SetManualMode`](#arm-set-manual-mode) share a second group, the manual mode group.
+
+While one call is in flight the other members of its group are disabled. A press during an in-flight call is dropped and never queued. [`Arm.Stop`](#arm-stop) joins no group and always sends. It also ends any hold in progress in [`Arm.Jog`](#arm-jog) or [`Arm.Joints`](#arm-joints), wherever they render.
+
+## API
+
+<WidgetApi namespace="Arm" />

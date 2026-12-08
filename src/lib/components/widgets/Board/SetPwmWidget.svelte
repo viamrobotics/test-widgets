@@ -1,3 +1,11 @@
+<!--
+@component
+Sets a pin's PWM duty cycle with `SetPWM`. It shares the pin's conflict group with `SetGpio`,
+`SetPwmFrequency`, `GetGpio`, and the writes in `Pin`, so while one call on the pin is in flight the
+others on it are held back and a press is dropped, never queued. A call on another pin stays live.
+It takes an optional `pin` prop. Set, the widget draws no Pin field, and an empty `pin` holds
+Execute back with a hint. The pin must support PWM on the board.
+-->
 <script
 	module
 	lang="ts"

@@ -1,0 +1,65 @@
+---
+/**
+ * Props table for one widget, built from its `Props` interface JSDoc.
+ * `name` is the `widgets` collection id, such as `motor/go-for`.
+ */
+import { getEntry } from 'astro:content'
+
+import { inlineCode } from './inline-code'
+
+interface Props {
+	name: string
+}
+
+const { name } = Astro.props
+const entry = await getEntry('widgets', name)
+if (!entry) throw new Error(`No widgets entry "${name}"`)
+const { props, extends: extendsType } = entry.data
+---
+
+{
+	props.length > 0 && (
+		<table aria-label={`Props of ${entry.data.name}`}>
+			<thead>
+				<tr>
+					<th scope="col">Prop</th>
+					<th scope="col">Type</th>
+					<th scope="col">Default</th>
+					<th scope="col">Description</th>
+				</tr>
+			</thead>
+			<tbody>
+				{props.map((prop) => (
+					<tr>
+						<th scope="row">
+							{prop.bindable && <span class="prop-flag">bind:</span>}
+							<code>{prop.name}</code>
+						</th>
+						<td>
+							<code>{prop.type}</code>
+						</td>
+						<td>{prop.default ? <code>{prop.default}</code> : ''}</td>
+						<td set:html={inlineCode(prop.description)} />
+					</tr>
+				))}
+			</tbody>
+		</table>
+	)
+}
+
+{
+	extendsType && (
+		<p>
+			Also takes every prop of <code>{extendsType}</code>.
+		</p>
+	)
+}
+
+<style>
+	.prop-flag {
+		margin-left: calc(var(--spacing) * 2);
+		font-size: var(--sl-text-xs);
+		font-family: var(--sl-font-mono);
+		color: var(--sl-color-text-accent);
+	}
+</style>

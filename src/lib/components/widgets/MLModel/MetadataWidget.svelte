@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the ML model service's name, type, and description with the data type, shape, and description of each input and output tensor, using `metadata`. It reads once, because a model's metadata does not change while it runs. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script
 	lang="ts"
 	module

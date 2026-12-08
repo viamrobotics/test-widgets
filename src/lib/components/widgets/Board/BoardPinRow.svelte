@@ -1,8 +1,8 @@
 <!--
 @component
 The pins the person adds by name, each with its level and Read, High and Low, its duty cycle, and
-its frequency. Names persist per board. Writes share each pin's conflict group with SetGpio, SetPwm,
-and SetPwmFrequency. The status line shows the latest row text.
+its frequency. Names persist per board. Level reads and every write share each pin's conflict group
+with SetGpio, SetPwm, and SetPwmFrequency. The status line shows the latest row text.
 -->
 <script lang="ts">
 	import ControlSection from '#lib/components/ControlSection.svelte'

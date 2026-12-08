@@ -1,3 +1,7 @@
+<!--
+@component
+Plays the microphone through the browser while it runs, using `getAudio`, and draws a level meter for each channel. Its Record button records that playback for download. It takes no config props and picks its codec from the ones `getProperties` reports that the browser can play. It is a read, so it joins no conflict group. It needs a codec the browser can decode, and the browser must allow audio playback, which it grants after a press.
+-->
 <script
 	module
 	lang="ts"

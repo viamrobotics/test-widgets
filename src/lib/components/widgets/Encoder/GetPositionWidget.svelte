@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the encoder's position, with `getPosition`, and polls it. A Position type field picks angle in degrees or tick count, and starts on a type the encoder says it supports according to `getProperties`. It is a read, so it joins no conflict group and stays live while a reset is in flight. It takes no config props.
+-->
 <script lang="ts">
 	import { Select } from '@viamrobotics/prime-controls'
 	import { EncoderClient, EncoderPositionType } from '@viamrobotics/sdk'

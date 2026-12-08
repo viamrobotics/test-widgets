@@ -1,3 +1,7 @@
+<!--
+@component
+Lists the top classifications the vision service gives a camera's current image, using `getClassificationsFromCamera`, and polls at a rate the person picks. A Count field sets how many to ask for, starts at 3, and pauses the poll while it holds anything but a whole number of at least 1. It is a read, so it joins no conflict group. It takes `cameraName`, which fixes the camera and removes the Camera row. It needs a service that reports classification support in `getProperties`.
+-->
 <script
 	module
 	lang="ts"

@@ -1,3 +1,7 @@
+<!--
+@component
+Shows what the arm supports, read with `getProperties`, such as manual mode and Cartesian commands. It joins no conflict group and is a query, so it stays live while a move is in flight. It polls, and the refresh controls pause it or read once.
+-->
 <script lang="ts">
 	import { ArmClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

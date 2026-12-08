@@ -1,0 +1,58 @@
+---
+/**
+ * Table of one resource namespace's widgets: registry key, kind, and size.
+ * `namespace` is the export name, such as `Motor`. Rows follow export order.
+ */
+import { getCollection } from 'astro:content'
+
+interface Props {
+	namespace: string
+}
+
+const { namespace } = Astro.props
+const members = await getCollection(
+	'widgets',
+	(entry) => entry.data.namespace === namespace,
+)
+if (members.length === 0) throw new Error(`No widgets entries for "${namespace}"`)
+members.sort((a, b) => a.data.order - b.data.order)
+---
+
+<table aria-label={`Widgets of ${namespace}`}>
+	<thead>
+		<tr>
+			<th scope="col">Widget</th>
+			<th scope="col">Key</th>
+			<th scope="col">Kind</th>
+			<th scope="col"><a href="../../guides/sizes/">Width</a></th>
+			<th scope="col"><a href="../../guides/sizes/">Height</a></th>
+		</tr>
+	</thead>
+	<tbody>
+		{
+			members.map(({ id, data }) => (
+				<tr>
+					<th scope="row">
+						<a href={`#${id.replace('/', '-')}`}>
+							<code>{data.name}</code>
+						</a>
+					</th>
+					<td>{data.key ? <code>{data.key}</code> : ''}</td>
+					<td>{data.kind ?? ''}</td>
+					<td>
+						{data.size &&
+							(data.size.width.min === data.size.width.max ? (
+								<code>{data.size.width.min}</code>
+							) : (
+								<>
+									<code>{data.size.width.min}</code> to{' '}
+									<code>{data.size.width.max}</code>
+								</>
+							))}
+					</td>
+					<td>{data.size ? <code>{data.size.height}</code> : ''}</td>
+				</tr>
+			))
+		}
+	</tbody>
+</table>

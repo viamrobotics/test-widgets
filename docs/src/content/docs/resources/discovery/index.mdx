@@ -1,0 +1,44 @@
+---
+title: Discovery
+description: The Discovery widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/discovery/test-card.svelte?raw'
+import controlInterface from '$recipes/discovery/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Discovery` widgets list the resources a Viam discovery service can find.
+
+<WidgetList namespace="Discovery" />
+
+## Usage
+
+Wrap the widgets for one discovery service in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`. Both widgets are queries, so no conflict group exists and both stay live.
+
+A discovery service has no glance row and no mutators, so each recipe is the query layer alone. Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+The section is headed by the API method it calls.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Discovery.ResourcePreview`](#discovery-resource-preview) groups the discovered configs by name and offers each one to your app. Pass `onaddcomponent` and `componentPreview` to wire it in.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## API
+
+<WidgetApi namespace="Discovery" />

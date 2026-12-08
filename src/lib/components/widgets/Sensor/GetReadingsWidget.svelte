@@ -1,3 +1,7 @@
+<!--
+@component
+Lists the sensor's readings, each as a term and its value, using `getReadings`. It is a read, so it joins no conflict group. It polls at a rate the reader picks, can pause or refresh, and copies the readings as JSON. It draws nothing until the part is connected.
+-->
 <script lang="ts">
 	import { SensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

@@ -1,0 +1,56 @@
+---
+title: Base
+description: The Base widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/base/test-card.svelte?raw'
+import controlInterface from '$recipes/base/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Base` widgets drive a Viam base and read its state.
+
+<WidgetList namespace="Base" />
+
+## Usage
+
+Wrap the widgets for one base in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with [`Base.IsMoving`](#base-is-moving) and [`Base.Stop`](#base-stop), the base's state and the one action that always works.
+2. The mutators, the widgets that move the base.
+3. The queries, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. The mutators sit in a grid that gains a column at 672 px and another at 896 px.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Base.QuickMove`](#base-quick-move) drives the base while a button or a captured key is held. Press [`Base.Stop`](#base-stop) or let go to stop it.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every widget that commands the base's motion shares one group, the motion group. Its members are [`Base.QuickMove`](#base-quick-move), [`Base.MoveStraight`](#base-move-straight), [`Base.Spin`](#base-spin), [`Base.SetPower`](#base-set-power), and [`Base.SetVelocity`](#base-set-velocity).
+
+While one call is in flight the other members are disabled. A press during an in-flight call is dropped and never queued. [`Base.Stop`](#base-stop) joins no group and always sends. [`Base.QuickMove`](#base-quick-move) sends the zero power of a release outside the group too, so letting go of a drive button always stops the base.
+
+## API
+
+<WidgetApi namespace="Base" />

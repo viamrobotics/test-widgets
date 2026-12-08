@@ -1,3 +1,7 @@
+<!--
+@component
+Stops the arm immediately, using `stop`. It joins no conflict group, so it always sends, even while a move is in flight. It also ends any hold in progress in `Arm.Jog` or `Arm.Joints` first, wherever they render, so no further segment goes out.
+-->
 <script lang="ts">
 	import { ArmClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

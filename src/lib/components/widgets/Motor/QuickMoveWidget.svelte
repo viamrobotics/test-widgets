@@ -1,3 +1,7 @@
+<!--
+@component
+Holds the motor at a speed or power for as long as a direction button is pressed, then stops it on release. A motor that reports its position holds at a speed with `setRPM` and `maxRpm` caps the field. A motor that does not holds at a power with `setPower` and the slider takes `minPowerPct` and `maxPowerPct`. It joins the `motion` conflict group, and the release `stop` joins none, so it always sends.
+-->
 <script lang="ts">
 	import { MotorClient } from '@viamrobotics/sdk'
 	import {

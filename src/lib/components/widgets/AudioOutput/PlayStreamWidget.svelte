@@ -1,3 +1,7 @@
+<!--
+@component
+Streams a chosen file or the microphone to the speaker with `playStream`, with a codec, sample rate, and channel count that default to the device's own. It takes no config props. It joins the playback group with `Play`, `PlayFile`, and `HoldToTalk`, so two sounds never talk over each other. While another member is in flight Start is disabled and a press is dropped, never queued, but its Stop button stays enabled while it streams. The microphone source needs microphone permission, and it sends mono `pcm16`. The call needs a transport that carries request streams, such as WebRTC.
+-->
 <script
 	module
 	lang="ts"

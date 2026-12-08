@@ -1,3 +1,7 @@
+<!--
+@component
+Shows whether the gripper is moving and whether it holds something as one two-part pill, using `isMoving` and `isHoldingSomething`. It only reads, so it joins no conflict group. One poll control sets the rate for both reads, which spares the glance row two controls for one pill.
+-->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

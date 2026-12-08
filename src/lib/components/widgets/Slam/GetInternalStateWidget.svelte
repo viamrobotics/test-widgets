@@ -1,3 +1,7 @@
+<!--
+@component
+Downloads the SLAM service's internal state as a file, using `getInternalState`, and reads `getProperties` for the file extension. The download runs only on the button press, because the state is large, and a press during a download is dropped. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script
 	module
 	lang="ts"

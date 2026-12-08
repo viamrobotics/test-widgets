@@ -1,3 +1,7 @@
+<!--
+@component
+Resets the motor's zero position to an offset from where it is now, using `resetZeroPosition`. It needs a motor that reports its position, and says so when the motor does not. It joins the `motion` conflict group, so a re-zero mid-move is held back.
+-->
 <script
 	module
 	lang="ts"

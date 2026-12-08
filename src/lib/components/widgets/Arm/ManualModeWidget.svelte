@@ -1,3 +1,7 @@
+<!--
+@component
+Enters and exits manual mode with `setManualMode`, and shows the current mode read with `getManualMode`. It renders nothing for an arm that does not report manual mode in `getProperties`. It is in the manual mode group, shared with `Arm.SetManualMode`, so while one change is in flight the other is disabled and a press is dropped, never queued. The group is separate from the motion group, so it does not block a move. The mode polls, and the refresh controls pause it or read once.
+-->
 <script lang="ts">
 	import { ArmClient } from '@viamrobotics/sdk'
 	import {

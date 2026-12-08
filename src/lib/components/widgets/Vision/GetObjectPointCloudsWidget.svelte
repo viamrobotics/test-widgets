@@ -1,3 +1,7 @@
+<!--
+@component
+Fetches the objects the vision service segmented from a camera's point cloud and lists them, using `getObjectPointClouds`. The fetch runs only on the button press, because object point clouds are large and slow, and a press during a fetch is held back. It is a read, so it joins no conflict group. It takes `cameraName`, which fixes the camera and removes the Camera row. It needs a service that reports object point cloud support in `getProperties`, and a camera that can return a point cloud.
+-->
 <script
 	module
 	lang="ts"

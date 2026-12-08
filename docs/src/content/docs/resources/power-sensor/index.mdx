@@ -1,0 +1,44 @@
+---
+title: Power sensor
+description: The PowerSensor widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/power-sensor/test-card.svelte?raw'
+import liveHistory from '$recipes/power-sensor/live-history.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `PowerSensor` widgets read a Viam power sensor's voltage, current, power, and battery state.
+
+<WidgetList namespace="PowerSensor" />
+
+## Usage
+
+Wrap the widgets for one power sensor in a single `<WidgetsProvider>`. Every widget only reads, so none of them shares a conflict group.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+[`PowerSensor.GetVoltage`](#power-sensor-get-voltage), [`PowerSensor.GetCurrent`](#power-sensor-get-current), [`PowerSensor.GetPower`](#power-sensor-get-power), and [`PowerSensor.GetBatteryPercent`](#power-sensor-get-battery-percent) sit side by side from a 672 px container. [`PowerSensor.GetReadings`](#power-sensor-get-readings) is below them.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Live history
+
+[`PowerSensor.ReadingHistory`](#power-sensor-reading-history) polls voltage, current, and power together and draws a history line beside each reading.
+
+<Code
+	code={liveHistory}
+	lang="svelte"
+	meta='title="live-history.svelte"'
+/>
+
+## API
+
+<WidgetApi namespace="PowerSensor" />

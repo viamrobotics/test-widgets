@@ -1,3 +1,7 @@
+<!--
+@component
+Moves the motor a set number of revolutions with `goFor` or to a position with `goTo`, and re-zeroes it with `resetZeroPosition`. It needs a motor that reports its position, and says so when the motor does not. All three calls join the `motion` conflict group, so one in flight holds back the others. It takes `maxRpm` to cap the RPM field.
+-->
 <script
 	module
 	lang="ts"

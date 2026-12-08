@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the servo's angle in degrees, using `getPosition`, and polls it with Pause and Refresh controls and a rate picker. It is a read, so it joins no conflict group.
+-->
 <script lang="ts">
 	import { ServoClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

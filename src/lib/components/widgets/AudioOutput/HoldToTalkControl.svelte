@@ -1,3 +1,7 @@
+<!--
+@component
+Sends the microphone to the speaker for as long as its button is held, streaming it through `playStream` as mono `pcm16`. On a transport that cannot carry a request stream, it records while held and sends the clip with `play` once the button is released. It joins the playback group with `Play`, `PlayStream`, and `PlayFile`, so two sounds never talk over each other. While another member is in flight it is disabled and a press is dropped, never queued. Its own press keeps the button enabled until its call settles, so a release always sends. It takes no config props. It needs microphone permission, which the browser asks for on the first press.
+-->
 <script
 	module
 	lang="ts"

@@ -1,3 +1,7 @@
+<!--
+@component
+Turns the base in place by an angle at an angular speed, using `spin`. It joins the `motion` conflict group, so it is disabled while another base call is in flight, and a press during its own call is dropped, never queued.
+-->
 <script lang="ts">
 	import { BaseClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

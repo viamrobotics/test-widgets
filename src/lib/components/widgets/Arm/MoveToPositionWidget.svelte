@@ -1,3 +1,7 @@
+<!--
+@component
+Edits an end effector pose and moves the arm to it. By default the move goes through the motion service's `move`, which plans around obstacles and reads the pose with `getPose`. That needs a motion service and an arm in the frame system. A toggle switches to a direct `moveToPosition` on the arm, which plans nothing and ignores obstacles. The direct mode needs an arm that supports Cartesian commands, and when it does not, the widget stays on the motion service. When more than one motion service exists, a picker chooses which one moves the arm. It is in the motion group, so while one move is in flight the other members are disabled and a press is dropped, never queued. A move from any member of the group locks the editor.
+-->
 <script lang="ts">
 	import MoveToPositionControl from './MoveToPositionControl.svelte'
 

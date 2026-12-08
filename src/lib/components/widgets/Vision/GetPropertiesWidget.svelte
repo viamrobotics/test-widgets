@@ -1,3 +1,7 @@
+<!--
+@component
+Shows which results the vision service supports, classifications, detections, object point clouds, and 3D detections, with its default camera, using `getProperties`. It polls at a rate the person picks. It is a read, so it joins no conflict group. It takes no config props. A page leaves out the widgets for a result this reports as `false`.
+-->
 <script lang="ts">
 	import { VisionClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

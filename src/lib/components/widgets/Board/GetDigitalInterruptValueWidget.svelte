@@ -1,3 +1,10 @@
+<!--
+@component
+Reads a digital interrupt's count by name with `GetDigitalInterruptValue` when Get is pressed. It is
+a mutation, not a polled query, so the person decides when it runs. It joins no conflict group, so
+Get stays live while any write is in flight. It takes no config props. The board must have the named
+digital interrupt configured.
+-->
 <script
 	module
 	lang="ts"

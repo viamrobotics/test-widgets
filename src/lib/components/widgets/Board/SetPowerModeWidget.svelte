@@ -1,3 +1,11 @@
+<!--
+@component
+Sets the board's power mode with `SetPowerMode`, from a Mode select and an optional Duration in
+seconds. Offline deep shows a warning, because the board can go unreachable. It shares one conflict
+group with `PowerMode`, so while one call is in flight the other is held back and a press is
+dropped, never queued. It takes no config props. A negative or non-numeric Duration holds Execute
+back with a hint. The board must support power modes.
+-->
 <script lang="ts">
 	import { mdiAlert, mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField, Select } from '@viamrobotics/prime-controls'

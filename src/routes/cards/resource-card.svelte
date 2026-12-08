@@ -2,7 +2,7 @@
 	module
 	lang="ts"
 >
-	const RECIPE_DOCS_URL = 'https://viamrobotics.github.io/test-widgets/recipes'
+	const RESOURCE_DOCS_URL = 'https://viamrobotics.github.io/test-widgets/resources'
 </script>
 
 <script lang="ts">
@@ -65,7 +65,7 @@
 		{#if entry}
 			<a
 				class="text-link focus-ring ml-auto flex items-center gap-1 rounded-sm text-xs underline-offset-2 hover:underline"
-				href="{RECIPE_DOCS_URL}/{entry.slug}/"
+				href="{RESOURCE_DOCS_URL}/{entry.slug}/"
 			>
 				<Icon
 					icon={mdiBookOpenOutline}

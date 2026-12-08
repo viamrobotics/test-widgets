@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the base's width, turning radius, and wheel circumference in meters, using `getProperties`. It is a read, so it joins no conflict group. It polls at a rate the reader picks and can pause or refresh.
+-->
 <script lang="ts">
 	import { BaseClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

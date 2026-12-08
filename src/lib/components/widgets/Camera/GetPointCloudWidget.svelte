@@ -1,3 +1,7 @@
+<!--
+@component
+Fetches one point cloud from the camera and previews it, using `getPointCloud`, with an Add to dataset action. The fetch runs only on the button press, and a press during a fetch is dropped. It is a read, so it joins no conflict group. It needs a camera that reports point cloud support, which `Camera.GetProperties` shows as `supportsPcd`. It takes no config props.
+-->
 <script
 	module
 	lang="ts"

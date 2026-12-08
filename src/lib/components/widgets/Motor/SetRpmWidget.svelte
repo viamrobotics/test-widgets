@@ -1,3 +1,7 @@
+<!--
+@component
+Sets the motor to a speed in revolutions per minute and leaves it running until stopped, using `setRPM`. It joins the `motion` conflict group, so it is held back while another motion call is in flight.
+-->
 <script lang="ts">
 	import { MotorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

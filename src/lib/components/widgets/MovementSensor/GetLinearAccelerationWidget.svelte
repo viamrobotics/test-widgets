@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the sensor's linear acceleration per axis in m/s², using `getLinearAcceleration`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It needs a movement sensor that reports linear acceleration.
+-->
 <script
 	module
 	lang="ts"

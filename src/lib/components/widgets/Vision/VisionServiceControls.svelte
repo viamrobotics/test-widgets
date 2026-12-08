@@ -1,3 +1,7 @@
+<!--
+@component
+Draws a vision service's camera feed at the full container width, with detection boxes and a legend of labels and classifications over it and its controls below. It polls `captureAllFromCamera` and `getProperties`, and asks for detections and classifications only when the service reports them. When `getProperties` reports object point cloud support, a Mode toggle switches the frame to the object point clouds, read with `getObjectPointClouds` and drawn on the camera's whole cloud from `getPointCloud` on the camera. It is a read, so it joins no conflict group. It takes `minimumConfidence`, the mlmodel service's `default_minimum_confidence`, and `labelConfidences`, its `label_confidences`, which show under the feed which detections the service keeps. It reads a camera chosen in its Camera row, which starts on the service's default camera.
+-->
 <script
 	module
 	lang="ts"

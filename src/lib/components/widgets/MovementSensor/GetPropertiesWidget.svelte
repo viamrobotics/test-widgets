@@ -1,3 +1,7 @@
+<!--
+@component
+Lists which readings the sensor supports, using `getProperties`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. Read it first to see which of the other widgets the sensor supports.
+-->
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

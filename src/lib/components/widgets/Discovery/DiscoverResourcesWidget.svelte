@@ -1,3 +1,7 @@
+<!--
+@component
+Asks the discovery service which resources it can find, using `discoverResources`, and lists each config with its API, model, and attributes. The call runs only on the button press, and a press during a discovery is held back. Each config and the whole list have a copy button. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script
 	module
 	lang="ts"

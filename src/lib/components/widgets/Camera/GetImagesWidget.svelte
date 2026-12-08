@@ -1,3 +1,7 @@
+<!--
+@component
+Fetches images from the camera and previews each one with its source name, MIME type, and capture time, using `getImages`, with an optional list of source names to filter by. The fetch runs only on the button press, and a press during a fetch is dropped. Each frame can be added to a dataset. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script
 	module
 	lang="ts"

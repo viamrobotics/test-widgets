@@ -1,3 +1,7 @@
+<!--
+@component
+Moves one joint at a time, and offers moves to a zero position and to a saved home position. A joint move goes through the motion service's `move` as a pose goal built from the arm's current pose, so it needs the builtin motion service. It reads `getJointPositions` and `getKinematics`, and each jog is clamped to the joint limits, so it waits until the kinematics load. Presses on a joint add up and send as one move once the row goes quiet. It is in the motion group, so while one move is in flight the other members are disabled and a press is dropped, never queued. It reads the step sizes it shares with `Arm.Jog`, and it ends any hold when `Arm.Stop` is pressed, which calls `stop` on the arm. The home position is saved in the browser. The widget is held back while the arm is in manual mode.
+-->
 <script lang="ts">
 	import type { JogDirection } from '#lib/components/jog-move.js'
 

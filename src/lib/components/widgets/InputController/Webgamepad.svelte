@@ -1,3 +1,7 @@
+<!--
+@component
+Forwards a connected browser gamepad to the input controller as `triggerEvent` calls once its Forward gamepad button is on, and shows a Connected badge for the gamepad. It sends neutral events for any held control when forwarding turns off, the window loses focus, or the page hides. Events for separate controls do not contradict each other, so it joins no conflict group. It takes no config props. It works only on an input controller named `webgamepad`, and it needs a gamepad the browser has seen a button press on.
+-->
 <script
 	lang="ts"
 	module

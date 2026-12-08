@@ -1,0 +1,56 @@
+---
+title: Motor
+description: The Motor widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/motor/test-card.svelte?raw'
+import controlInterface from '$recipes/motor/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Motor` widgets command a Viam motor and read its state.
+
+<WidgetList namespace="Motor" />
+
+## Usage
+
+Wrap the widgets for one motor in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. Config props such as `maxRpm` are covered in the [config props guide](../../guides/config-props/).
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with [`Motor.IsMoving`](#motor-is-moving) and [`Motor.Stop`](#motor-stop), the motor's state and the one action that always works.
+2. The mutators, the widgets that move the motor.
+3. The queries, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Motor.QuickMove`](#motor-quick-move) holds the motor at a speed or power while a button is pressed, and [`Motor.Move`](#motor-move) runs it for a distance or to a position. They share the motion group, so a move in one disables the other.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every widget that commands the motor's motion shares one group, the motion group. Its members are [`Motor.QuickMove`](#motor-quick-move), [`Motor.Move`](#motor-move), [`Motor.SetPower`](#motor-set-power), [`Motor.SetRpm`](#motor-set-rpm), [`Motor.GoFor`](#motor-go-for), [`Motor.GoTo`](#motor-go-to), and [`Motor.ResetZeroPosition`](#motor-reset-zero-position).
+
+While one call is in flight the other members are disabled. A press during an in-flight call is dropped and never queued. [`Motor.Stop`](#motor-stop) joins no group and always sends.
+
+## API
+
+<WidgetApi namespace="Motor" />

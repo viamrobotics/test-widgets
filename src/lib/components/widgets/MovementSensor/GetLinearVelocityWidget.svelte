@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the sensor's linear velocity per axis in m/s, using `getLinearVelocity`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It needs a movement sensor that reports linear velocity.
+-->
 <script
 	module
 	lang="ts"

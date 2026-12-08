@@ -1,3 +1,7 @@
+<!--
+@component
+Shows every reading the sensor returns as a list, using `getReadings`, with a button that copies them as JSON. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It works with any movement sensor.
+-->
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

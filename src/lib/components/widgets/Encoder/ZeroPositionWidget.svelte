@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the live position next to a two-step reset, so a person sees the value they are about to zero. It reads `getProperties` once, then polls `getPosition` for each supported type. An encoder that supports both shows an Angle and a Ticks readout. The reset calls `resetPosition`, arms on the first press, and sends on a confirming second press. It joins the reset conflict group with `Encoder.ResetPosition`, so while a reset is in flight the button is disabled and a press is dropped, never queued. It takes no config props.
+-->
 <script lang="ts">
 	import { EncoderClient, EncoderPositionType } from '@viamrobotics/sdk'
 	import {

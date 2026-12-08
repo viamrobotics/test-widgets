@@ -1,3 +1,7 @@
+<!--
+@component
+Shows whether the SLAM service uses Cloud SLAM, its mapping mode, and its sensor types, using `getProperties`. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script lang="ts">
 	import { StatusDot } from '@viamrobotics/prime-ui'
 	import { slamApi, SlamClient } from '@viamrobotics/sdk'

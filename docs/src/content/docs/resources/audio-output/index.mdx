@@ -1,0 +1,54 @@
+---
+title: Audio output
+description: The AudioOutput widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/audio-output/test-card.svelte?raw'
+import controlInterface from '$recipes/audio-output/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `AudioOutput` widgets play files and streams through a Viam audio output and read its properties.
+
+<WidgetList namespace="AudioOutput" />
+
+## Usage
+
+Wrap the widgets for one audio output in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. Config props are covered in the [config props guide](../../guides/config-props/).
+
+Each recipe follows the same three-layer order:
+
+1. A glance row. Audio output has no widget that reads one value or always acts, so the recipes have none.
+2. The mutators, [`AudioOutput.Play`](#audio-output-play) and [`AudioOutput.PlayStream`](#audio-output-play-stream), the widgets that drive the speaker. The control interface adds [`AudioOutput.HoldToTalk`](#audio-output-hold-to-talk) and [`AudioOutput.PlayFile`](#audio-output-play-file), which plays a file at the device's own format.
+3. The queries, [`AudioOutput.GetProperties`](#audio-output-get-properties), the widget that only reads.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`AudioOutput.HoldToTalk`](#audio-output-hold-to-talk) and [`AudioOutput.PlayFile`](#audio-output-play-file) come first, side by side from a 672 px container. [`AudioOutput.Play`](#audio-output-play) and [`AudioOutput.PlayStream`](#audio-output-play-stream) sit below them in the same way, with the properties last.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+[`AudioOutput.Play`](#audio-output-play), [`AudioOutput.PlayFile`](#audio-output-play-file), [`AudioOutput.PlayStream`](#audio-output-play-stream), and [`AudioOutput.HoldToTalk`](#audio-output-hold-to-talk) share one playback group, because two clips or streams at once would talk over each other. While one is in flight the others are disabled and a press is dropped, never queued. [`AudioOutput.GetProperties`](#audio-output-get-properties) joins no group and stays live.
+
+## API
+
+<WidgetApi namespace="AudioOutput" />

@@ -1,3 +1,7 @@
+<!--
+@component
+The continuous view of a camera, as a live or polling feed with its refresh rate, source, and fit, using `getImages`, `getPointCloud`, and `getProperties`, and the stream client for the live feed and its resolution. It adds Screenshot, Picture-in-picture, and Add to dataset actions, a Display as 360° or Display as panorama checkbox for a frame tagged that way, and a Mode toggle to the point cloud for a camera that reports point cloud support. It is a read, so it joins no conflict group, and the Resolution row drops a press while its own call is in flight. It needs a `WidgetsProvider` for the Picture-in-picture player, and it takes the optional `autoplay`, `widthPx`, `heightPx`, and `defaultFit` props.
+-->
 <script
 	module
 	lang="ts"

@@ -1,0 +1,37 @@
+---
+/**
+ * Every member of one resource namespace, in export order, each with its doc
+ * block and props table. `namespace` is the export name, such as `Motor`.
+ */
+import { getCollection, render } from 'astro:content'
+
+import PropsTable from './PropsTable.astro'
+
+interface Props {
+	namespace: string
+}
+
+const { namespace } = Astro.props
+const members = await getCollection(
+	'widgets',
+	(entry) => entry.data.namespace === namespace,
+)
+if (members.length === 0) throw new Error(`No widgets entries for "${namespace}"`)
+members.sort((a, b) => a.data.order - b.data.order)
+const rendered = await Promise.all(
+	members.map(async (entry) => ({
+		entry,
+		Content: (await render(entry)).Content,
+	})),
+)
+---
+
+{
+	rendered.map(({ entry, Content }) => (
+		<>
+			<h3 id={entry.id.replace('/', '-')}>{entry.data.name}</h3>
+			<Content />
+			<PropsTable name={entry.id} />
+		</>
+	))
+}

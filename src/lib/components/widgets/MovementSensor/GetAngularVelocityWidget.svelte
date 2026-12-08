@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the sensor's angular velocity per axis in °/s, using `getAngularVelocity`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It needs a movement sensor that reports angular velocity.
+-->
 <script
 	module
 	lang="ts"

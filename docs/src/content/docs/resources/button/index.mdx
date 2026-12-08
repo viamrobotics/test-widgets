@@ -1,0 +1,31 @@
+---
+title: Button
+description: The Button widget, how to place it, and its props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/button/test-card.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Button` widget pushes a Viam button.
+
+<WidgetList namespace="Button" />
+
+## Usage
+
+Wrap the widget in a `<WidgetsProvider>`, as every recipe does. A button has one API method, so there is a test card and no control interface. [`Button.Push`](#button-push) is the mutator, and a button has no glance row and no queries.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+## API
+
+<WidgetApi namespace="Button" />

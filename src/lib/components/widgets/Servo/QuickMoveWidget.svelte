@@ -1,3 +1,7 @@
+<!--
+@component
+Steps the servo by a chosen angle for as long as a direction button is held, or seeks along a slider, and sends the result with `move` once the row goes quiet. It reads `getPosition` to start from, and starts from the last commanded angle when there is one, since the polled position can be older than that move. It joins the `motion` conflict group, so a press while another move is in flight is dropped, never queued. A `Servo.Stop` anywhere on the page drops a target not yet sent. `minDegrees` and `maxDegrees` take the servo config's `min_angle_deg` and `max_angle_deg`. Without `maxDegrees`, the Max the user set in `Servo.MoveTo` caps the steps. It holds the stepper back until the first position read arrives.
+-->
 <script
 	module
 	lang="ts"

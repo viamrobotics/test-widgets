@@ -1,3 +1,7 @@
+<!--
+@component
+Turns the motor a number of revolutions at a chosen speed, using `goFor`. It joins the `motion` conflict group, so it is held back while another motion call is in flight.
+-->
 <script lang="ts">
 	import { MotorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

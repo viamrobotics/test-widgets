@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the position of each axis, with `getPosition`. It polls, and the pause, refresh, and rate controls sit below the readout. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script lang="ts">
 	import { GantryClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

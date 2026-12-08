@@ -1,3 +1,7 @@
+<!--
+@component
+Edits a set of joint angles and sends them with `moveToJointPositions`. It starts from the live angles read with `getJointPositions`, and it limits each field to the range from `getKinematics`, so it needs an arm that reports its kinematics. It is in the motion group, so while one move is in flight the other members are disabled and a press is dropped, never queued. A move from any member of the group locks the editor.
+-->
 <script lang="ts">
 	import { ArmClient } from '@viamrobotics/sdk'
 	import {

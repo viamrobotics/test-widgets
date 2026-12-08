@@ -1,0 +1,56 @@
+---
+title: Encoder
+description: The Encoder widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/encoder/test-card.svelte?raw'
+import controlInterface from '$recipes/encoder/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Encoder` widgets read a Viam encoder's position and zero it.
+
+<WidgetList namespace="Encoder" />
+
+## Usage
+
+Wrap the widgets for one encoder in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row. The encoder has no state worth a row of its own, so both recipes skip it.
+2. The mutators, here [`Encoder.ResetPosition`](#encoder-reset-position).
+3. The queries, here [`Encoder.GetPosition`](#encoder-get-position) and [`Encoder.GetProperties`](#encoder-get-properties).
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. The two queries sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+The control interface puts the live position next to a two-step reset, so a person sees the value they are about to zero. [`Encoder.ZeroPosition`](#encoder-zero-position) is that widget.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every call that zeroes the position shares one group, the reset group. Its members are [`Encoder.ResetPosition`](#encoder-reset-position) and [`Encoder.ZeroPosition`](#encoder-zero-position).
+
+While one call is in flight the other member is disabled. A press during an in-flight call is dropped and never queued. [`Encoder.GetPosition`](#encoder-get-position) and [`Encoder.GetProperties`](#encoder-get-properties) are queries and stay live.
+
+## API
+
+<WidgetApi namespace="Encoder" />

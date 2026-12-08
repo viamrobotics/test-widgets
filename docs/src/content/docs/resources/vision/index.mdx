@@ -1,0 +1,52 @@
+---
+title: Vision
+description: The Vision widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/vision/test-card.svelte?raw'
+import controlInterface from '$recipes/vision/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Vision` widgets read what a Viam vision service detects, classifies, and segments.
+
+<WidgetList namespace="Vision" />
+
+## Usage
+
+Wrap the widgets for one vision service in a single `<WidgetsProvider>`. They share no state, so a camera picked in one widget does not change another. Config props such as `cameraName` are covered in the [config props guide](../../guides/config-props/). No vision widget commands a device, so none is held back while another runs.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with [`Vision.GetProperties`](#vision-get-properties), which reports what the service supports.
+2. The mutators. A vision service has none, so this layer is empty.
+3. The queries, the widgets that only read: the ones that read a camera, then the ones that read an image you choose. In the control interface, [`Vision.OverlayFeed`](#vision-overlay-feed) leads this layer.
+
+[`Vision.GetDetections`](#vision-get-detections), [`Vision.GetClassifications`](#vision-get-classifications), and [`Vision.GetObjectPointClouds`](#vision-get-object-point-clouds) need a service that reports the matching support in `GetProperties`. A widget for an unsupported capability still renders, so leave it out of your page when `GetProperties` reports `false`.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Vision.OverlayFeed`](#vision-overlay-feed) is the main view, with [`Vision.GetDetectionsFromCamera`](#vision-get-detections-from-camera), [`Vision.GetClassificationsFromCamera`](#vision-get-classifications-from-camera), and [`Vision.GetObjectPointClouds`](#vision-get-object-point-clouds) below it.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## API
+
+<WidgetApi namespace="Vision" />

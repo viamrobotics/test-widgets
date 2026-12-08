@@ -1,3 +1,7 @@
+<!--
+@component
+Lists the detections the vision service finds in an image the person chooses, using `getDetections`, and draws the boxes over the image. The image is a JPEG or PNG file, and Execute is held back until one is chosen and while a request is in flight. It is a read, so it joins no conflict group. It takes no config props. It needs a service that reports detection support in `getProperties`.
+-->
 <script
 	module
 	lang="ts"

@@ -1,3 +1,7 @@
+<!--
+@component
+Captures one frame from a camera through the vision service on a button press, using `captureAllFromCamera`, and lists what the service returned for it. A Return select picks the image, detections, classifications, object point clouds, and 3D detections to ask for, and starts on the ones `getProperties` reports as supported. The capture is held back until `getProperties` answers, because the request follows those flags. The image has Screenshot and Add to dataset actions. It is a read, so it joins no conflict group. It takes `cameraName`, which fixes the camera and removes the Camera row. It needs a camera for the service to read.
+-->
 <script
 	module
 	lang="ts"

@@ -1,3 +1,7 @@
+<!--
+@component
+Picks the switch's position, using `setPosition`, and reads the current position and the labels with `getPosition` and `getNumberOfPositions`. Every pick shares one position group, since two picks in flight would contradict each other. While one is in flight the others are disabled, and a press is dropped, never queued, and the reads stay live. The picks draw as a toggle group, or as a select when the group does not fit the width, and a status line reads `Sending <label>.` while a pick is in flight. The selection follows `getPosition`, which is read again once the pick settles.
+-->
 <script lang="ts">
 	import { SwitchClient } from '@viamrobotics/sdk'
 	import {

@@ -1,3 +1,7 @@
+<!--
+@component
+Draws the SLAM service's 2D map with the base's pose and its current plan, using `getPointCloudMap`, `getPosition`, and `getProperties`, and the motion service's `getPlan`. A click on the map sets the destination that `Slam.MoveOnMap` reads through the shared page state. It is a read, so it joins no conflict group. It shows a Cloud SLAM notice in place of the map when the service uses Cloud SLAM, and it draws a plan only for the base that `Slam.MoveOnMap` names. It takes no config props.
+-->
 <script
 	module
 	lang="ts"

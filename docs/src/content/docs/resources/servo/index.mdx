@@ -1,0 +1,56 @@
+---
+title: Servo
+description: The Servo widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/servo/test-card.svelte?raw'
+import controlInterface from '$recipes/servo/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Servo` widgets command a Viam servo and read its state.
+
+<WidgetList namespace="Servo" />
+
+## Usage
+
+Wrap the widgets for one servo in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. Config props such as `minDegrees` and `maxDegrees` are covered in the [config props guide](../../guides/config-props/).
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with [`Servo.IsMoving`](#servo-is-moving) and [`Servo.Stop`](#servo-stop), the servo's state and the one action that always works.
+2. The mutators, the widgets that move the servo.
+3. The queries, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Servo.QuickMove`](#servo-quick-move) steps the servo by a chosen angle, and [`Servo.MoveTo`](#servo-move-to) drags a slider or returns to the minimum. They share the motion group, so a move in one disables the other.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every widget that moves the servo shares one group, the motion group. Its members are [`Servo.Move`](#servo-move), [`Servo.QuickMove`](#servo-quick-move), and [`Servo.MoveTo`](#servo-move-to).
+
+While one call is in flight the other members are disabled. A press during an in-flight call is dropped and never queued. [`Servo.Stop`](#servo-stop) joins no group and always sends.
+
+## API
+
+<WidgetApi namespace="Servo" />

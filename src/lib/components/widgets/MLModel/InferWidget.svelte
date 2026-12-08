@@ -1,3 +1,7 @@
+<!--
+@component
+Runs the model on tensors the person enters, using `infer`, and lists each output tensor with a copy button for the JSON. It reads `metadata` once and starts with one draft per input tensor, with the name, data type, and shape filled in, and the person adds the data. Each draft takes a name, a data type, a shape, and JSON data, and Execute is held back while a draft is incomplete or invalid and while an inference is in flight. It changes nothing on the machine, so it joins no conflict group. It takes no config props.
+-->
 <script
 	lang="ts"
 	module

@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the sensor's power reading, using `getPower`, and polls it with Pause and Refresh controls and a rate picker. It is a read, so it joins no conflict group.
+-->
 <script lang="ts">
 	import { PowerSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

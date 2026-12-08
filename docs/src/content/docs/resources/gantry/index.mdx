@@ -1,0 +1,56 @@
+---
+title: Gantry
+description: The Gantry widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/gantry/test-card.svelte?raw'
+import controlInterface from '$recipes/gantry/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Gantry` widgets move a Viam gantry along its axes and read its state.
+
+<WidgetList namespace="Gantry" />
+
+## Usage
+
+Wrap the widgets for one gantry in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. Config props such as `axisNames` are covered in the [config props guide](../../guides/config-props/).
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with [`Gantry.IsMoving`](#gantry-is-moving) and [`Gantry.Stop`](#gantry-stop), the gantry's state and the one action that always works.
+2. The mutators, the widgets that move the gantry.
+3. The queries, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. From a 672 px container, [`Gantry.QuickMove`](#gantry-quick-move) and [`Gantry.Home`](#gantry-home) stack on the left, and [`Gantry.MoveToPosition`](#gantry-move-to-position), the taller, takes the right.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Gantry.QuickMove`](#gantry-quick-move) steps one axis at a time while a jog button is held, and [`Gantry.Home`](#gantry-home) sends the gantry to its origin. They share the motion group, so a step in one disables the other.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every widget that commands the gantry's motion shares one group, the motion group. Its members are [`Gantry.Home`](#gantry-home), [`Gantry.QuickMove`](#gantry-quick-move), and [`Gantry.MoveToPosition`](#gantry-move-to-position).
+
+While one call is in flight the other members are disabled. A press during an in-flight call is dropped and never queued. [`Gantry.Stop`](#gantry-stop) joins no group and always sends.
+
+## API
+
+<WidgetApi namespace="Gantry" />

@@ -1,3 +1,7 @@
+<!--
+@component
+Shows what the camera supports, using `getProperties`: point cloud support, frame rate, MIME types, intrinsics, and distortion. It is a read, so it joins no conflict group, and it polls at a rate the person picks. It takes no config props.
+-->
 <script lang="ts">
 	import { CameraClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

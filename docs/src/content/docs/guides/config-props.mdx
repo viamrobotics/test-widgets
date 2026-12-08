@@ -1,0 +1,22 @@
+---
+title: Config props
+description: Optional widget props a host fills from the resource's machine config.
+sidebar:
+  order: 3
+---
+
+Some widgets take optional props that a host fills from the resource's machine config.
+
+A given value is enforced or seeds a field. An absent or invalid value leaves the widget as it is without one. A servo angle outside 0 to 360, or a minimum not below the maximum, is invalid. A value the resource API reports is never a prop.
+
+| Prop                    | Widgets                                         | Config key                                                                                          |
+| ----------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `minDegrees`            | `Servo.Move`, `Servo.MoveTo`, `Servo.QuickMove` | `min_angle_deg`. The minimum is 0 without one.                                                      |
+| `maxDegrees`            | `Servo.Move`, `Servo.MoveTo`, `Servo.QuickMove` | `max_angle_deg`. The maximum is 180 without one. A given maximum removes the Max field of `MoveTo`. |
+| `axisNames`             | `Gantry.QuickMove`                              | multi-axis `subaxes_list`, used when its length matches `GetLengths`                                |
+| `defaultSpeedsMmPerSec` | `Gantry.QuickMove`                              | each axis's `gantry_mm_per_sec`. Speed starts at the smallest.                                      |
+| `maxRpm`                | `Motor.Move`, `Motor.QuickMove`                 | gpio `max_rpm`                                                                                      |
+| `minPowerPct`           | `Motor.QuickMove`                               | gpio `min_power_pct`, a fraction from 0 to 1                                                        |
+| `maxPowerPct`           | `Motor.QuickMove`                               | gpio `max_power_pct`, a fraction from 0 to 1                                                        |
+| `minimumConfidence`     | `Vision.OverlayFeed`                            | the mlmodel service's `default_minimum_confidence`, from 0 to 1                                     |
+| `labelConfidences`      | `Vision.OverlayFeed`                            | the mlmodel service's `label_confidences`, each from 0 to 1                                         |

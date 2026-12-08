@@ -7,7 +7,8 @@
 		"dev": "astro dev",
 		"build": "astro build",
 		"preview": "astro preview",
-		"build:app": "BASE_PATH=${DOCS_BASE:-/test-widgets/}playground VITE_PLAYGROUND_ROBOTS= pnpm --dir .. exec vite build && rm -rf public/playground && cp -R ../build public/playground"
+		"build:app": "BASE_PATH=${DOCS_BASE:-/test-widgets/}playground VITE_PLAYGROUND_ROBOTS= pnpm --dir .. exec vite build && rm -rf public/playground && cp -R ../build public/playground",
+		"test": "vitest run"
 	},
 	"dependencies": {
 		"@astrojs/starlight": "0.41.6",
@@ -22,6 +23,7 @@
 		"@fontsource-variable/roboto-mono": "^5.2.8",
 		"@viamrobotics/tailwind-config": "^1.2.0",
 		"remark-gfm": "^4.0.1",
-		"typescript": "5.9.2"
+		"typescript": "5.9.2",
+		"vitest": "^5.1.2"
 	}
 }

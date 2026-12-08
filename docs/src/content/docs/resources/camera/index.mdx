@@ -1,0 +1,48 @@
+---
+title: Camera
+description: The Camera widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/camera/test-card.svelte?raw'
+import controlInterface from '$recipes/camera/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Camera` widgets show a camera's feed and read its images, point clouds, and properties.
+
+<WidgetList namespace="Camera" />
+
+## Usage
+
+Wrap the widgets for one camera in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. The camera widgets share no conflict group, so every one is always live.
+
+`WidgetsProvider` also runs the page's one Picture-in-picture player, which serves cameras from every part. Keep it below `ViamProvider`, because the player opens camera clients through it. Without a `WidgetsProvider`, [`Camera.LiveFeed`](#camera-live-feed) and every widget with a media frame throw.
+
+[`Camera.GetPointCloud`](#camera-get-point-cloud) needs a camera that reports point cloud support. Read `supportsPcd` from [`Camera.GetProperties`](#camera-get-properties) and leave the widget out when it is `false`.
+
+Media takes the full container width, with controls below it. Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Camera.LiveFeed`](#camera-live-feed) draws the camera's feed at the full container width, with its controls below, and switches to the point cloud from its Mode toggle. [`Camera.GetProperties`](#camera-get-properties) sits last as the reference for what the camera supports.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## API
+
+<WidgetApi namespace="Camera" />

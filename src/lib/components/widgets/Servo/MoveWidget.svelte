@@ -1,3 +1,7 @@
+<!--
+@component
+Moves the servo to an angle in whole degrees, using `move`, from an Execute button, and reads `getPosition` once every 500 ms to show where the servo is. It joins the `motion` conflict group, so while another widget's move is in flight Execute is disabled and a press is dropped, never queued. `minDegrees` and `maxDegrees` take the servo config's `min_angle_deg` and `max_angle_deg` and bound the angle Execute sends. Without `maxDegrees`, the highest angle is the Max the user set in `Servo.MoveTo`, shared through the servo's `partID` and `resourceName`.
+-->
 <script lang="ts">
 	import { ServoClient } from '@viamrobotics/sdk'
 	import {

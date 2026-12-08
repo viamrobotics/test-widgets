@@ -1,3 +1,7 @@
+<!--
+@component
+Moves every axis to the positions and speeds typed into a form, with `moveToPosition`. It reads `getPosition` once to fill the form and again after each move, whether the move landed or not, so the form shows where the gantry is. A timer would move the numbers under the person's hands, so it offers a Refresh button instead. It joins the motion conflict group with `Gantry.Home` and `Gantry.QuickMove`. Every move carries every axis, so two moves contradict. While one call is in flight the other members are disabled and a press is dropped, never queued. It takes no config props.
+-->
 <script lang="ts">
 	import { mdiRefresh } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'

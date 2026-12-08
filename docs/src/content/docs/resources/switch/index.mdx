@@ -1,0 +1,54 @@
+---
+title: Switch
+description: The Switch widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/switch/test-card.svelte?raw'
+import controlInterface from '$recipes/switch/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Switch` widgets read and set the position of a Viam switch.
+
+<WidgetList namespace="Switch" />
+
+## Usage
+
+Wrap the widgets for one switch in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with [`Switch.GetPosition`](#switch-get-position), the switch's current position.
+2. The mutators, [`Switch.SetPosition`](#switch-set-position), the widget that changes the position.
+3. The queries, [`Switch.GetNumberOfPositions`](#switch-get-number-of-positions), the widget that only reads.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. The mutator and the query sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Switch.GetPosition`](#switch-get-position) sits above [`Switch.SetPosition`](#switch-set-position) in a single column.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every [`Switch.SetPosition`](#switch-set-position) widget shares one position group, because two picks in flight would contradict each other. While one is in flight the others are disabled and a press is dropped, never queued. [`Switch.GetPosition`](#switch-get-position) and [`Switch.GetNumberOfPositions`](#switch-get-number-of-positions) stay live.
+
+## API
+
+<WidgetApi namespace="Switch" />

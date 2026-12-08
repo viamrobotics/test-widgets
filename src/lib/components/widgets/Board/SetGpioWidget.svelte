@@ -1,3 +1,11 @@
+<!--
+@component
+Sets a GPIO pin high or low with `SetGPIO`. It shares the pin's conflict group with `SetPwm`,
+`SetPwmFrequency`, `GetGpio`, and the level, duty cycle, and frequency writes in `Pin`, so while one
+call on the pin is in flight the others on it are held back and a press is dropped, never queued. A
+call on another pin stays live. It takes an optional `pin` prop. Set, the widget draws no Pin field,
+and an empty `pin` holds Execute back with a hint. The pin must be a GPIO pin the board exposes.
+-->
 <script
 	module
 	lang="ts"

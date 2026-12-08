@@ -1,3 +1,7 @@
+<!--
+@component
+Opens and closes the gripper from one section, using `open` and `grab`. It shares the motion group with Open, Grab, and GoToInputs, so a press in any of them disables the rest while the call is in flight. The press is dropped, never queued, and Stop joins no group.
+-->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

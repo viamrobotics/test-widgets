@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the switch's current position, using `getPosition`. It only reads, so it joins no conflict group and stays live while a pick is in flight. It polls, with Pause and Refresh to control the rate.
+-->
 <script lang="ts">
 	import { SwitchClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

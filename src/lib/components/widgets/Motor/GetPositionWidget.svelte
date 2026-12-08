@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the motor's position in revolutions, with poll controls for the refresh, using `getPosition`. It needs a motor that reports its position, and says so when the motor does not. It is a read, so it joins no conflict group.
+-->
 <script
 	module
 	lang="ts"

@@ -1,3 +1,7 @@
+<!--
+@component
+Stops the servo immediately, using `stop`. It joins no conflict group, so it always sends, even while a move is in flight. It also clears the last commanded angle and drops a `Servo.QuickMove` target not yet sent, so the next jog starts from the read position.
+-->
 <script lang="ts">
 	import { ServoClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

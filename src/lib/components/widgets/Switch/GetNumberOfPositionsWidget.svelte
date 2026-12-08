@@ -1,3 +1,7 @@
+<!--
+@component
+Shows how many positions the switch has and each position's label, using `getNumberOfPositions`. It only reads, so it joins no conflict group and stays live while a pick is in flight. The count does not change on its own, so it reads once.
+-->
 <script lang="ts">
 	import { SwitchClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

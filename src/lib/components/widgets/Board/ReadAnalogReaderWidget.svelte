@@ -1,3 +1,10 @@
+<!--
+@component
+Reads an analog reader by name with `ReadAnalogReader` when Get is pressed, and draws the value on a
+track from the reader's minimum to its maximum. It is a mutation, not a polled query, so the person
+decides when it runs. It joins no conflict group, so Get stays live while any write is in flight. It
+takes no config props. The board must have the named analog reader configured.
+-->
 <script lang="ts">
 	import { TextField } from '@viamrobotics/prime-controls'
 	import { BoardClient } from '@viamrobotics/sdk'

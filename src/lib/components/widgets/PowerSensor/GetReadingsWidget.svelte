@@ -1,3 +1,7 @@
+<!--
+@component
+Lists every reading the sensor returns, using `getReadings`, with a button that copies them as JSON. It polls once a second and draws its own Pause and Refresh controls and a rate picker. It is a read, so it joins no conflict group.
+-->
 <script lang="ts">
 	import { PowerSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

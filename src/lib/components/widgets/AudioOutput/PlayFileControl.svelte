@@ -1,3 +1,7 @@
+<!--
+@component
+Plays a chosen audio file through the speaker with `play`, at the sample rate and channel count the device reports in `getProperties`, so the form has no format fields. It takes no config props and offers the file types of the codecs the device supports. It joins the playback group with `Play`, `PlayStream`, and `HoldToTalk`, so two sounds never talk over each other. While another member is in flight it is disabled and a press is dropped, never queued.
+-->
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { FileField } from '@viamrobotics/prime-controls'

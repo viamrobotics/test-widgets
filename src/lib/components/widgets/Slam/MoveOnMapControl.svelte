@@ -1,3 +1,7 @@
+<!--
+@component
+Moves a base to an end position on the map through a motion service, using `moveOnMap` and `stopPlan`, and reads the current orientation with `getPosition` so the base keeps it. Execute is in the move-on-map conflict group, so a second Execute while one is in flight is dropped and never queued. Stop is in no group and always sends. It shares the base name, the motion service name, and the destination with `Slam.Map` through the page state, so a click on the map fills the end position. It takes no config props, and it needs the named base and a motion service, which is the builtin one when the name is empty.
+-->
 <script lang="ts">
 	import type { MapPoint } from '#lib/components/Slam/map2d/map-pose.js'
 

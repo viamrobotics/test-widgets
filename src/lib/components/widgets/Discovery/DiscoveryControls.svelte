@@ -1,3 +1,7 @@
+<!--
+@component
+Lists the configs the discovery service found, using `discoverResources`, grouped by name with a picker for the variants of one resource. It reads on demand: the refresh row starts paused with Resume and Refresh buttons, and offers the rate picker once resumed. Each result has buttons to copy its resource config or its attributes. It is a read, so it joins no conflict group. It takes `onaddcomponent`, which adds an Add to config button that receives the chosen config, and `componentPreview`, a snippet that draws a preview of the chosen variant. The preview needs the service to implement a `preview` DoCommand.
+-->
 <script lang="ts">
 	import { Progress } from '@viamrobotics/prime-ui'
 	import { appRobotApi, DiscoveryClient } from '@viamrobotics/sdk'
@@ -23,6 +27,7 @@
 		resourceName: string
 		/** A snippet for creating component previews. Requires a `preview` DoCommand to be implemented. */
 		componentPreview?: ComponentPreviewSnippet
+		/** Runs with the chosen variant's config when Add to config is pressed. Set, each result draws that button. */
 		onaddcomponent?: ((component: appRobotApi.ComponentConfig) => void) | undefined
 	}
 

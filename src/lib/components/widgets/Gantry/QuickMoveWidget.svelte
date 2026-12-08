@@ -1,3 +1,7 @@
+<!--
+@component
+Steps one axis at a time while a jog button is held, using `moveToPosition`, and reads `getPosition` and `getLengths` to label the rows and bound the targets. Each press adds a step to the axis target, and the gantry moves once the button is released. It joins the motion conflict group with `Gantry.Home` and `Gantry.MoveToPosition`, so while one of them is in flight its buttons are disabled and a press is dropped, never queued. While `Gantry.Home` holds the group, its status line reads the homing progress. `Gantry.Stop` ends a hold in progress, so no further step goes out. Its config props are `axisNames` and `defaultSpeedsMmPerSec`.
+-->
 <script
 	lang="ts"
 	module
@@ -39,18 +43,16 @@
 		partID: string
 		resourceName: string
 		/**
-		 * Names for the axes in `GetLengths` order, labelling the jog rows and the status line. From
+		 * Names for the axes in `GetLengths` order, labeling the jog rows and the status line. From
 		 * a multi-axis gantry's `subaxes_list` config key. Used only once `GetLengths` has answered
 		 * and the list is as long as its answer. Otherwise the rows read "Axis 0", "Axis 1", and so on.
 		 */
-		// Axis names in `GetLengths` order, from a multi-axis gantry's `subaxes_list`. Used once `GetLengths` has answered and the list is as long. Otherwise rows read "Axis 0", "Axis 1".
 		axisNames?: string[]
 		/**
 		 * One speed per axis in mm/s, seeding the Speed field with the smallest finite entry above 0.
 		 * From each single-axis `gantry_mm_per_sec` config key. The seed is 50 when no entry
 		 * qualifies. The field follows this prop until the user edits it.
 		 */
-		// One speed per axis in mm/s. Seeds Speed with the smallest finite entry above 0, or 50 when none qualifies. The field follows this prop until the user edits it.
 		defaultSpeedsMmPerSec?: number[]
 	}
 

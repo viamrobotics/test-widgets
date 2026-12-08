@@ -1,3 +1,12 @@
+<!--
+@component
+Reads a GPIO pin's level with `GetGPIO` when Get is pressed, and shows High or Low for the pin that
+was read. It is a mutation, not a polled query, because reading a pin switches it from write to read
+and can end a drive. For that reason it joins the pin's conflict group with `SetGpio`, `SetPwm`,
+`SetPwmFrequency`, and the writes in `Pin`, so Get is held back while a call on the same pin is in
+flight. It takes an optional `pin` prop. Set, the widget draws no Pin field, and an empty `pin`
+holds Get back with a hint.
+-->
 <script
 	module
 	lang="ts"

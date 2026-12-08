@@ -1,3 +1,11 @@
+<!--
+@component
+Reads a pin's PWM frequency in hertz with `GetPWMFrequency` when Get is pressed. The board answers
+from stored state, so the read does not change the pin and the widget joins no conflict group. It is
+a mutation so the person decides when it runs. It takes an optional `pin` prop. Set, the widget
+draws no Pin field, and an empty `pin` holds Get back with a hint. The pin must support PWM on the
+board.
+-->
 <script
 	module
 	lang="ts"

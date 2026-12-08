@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the voltage, current, and power readings together, using `getVoltage`, `getCurrent`, and `getPower`, with a history line beside each. One rate picker with Pause and Refresh polls all three, and a note under the lines says how much time they cover. A new rate starts a new history, and Pause then Resume at the same rate keeps it. It is a read, so it joins no conflict group.
+-->
 <script lang="ts">
 	import { PowerSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

@@ -1,3 +1,7 @@
+<!--
+@component
+Drives the base while a direction pad button or a captured key is held, then stops it on release, using `setPower`. It joins the `motion` conflict group, so it is held back while another base call is in flight. A zero power from a release joins no group and always sends, so letting go of a drive always stops the base. A hold that changes while a drive is in flight is sent once that drive settles.
+-->
 <script lang="ts">
 	import { BaseClient, MachineConnectionEvent, type Vector3 } from '@viamrobotics/sdk'
 	import {

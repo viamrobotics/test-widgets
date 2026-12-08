@@ -1,0 +1,46 @@
+---
+title: Movement sensor
+description: The MovementSensor widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/movement-sensor/test-card.svelte?raw'
+import map from '$recipes/movement-sensor/map.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `MovementSensor` widgets read a Viam movement sensor's position, motion, and heading, and map where it is.
+
+<WidgetList namespace="MovementSensor" />
+
+## Usage
+
+Wrap the widgets for one movement sensor in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`. Every widget only reads, so none of them shares a conflict group.
+
+A movement sensor supports only some of these calls. [`MovementSensor.GetProperties`](#movement-sensor-get-properties) shows which, so leave out the widgets whose call it reports as unsupported.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Map
+
+[`MovementSensor.PositionMap`](#movement-sensor-position-map) draws the sensor's position on a map.
+
+<Code
+	code={map}
+	lang="svelte"
+	meta='title="map.svelte"'
+/>
+
+## API
+
+<WidgetApi namespace="MovementSensor" />

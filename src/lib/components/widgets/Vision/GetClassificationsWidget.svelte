@@ -1,3 +1,7 @@
+<!--
+@component
+Lists the top classifications the vision service gives an image the person chooses, using `getClassifications`, and shows the image beside them. The image is a JPEG or PNG file. A Count field sets how many to ask for, starts at 3, and holds Execute back while it holds anything but a whole number of at least 1. Execute is also held back until an image is chosen and while a request is in flight. It is a read, so it joins no conflict group. It takes no config props. It needs a service that reports classification support in `getProperties`.
+-->
 <script
 	module
 	lang="ts"

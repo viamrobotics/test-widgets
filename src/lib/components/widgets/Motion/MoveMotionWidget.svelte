@@ -1,3 +1,7 @@
+<!--
+@component
+Moves a component of the machine to a pose in a destination frame, using `move`. The Component menu lists every movable frame in the frame system config, and the destination frame defaults to the component's parent. The pose editor fills with the component's current pose in the destination frame, and Refresh frames reads the frame system config again. It is the only mutation among the Motion widgets, so it shares no conflict group with another widget. It needs a machine with a frame system config. It takes no config props.
+-->
 <script
 	lang="ts"
 	module

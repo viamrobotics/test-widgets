@@ -1,3 +1,7 @@
+<!--
+@component
+Shows whether the motor reports its position, using `getProperties`. Other motor widgets read the same answer to decide what they offer. It is a read, so it joins no conflict group.
+-->
 <script lang="ts">
 	import { StatusDot } from '@viamrobotics/prime-ui'
 	import { MotorClient } from '@viamrobotics/sdk'

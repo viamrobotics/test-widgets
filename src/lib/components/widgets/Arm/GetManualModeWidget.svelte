@@ -1,3 +1,7 @@
+<!--
+@component
+Shows whether the arm is in manual mode, read with `getManualMode`. It reads `getProperties` once and only polls the mode for an arm that reports manual mode. It joins no conflict group and is a query, so it stays live while a move is in flight. The mode polls, and the refresh controls pause it or read once.
+-->
 <script
 	lang="ts"
 	module

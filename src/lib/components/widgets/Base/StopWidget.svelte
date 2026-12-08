@@ -1,3 +1,7 @@
+<!--
+@component
+Stops the base immediately, using `stop`. It joins no conflict group, so it always sends, even while another motion call is in flight.
+-->
 <script lang="ts">
 	import { BaseClient } from '@viamrobotics/sdk'
 	import Stop from '#lib/components/Stop.svelte'

@@ -1,0 +1,50 @@
+---
+title: Input controller
+description: The InputController widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/input-controller/test-card.svelte?raw'
+import controlInterface from '$recipes/input-controller/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `InputController` widgets send events to a Viam input controller, forward a browser gamepad, and read its last events.
+
+<WidgetList namespace="InputController" />
+
+## Usage
+
+Wrap the widgets for one input controller in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. [`InputController.TriggerEvent`](#input-controller-trigger-event) and [`InputController.WebGamepad`](#input-controller-web-gamepad) both send `TriggerEvent` calls, but events for separate controls do not contradict each other, so they share no conflict group. Each sends on every press or gamepad change, and [`InputController.GetEvents`](#input-controller-get-events) stays live.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row. The input controller has no state worth a row of its own, so the recipes skip it.
+2. The mutators, [`InputController.TriggerEvent`](#input-controller-trigger-event), and [`InputController.WebGamepad`](#input-controller-web-gamepad) in the control interface.
+3. The queries, here [`InputController.GetEvents`](#input-controller-get-events).
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`InputController.WebGamepad`](#input-controller-web-gamepad) and [`InputController.TriggerEvent`](#input-controller-trigger-event) sit side by side from a 672 px container, with [`InputController.GetEvents`](#input-controller-get-events) below to show what the controller reports.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## API
+
+<WidgetApi namespace="InputController" />

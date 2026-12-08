@@ -1,0 +1,49 @@
+---
+title: Panes
+description: Draw a widget in a pane with Section.Scope and a host-owned header.
+sidebar:
+  order: 4
+---
+
+A widget renders its body only, so a host can draw the frame.
+
+Wrap a pane's header and body in one `Section.Scope`. The widget registers its method, loading state, and errors there, and drops its own heading row. A control that calls no single method, such as `Motor.QuickMove`, registers its title instead. The host header then draws the method or title, the docs link when there is a method, and the error indicator.
+
+```svelte
+<script lang="ts">
+	import { Panes } from '@viamrobotics/prime-panes'
+	import { Motor, Section } from '@viamrobotics/test-widgets'
+
+	const { partID }: { partID: string } = $props()
+</script>
+
+{#snippet pane()}
+	<Section.Scope>
+		<Panes.DragTrigger>
+			<header class="flex items-center gap-1">
+				<h2>motor-1 › <Section.Method /></h2>
+				<Section.Docs />
+				<Section.Errors />
+				<Panes.MoveTrigger aria-label="Move motor-1 SetPower" />
+			</header>
+		</Panes.DragTrigger>
+		<Panes.PaneBody>
+			<Section.Loading />
+			<Motor.SetPower
+				{partID}
+				resourceName="motor-1"
+			/>
+		</Panes.PaneBody>
+	</Section.Scope>
+{/snippet}
+```
+
+## Dragging
+
+Keep every field in the body. The whole header is the drag handle, and a press on a control there starts a drag after a 250 ms hold.
+
+A control with a gesture of its own, such as a scrubbing number field, takes `ignoreDrag` from `@viamrobotics/prime-panes`, as in `<input {@attach ignoreDrag} />`. A press inside that element never starts a pane drag.
+
+## The playground
+
+The playground's Panes view is a full example, with split, stacked, and floating panes beside a resource sidebar. `@viamrobotics/prime-panes` is the playground's choice, not a dependency of this package.

@@ -1,3 +1,11 @@
+<!--
+@component
+Writes a whole-number value to an analog writer with `WriteAnalog`. Each analog writer has its own
+conflict group, so while one call to a writer is in flight the other calls to that writer are held
+back and a press is dropped, never queued. A call to another writer stays live. It takes an optional
+`pin` prop. Set, the widget draws no Pin field, and an empty `pin` holds Execute back with a hint.
+The board must have the named analog writer configured.
+-->
 <script
 	module
 	lang="ts"

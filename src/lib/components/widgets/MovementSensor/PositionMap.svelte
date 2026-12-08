@@ -1,3 +1,7 @@
+<!--
+@component
+Draws the sensor's position on a map with Follow, Center, and Satellite controls in a Map view panel, using `getProperties` once and then `getPosition` and `getCompassHeading` every 500 ms. It is a read, so it joins no conflict group. The marker points along the compass heading when the sensor reports one. It needs a movement sensor that reports position, and a sensor that does not shows a "Not supported" row instead of the map. It takes no config props.
+-->
 <script
 	module
 	lang="ts"

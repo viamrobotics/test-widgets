@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the sensor's coordinate and altitude, using `getPosition`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It needs a movement sensor that reports position.
+-->
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

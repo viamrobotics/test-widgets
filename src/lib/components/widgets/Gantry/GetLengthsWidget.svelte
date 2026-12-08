@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the length of each axis in millimeters, with `getLengths`. The lengths do not change while the gantry moves, so it reads them once. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script lang="ts">
 	import { GantryClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

@@ -88,12 +88,12 @@ describe('Card view', () => {
 		expect(screen.getByText('src/routes/recipes/motor/control-interface.svelte')).toBeVisible()
 	})
 
-	it('links the recipe docs page of the resource', () => {
+	it('links the docs page of the resource', () => {
 		render(Subject, { partID: 'part-1', selectedKey: 'rdk:component:motor/motor-1' })
 
 		expect(screen.getByRole('link', { name: 'Recipe docs' })).toHaveAttribute(
 			'href',
-			'https://viamrobotics.github.io/test-widgets/recipes/motor/'
+			'https://viamrobotics.github.io/test-widgets/resources/motor/'
 		)
 	})
 

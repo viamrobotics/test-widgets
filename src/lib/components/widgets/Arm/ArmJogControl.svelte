@@ -1,3 +1,7 @@
+<!--
+@component
+Moves the end effector in small steps along or about one axis, in the world frame or the end effector's frame. It sends each move through the motion service's `move` and reads the pose with `getPose`, so it needs a motion service that can plan for the arm, and an arm that is in the frame system. Presses on a row add up and send as one move once the row goes quiet. It is in the motion group, so while one move is in flight the other members are disabled and a press is dropped, never queued. It reads the step sizes it shares with `Arm.Joints`, and it ends any hold when `Arm.Stop` is pressed. It is held back while the arm is in manual mode, which it reads with `getManualMode` when the arm reports manual mode in `getProperties`.
+-->
 <script lang="ts">
 	import type { JogDirection } from '#lib/components/jog-move.js'
 

@@ -1,3 +1,7 @@
+<!--
+@component
+Sends one event for a control, with an event name, a value, and an optional time that defaults to now, using `triggerEvent`. It takes no config props. Events for separate controls do not contradict each other, so it joins no conflict group and sends on every press.
+-->
 <script
 	lang="ts"
 	module

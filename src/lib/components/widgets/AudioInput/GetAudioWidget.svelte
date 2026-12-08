@@ -1,3 +1,7 @@
+<!--
+@component
+Streams audio from the microphone with `getAudio` for the set duration, or until Stop when the duration is 0, and reads out the totals and the last chunk. It takes a codec from the codecs `getProperties` reports, a duration, and an optional previous timestamp. It is a read, so it joins no conflict group. Its fields lock and a second capture is held back only while its own capture runs. It plays nothing, so it needs no browser permission.
+-->
 <script
 	module
 	lang="ts"

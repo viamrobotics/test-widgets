@@ -1,3 +1,7 @@
+<!--
+@component
+Fetches the SLAM service's point cloud map and previews it, using `getPointCloudMap`, with a checkbox to return the edited map. The fetch runs only on the button press, because the map is large, and a press during a fetch is dropped. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script
 	module
 	lang="ts"

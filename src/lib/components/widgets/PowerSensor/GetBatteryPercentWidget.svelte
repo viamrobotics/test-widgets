@@ -1,3 +1,7 @@
+<!--
+@component
+Shows the sensor's battery percent, using `getBatteryPercent`, and polls it with Pause and Refresh controls and a rate picker. It first reads `getProperties` and polls only when the sensor reports a battery percent, so a sensor that does not, or a machine whose RDK predates `getProperties`, shows that it reports none. It is a read, so it joins no conflict group.
+-->
 <script lang="ts">
 	import { PowerSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

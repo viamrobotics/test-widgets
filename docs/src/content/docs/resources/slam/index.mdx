@@ -1,0 +1,54 @@
+---
+title: SLAM
+description: The Slam widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/slam/test-card.svelte?raw'
+import controlInterface from '$recipes/slam/control-interface.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Slam` widgets show a SLAM service's map and position, and move a base on the map.
+
+<WidgetList namespace="Slam" />
+
+## Usage
+
+Wrap the widgets for one SLAM service in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. [`Slam.Map`](#slam-map) and [`Slam.MoveOnMap`](#slam-move-on-map) share the base name, the motion service name, and the destination through it, so a click on the map fills the end position, and the map draws the plan of the base `Slam.MoveOnMap` names.
+
+Each recipe follows the same three-layer order:
+
+1. A glance row with [`Slam.GetPosition`](#slam-get-position), where the robot is now.
+2. The mutators. [`Slam.MoveOnMap`](#slam-move-on-map) sends the motion service's MoveOnMap call. The test card has none.
+3. The queries, the widgets that only read.
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+### Control interface
+
+[`Slam.Map`](#slam-map) draws the 2D map with the base's pose and its current plan, and a click on it sets the destination. [`Slam.MoveOnMap`](#slam-move-on-map) moves the base there, or to a typed end position.
+
+<Code
+	code={controlInterface}
+	lang="svelte"
+	meta='title="control-interface.svelte"'
+/>
+
+## Conflict groups
+
+Every [`Slam.MoveOnMap`](#slam-move-on-map) widget shares one group, so a second Execute while a move is in flight is dropped and never queued. Stop joins no group, and the queries stay live.
+
+## API
+
+<WidgetApi namespace="Slam" />

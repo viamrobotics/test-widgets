@@ -1,3 +1,7 @@
+<!--
+@component
+Turns the motor to a target position at a chosen speed, using `goTo`. It needs a motor that reports its position. It joins the `motion` conflict group, so it is held back while another motion call is in flight.
+-->
 <script lang="ts">
 	import { MotorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

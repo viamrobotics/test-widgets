@@ -1,3 +1,7 @@
+<!--
+@component
+Closes the gripper to grab, using `grab`. It shares the motion group with Open, GoToInputs, and OpenGrab, since grabbing contradicts each of them. While one call is in flight the others are disabled, and a press is dropped, never queued. The call resolves with no value, so Holding Something is the widget that says whether the grab closed on an object.
+-->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

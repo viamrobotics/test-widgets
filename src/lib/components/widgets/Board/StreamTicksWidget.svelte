@@ -1,3 +1,11 @@
+<!--
+@component
+Streams the ticks of one or more digital interrupts with `StreamTicks`, newest first, from the
+comma-separated names the person enters. Start is held back while a stream runs and Stop while none
+does, and the stream aborts when the widget unmounts or its board changes. It joins no conflict
+group, because it writes nothing and runs one stream at a time. It takes no config props. The board
+must have each named digital interrupt configured and must support streaming ticks.
+-->
 <script lang="ts">
 	import { TextField } from '@viamrobotics/prime-controls'
 	import { StatusDot } from '@viamrobotics/prime-ui'

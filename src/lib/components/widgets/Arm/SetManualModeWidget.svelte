@@ -1,3 +1,7 @@
+<!--
+@component
+Sets manual mode with `setManualMode`, from a checkbox for the mode and a field for how many seconds it stays enabled. It reads `getProperties` once, and the fields are held back for an arm that does not report manual mode. It is in the manual mode group, shared with `Arm.ManualMode`, so while one change is in flight the other is disabled and a press is dropped, never queued. The group is separate from the motion group, so it does not block a move.
+-->
 <script
 	lang="ts"
 	module

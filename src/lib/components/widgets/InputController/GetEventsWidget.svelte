@@ -1,3 +1,7 @@
+<!--
+@component
+Reads the last event of each control with `getEvents` and shows its type, value, and time. It polls once a second and draws its own Pause, Refresh, and rate controls. It is a read, so it joins no conflict group and stays live. It takes no config props.
+-->
 <script
 	lang="ts"
 	module

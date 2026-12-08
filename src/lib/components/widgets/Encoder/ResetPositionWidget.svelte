@@ -1,3 +1,7 @@
+<!--
+@component
+Sets the current position as the new zero position in one press, with `resetPosition`. It joins the reset conflict group, shared with `Encoder.ZeroPosition`, so while a reset is in flight the other member is disabled and a press is dropped, never queued. Its status line reports the last reset, even one sent by another widget for the same encoder. It takes no config props.
+-->
 <script lang="ts">
 	import { EncoderClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'

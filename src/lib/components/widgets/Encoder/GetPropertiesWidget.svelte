@@ -1,3 +1,7 @@
+<!--
+@component
+Shows which position types the encoder supports, with `getProperties`, and polls it. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script lang="ts">
 	import { EncoderClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'

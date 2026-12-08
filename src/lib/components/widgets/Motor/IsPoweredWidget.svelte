@@ -1,3 +1,7 @@
+<!--
+@component
+Shows whether the motor is powered and the power fraction it is running at, using `isPowered`. It is a read, so it joins no conflict group.
+-->
 <script lang="ts">
 	import { StatusDot } from '@viamrobotics/prime-ui'
 	import { MotorClient } from '@viamrobotics/sdk'

@@ -1,3 +1,7 @@
+<!--
+@component
+Reads the audio input's sample rate, channel count, and supported codecs with `getProperties`. It is a read, so it joins no conflict group. It takes no config props.
+-->
 <script lang="ts">
 	import { AudioInClient } from '@viamrobotics/sdk'
 	import { createResourceClient } from '@viamrobotics/svelte-sdk'
