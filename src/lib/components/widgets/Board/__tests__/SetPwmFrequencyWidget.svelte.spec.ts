@@ -12,10 +12,12 @@ import type { BoardPinWidgetExtraProps } from '../board-pin-widget-extra-props'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import { missingPinReason, PIN_BUSY_REASON } from '../pin-held-back-reason'
+import { PWM_ROW_PX } from '../pwm-breakpoints'
 import SetGpioWidget from '../SetGpioWidget.svelte'
 import Subject from '../SetPwmFrequencyWidget.svelte'
 import { enterFrequency } from './fixtures/frequency-entry'
 import { frequencyField } from './fixtures/pin-fields'
+import { expectPinBeside, expectPwmRowMargin, PWM_ROW_CASES } from './fixtures/pwm-row'
 
 const VALUE_HINT = 'Enter a whole number of hertz to execute.'
 
@@ -172,5 +174,22 @@ describe('Board SetPWMFrequency widget in a 320 px pane', () => {
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+})
+
+describe('Board SetPWMFrequency widget around its row width', () => {
+	it.each(PWM_ROW_CASES)(
+		'puts Pin beside the value field only $side the row width',
+		async ({ width, onOneLine }) => {
+			await renderInPane<BoardPinWidgetExtraProps>(Subject, { width })
+
+			expectPinBeside(frequencyField(), onOneLine)
+		}
+	)
+
+	it('fits Pin and the value field in the row width with the margin floor to spare', async () => {
+		await renderInPane<BoardPinWidgetExtraProps>(Subject, { width: PWM_ROW_PX })
+
+		expectPwmRowMargin(frequencyField())
 	})
 })

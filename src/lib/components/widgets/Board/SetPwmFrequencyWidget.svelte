@@ -70,12 +70,12 @@
 </script>
 
 <ApiSection
-	class="flex-col gap-2"
+	class="@container flex-col gap-2"
 	method="SetPWMFrequency"
 	api={ResourceTriplets.Board}
 	mutations={[setFrequencyMutation]}
 >
-	<div class="flex flex-wrap items-end gap-2">
+	<div class="flex flex-col gap-2 @min-[22.5rem]:flex-row @min-[22.5rem]:items-end">
 		{#if sharedPin === undefined}
 			<TextField
 				bind:value={ownPin}

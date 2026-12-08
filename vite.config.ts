@@ -110,6 +110,7 @@ export default defineConfig({
 					},
 					include: WEBGL_SPECS,
 					fileParallelism: false,
+					setupFiles: ['src/test/public-sans-setup.ts'],
 				},
 			},
 		],

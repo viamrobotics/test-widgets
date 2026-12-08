@@ -1,5 +1,12 @@
 import { render, within } from '@testing-library/svelte'
 import {
+	type FieldRow,
+	holdsOneLine,
+	MARGIN_FLOOR_PX,
+	nameFieldRow,
+	queryFieldRows,
+} from '#lib/components/__tests__/fixtures/margin-floor.js'
+import {
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
@@ -33,6 +40,8 @@ const HEIGHT_CEILING_PX = { sm: 120, md: 240, lg: 480, xl: Number.POSITIVE_INFIN
 const HEIGHT_FLOOR_PX = { sm: 0, md: 120, lg: 240, xl: 480 }
 
 const LINUX_TEXT_HEIGHT_SLACK_PX = 8
+
+const BREAK_PRECISION_PX = 0.125
 
 const resourceEntries: [key: string, entry: ResourceWidgetsEntry][] =
 	Object.entries(resourceWidgets)
@@ -107,6 +116,73 @@ async function renderAt(testCase: ClassFloorCase, width: number) {
 	return within(container).getByTestId(BOX_TEST_ID)
 }
 
+function nextFrame() {
+	return new Promise<void>((resolve) => {
+		requestAnimationFrame(() => {
+			requestAnimationFrame(() => {
+				resolve()
+			})
+		})
+	})
+}
+
+async function holdsAt(box: HTMLElement, row: FieldRow, width: number) {
+	box.style.width = `${String(width)}px`
+	await nextFrame()
+	return holdsOneLine(row)
+}
+
+/** The narrowest width in `[narrow, wide]` at which `row` holds one line, given it holds at `wide`. */
+async function findBreak(box: HTMLElement, row: FieldRow, narrow: number, wide: number) {
+	let low = narrow
+	let high = wide
+	while (high - low > BREAK_PRECISION_PX) {
+		const middle = (low + high) / 2
+		if (await holdsAt(box, row, middle)) high = middle
+		else low = middle
+	}
+	return high
+}
+
+function px(value: number) {
+	return `${String(Math.round(value * 10) / 10)} px`
+}
+
+/**
+ * Describes how `row` misses the margin floor at `floorPx`, or returns `undefined` when it keeps
+ * it. A row on one line at its floor must still hold one line `MARGIN_FLOOR_PX` narrower. A row
+ * that is wrapped or stacked at its floor must still be so `MARGIN_FLOOR_PX` wider.
+ */
+async function describeMarginMiss(box: HTMLElement, row: FieldRow, floorPx: number) {
+	const name = nameFieldRow(row)
+	const holdsAtFloor = await holdsAt(box, row, floorPx)
+	const probePx = holdsAtFloor ? floorPx - MARGIN_FLOOR_PX : floorPx + MARGIN_FLOOR_PX
+	const holdsAtProbe = await holdsAt(box, row, probePx)
+	if (!row.element.isConnected)
+		return `${name} is replaced between ${px(floorPx)} and ${px(probePx)}`
+	if (holdsAtProbe === holdsAtFloor) return undefined
+
+	const breakPx = holdsAtFloor
+		? await findBreak(box, row, probePx, floorPx)
+		: await findBreak(box, row, floorPx, probePx)
+	return holdsAtFloor
+		? `${name} holds one line down to ${px(breakPx)}, only ${px(floorPx - breakPx)} under its ${px(floorPx)} floor`
+		: `${name} is wrapped or stacked at its ${px(floorPx)} floor and holds one line from ${px(breakPx)}, only ${px(breakPx - floorPx)} above it`
+}
+
+async function describeMarginMisses(box: HTMLElement, floorPx: number) {
+	await document.fonts.ready
+	await nextFrame()
+	const misses: string[] = []
+	for (const row of queryFieldRows(box)) {
+		const miss = await describeMarginMiss(box, row, floorPx)
+		if (miss !== undefined) misses.push(miss)
+	}
+	box.style.width = `${String(floorPx)}px`
+	await nextFrame()
+	return misses
+}
+
 vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
 	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
@@ -159,6 +235,32 @@ describe('resourceWidgets sizes at the class floor', () => {
 				await expect
 					.poll(() => Math.ceil(box.getBoundingClientRect().height), { message })
 					.toBeLessThanOrEqual(HEIGHT_CEILING_PX[size.height])
+			}
+		)
+	})
+
+	describe('margin floor', () => {
+		it.each(classFloorCases)(
+			'keeps every field row in $triplet $key at least the margin floor from where it wraps',
+			async (testCase) => {
+				stageReads(testCase)
+				const { size } = testCase.definition
+				const floorPx = WIDTH_CLASS_PX[size.width.min]
+
+				const box = await renderAt(testCase, floorPx)
+				await nextFrame()
+				const misses = await describeMarginMisses(box, floorPx)
+				const radians = within(box).queryByRole('radio', { name: 'Radians' })
+				if (radians) {
+					radians.click()
+					const radianMisses = await describeMarginMisses(box, floorPx)
+					misses.push(...radianMisses.map((miss) => `in radians, ${miss}`))
+				}
+
+				expect(
+					misses,
+					`${testCase.triplet} ${testCase.key} rows within the ${px(MARGIN_FLOOR_PX)} margin floor of where they wrap`
+				).toEqual([])
 			}
 		)
 	})
