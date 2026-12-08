@@ -8,6 +8,14 @@
   Units are assumed to be in Meters.
   Must not contain NaN.
 -->
+<script
+	module
+	lang="ts"
+>
+	// Two points of x, y, z each: the fewest LineGeometry can draw.
+	const MIN_LINE_COORDINATES = 6
+</script>
+
 <script lang="ts">
 	import { T } from '@threlte/core'
 	import { themeColor } from '@viamrobotics/tailwind-config/theme-color'
@@ -15,7 +23,7 @@
 	import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 	import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 
-	import { renderOrder } from './render-order'
+	import { RENDER_ORDER } from './render-order'
 
 	interface Props {
 		path: Float32Array | undefined
@@ -23,10 +31,11 @@
 
 	const { path }: Props = $props()
 
-	// Two points of x, y, z each: the fewest LineGeometry can draw.
-	const MIN_LINE_COORDINATES = 6
+	// LineMaterial's color setter needs a value, so an unset token falls back to an empty string, which
+	// three.js reads as its default white.
+	const pathColor = themeColor('--color-power-wire-bright') ?? ''
 
-	const updatePath = (xy?: Float32Array) => {
+	function updatePath(xy?: Float32Array) {
 		if (xy === undefined) {
 			return
 		}
@@ -54,10 +63,6 @@
 
 	const geometry = $derived(updatePath(path))
 
-	// LineMaterial's color setter needs a value, so an unset token falls back to an empty string, which
-	// three.js reads as its default white.
-	const pathColor = themeColor('--color-power-wire-bright') ?? ''
-
 	// three.js frees a geometry's GPU buffers only on an explicit dispose.
 	$effect(() => {
 		const drawn = geometry
@@ -68,7 +73,7 @@
 {#if geometry}
 	<T
 		is={Line2}
-		renderOrder={renderOrder.motionPath}
+		renderOrder={RENDER_ORDER.motionPath}
 	>
 		<T
 			is={LineMaterial}

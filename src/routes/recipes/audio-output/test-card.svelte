@@ -12,9 +12,9 @@
 <WidgetsProvider>
 	<div class="divide-light @container flex flex-col divide-y">
 		<div
-			role="group"
 			aria-label="Mutators"
 			class="divide-light grid grid-cols-1 divide-y *:p-2"
+			role="group"
 		>
 			<AudioOutput.Play
 				{partID}
@@ -26,9 +26,9 @@
 			/>
 		</div>
 		<div
-			role="group"
 			aria-label="Queries"
 			class="divide-light grid grid-cols-1 divide-y *:p-2"
+			role="group"
 		>
 			<AudioOutput.GetProperties
 				{partID}

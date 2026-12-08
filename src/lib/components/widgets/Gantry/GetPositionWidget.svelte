@@ -33,9 +33,9 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetPosition"
 	api={ResourceTriplets.Gantry}
-	class="grow flex-col gap-2"
 	queries={[positionQuery]}
 >
 	{@const positions = positionQuery.data}

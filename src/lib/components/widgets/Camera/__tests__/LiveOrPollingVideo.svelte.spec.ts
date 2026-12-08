@@ -1,27 +1,116 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { RobotClient } from '@viamrobotics/sdk'
-import { stubRobotClient } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { stubRobotClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+
+import type { VideoFrameInfo } from '../live-or-polling-video'
 
 import { VIAM_DEPTH_MIME_TYPE } from '../decode-viam-depth'
 import Subject from './LiveOrPollingVideo.spec.svelte'
-
-type TrackHandler = (event: { streams: MediaStream[] }) => void
 
 const stream = vi.hoisted(() => {
 	const state: {
 		getStream: Mock<(name: string) => void>
 		remove: Mock<(name: string) => void>
-		makeTrack: (name: string) => MediaStream | undefined
 		failure: Error | undefined
+		makeTrack: (name: string) => MediaStream | undefined
 	} = {
 		getStream: vi.fn<(name: string) => void>(),
 		remove: vi.fn<(name: string) => void>(),
-		makeTrack: () => undefined,
 		failure: undefined,
+		makeTrack: () => undefined,
 	}
+
 	return state
 })
+
+const partID = 'test-part'
+
+const resourceName = 'test-camera'
+
+const stoppers: (() => void)[] = []
+
+const truncatedDepthImage = {
+	sourceName: 'depth',
+	mimeType: VIAM_DEPTH_MIME_TYPE,
+	image: new Uint8Array([1, 2, 3]),
+}
+
+type TrackHandler = (event: Pick<RTCTrackEvent, 'streams'>) => void
+
+function videoElement() {
+	return screen.getByLabelText<HTMLVideoElement>(`${resourceName} stream`)
+}
+
+function topOffsetFromVideo(element: HTMLElement) {
+	return element.getBoundingClientRect().top - videoElement().getBoundingClientRect().top
+}
+
+function widthDifferenceFromVideo(element: HTMLElement) {
+	return element.getBoundingClientRect().width - videoElement().getBoundingClientRect().width
+}
+
+function heightDifferenceFromVideo(element: HTMLElement) {
+	return element.getBoundingClientRect().height - videoElement().getBoundingClientRect().height
+}
+
+function tooltipText() {
+	return screen.queryByRole('tooltip')?.textContent?.replaceAll(/\s+/gu, ' ').trim()
+}
+
+function streamNamed(name: string) {
+	const mediaStream = new MediaStream()
+	Object.defineProperty(mediaStream, 'id', { value: name })
+	return mediaStream
+}
+
+function framesNamed(name: string, width: number, height: number) {
+	const canvas = document.createElement('canvas')
+	canvas.width = width
+	canvas.height = height
+	const context = canvas.getContext('2d')
+	if (!context) throw new Error('No 2D context to draw the test frame')
+	const mediaStream = canvas.captureStream()
+	let shade = 255
+	const paint = () => {
+		shade = shade === 255 ? 254 : 255
+		context.fillStyle = `rgb(${shade} 0 0)`
+		context.fillRect(0, 0, width, height)
+	}
+
+	function begin() {
+		paint()
+		const timer = setInterval(paint, 16)
+		stoppers.push(() => {
+			clearInterval(timer)
+			for (const track of mediaStream.getTracks()) track.stop()
+		})
+	}
+
+	Object.defineProperty(mediaStream, 'id', { value: name })
+	return { mediaStream, begin }
+}
+
+function playingStreamNamed(name: string, width: number, height: number) {
+	const { mediaStream, begin } = framesNamed(name, width, height)
+	begin()
+	return mediaStream
+}
+
+async function pngOfSize(width: number, height: number) {
+	const canvas = new OffscreenCanvas(width, height)
+	canvas.getContext('2d')?.fillRect(0, 0, width, height)
+	const blob = await canvas.convertToBlob({ type: 'image/png' })
+	return new Uint8Array(await blob.arrayBuffer())
+}
+
+async function pngImage(width: number, height: number) {
+	return {
+		sourceName: 'color',
+		mimeType: 'image/png',
+		image: await pngOfSize(width, height),
+	}
+}
 
 vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@viamrobotics/sdk')>()),
@@ -56,84 +145,9 @@ vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
 }))
 
 vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')),
+	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
 	createStreamClient: vi.fn(),
 }))
-
-const partID = 'test-part'
-const resourceName = 'test-camera'
-
-const videoElement = () => screen.getByLabelText<HTMLVideoElement>(`${resourceName} stream`)
-
-const topOffsetFromVideo = (element: HTMLElement) =>
-	element.getBoundingClientRect().top - videoElement().getBoundingClientRect().top
-
-const widthDifferenceFromVideo = (element: HTMLElement) =>
-	element.getBoundingClientRect().width - videoElement().getBoundingClientRect().width
-
-const heightDifferenceFromVideo = (element: HTMLElement) =>
-	element.getBoundingClientRect().height - videoElement().getBoundingClientRect().height
-
-const tooltipText = () =>
-	screen.queryByRole('tooltip')?.textContent?.replaceAll(/\s+/gu, ' ').trim()
-
-const stoppers: (() => void)[] = []
-
-const streamNamed = (name: string) => {
-	const mediaStream = new MediaStream()
-	Object.defineProperty(mediaStream, 'id', { value: name })
-	return mediaStream
-}
-
-const framesNamed = (name: string, width: number, height: number) => {
-	const canvas = document.createElement('canvas')
-	canvas.width = width
-	canvas.height = height
-	const context = canvas.getContext('2d')
-	if (!context) throw new Error('No 2D context to draw the test frame')
-	const mediaStream = canvas.captureStream()
-	let shade = 255
-	const paint = () => {
-		shade = shade === 255 ? 254 : 255
-		context.fillStyle = `rgb(${shade} 0 0)`
-		context.fillRect(0, 0, width, height)
-	}
-	const begin = () => {
-		paint()
-		const timer = setInterval(paint, 16)
-		stoppers.push(() => {
-			clearInterval(timer)
-			for (const track of mediaStream.getTracks()) track.stop()
-		})
-	}
-	Object.defineProperty(mediaStream, 'id', { value: name })
-	return { mediaStream, begin }
-}
-
-const playingStreamNamed = (name: string, width: number, height: number) => {
-	const { mediaStream, begin } = framesNamed(name, width, height)
-	begin()
-	return mediaStream
-}
-
-const pngOfSize = async (width: number, height: number) => {
-	const canvas = new OffscreenCanvas(width, height)
-	canvas.getContext('2d')?.fillRect(0, 0, width, height)
-	const blob = await canvas.convertToBlob({ type: 'image/png' })
-	return new Uint8Array(await blob.arrayBuffer())
-}
-
-const pngImage = async (width: number, height: number) => ({
-	sourceName: 'color',
-	mimeType: 'image/png',
-	image: await pngOfSize(width, height),
-})
-
-const truncatedDepthImage = {
-	sourceName: 'depth',
-	mimeType: VIAM_DEPTH_MIME_TYPE,
-	image: new Uint8Array([1, 2, 3]),
-}
 
 beforeEach(() => {
 	stubRobotClient(new RobotClient())
@@ -169,9 +183,11 @@ describe('LiveOrPollingVideo', () => {
 		await vi.waitFor(() => {
 			expect(stream.getStream, 'the remount asks for the stream again').toHaveBeenCalledTimes(2)
 		})
+
 		expect(stream.getStream, 'the remount asks for the camera by name').toHaveBeenLastCalledWith(
 			resourceName
 		)
+
 		await vi.waitFor(() => {
 			expect(videoElement().srcObject, 'the remount shows its own track').toBe(tracks[1])
 		})
@@ -181,6 +197,7 @@ describe('LiveOrPollingVideo', () => {
 		render(Subject, {
 			props: { partID, resourceName, error: new Error('no node found') },
 		})
+
 		const errorText = await screen.findByText('Error: no node found')
 		const offsetBeforeScroll = topOffsetFromVideo(errorText)
 		const scroller = screen.getByTestId('scroller')
@@ -201,6 +218,7 @@ describe('LiveOrPollingVideo', () => {
 				fit: 'keep-ratio',
 			},
 		})
+
 		const errorText = await screen.findByText('Error: no node found')
 		const overlay = errorText.closest<HTMLElement>('.absolute')
 		if (!overlay) throw new Error('No overlay around the error text')
@@ -210,6 +228,7 @@ describe('LiveOrPollingVideo', () => {
 				message: 'the overlay is as wide as the video',
 			})
 			.toBe(0)
+
 		await expect
 			.poll(() => heightDifferenceFromVideo(overlay), {
 				message: 'the overlay is as tall as the video',
@@ -224,9 +243,11 @@ describe('LiveOrPollingVideo', () => {
 		await expect
 			.poll(() => topOffsetFromVideo(bar), { message: 'the bar starts at the top edge' })
 			.toBe(0)
+
 		await expect
 			.poll(() => widthDifferenceFromVideo(bar), { message: 'the bar spans the video' })
 			.toBe(0)
+
 		expect(bar.getBoundingClientRect().height).toBeLessThan(
 			videoElement().getBoundingClientRect().height
 		)
@@ -251,6 +272,7 @@ describe('LiveOrPollingVideo', () => {
 			beginFrames = frames.begin
 			return frames.mediaStream
 		}
+
 		render(Subject, { props: { partID, resourceName, isLive: true } })
 		expect(
 			await screen.findByRole('progressbar', { name: 'Loading' }),
@@ -266,33 +288,36 @@ describe('LiveOrPollingVideo', () => {
 			.not.toBeInTheDocument()
 	})
 
-	it('sends a failed poll to onPollingError instead of drawing it over the video', async () => {
-		const onPollingError = vi.fn<(error: Error | undefined) => void>()
+	it('sends a failed poll to onpollingerror instead of drawing it over the video', async () => {
+		const onpollingerror = vi.fn<(error: Error | undefined) => void>()
 		const error = new Error('deadline exceeded')
 
-		render(Subject, { props: { partID, resourceName, error, onPollingError } })
+		render(Subject, { props: { partID, resourceName, error, onpollingerror } })
 
 		await vi.waitFor(() => {
-			expect(onPollingError).toHaveBeenLastCalledWith(error)
+			expect(onpollingerror).toHaveBeenLastCalledWith(error)
 		})
+
 		expect(screen.queryByText('Error: deadline exceeded')).not.toBeInTheDocument()
 	})
 
 	it('keeps the stream on the video after a reported poll fails, so the last good frame stays', async () => {
 		const images = [await pngImage(200, 100)]
-		const onPollingError = vi.fn<(error: Error | undefined) => void>()
+		const onpollingerror = vi.fn<(error: Error | undefined) => void>()
 		const error = new Error('deadline exceeded')
-		render(Subject, { props: { partID, resourceName, images, onPollingError, failsLater: error } })
+		render(Subject, { props: { partID, resourceName, images, onpollingerror, failsLater: error } })
 		await expect
 			.poll(() => videoElement().videoWidth, { message: 'the good frame is drawn' })
 			.toBe(200)
+
 		const streamWithGoodFrame = videoElement().srcObject
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Fail the poll' }))
 
 		await vi.waitFor(() => {
-			expect(onPollingError, 'the failed poll is reported').toHaveBeenLastCalledWith(error)
+			expect(onpollingerror, 'the failed poll is reported').toHaveBeenLastCalledWith(error)
 		})
+
 		expect(videoElement().srcObject, 'the same stream stays').toBe(streamWithGoodFrame)
 		expect(videoElement().videoWidth, 'the good frame stays').toBe(200)
 	})
@@ -305,15 +330,15 @@ describe('LiveOrPollingVideo', () => {
 		).toBeInTheDocument()
 	})
 
-	it('sends a depth frame that fails to decode to onPollingError', async () => {
-		const onPollingError = vi.fn<(error: Error | undefined) => void>()
+	it('sends a depth frame that fails to decode to onpollingerror', async () => {
+		const onpollingerror = vi.fn<(error: Error | undefined) => void>()
 
 		render(Subject, {
-			props: { partID, resourceName, images: [truncatedDepthImage], onPollingError },
+			props: { partID, resourceName, images: [truncatedDepthImage], onpollingerror },
 		})
 
 		await vi.waitFor(() => {
-			expect(onPollingError).toHaveBeenLastCalledWith(
+			expect(onpollingerror).toHaveBeenLastCalledWith(
 				new Error('Failed to decode depth frame: truncated or corrupt buffer')
 			)
 		})
@@ -326,9 +351,9 @@ describe('LiveOrPollingVideo', () => {
 	})
 
 	it('draws no fps badge when the host takes the frame reports', () => {
-		const onFrame = vi.fn<(frame: { fps: number; width: number; height: number }) => void>()
+		const onframe = vi.fn<(frame: VideoFrameInfo) => void>()
 
-		render(Subject, { props: { partID, resourceName, onFrame } })
+		render(Subject, { props: { partID, resourceName, onframe } })
 
 		expect(screen.queryByText(/fps$/u)).not.toBeInTheDocument()
 	})
@@ -341,6 +366,7 @@ describe('LiveOrPollingVideo', () => {
 		await vi.waitFor(() => {
 			expect(stream.getStream, 'the stream was requested').toHaveBeenCalledWith(resourceName)
 		})
+
 		expect(videoElement().srcObject).toBeNull()
 	})
 
@@ -356,10 +382,12 @@ describe('LiveOrPollingVideo', () => {
 				showMousePositionTooltip: true,
 			},
 		})
+
 		const video = videoElement()
 		await expect
 			.poll(() => video.videoWidth, { message: 'the 200 px wide frame is drawn' })
 			.toBe(200)
+
 		const box = video.getBoundingClientRect()
 
 		await fireEvent.mouseEnter(video)
@@ -383,10 +411,12 @@ describe('LiveOrPollingVideo', () => {
 				showMousePositionTooltip: true,
 			},
 		})
+
 		const video = videoElement()
 		await expect
 			.poll(() => video.videoWidth, { message: 'the 200 px wide frame is playing' })
 			.toBe(200)
+
 		const box = video.getBoundingClientRect()
 
 		await fireEvent.mouseEnter(video)
@@ -408,6 +438,7 @@ describe('LiveOrPollingVideo', () => {
 				showMousePositionTooltip: true,
 			},
 		})
+
 		const video = videoElement()
 		const box = video.getBoundingClientRect()
 
@@ -442,9 +473,11 @@ describe('LiveOrPollingVideo', () => {
 		const { rerender } = render(Subject, {
 			props: { partID, resourceName, images: [await pngImage(200, 100)] },
 		})
+
 		await vi.waitFor(() => {
 			expect(create, 'the first frame gets a URL').toHaveBeenCalledTimes(1)
 		})
+
 		const firstUrl = create.mock.results[0]?.value
 
 		await rerender({ images: [await pngImage(100, 50)] })
@@ -452,6 +485,7 @@ describe('LiveOrPollingVideo', () => {
 		await vi.waitFor(() => {
 			expect(create, 'the second frame gets a URL').toHaveBeenCalledTimes(2)
 		})
+
 		expect(revoke).toHaveBeenCalledWith(firstUrl)
 	})
 
@@ -461,9 +495,11 @@ describe('LiveOrPollingVideo', () => {
 		const { unmount } = render(Subject, {
 			props: { partID, resourceName, images: [await pngImage(200, 100)] },
 		})
+
 		await vi.waitFor(() => {
 			expect(create, 'the frame gets a URL').toHaveBeenCalledTimes(1)
 		})
+
 		const url = create.mock.results[0]?.value
 		expect(revoke, 'the URL is kept while the frame shows').not.toHaveBeenCalledWith(url)
 
@@ -472,16 +508,17 @@ describe('LiveOrPollingVideo', () => {
 		expect(revoke).toHaveBeenCalledWith(url)
 	})
 
-	it('sends a dropped Live stream to onStreamError instead of drawing it over the video', async () => {
-		const onStreamError = vi.fn<(error: Error) => void>()
+	it('sends a dropped Live stream to onstreamerror instead of drawing it over the video', async () => {
+		const onstreamerror = vi.fn<(error: Error) => void>()
 		const failure = new Error('stream dropped')
 		stream.failure = failure
 
-		render(Subject, { props: { partID, resourceName, isLive: true, onStreamError } })
+		render(Subject, { props: { partID, resourceName, isLive: true, onstreamerror } })
 
 		await vi.waitFor(() => {
-			expect(onStreamError).toHaveBeenLastCalledWith(failure)
+			expect(onstreamerror).toHaveBeenLastCalledWith(failure)
 		})
+
 		expect(screen.queryByText('Error: stream dropped')).not.toBeInTheDocument()
 	})
 

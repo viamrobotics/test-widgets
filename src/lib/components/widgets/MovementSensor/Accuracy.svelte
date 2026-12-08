@@ -2,6 +2,7 @@
 	import type { MovementSensorAccuracy } from '@viamrobotics/sdk'
 
 	import { TextField } from '@viamrobotics/prime-controls'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
@@ -11,8 +12,6 @@
 
 	const { data }: Props = $props()
 
-	const MISSING_VALUE = '-'
-
 	const PositionNmeaGgaFixes = {
 		INVALID: 0,
 		GPS: 1,
@@ -21,10 +20,11 @@
 		FRTK: 5,
 	}
 
-	const formatOrUndefined = (value: number | undefined) =>
-		value === undefined ? undefined : formatNumeric(value)
+	function formatOrUndefined(value: number | undefined) {
+		return value === undefined ? undefined : formatNumeric(value)
+	}
 
-	const fixLabel = (fix: number | undefined) => {
+	function fixLabel(fix: number | undefined) {
 		if (fix === PositionNmeaGgaFixes.INVALID) return 'Invalid'
 		if (fix === PositionNmeaGgaFixes.GPS) return 'GPS'
 		if (fix === PositionNmeaGgaFixes.DG) return 'DGPS/DGNSS'
@@ -33,13 +33,15 @@
 		return MISSING_VALUE
 	}
 
-	const fixHint = (fix: number | undefined) => {
+	function fixHint(fix: number | undefined) {
 		if (fix === PositionNmeaGgaFixes.GPS || fix === PositionNmeaGgaFixes.DG) {
 			return 'Expect 1-5m accuracy.'
 		}
+
 		if (fix === PositionNmeaGgaFixes.RTK || fix === PositionNmeaGgaFixes.FRTK) {
 			return 'Expect 2-50cm accuracy.'
 		}
+
 		return undefined
 	}
 

@@ -5,17 +5,16 @@
 		value: string
 		options: string[]
 		label: string
-		onChange: (value: string) => void
 	}
 
-	const { value, options, label, onChange }: Props = $props()
+	let { value = $bindable(), options, label }: Props = $props()
 
 	const items = $derived(options.map((name) => ({ value: name, label: name })))
 </script>
 
 <Select
-	{items}
+	bind:value
 	{label}
+	{items}
 	placeholder="Select a frame…"
-	bind:value={() => value, onChange}
 />

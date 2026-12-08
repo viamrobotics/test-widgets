@@ -21,7 +21,11 @@
 
 	const ZERO_POSE: Pose = { x: 0, y: 0, z: 0, oX: 0, oY: 0, oZ: 1, theta: 0 }
 
-	const parseErrorOf = (parse: (json: string) => unknown, json: string): string | undefined => {
+	const NO_FRAME_REASON = 'Choose a component to move.'
+	const BUSY_REASON = 'Wait for the move in flight to finish.'
+	const NO_POSE_REASON = 'Wait for the current pose to load.'
+
+	function parseErrorOf(parse: (json: string) => unknown, json: string): string | undefined {
 		try {
 			parse(json)
 			return undefined
@@ -39,7 +43,7 @@
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import PoseEditor from '#lib/components/PoseEditor.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
-	import { useEditedTargets } from '#lib/components/use-edited-targets.svelte.js'
+	import { useEditedTargets } from '#lib/components/useEditedTargets.js'
 	import { PersistedState } from 'runed'
 
 	import JsonArgumentFolder from './JsonArgumentFolder.svelte'
@@ -50,12 +54,12 @@
 		frameName: string
 		/** The reference frame the destination pose is expressed in. */
 		destination: string
-		currentPose?: Pose
 		isPending: boolean
+		storageKey: string
+		currentPose?: Pose
 		/** The last move's result, or an empty string before the first one. */
 		statusText?: string
-		storageKey: string
-		onExecute: (input: MoveInput) => void
+		onexecute: (input: MoveInput) => void
 	}
 
 	const {
@@ -65,7 +69,7 @@
 		isPending,
 		statusText = '',
 		storageKey,
-		onExecute,
+		onexecute,
 	}: Props = $props()
 
 	const livePose = $derived(currentPose ?? ZERO_POSE)
@@ -78,6 +82,7 @@
 			(key) => DRIFT_THRESHOLDS[key]
 		),
 	})
+
 	const targets = $derived(editSession.targets)
 
 	const pose = $derived<Pose>({
@@ -90,7 +95,7 @@
 		theta: targets.target('theta'),
 	})
 
-	const handlePoseChange = (next: Pose) => {
+	function onposechange(next: Pose) {
 		for (const key of POSE_KEYS) {
 			if (next[key] !== pose[key]) {
 				targets.edit(key, next[key])
@@ -116,10 +121,6 @@
 	const worldStateError = $derived(parseErrorOf(parseWorldState, worldState.current))
 	const constraintsError = $derived(parseErrorOf(parseConstraints, constraints.current))
 
-	const NO_FRAME_REASON = 'Choose a component to move.'
-	const BUSY_REASON = 'Wait for the move in flight to finish.'
-	const NO_POSE_REASON = 'Wait for the current pose to load.'
-
 	// The first pose read seeds the editor, so Execute never sends the zero pose the fields start on.
 	const heldBackReason = $derived.by(() => {
 		if (frameName === '') return NO_FRAME_REASON
@@ -128,9 +129,9 @@
 		return undefined
 	})
 
-	const execute = () => {
+	function execute() {
 		if (heldBackReason !== undefined) return
-		onExecute({
+		onexecute({
 			referenceFrame: destination,
 			pose,
 			worldStateJson: worldState.current,
@@ -142,9 +143,9 @@
 <div class="flex min-w-0 flex-col gap-3">
 	<PoseEditor
 		{pose}
-		onPoseChange={handlePoseChange}
 		{fieldStatus}
-		onFieldReset={(key) => {
+		{onposechange}
+		onfieldreset={(key) => {
 			targets.reset(key)
 		}}
 	>
@@ -153,19 +154,23 @@
 
 	<JsonArgumentFolder
 		title="World state"
-		value={worldState.current}
-		onValueChange={(next) => {
-			worldState.current = next
-		}}
+		bind:value={
+			() => worldState.current,
+			(next) => {
+				worldState.current = next
+			}
+		}
 		parseError={worldStateError}
 	/>
 
 	<JsonArgumentFolder
 		title="Constraints"
-		value={constraints.current}
-		onValueChange={(next) => {
-			constraints.current = next
-		}}
+		bind:value={
+			() => constraints.current,
+			(next) => {
+				constraints.current = next
+			}
+		}
 		parseError={constraintsError}
 	/>
 
@@ -173,8 +178,8 @@
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={execute}
 				>

@@ -14,11 +14,11 @@ const SET_POWER_SHARE = 0.4
  * GoFor, and GoTo in a stack under SetPower, and IsMoving floating over them at its minimum size.
  * Returns undefined when the motor's entry no longer lists one of those keys.
  */
-export const initialMotorLayout = (
-	resource: ResourceName
-): LayoutNode<ResourcePane> | undefined => {
+export function initialMotorLayout(resource: ResourceName): LayoutNode<ResourcePane> | undefined {
 	const panes = resourcePanes(resource)
-	const widget = (key: string) => panes.find(({ data }) => data.key === key)
+	function widget(key: string) {
+		return panes.find(({ data }) => data.key === key)
+	}
 
 	const quickMove = widget('quickMove')
 	const setPower = widget('setPower')

@@ -1,3 +1,17 @@
+<script
+	module
+	lang="ts"
+>
+	const DEFAULT_SIGNALING_ADDRESS = 'https://app.viam.com:443'
+
+	const FOUND_LABELS = {
+		host: 'host',
+		partId: 'part ID',
+		apiKeyId: 'API key ID',
+		apiKeyValue: 'API key',
+	} as const
+</script>
+
 <script lang="ts">
 	import { mdiCheck, mdiClose } from '@mdi/js'
 	import { Checkbox } from '@viamrobotics/prime-controls'
@@ -30,25 +44,18 @@
 
 	let { open = $bindable(), machines, onadded }: Props = $props()
 
-	const DEFAULT_SIGNALING_ADDRESS = 'https://app.viam.com:443'
-
-	const emptyFields = () => ({
-		name: '',
-		host: '',
-		partId: '',
-		apiKeyId: '',
-		apiKeyValue: '',
-		signalingAddress: DEFAULT_SIGNALING_ADDRESS,
-		serviceHost: '',
-		disableSessions: false,
-	})
-
-	const FOUND_LABELS = {
-		host: 'host',
-		partId: 'part ID',
-		apiKeyId: 'API key ID',
-		apiKeyValue: 'API key',
-	} as const
+	function emptyFields() {
+		return {
+			name: '',
+			host: '',
+			partId: '',
+			apiKeyId: '',
+			apiKeyValue: '',
+			signalingAddress: DEFAULT_SIGNALING_ADDRESS,
+			serviceHost: '',
+			disableSessions: false,
+		}
+	}
 
 	let fields = $state(emptyFields())
 	let pastedText = $state('')
@@ -61,19 +68,23 @@
 		partId: fields.partId.trim(),
 		signalingAddress: fields.signalingAddress.trim(),
 	})
+
 	const isEnvName = $derived(machines.isEnvConfig(trimmed.name))
 	const nameError = $derived.by(() => {
 		if (trimmed.name === '') return 'Enter a name.'
 		return isEnvName ? 'A machine from .env.local already has this name.' : undefined
 	})
+
 	const missing = $derived({
 		host: trimmed.host === '',
 		partId: trimmed.partId === '',
 		signalingAddress: trimmed.signalingAddress === '',
 	})
+
 	const isValid = $derived(
 		nameError === undefined && !missing.host && !missing.partId && !missing.signalingAddress
 	)
+
 	const pastedConfigs = $derived(pasted?.kind === 'configs' ? pasted.configs : undefined)
 
 	const foundSummary = $derived.by(() => {
@@ -82,17 +93,18 @@
 		const found = Object.entries(FOUND_LABELS).flatMap(([field, label]) =>
 			field in details ? [label] : []
 		)
+
 		return found.length > 0 ? `Found ${new Intl.ListFormat('en').format(found)}` : undefined
 	})
 
-	const reset = () => {
+	function reset() {
 		fields = emptyFields()
 		pastedText = ''
 		pasted = undefined
 		isSubmitted = false
 	}
 
-	const fill = (details: ConnectionDetails) => {
+	function fill(details: ConnectionDetails) {
 		fields = {
 			name: details.name ?? fields.name,
 			host: details.host ?? fields.host,
@@ -105,22 +117,26 @@
 		}
 	}
 
-	const readPaste = () => {
+	function readPaste() {
 		pasted = readPastedConnection(pastedText)
 		if (pasted?.kind === 'details') fill(pasted.details)
 	}
 
-	const optional = (value: string) => (value.trim() === '' ? undefined : value.trim())
+	function optional(value: string) {
+		return value.trim() === '' ? undefined : value.trim()
+	}
 
-	const formConfig = (): NamedMachineConfig => ({
-		...trimmed,
-		apiKeyId: optional(fields.apiKeyId),
-		apiKeyValue: optional(fields.apiKeyValue),
-		serviceHost: optional(fields.serviceHost),
-		disableSessions: fields.disableSessions || undefined,
-	})
+	function formConfig(): NamedMachineConfig {
+		return {
+			...trimmed,
+			apiKeyId: optional(fields.apiKeyId),
+			apiKeyValue: optional(fields.apiKeyValue),
+			serviceHost: optional(fields.serviceHost),
+			disableSessions: fields.disableSessions || undefined,
+		}
+	}
 
-	const add = (configs: NamedMachineConfig[]) => {
+	function add(configs: NamedMachineConfig[]) {
 		const first = configs.find(({ name }) => !machines.isEnvConfig(name))
 		machines.add(configs)
 		open = false
@@ -128,17 +144,20 @@
 		if (first) onadded(first.name)
 	}
 
-	const submit = (event: SubmitEvent) => {
+	function submit(event: SubmitEvent) {
 		event.preventDefault()
 		if (pastedConfigs) {
 			add(pastedConfigs)
 			return
 		}
+
 		isSubmitted = true
 		if (isValid) add([formConfig()])
 	}
 
-	const fieldState = (hasError: boolean) => (isSubmitted && hasError ? 'error' : 'none')
+	function fieldState(hasError: boolean) {
+		return isSubmitted && hasError ? 'error' : 'none'
+	}
 </script>
 
 <Dialog bind:open>
@@ -147,14 +166,14 @@
 	>
 		<form
 			class="flex min-h-0 flex-col"
-			onsubmit={submit}
 			novalidate
+			onsubmit={submit}
 		>
 			<header class="border-light flex items-center gap-2 border-b px-4 py-3">
 				<Dialog.Title class="text-heading text-base font-semibold">Add a machine</Dialog.Title>
 				<Dialog.Close
-					class="icon-button ml-auto"
 					aria-label="Close"
+					class="icon-button ml-auto"
 				>
 					<Icon
 						icon={mdiClose}
@@ -182,10 +201,10 @@
 						<Label class="text-xs" />
 						<Textarea
 							bind:value={pastedText}
-							oninput={readPaste}
+							class="font-roboto-mono text-xs"
 							rows={9}
 							spellcheck="false"
-							class="font-roboto-mono text-xs"
+							oninput={readPaste}
 						/>
 						<Hint>
 							Reads the host and API key from the TypeScript or Python sample, or a machine config
@@ -224,8 +243,8 @@
 				</section>
 
 				<div
-					aria-hidden="true"
 					class="bg-light hidden w-px self-stretch sm:block"
+					aria-hidden="true"
 				></div>
 
 				<fieldset
@@ -238,9 +257,9 @@
 					</legend>
 					<Field
 						label="Name"
+						class="flex flex-col gap-1"
 						required
 						state={fieldState(nameError !== undefined)}
-						class="flex flex-col gap-1"
 					>
 						<Label class="text-xs" />
 						<Input bind:value={fields.name} />
@@ -252,9 +271,9 @@
 					</Field>
 					<Field
 						label="Host"
+						class="flex flex-col gap-1"
 						required
 						state={fieldState(missing.host)}
-						class="flex flex-col gap-1"
 					>
 						<Label class="text-xs" />
 						<Input
@@ -265,9 +284,9 @@
 					</Field>
 					<Field
 						label="Part ID"
+						class="flex flex-col gap-1"
 						required
 						state={fieldState(missing.partId)}
-						class="flex flex-col gap-1"
 					>
 						<Label class="text-xs" />
 						<Input
@@ -295,10 +314,10 @@
 						>
 							<Label class="text-xs" />
 							<Input
-								type="password"
 								bind:value={fields.apiKeyValue}
-								autocomplete="off"
 								class="font-roboto-mono text-xs"
+								type="password"
+								autocomplete="off"
 							/>
 						</Field>
 					</div>
@@ -309,9 +328,9 @@
 						<Collapsible.Content class="flex flex-col gap-3 pt-2">
 							<Field
 								label="Signaling address"
+								class="flex flex-col gap-1"
 								required
 								state={fieldState(missing.signalingAddress)}
-								class="flex flex-col gap-1"
 							>
 								<Label class="text-xs" />
 								<Input
@@ -329,13 +348,13 @@
 								<Label class="text-xs" />
 								<Input
 									bind:value={fields.serviceHost}
-									placeholder="Same as the host"
 									class="font-roboto-mono text-xs"
+									placeholder="Same as the host"
 								/>
 							</Field>
 							<Checkbox
-								label="Disable sessions"
 								bind:checked={fields.disableSessions}
+								label="Disable sessions"
 							/>
 						</Collapsible.Content>
 					</Collapsible>
@@ -346,8 +365,8 @@
 				<p class="text-subtle-2 text-xs">Saved in this browser only, never committed.</p>
 				<Dialog.Close class="button ml-auto">Cancel</Dialog.Close>
 				<button
-					type="submit"
 					class="button button-dark"
+					type="submit"
 				>
 					{pastedConfigs ? `Add ${pastedConfigs.length} machines` : 'Add and connect'}
 				</button>

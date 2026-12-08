@@ -10,17 +10,17 @@
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 	<span class="inline-flex items-center gap-1">
 		<span
-			aria-hidden="true"
 			class="size-2 rounded-full"
 			style:background-color="var({MAP_COLOR_TOKENS.xAxis})"
+			aria-hidden="true"
 		></span>
 		<span class="text-subtle-1 text-xs">x axis</span>
 	</span>
 	<span class="inline-flex items-center gap-1">
 		<span
-			aria-hidden="true"
 			class="size-2 rounded-full"
 			style:background-color="var({MAP_COLOR_TOKENS.yAxis})"
+			aria-hidden="true"
 		></span>
 		<span class="text-subtle-1 text-xs">y axis</span>
 	</span>

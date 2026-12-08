@@ -26,6 +26,7 @@
 		z: 'oZ',
 		w: 'theta',
 	}
+
 	const ORIENTATION_LABELS = {
 		x: FIELD_LABELS.oX,
 		y: FIELD_LABELS.oY,
@@ -50,7 +51,6 @@
 </script>
 
 <script lang="ts">
-	import type { FieldState } from '@viamrobotics/prime-ui'
 	import type { Snippet } from 'svelte'
 
 	import { mdiBackupRestore } from '@mdi/js'
@@ -62,40 +62,42 @@
 	import { degreesToRadians, formatNumeric, radiansToDegrees } from '#lib/format.js'
 	import { parsePastedPose } from '#lib/parse-pasted-pose.js'
 
+	import type { TypedValue } from './pose-editor.ts'
+	import type { StatusIndicator } from './status-indicator.ts'
+
 	interface Props {
 		pose: Pose
 		heading: Snippet
-		/** `changedKeys` lists every field the change set: one for a typed edit, all seven for a paste. */
-		onPoseChange: (pose: Pose, changedKeys: PoseKey[]) => void
 		fieldStatus?: (key: keyof Pose) => PoseFieldStatus
-		onFieldReset?: (key: keyof Pose) => void
+		onfieldreset?: (key: keyof Pose) => void
+		/** `changedKeys` lists every field the change set: one for a typed edit, all seven for a paste. */
+		onposechange: (pose: Pose, changedKeys: PoseKey[]) => void
 	}
 
-	const { pose, heading, fieldStatus, onFieldReset, onPoseChange }: Props = $props()
+	const { pose, heading, fieldStatus, onfieldreset, onposechange }: Props = $props()
 
 	const uid = $props.id()
 	const headingId = `${uid}-heading`
-	const statusId = (key: PoseKey) => `${uid}-${key}-status`
+	function statusId(key: PoseKey) {
+		return `${uid}-${key}-status`
+	}
 
 	let useRadians = $state(false)
-
-	interface TypedValue {
-		shown: number
-		stored: number
-	}
 
 	// The number under the cursor, kept unrounded while the pose still holds it, so a field
 	// bound per keystroke never rewrites a third decimal the user is typing.
 	let typed = $state<Partial<Record<PoseKey, TypedValue>>>({})
 
-	const toDisplay = (key: PoseKey, value: number) =>
-		key === 'theta' && useRadians ? degreesToRadians(value) : value
+	function toDisplay(key: PoseKey, value: number) {
+		return key === 'theta' && useRadians ? degreesToRadians(value) : value
+	}
 
-	const shownValue = (key: PoseKey): number => {
+	function shownValue(key: PoseKey): number {
 		const entry = typed[key]
 		if (entry?.stored === pose[key]) {
 			return entry.shown
 		}
+
 		return Number.parseFloat(formatNumeric(toDisplay(key, pose[key])))
 	}
 
@@ -104,6 +106,7 @@
 		y: shownValue('y'),
 		z: shownValue('z'),
 	})
+
 	const orientationValue: PointValue = $derived({
 		x: shownValue('oX'),
 		y: shownValue('oY'),
@@ -115,31 +118,32 @@
 	// regardless of the display unit currently selected.
 	const copyData = $derived(JSON.stringify(pose))
 
-	const handlePaste = (data: string): boolean => {
+	function onpaste(data: string): boolean {
 		const parsed = parsePastedPose(data)
 		if (!parsed) {
 			return false
 		}
-		onPoseChange(parsed, [...POSE_KEYS])
+
+		onposechange(parsed, [...POSE_KEYS])
 		return true
 	}
 
-	const handleValueChange = (key: PoseKey, inputValue: number) => {
+	function applyValue(key: PoseKey, inputValue: number) {
 		const stored = key === 'theta' && useRadians ? radiansToDegrees(inputValue) : inputValue
 		typed = { ...typed, [key]: { shown: inputValue, stored } }
-		onPoseChange({ ...pose, [key]: stored }, [key])
+		onposechange({ ...pose, [key]: stored }, [key])
 	}
 
-	const handlePointChange = (
+	function applyPoint(
 		keys: Partial<Record<PointAxis, PoseKey>>,
 		previous: PointValue,
 		next: PointValue
-	) => {
+	) {
 		for (const axis of ['x', 'y', 'z', 'w'] satisfies PointAxis[]) {
 			const key = keys[axis]
 			const value = next[axis]
 			if (key !== undefined && value !== undefined && value !== previous[axis]) {
-				handleValueChange(key, value)
+				applyValue(key, value)
 			}
 		}
 	}
@@ -154,20 +158,17 @@
 		theta: useRadians ? ' rad' : '°',
 	})
 
-	interface StatusIndicator {
-		state: FieldState
-		message: string
-	}
-
-	const statusIndicator = (key: PoseKey): StatusIndicator | undefined => {
+	function statusIndicator(key: PoseKey): StatusIndicator | undefined {
 		const status = fieldStatus?.(key)
 		if (status?.drift !== undefined) {
 			const amount = formatNumeric(toDisplay(key, status.drift))
 			return { state: 'warn', message: `Arm moved ${amount}${units[key]}.` }
 		}
+
 		if (status?.isEdited && status.isMoving) {
 			return { state: 'info', message: 'The arm is moving. Your edit is kept.' }
 		}
+
 		return undefined
 	}
 
@@ -176,24 +177,25 @@
 		for (const key of POSE_KEYS) {
 			byKey[key] = statusIndicator(key)
 		}
+
 		return byKey
 	})
 
-	const resetAction = (key: PoseKey): NumberFieldAction | undefined => {
+	function resetAction(key: PoseKey): NumberFieldAction | undefined {
 		const status = fieldStatus?.(key)
-		if (!status || !onFieldReset) return undefined
+		if (!status || !onfieldreset) return undefined
 		const current = `${formatNumeric(toDisplay(key, status.current))}${units[key]}`
 		return {
 			icon: mdiBackupRestore,
 			label: `Reset ${FIELD_LABELS[key]} to ${current}`,
 			disabled: !status.isEdited,
 			onclick: () => {
-				onFieldReset(key)
+				onfieldreset(key)
 			},
 		}
 	}
 
-	const positionResetAction = (axis: PointAxis) => {
+	function positionResetAction(axis: PointAxis) {
 		const key = POSITION_KEYS[axis]
 		return key ? resetAction(key) : undefined
 	}
@@ -229,38 +231,42 @@
 		</span>
 		<div class="ml-auto flex items-center gap-1">
 			<AngleUnitToggle
-				{useRadians}
-				onToggle={() => {
-					useRadians = !useRadians
-					typed = { ...typed, theta: undefined }
-				}}
+				bind:useRadians={
+					() => useRadians,
+					(value) => {
+						useRadians = value
+						typed = { ...typed, theta: undefined }
+					}
+				}
 			/>
 			<CopyButton data={copyData} />
-			<PasteButton onPaste={handlePaste} />
+			<PasteButton {onpaste} />
 		</div>
 	</div>
 
-	<!-- Two columns from the width where each holds Position's three axes and their reset buttons in one row, 22.75rem a column. -->
+	<!-- The widths are POSE_AXES_ROW_PX and POSE_TWO_COLUMN_PX in pose-editor-breakpoints.ts: an axes row on one line from 26.5rem, and two columns of that width from 53.5rem. -->
 	<div
-		role="group"
 		aria-labelledby={headingId}
-		class="grid grid-cols-1 items-start gap-2 @min-[46rem]:grid-cols-2 @min-[46rem]:gap-2"
+		class="grid grid-cols-1 items-start gap-2 @min-[53.5rem]:grid-cols-2"
+		role="group"
 	>
 		<Point
+			bind:value={
+				() => positionValue,
+				(next) => {
+					applyPoint(POSITION_KEYS, positionValue, next)
+				}
+			}
 			label="Position, mm"
+			stacking="manual"
+			axesClass="flex-col @min-[26.5rem]:flex-row"
 			step={POSITION_STEP}
 			axes={{
 				x: { state: indicators.x?.state, describedBy: indicators.x && statusId('x') },
 				y: { state: indicators.y?.state, describedBy: indicators.y && statusId('y') },
 				z: { state: indicators.z?.state, describedBy: indicators.z && statusId('z') },
 			}}
-			action={fieldStatus && onFieldReset ? positionResetAction : undefined}
-			bind:value={
-				() => positionValue,
-				(next) => {
-					handlePointChange(POSITION_KEYS, positionValue, next)
-				}
-			}
+			resolveAction={fieldStatus && onfieldreset ? positionResetAction : undefined}
 		>
 			{#snippet details(axis)}
 				{@render pointDetails(POSITION_KEYS, axis)}
@@ -268,7 +274,15 @@
 		</Point>
 
 		<Point
+			bind:value={
+				() => orientationValue,
+				(next) => {
+					applyPoint(ORIENTATION_KEYS, orientationValue, next)
+				}
+			}
 			label="Orientation"
+			stacking="manual"
+			axesClass="flex-col @min-[26.5rem]:flex-row"
 			labels={ORIENTATION_LABELS}
 			step={ORIENTATION_STEP}
 			axes={{
@@ -293,12 +307,6 @@
 					describedBy: indicators.theta && statusId('theta'),
 				},
 			}}
-			bind:value={
-				() => orientationValue,
-				(next) => {
-					handlePointChange(ORIENTATION_KEYS, orientationValue, next)
-				}
-			}
 		>
 			{#snippet details(axis)}
 				{@render pointDetails(ORIENTATION_KEYS, axis)}

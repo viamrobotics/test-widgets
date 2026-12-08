@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const DUTY_CYCLE_DECIMALS = 2
+</script>
+
 <script lang="ts">
 	import { TextField } from '@viamrobotics/prime-controls'
 	import { BoardClient } from '@viamrobotics/sdk'
@@ -7,6 +14,9 @@
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
+	import { MISSING_VALUE } from '../../missing-value'
+	import { PERCENT } from '../../percent'
+	import { PIN_PLACEHOLDER } from './board-pin-field'
 	import { missingPinReason } from './pin-held-back-reason'
 
 	interface Props {
@@ -17,11 +27,6 @@
 	}
 
 	const { partID, resourceName, pin: sharedPin }: Props = $props()
-
-	const MISSING_VALUE = '-'
-	const PERCENT = 100
-	const DUTY_CYCLE_DECIMALS = 2
-	const PIN_PLACEHOLDER = '11'
 
 	const client = createResourceClient(
 		BoardClient,
@@ -45,13 +50,14 @@
 	const dutyCycleFraction = $derived(
 		reading?.pin === activePin ? reading.dutyCycleFraction : undefined
 	)
+
 	const dutyCycleText = $derived(
 		dutyCycleFraction === undefined
 			? MISSING_VALUE
 			: formatNumeric(dutyCycleFraction * PERCENT, DUTY_CYCLE_DECIMALS)
 	)
 
-	const readDutyCycle = () => {
+	function readDutyCycle() {
 		if (!hasPin) return
 		const pinToRead = activePin
 		getDutyCycleMutation.mutate([pinToRead], {
@@ -63,26 +69,26 @@
 </script>
 
 <ApiSection
+	class="flex-col gap-2"
 	method="PWM"
 	api={ResourceTriplets.Board}
 	mutations={[getDutyCycleMutation]}
-	class="flex-col gap-2"
 >
 	<div class="flex flex-wrap items-end gap-2">
 		{#if sharedPin === undefined}
 			<TextField
-				class="min-w-40 flex-1"
-				label="Pin"
-				placeholder={PIN_PLACEHOLDER}
 				bind:value={ownPin}
+				label="Pin"
+				class="min-w-40 flex-1"
+				placeholder={PIN_PLACEHOLDER}
 			/>
 		{/if}
 		<div class="ml-auto">
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={readDutyCycle}
 					>
@@ -93,9 +99,9 @@
 		</div>
 	</div>
 	<div
-		role="group"
 		aria-labelledby={labelId}
 		class="flex flex-col gap-1"
+		role="group"
 	>
 		<span
 			id={labelId}

@@ -1,3 +1,25 @@
+<script
+	module
+	lang="ts"
+>
+	import { COUNT_HINT, DEFAULT_CHANNELS, DEFAULT_SAMPLE_RATE_HZ } from './audio-output-defaults.ts'
+	import { DEFAULT_CODEC } from './codec.ts'
+
+	const BYTES_PER_KILOBYTE = 1000
+
+	const MICROPHONE = 'microphone'
+	const FILE = 'file'
+	const SOURCE_ITEMS = [
+		{ value: MICROPHONE, label: 'Microphone' },
+		{ value: FILE, label: 'File' },
+	]
+
+	const MESSAGE_CHOOSE_FILE = 'Choose an audio file to stream'
+	const MESSAGE_UNSUPPORTED_FILE = 'Unsupported audio format'
+	const MESSAGE_MICROPHONE_FORMAT = `The microphone streams ${DEFAULT_CODEC} with ${DEFAULT_CHANNELS} channel`
+	const MESSAGE_COUNT = 'Sample rate and channels must be whole numbers of at least 1'
+</script>
+
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { FileField, NumberField, Select, ToggleButtons } from '@viamrobotics/prime-controls'
@@ -12,7 +34,7 @@
 	import { toError } from '#lib/to-error.js'
 	import { untrack } from 'svelte'
 
-	import { useAudioOutputState } from './audio-output-state.svelte.ts'
+	import { useAudioOutputState } from './audio-output-state.ts'
 	import { acceptForCodecs, codecFromFile } from './codec.ts'
 	import { createAudioStream } from './create-audio-stream.svelte.ts'
 
@@ -23,24 +45,10 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const DEFAULT_CODEC = 'pcm16'
-	const DEFAULT_SAMPLE_RATE_HZ = 48_000
-	const DEFAULT_CHANNELS = 1
-	const BYTES_PER_KILOBYTE = 1000
-	// Each count field says this itself, so its error is described whichever message leads the form.
-	const COUNT_HINT = 'Enter a whole number of at least 1.'
+	const idPrefix = $props.id()
+	const messageId = `${idPrefix}-message`
 
-	const MICROPHONE = 'microphone'
-	const FILE = 'file'
-	const SOURCE_ITEMS = [
-		{ value: MICROPHONE, label: 'Microphone' },
-		{ value: FILE, label: 'File' },
-	]
-
-	const MESSAGE_CHOOSE_FILE = 'Choose an audio file to stream'
-	const MESSAGE_UNSUPPORTED_FILE = 'Unsupported audio format'
-	const MESSAGE_MICROPHONE_FORMAT = `The microphone streams ${DEFAULT_CODEC} with ${DEFAULT_CHANNELS} channel`
-	const MESSAGE_COUNT = 'Sample rate and channels must be whole numbers of at least 1'
+	let latestStartRequest = 0
 
 	const client = createResourceClient(
 		AudioOutClient,
@@ -54,13 +62,13 @@
 	const stream = createAudioStream(client)
 	const { playback } = untrack(() => useAudioOutputState(partID, resourceName))
 
-	let readError = $state<Error | null>(null)
 	const fileReadFailure = {
 		get error() {
 			return readError
 		},
 	}
 
+	let readError = $state<Error | null>(null)
 	let source = $state(MICROPHONE)
 	let files = $state.raw<File[]>([])
 	let pickedCodec = $state('')
@@ -77,34 +85,42 @@
 		const supported = propertiesQuery.data?.supportedCodecs ?? []
 		return supported.length > 0 ? supported : [DEFAULT_CODEC]
 	})
+
 	const selectedCodec = $derived(
 		pickedCodec === '' ? (offeredCodecs[0] ?? DEFAULT_CODEC) : pickedCodec
 	)
+
 	const codecItems = $derived.by(() => {
 		const codecs = offeredCodecs.includes(selectedCodec)
 			? offeredCodecs
 			: [...offeredCodecs, selectedCodec]
+
 		return codecs.map((codec) => ({ value: codec, label: codec }))
 	})
+
 	const acceptedFileTypes = $derived(acceptForCodecs(offeredCodecs))
 
 	// A device reports 0 for a value it does not know, which is no valid rate or count.
-	const positiveOr = (value: number | undefined, fallback: number) =>
-		value !== undefined && value > 0 ? value : fallback
+	function positiveOr(value: number | undefined, fallback: number) {
+		return value !== undefined && value > 0 ? value : fallback
+	}
 
 	const selectedSampleRateHz = $derived(
 		sampleRateHz === null
 			? positiveOr(propertiesQuery.data?.sampleRateHz, DEFAULT_SAMPLE_RATE_HZ)
 			: sampleRateHz
 	)
+
 	const selectedNumChannels = $derived(
 		numChannels === null
 			? positiveOr(propertiesQuery.data?.numChannels, DEFAULT_CHANNELS)
 			: numChannels
 	)
 
-	const isCount = (value: number | undefined): value is number =>
-		value !== undefined && Number.isInteger(value) && value >= 1
+	function isCount(value: number | undefined): value is number {
+		return value !== undefined && Number.isInteger(value) && value >= 1
+	}
+
 	const isSampleRateValid = $derived(isCount(selectedSampleRateHz))
 	const isNumChannelsValid = $derived(isCount(selectedNumChannels))
 	const isMicrophoneFormatInvalid = $derived(
@@ -119,27 +135,28 @@
 		return undefined
 	})
 
-	const setSource = (next: string) => {
+	function setSource(next: string) {
 		source = next
 	}
-	const setFiles = (next: File[] | undefined) => {
+
+	function setFiles(next: File[] | undefined) {
 		files = next ?? []
 		const picked = files[0]
 		const codec = picked === undefined ? undefined : codecFromFile(picked)
 		if (codec !== undefined) pickedCodec = codec
 	}
-	const setCodec = (next: string | undefined) => {
+
+	function setCodec(next: string | undefined) {
 		if (next !== undefined) pickedCodec = next
 	}
-	const setSampleRate = (next: number | undefined) => {
+
+	function setSampleRate(next: number | undefined) {
 		sampleRateHz = next
 	}
-	const setNumChannels = (next: number | undefined) => {
+
+	function setNumChannels(next: number | undefined) {
 		numChannels = next
 	}
-
-	const idPrefix = $props.id()
-	const messageId = `${idPrefix}-message`
 
 	const isStreaming = $derived(stream.status === 'streaming')
 	const isStreamShown = $derived(stream.status !== 'idle')
@@ -151,9 +168,11 @@
 		if (playback.isBusy) return 'Wait for the audio in flight to finish.'
 		return invalidMessage
 	})
+
 	const isStartBlockedByForm = $derived(
 		startBlockedReason !== undefined && startBlockedReason === invalidMessage
 	)
+
 	const stopBlockedReason = $derived(isStreaming ? undefined : 'No stream is running.')
 
 	const statusText = $derived.by(() => {
@@ -162,12 +181,13 @@
 	})
 
 	// Both buttons stay focusable while held back, so a press then is dropped in the handler.
-	const stopStream = () => {
+	function stopStream() {
 		if (stopBlockedReason === undefined) stream.stop()
 	}
+
 	const sentKilobytes = $derived(Math.round(stream.sentBytes / BYTES_PER_KILOBYTE))
 
-	const buildFormat = () => {
+	function buildFormat() {
 		if (!isCount(selectedSampleRateHz) || !isCount(selectedNumChannels)) return undefined
 		return {
 			codec: selectedCodec,
@@ -176,7 +196,7 @@
 		}
 	}
 
-	const readFileBytes = async (chosen: File) => {
+	async function readFileBytes(chosen: File) {
 		try {
 			return new Uint8Array(await chosen.arrayBuffer())
 		} catch (error) {
@@ -185,13 +205,11 @@
 		}
 	}
 
-	let latestStartRequest = 0
-
 	$effect(() => () => {
 		latestStartRequest += 1
 	})
 
-	const startStream = async () => {
+	async function startStream() {
 		const format = buildFormat()
 		if (startBlockedReason !== undefined || format === undefined) return
 		readError = null
@@ -199,6 +217,7 @@
 			void playback.run(() => stream.start(format, { kind: 'microphone' }))
 			return
 		}
+
 		if (file === undefined) return
 		latestStartRequest += 1
 		const thisStartRequest = latestStartRequest
@@ -211,55 +230,57 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="PlayStream"
 	api={ResourceTriplets.AudioOutput}
 	queries={[propertiesQuery]}
 	mutations={[stream, fileReadFailure]}
-	class="grow flex-col gap-2"
 >
 	<div class="field-grid w-full gap-y-2">
 		<ToggleButtons
+			bind:value={() => source, setSource}
 			label="Source"
 			items={SOURCE_ITEMS}
-			bind:value={() => source, setSource}
 		/>
 		{#if isFileSource}
 			<FileField
+				bind:value={() => files, setFiles}
 				label="Audio file"
 				clearLabel="Clear audio file"
 				accept={acceptedFileTypes}
 				state={isFileInvalid ? 'error' : undefined}
 				aria-describedby={isFileInvalid ? messageId : undefined}
-				bind:value={() => files, setFiles}
 			/>
 		{/if}
 		<Select
-			items={codecItems}
 			bind:value={() => selectedCodec, setCodec}
 			label="Codec"
+			items={codecItems}
 		/>
 		<NumberField
+			bind:value={() => selectedSampleRateHz, setSampleRate}
 			label="Sample rate"
 			suffix="Hz"
 			min={1}
 			state={isSampleRateValid ? undefined : 'error'}
 			hint={isSampleRateValid ? undefined : COUNT_HINT}
 			clearable
-			bind:value={() => selectedSampleRateHz, setSampleRate}
 		/>
 		<NumberField
+			bind:value={() => selectedNumChannels, setNumChannels}
 			label="Channels"
 			min={1}
 			state={isNumChannelsValid ? undefined : 'error'}
 			hint={isNumChannelsValid ? undefined : COUNT_HINT}
 			clearable
-			bind:value={() => selectedNumChannels, setNumChannels}
 		/>
 		{#if isInvalid}
 			<span
 				id={messageId}
-				class="text-subtle-1 text-xs">{invalidMessage}</span
+				class="text-subtle-1 text-xs"
 			>
+				{invalidMessage}
+			</span>
 		{/if}
 		<div class="flex flex-wrap items-center gap-2">
 			<HeldBack
@@ -268,8 +289,8 @@
 			>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={startStream}
 					>
@@ -288,8 +309,8 @@
 			<HeldBack reason={stopBlockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-compact"
+						type="button"
 						{...heldBack}
 						onclick={stopStream}
 					>

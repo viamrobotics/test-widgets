@@ -1,17 +1,8 @@
 import type { FlatTensors } from '@viamrobotics/sdk'
 
-type FlatTensor = FlatTensors['tensors'][string]
-
-interface OutputTensorRow {
-	name: string
-	dataType: string
-	shape: string
-	preview: string
-	summary: { dataType: string; shape: number[]; data: (number | string)[] }
-}
+import { MISSING_VALUE } from '../../missing-value'
 
 const PREVIEW_COUNT = 8
-const MISSING_VALUE = '-'
 
 const dataTypeByCase: Record<string, string> = {
 	int8Tensor: 'int8',
@@ -26,26 +17,44 @@ const dataTypeByCase: Record<string, string> = {
 	doubleTensor: 'float64',
 }
 
-const valuesOf = (tensor: FlatTensor): (number | bigint)[] => {
+type FlatTensor = FlatTensors['tensors'][string]
+
+interface OutputTensorRow {
+	name: string
+	dataType: string
+	shape: string
+	preview: string
+	summary: { dataType: string; shape: number[]; data: (number | string)[] }
+}
+
+export function describeOutputTensors(tensors: FlatTensors | undefined): OutputTensorRow[] {
+	return Object.entries(tensors?.tensors ?? {}).map(([name, tensor]) =>
+		describeTensor(name, tensor)
+	)
+}
+
+function valuesOf(tensor: FlatTensor): (number | bigint)[] {
 	const { case: tensorCase, value } = tensor.tensor
 	if (tensorCase === undefined) return []
 	// int8 data arrives as raw bytes, so each byte is read back as a signed value.
 	if (tensorCase === 'int8Tensor') {
 		return [...new Int8Array(value.data.buffer, value.data.byteOffset, value.data.byteLength)]
 	}
+
 	return [...value.data]
 }
 
-const jsonSafe = (value: number | bigint): number | string =>
-	typeof value === 'bigint' || !Number.isFinite(value) ? String(value) : value
+function jsonSafe(value: number | bigint): number | string {
+	return typeof value === 'bigint' || !Number.isFinite(value) ? String(value) : value
+}
 
-const previewOf = (values: (number | bigint)[]): string => {
+function previewOf(values: (number | bigint)[]): string {
 	if (values.length === 0) return MISSING_VALUE
 	const shown = values.slice(0, PREVIEW_COUNT).map(String).join(', ')
 	return values.length > PREVIEW_COUNT ? `${shown}, …` : shown
 }
 
-const describeTensor = (name: string, tensor: FlatTensor): OutputTensorRow => {
+function describeTensor(name: string, tensor: FlatTensor): OutputTensorRow {
 	const values = valuesOf(tensor)
 	const dataType = dataTypeByCase[tensor.tensor.case ?? ''] ?? MISSING_VALUE
 	const shape = tensor.shape.map((extent) => extent.toString())
@@ -61,6 +70,3 @@ const describeTensor = (name: string, tensor: FlatTensor): OutputTensorRow => {
 		},
 	}
 }
-
-export const describeOutputTensors = (tensors: FlatTensors | undefined): OutputTensorRow[] =>
-	Object.entries(tensors?.tensors ?? {}).map(([name, tensor]) => describeTensor(name, tensor))

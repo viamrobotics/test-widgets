@@ -2,6 +2,7 @@
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import {
 		createRefetchIntervalStore,
 		type RefetchIntervalStore,
@@ -16,8 +17,6 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const UNREAD_PLACEHOLDER = '-'
-
 	const client = createResourceClient(
 		GripperClient,
 		() => partID,
@@ -29,6 +28,7 @@
 		() => resourceName,
 		'gripper/isMoving'
 	)
+
 	const holdingInterval = createRefetchIntervalStore(
 		() => partID,
 		() => resourceName,
@@ -58,6 +58,7 @@
 	const isMovingQuery = createResourceQuery(client, 'isMoving', () => ({
 		refetchInterval: refetchInterval.current,
 	}))
+
 	const isHoldingQuery = createResourceQuery(client, 'isHoldingSomething', () => ({
 		refetchInterval: refetchInterval.current,
 	}))
@@ -70,36 +71,42 @@
 	const isHolding = $derived(isHoldingQuery.data)
 
 	const movingText = $derived.by(() => {
-		if (isMoving === undefined) return UNREAD_PLACEHOLDER
+		if (isMoving === undefined) return MISSING_VALUE
 		return isMoving ? 'Moving' : 'Idle'
 	})
+
 	const holdingText = $derived.by(() => {
-		if (isHolding === undefined) return UNREAD_PLACEHOLDER
+		if (isHolding === undefined) return MISSING_VALUE
 		return isHolding ? 'Holding' : 'Empty'
 	})
+
 	const movingTone = $derived(isMoving ? 'badge-success' : 'badge-neutral')
 	const holdingTone = $derived(isHolding ? 'badge-success' : 'badge-neutral')
 </script>
 
 <ControlSection
 	title="Status"
-	{sectionErrors}
 	class="grow flex-col gap-3"
+	{sectionErrors}
 >
 	<Section.Body isLoading={sectionErrors.isLoading}>
 		<span
-			role="group"
 			aria-label="Gripper status"
 			class="inline-flex items-center gap-px"
+			role="group"
 		>
 			<span
+				class={['badge rounded-r-none', movingTone]}
 				role="status"
-				class={['badge rounded-r-none', movingTone]}>{movingText}</span
 			>
+				{movingText}
+			</span>
 			<span
+				class={['badge rounded-l-none', holdingTone]}
 				role="status"
-				class={['badge rounded-l-none', holdingTone]}>{holdingText}</span
 			>
+				{holdingText}
+			</span>
 		</span>
 	</Section.Body>
 	<div class="mt-auto">

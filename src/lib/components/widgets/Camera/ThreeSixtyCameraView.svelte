@@ -5,7 +5,7 @@
 	import { useTexture } from '@threlte/extras'
 	import { CameraClient } from '@viamrobotics/sdk'
 
-	import type { PanoCoverage } from './get-pano-coverage-from-xmp'
+	import type { PanoCoverage } from './compute-pano-coverage-from-xmp'
 
 	import PanoSphereScene from './PanoSphereScene.svelte'
 
@@ -17,6 +17,13 @@
 	const { data, coverage = null }: Props = $props()
 
 	let imageUrl = $state.raw('')
+	let map = $state.raw<Texture>()
+
+	// `useTexture` returns a store that resolves to the decoded texture (with the
+	// renderer's color space already applied). Mirror its value into reactive state so
+	// the sphere scene can render the camera even before the first frame loads, and so
+	// `map` clears when the source goes away.
+	const textureStore = $derived(imageUrl ? useTexture(imageUrl) : undefined)
 
 	$effect(() => {
 		const imageRecord = data?.images?.[0]
@@ -29,18 +36,13 @@
 		const imageBlob = new Blob([new Uint8Array(image)], {
 			type: imageRecord.mimeType || 'image/jpeg',
 		})
+
 		const url = URL.createObjectURL(imageBlob)
 		imageUrl = url
 
 		return () => URL.revokeObjectURL(url)
 	})
 
-	// `useTexture` returns a store that resolves to the decoded texture (with the
-	// renderer's color space already applied). Mirror its value into reactive state so
-	// the sphere scene can render the camera even before the first frame loads, and so
-	// `map` clears when the source goes away.
-	const textureStore = $derived(imageUrl ? useTexture(imageUrl) : undefined)
-	let map = $state.raw<Texture>()
 	$effect(() => {
 		if (!textureStore) {
 			map = undefined

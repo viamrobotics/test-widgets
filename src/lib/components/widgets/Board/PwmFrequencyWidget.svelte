@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const FREQUENCY_DECIMALS = 0
+</script>
+
 <script lang="ts">
 	import { TextField } from '@viamrobotics/prime-controls'
 	import { BoardClient } from '@viamrobotics/sdk'
@@ -7,6 +14,8 @@
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
+	import { MISSING_VALUE } from '../../missing-value'
+	import { PIN_PLACEHOLDER } from './board-pin-field'
 	import { missingPinReason } from './pin-held-back-reason'
 
 	interface Props {
@@ -17,10 +26,6 @@
 	}
 
 	const { partID, resourceName, pin: sharedPin }: Props = $props()
-
-	const MISSING_VALUE = '-'
-	const FREQUENCY_DECIMALS = 0
-	const PIN_PLACEHOLDER = '11'
 
 	const client = createResourceClient(
 		BoardClient,
@@ -46,7 +51,7 @@
 		frequencyHz === undefined ? MISSING_VALUE : formatNumeric(frequencyHz, FREQUENCY_DECIMALS)
 	)
 
-	const readFrequency = () => {
+	function readFrequency() {
 		if (!hasPin) return
 		const pinToRead = activePin
 		getFrequencyMutation.mutate([pinToRead], {
@@ -58,26 +63,26 @@
 </script>
 
 <ApiSection
+	class="flex-col gap-2"
 	method="PWMFrequency"
 	api={ResourceTriplets.Board}
 	mutations={[getFrequencyMutation]}
-	class="flex-col gap-2"
 >
 	<div class="flex flex-wrap items-end gap-2">
 		{#if sharedPin === undefined}
 			<TextField
-				class="min-w-40 flex-1"
-				label="Pin"
-				placeholder={PIN_PLACEHOLDER}
 				bind:value={ownPin}
+				label="Pin"
+				class="min-w-40 flex-1"
+				placeholder={PIN_PLACEHOLDER}
 			/>
 		{/if}
 		<div class="ml-auto">
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={readFrequency}
 					>
@@ -88,9 +93,9 @@
 		</div>
 	</div>
 	<div
-		role="group"
 		aria-labelledby={labelId}
 		class="flex flex-col gap-1"
+		role="group"
 	>
 		<span
 			id={labelId}

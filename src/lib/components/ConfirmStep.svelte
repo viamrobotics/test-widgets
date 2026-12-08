@@ -6,6 +6,13 @@ leaving the pair. While the call is in flight the send button is busy and ignore
 a success it holds a check for 500 ms and announces the result. After a failure it holds a cross
 for 500 ms and announces "<label> failed", which stays until the next press.
 -->
+<script
+	lang="ts"
+	module
+>
+	const DONE_MS = 500
+</script>
+
 <script lang="ts">
 	import { mdiCheck, mdiClose } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'
@@ -22,12 +29,12 @@ for 500 ms and announces "<label> failed", which stays until the next press.
 		confirmLabel: string
 		/** False sends on the first press with no armed step. */
 		isConfirmRequired: boolean
-		/** Sends the call. Pass the guard's `run` result, so `undefined` means the group was busy and nothing was sent. */
-		onconfirm: () => Promise<InFlightOutcome> | undefined
 		/** Why the send is held back, such as the host's group being busy with another call. */
 		blockedReason?: string
 		/** Bound by a host that locks its fields while armed. */
 		isArmed?: boolean
+		/** Sends the call. Pass the guard's `run` result, so `undefined` means the group was busy and nothing was sent. */
+		onconfirm: () => Promise<InFlightOutcome> | undefined
 	}
 
 	let {
@@ -36,10 +43,21 @@ for 500 ms and announces "<label> failed", which stays until the next press.
 		isConfirmRequired,
 		onconfirm,
 		blockedReason,
-		isArmed = $bindable(false),
+		isArmed = $bindable(),
 	}: Props = $props()
 
-	const DONE_MS = 500
+	let doneTimer: ReturnType<typeof setTimeout> | undefined
+	let isTornDown = false
+	// Safari does not focus a clicked button, so pressing Confirm blurs Cancel with no next target.
+	let isPointerDownInPair = false
+
+	// Held here too, so an unbound host keeps its armed state when its props change.
+	let isArmedLocally = $state(false)
+
+	function setArmed(next: boolean) {
+		isArmedLocally = next
+		isArmed = next
+	}
 
 	let phase = $state<'ready' | 'pending' | 'done' | 'failed'>('ready')
 	let announcement = $state('')
@@ -47,15 +65,10 @@ for 500 ms and announces "<label> failed", which stays until the next press.
 	let cancelButton = $state<HTMLButtonElement>()
 	let armedPair = $state<HTMLDivElement>()
 
-	let doneTimer: ReturnType<typeof setTimeout> | undefined
-	let isTornDown = false
-	// Safari does not focus a clicked button, so pressing Confirm blurs Cancel with no next target.
-	let isPointerDownInPair = false
-
 	// The host's group is busy with our own call while pending, and that state reads busy, not disabled.
 	const sendBlockedReason = $derived(phase === 'ready' ? blockedReason : undefined)
 
-	const send = async () => {
+	async function send() {
 		phase = 'pending'
 		const outcome = onconfirm()
 		const result = outcome === undefined ? undefined : await outcome
@@ -63,6 +76,7 @@ for 500 ms and announces "<label> failed", which stays until the next press.
 			phase = 'ready'
 			return
 		}
+
 		phase = result === 'succeeded' ? 'done' : 'failed'
 		announcement = result === 'succeeded' ? `${label}: done` : `${label} failed`
 		doneTimer = setTimeout(() => {
@@ -70,23 +84,23 @@ for 500 ms and announces "<label> failed", which stays until the next press.
 		}, DONE_MS)
 	}
 
-	const disarm = () => {
+	function disarm() {
 		isPointerDownInPair = false
-		isArmed = false
+		setArmed(false)
 	}
 
-	const focusSendButton = async () => {
+	async function focusSendButton() {
 		await tick()
 		sendButton?.focus()
 	}
 
-	const arm = async () => {
-		isArmed = true
+	async function arm() {
+		setArmed(true)
 		await tick()
 		cancelButton?.focus()
 	}
 
-	const handlePress = () => {
+	function onsendclick() {
 		if (phase === 'pending' || sendBlockedReason !== undefined) return
 		clearTimeout(doneTimer)
 		phase = 'ready'
@@ -95,35 +109,36 @@ for 500 ms and announces "<label> failed", which stays until the next press.
 			void arm()
 			return
 		}
+
 		void send()
 	}
 
-	const handleCancel = () => {
-		if (!isArmed) return
+	function oncancelclick() {
+		if (!isArmedLocally) return
 		disarm()
 		void focusSendButton()
 	}
 
-	const handleConfirm = () => {
-		if (!isArmed || phase === 'pending' || blockedReason !== undefined) return
+	function onconfirmclick() {
+		if (!isArmedLocally || phase === 'pending' || blockedReason !== undefined) return
 		disarm()
 		void focusSendButton()
 		void send()
 	}
 
-	const handleFocusOut = (event: FocusEvent) => {
-		if (!isArmed) return
+	function onfocusout(event: FocusEvent) {
+		if (!isArmedLocally) return
 		const nextFocusTarget = event.relatedTarget
 		if (nextFocusTarget instanceof Node && armedPair?.contains(nextFocusTarget)) return
 		if (nextFocusTarget === null && isPointerDownInPair) return
 		disarm()
 	}
 
-	const handlePairPointerDown = () => {
+	function onpointerdown() {
 		isPointerDownInPair = true
 	}
 
-	const handlePointerEnd = () => {
+	function onpointerend() {
 		isPointerDownInPair = false
 	}
 
@@ -134,38 +149,40 @@ for 500 ms and announces "<label> failed", which stays until the next press.
 </script>
 
 <svelte:window
-	onpointerup={handlePointerEnd}
-	onpointercancel={handlePointerEnd}
+	onpointerup={onpointerend}
+	onpointercancel={onpointerend}
 />
 
 <div class="flex flex-wrap justify-end gap-2">
 	<span
+		class="sr-only"
 		aria-live="polite"
-		class="sr-only">{announcement}</span
 	>
-	{#if isArmed}
+		{announcement}
+	</span>
+	{#if isArmedLocally}
 		<div
 			bind:this={armedPair}
 			class="flex flex-wrap justify-end gap-2"
-			onfocusout={handleFocusOut}
+			{onfocusout}
 		>
 			<button
 				bind:this={cancelButton}
-				type="button"
 				class="button button-compact"
-				onpointerdown={handlePairPointerDown}
-				onclick={handleCancel}
+				type="button"
+				{onpointerdown}
+				onclick={oncancelclick}
 			>
 				Cancel
 			</button>
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-compact button-danger"
-						onpointerdown={handlePairPointerDown}
+						type="button"
+						{onpointerdown}
 						{...heldBack}
-						onclick={handleConfirm}
+						onclick={onconfirmclick}
 					>
 						{confirmLabel}
 					</button>
@@ -177,11 +194,11 @@ for 500 ms and announces "<label> failed", which stays until the next press.
 			{#snippet children(heldBack)}
 				<button
 					bind:this={sendButton}
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					aria-busy={phase === 'pending'}
 					{...heldBack}
-					onclick={handlePress}
+					onclick={onsendclick}
 				>
 					{#if phase === 'pending'}
 						<span

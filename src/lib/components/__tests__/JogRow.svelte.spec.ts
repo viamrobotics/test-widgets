@@ -12,37 +12,51 @@ import JogRow from '../JogRow.svelte'
 
 type JogRowProps = ComponentProps<typeof JogRow>
 
-const renderRow = (overrides: Partial<JogRowProps> = {}) => {
-	const onPress = vi.fn<JogRowProps['onPress']>()
-	const onRelease = vi.fn<JogRowProps['onRelease']>()
-	const onSeek = vi.fn<(target: number) => void>()
-	const onSeekEnd = vi.fn<() => void>()
+interface JogRowCase {
+	name: string
+	overrides: Partial<JogRowProps>
+}
+
+function renderRow(overrides: Partial<JogRowProps> = {}) {
+	const onpress = vi.fn<JogRowProps['onpress']>()
+	const onrelease = vi.fn<JogRowProps['onrelease']>()
+	const onseek = vi.fn<(target: number) => void>()
+	const onseekend = vi.fn<() => void>()
 	render(JogRow, {
 		label: 'Axis 0',
 		value: 412.5,
-		formatValue: (value: number) => value.toFixed(2),
 		unit: 'mm',
 		step: 10,
 		min: 0,
 		max: 1000,
 		isBusy: false,
-		onPress,
-		onRelease,
-		onSeek,
-		onSeekEnd,
+		onpress,
+		onrelease,
+		onseek,
+		onseekend,
+		formatValue: (value: number) => value.toFixed(2),
 		...overrides,
 	})
-	return { onPress, onRelease, onSeek, onSeekEnd }
+
+	return { onpress, onrelease, onseek, onseekend }
 }
 
-const numberBox = (text: string) => {
+function numberBox(text: string) {
 	const { x, y } = screen.getByText(text).getBoundingClientRect()
 	return { x, y }
 }
 
-const getDecrease = () => screen.getByRole('button', { name: '−10 mm, Axis 0' })
-const getIncrease = () => screen.getByRole('button', { name: '+10 mm, Axis 0' })
-const getSlider = () => screen.getByRole('slider', { name: 'Axis 0' })
+function queryDecrease() {
+	return screen.getByRole('button', { name: '−10 mm, Axis 0' })
+}
+
+function queryIncrease() {
+	return screen.getByRole('button', { name: '+10 mm, Axis 0' })
+}
+
+function querySlider() {
+	return screen.getByRole('slider', { name: 'Axis 0' })
+}
 
 describe('JogRow', () => {
 	it('names the group by its label', () => {
@@ -54,8 +68,8 @@ describe('JogRow', () => {
 	it('shows each stepper as a signed step with its unit', () => {
 		renderRow()
 
-		expect(getDecrease()).toHaveTextContent('−10 mm')
-		expect(getIncrease()).toHaveTextContent('+10 mm')
+		expect(queryDecrease()).toHaveTextContent('−10 mm')
+		expect(queryIncrease()).toHaveTextContent('+10 mm')
 	})
 
 	it('labels the steppers in stepUnit when the readout shows another unit', () => {
@@ -73,7 +87,7 @@ describe('JogRow', () => {
 		expect(screen.getByRole('button', { name: '−5°, Position' })).toHaveTextContent('−5°')
 	})
 
-	it.each<{ name: string; overrides: Partial<JogRowProps> }>([
+	it.each<JogRowCase>([
 		{ name: 'busy', overrides: { isBusy: true } },
 		{ name: 'holding a direction', overrides: { busyDirection: 'increase' } },
 	])('keeps the live value in its slot while $name', ({ overrides }) => {
@@ -98,7 +112,7 @@ describe('JogRow', () => {
 				hasStatusClass: badge.classList.contains(badgeClass),
 				hasDots: badge.querySelector('.progress-dots') !== null,
 				showsValue: screen.queryByText('412.50') !== null,
-			}).toEqual({ text: '422.50mm', hasStatusClass: true, hasDots, showsValue: false })
+			}).toEqual({ text: '422.50 mm', hasStatusClass: true, hasDots, showsValue: false })
 		}
 	)
 
@@ -111,8 +125,8 @@ describe('JogRow', () => {
 	it('marks both steppers aria-disabled while busy', () => {
 		renderRow({ isBusy: true })
 
-		expect(getDecrease()).toHaveAttribute('aria-disabled', 'true')
-		expect(getIncrease()).toHaveAttribute('aria-disabled', 'true')
+		expect(queryDecrease()).toHaveAttribute('aria-disabled', 'true')
+		expect(queryIncrease()).toHaveAttribute('aria-disabled', 'true')
 	})
 
 	it('keeps a busy stepper focusable', async () => {
@@ -121,19 +135,19 @@ describe('JogRow', () => {
 
 		await user.tab()
 
-		expect(getDecrease()).toHaveFocus()
+		expect(queryDecrease()).toHaveFocus()
 	})
 
 	it('leaves both steppers enabled when idle inside the bounds', () => {
 		renderRow()
 
-		expect(getDecrease()).not.toHaveAttribute('aria-disabled')
-		expect(getIncrease()).not.toHaveAttribute('aria-disabled')
+		expect(queryDecrease()).not.toHaveAttribute('aria-disabled')
+		expect(queryIncrease()).not.toHaveAttribute('aria-disabled')
 	})
 
 	it.each([
-		{ stepper: 'increase', bound: 'max', value: 1000, held: getIncrease, free: getDecrease },
-		{ stepper: 'decrease', bound: 'min', value: 0, held: getDecrease, free: getIncrease },
+		{ stepper: 'increase', bound: 'max', value: 1000, held: queryIncrease, free: queryDecrease },
+		{ stepper: 'decrease', bound: 'min', value: 0, held: queryDecrease, free: queryIncrease },
 	])('disables only the $stepper stepper at $bound', ({ value, held, free }) => {
 		renderRow({ value })
 
@@ -146,99 +160,99 @@ describe('JogRow', () => {
 		overrides: Partial<JogRowProps>
 		target: () => HTMLElement
 	}>([
-		{ reason: 'a busy stepper', overrides: { isBusy: true }, target: getIncrease },
+		{ reason: 'a busy stepper', overrides: { isBusy: true }, target: queryIncrease },
 		{
 			reason: 'the stepper toward a reached bound',
 			overrides: { value: 1000 },
-			target: getIncrease,
+			target: queryIncrease,
 		},
 		{
 			reason: 'the decrease stepper while the increase hold is shown',
 			overrides: { busyDirection: 'increase' },
-			target: getDecrease,
+			target: queryDecrease,
 		},
 		{
 			reason: 'the increase stepper while its own hold is shown',
 			overrides: { busyDirection: 'increase' },
-			target: getIncrease,
+			target: queryIncrease,
 		},
 	])('calls nothing on a press and release of $reason', async ({ overrides, target }) => {
-		const { onPress, onRelease } = renderRow(overrides)
+		const { onpress, onrelease } = renderRow(overrides)
 		const user = userEvent.setup()
 
 		await user.pointer({ target: target(), keys: '[MouseLeft]' })
 
-		expect(onPress).not.toHaveBeenCalled()
-		expect(onRelease).not.toHaveBeenCalled()
+		expect(onpress).not.toHaveBeenCalled()
+		expect(onrelease).not.toHaveBeenCalled()
 	})
 
 	it('presses with the stepper direction, then releases once', async () => {
-		const { onPress, onRelease } = renderRow()
+		const { onpress, onrelease } = renderRow()
 		const user = userEvent.setup()
 
-		await user.pointer({ target: getDecrease(), keys: '[MouseLeft>]' })
+		await user.pointer({ target: queryDecrease(), keys: '[MouseLeft>]' })
 
-		expect(onPress, 'the press starts the hold').toHaveBeenCalledExactlyOnceWith('decrease')
-		expect(onRelease, 'nothing releases mid-hold').not.toHaveBeenCalled()
+		expect(onpress, 'the press starts the hold').toHaveBeenCalledExactlyOnceWith('decrease')
+		expect(onrelease, 'nothing releases mid-hold').not.toHaveBeenCalled()
 
 		await user.pointer({ keys: '[/MouseLeft]' })
 
-		expect(onPress, 'the release does not press again').toHaveBeenCalledTimes(1)
-		expect(onRelease, 'the release ends the hold').toHaveBeenCalledTimes(1)
+		expect(onpress, 'the release does not press again').toHaveBeenCalledTimes(1)
+		expect(onrelease, 'the release ends the hold').toHaveBeenCalledTimes(1)
 	})
 
 	it('holds from the keyboard on the increase stepper', async () => {
-		const { onPress, onRelease } = renderRow()
+		const { onpress, onrelease } = renderRow()
 		const user = userEvent.setup()
-		getIncrease().focus()
+		queryIncrease().focus()
 
 		await user.keyboard('[Space]')
 
-		expect(onPress).toHaveBeenCalledExactlyOnceWith('increase')
-		expect(onRelease).toHaveBeenCalledTimes(1)
+		expect(onpress).toHaveBeenCalledExactlyOnceWith('increase')
+		expect(onrelease).toHaveBeenCalledTimes(1)
 	})
 
 	it('holds from the keyboard on the increase stepper with Enter', async () => {
-		const { onPress, onRelease } = renderRow()
+		const { onpress, onrelease } = renderRow()
 		const user = userEvent.setup()
-		getIncrease().focus()
+		queryIncrease().focus()
 
 		await user.keyboard('[Enter]')
 
-		expect(onPress).toHaveBeenCalledExactlyOnceWith('increase')
-		expect(onRelease).toHaveBeenCalledTimes(1)
+		expect(onpress).toHaveBeenCalledExactlyOnceWith('increase')
+		expect(onrelease).toHaveBeenCalledTimes(1)
 	})
 
-	it('calls onPress once when a second stepper is pressed during a hold', () => {
-		const { onPress } = renderRow()
+	it('calls onpress once when a second stepper is pressed during a hold', () => {
+		const { onpress } = renderRow()
 
-		fireEvent.keyDown(getIncrease(), { key: 'Enter' })
-		fireEvent.keyDown(getDecrease(), { key: ' ' })
+		fireEvent.keyDown(queryIncrease(), { key: 'Enter' })
+		fireEvent.keyDown(queryDecrease(), { key: ' ' })
 
-		expect(onPress).toHaveBeenCalledExactlyOnceWith('increase')
+		expect(onpress).toHaveBeenCalledExactlyOnceWith('increase')
 	})
 
-	it('does not call onRelease for a release with no accepted press', () => {
-		const { onRelease } = renderRow()
+	it('does not call onrelease for a release with no accepted press', () => {
+		const { onrelease } = renderRow()
 
-		fireEvent.keyUp(getIncrease(), { key: ' ' })
+		fireEvent.keyUp(queryIncrease(), { key: ' ' })
 
-		expect(onRelease).not.toHaveBeenCalled()
+		expect(onrelease).not.toHaveBeenCalled()
 	})
 
 	it('ignores a release on a stepper whose press was rejected during the other hold', () => {
-		const { onPress, onRelease } = renderRow()
+		const { onpress, onrelease } = renderRow()
 
-		fireEvent.keyDown(getIncrease(), { key: 'Enter' })
-		fireEvent.keyDown(getDecrease(), { key: ' ' })
-		fireEvent.keyUp(getDecrease(), { key: ' ' })
+		fireEvent.keyDown(queryIncrease(), { key: 'Enter' })
+		fireEvent.keyDown(queryDecrease(), { key: ' ' })
+		fireEvent.keyUp(queryDecrease(), { key: ' ' })
 
-		expect(onPress).toHaveBeenCalledExactlyOnceWith('increase')
-		expect(onRelease, 'the rejected stepper does not end the hold').not.toHaveBeenCalled()
+		expect(onpress).toHaveBeenCalledExactlyOnceWith('increase')
+		expect(onrelease, 'the rejected stepper does not end the hold').not.toHaveBeenCalled()
 
-		fireEvent.keyUp(getIncrease(), { key: 'Enter' })
+		fireEvent.keyUp(queryIncrease(), { key: 'Enter' })
 
-		expect(onRelease, 'the held stepper ends it').toHaveBeenCalledTimes(1)
+		expect(onrelease, 'the held stepper ends it').toHaveBeenCalledTimes(1)
 	})
 
 	it('keeps the number in place while a held stepper sends its move', async () => {
@@ -254,48 +268,48 @@ describe('JogRow', () => {
 	it('marks the other stepper aria-disabled while a hold is shown', () => {
 		renderRow({ busyDirection: 'increase' })
 
-		expect(getDecrease()).toHaveAttribute('aria-disabled', 'true')
+		expect(queryDecrease()).toHaveAttribute('aria-disabled', 'true')
 	})
 
 	it('never sets aria-busy on a stepper', () => {
 		renderRow({ busyDirection: 'increase' })
 
-		expect(getIncrease()).not.toHaveAttribute('aria-busy')
-		expect(getDecrease()).not.toHaveAttribute('aria-busy')
+		expect(queryIncrease()).not.toHaveAttribute('aria-busy')
+		expect(queryDecrease()).not.toHaveAttribute('aria-busy')
 	})
 
 	it('describes a busy stepper by the busy reason', () => {
 		renderRow({ isBusy: true })
 
-		expect(getDecrease()).toHaveAccessibleDescription('Wait for the move in flight to finish.')
-		expect(getIncrease()).toHaveAccessibleDescription('Wait for the move in flight to finish.')
+		expect(queryDecrease()).toHaveAccessibleDescription('Wait for the move in flight to finish.')
+		expect(queryIncrease()).toHaveAccessibleDescription('Wait for the move in flight to finish.')
 	})
 
 	it('describes a busy stepper by the caller blocked reason in place of the busy sentence', () => {
 		renderRow({ isBusy: true, blockedReason: 'Waiting for the joint limits to load.' })
 
-		expect(getDecrease()).toHaveAccessibleDescription('Waiting for the joint limits to load.')
-		expect(getIncrease()).toHaveAccessibleDescription('Waiting for the joint limits to load.')
+		expect(queryDecrease()).toHaveAccessibleDescription('Waiting for the joint limits to load.')
+		expect(queryIncrease()).toHaveAccessibleDescription('Waiting for the joint limits to load.')
 	})
 
 	it('keeps the steppers live when a blocked reason is given but the row is not busy', () => {
 		renderRow({ isBusy: false, blockedReason: 'Exit manual mode to move' })
 
-		expect(getDecrease()).not.toHaveAttribute('aria-disabled')
-		expect(getIncrease()).not.toHaveAttribute('aria-disabled')
+		expect(queryDecrease()).not.toHaveAttribute('aria-disabled')
+		expect(queryIncrease()).not.toHaveAttribute('aria-disabled')
 	})
 
 	it.each([
 		{
 			value: 1000,
-			described: getIncrease,
-			plain: getDecrease,
+			described: queryIncrease,
+			plain: queryDecrease,
 			description: 'Axis 0 is already at its highest value.',
 		},
 		{
 			value: 0,
-			described: getDecrease,
-			plain: getIncrease,
+			described: queryDecrease,
+			plain: queryIncrease,
 			description: 'Axis 0 is already at its lowest value.',
 		},
 	])(
@@ -311,13 +325,13 @@ describe('JogRow', () => {
 	it('keeps the bound reason when a blocked reason is given and the row is not busy', () => {
 		renderRow({ value: 1000, blockedReason: 'Exit manual mode to move' })
 
-		expect(getIncrease()).toHaveAccessibleDescription('Axis 0 is already at its highest value.')
+		expect(queryIncrease()).toHaveAccessibleDescription('Axis 0 is already at its highest value.')
 	})
 
 	it('describes a held-back stepper by both the row description and the reason', () => {
 		renderRow({ value: 0, describedBy: 'manual-hint' })
 
-		expect(getDecrease()).toHaveAttribute(
+		expect(queryDecrease()).toHaveAttribute(
 			'aria-describedby',
 			expect.stringMatching(/^manual-hint \S+$/u)
 		)
@@ -326,57 +340,57 @@ describe('JogRow', () => {
 	it('points both steppers at the description', () => {
 		renderRow({ describedBy: 'manual-hint' })
 
-		expect(getDecrease()).toHaveAttribute('aria-describedby', 'manual-hint')
-		expect(getIncrease()).toHaveAttribute('aria-describedby', 'manual-hint')
+		expect(queryDecrease()).toHaveAttribute('aria-describedby', 'manual-hint')
+		expect(queryIncrease()).toHaveAttribute('aria-describedby', 'manual-hint')
 	})
 
 	it('references no description by default', () => {
 		renderRow()
 
-		expect(getIncrease()).not.toHaveAttribute('aria-describedby')
+		expect(queryIncrease()).not.toHaveAttribute('aria-describedby')
 	})
 
 	describe('the slider', () => {
 		it('sits at the live value', () => {
 			renderRow()
 
-			expect(getSlider()).toHaveValue('412.5')
+			expect(querySlider()).toHaveValue('412.5')
 		})
 
 		it('sits at the target while a move shows', () => {
 			renderRow({ move: { target: 500, status: 'queuing' } })
 
-			expect(getSlider()).toHaveValue('500')
+			expect(querySlider()).toHaveValue('500')
 		})
 
 		it('reads the shown value with its unit', () => {
 			renderRow()
 
-			expect(getSlider()).toHaveAttribute('aria-valuetext', '412.50 mm')
+			expect(querySlider()).toHaveAttribute('aria-valuetext', '412.50 mm')
 		})
 
 		it('seeks to a dragged value', async () => {
-			const { onSeek } = renderRow()
+			const { onseek } = renderRow()
 
-			await fireEvent.input(getSlider(), { target: { value: '600' } })
+			await fireEvent.input(querySlider(), { target: { value: '600' } })
 
-			expect(onSeek.mock.calls).toEqual([[600]])
+			expect(onseek.mock.calls).toEqual([[600]])
 		})
 
 		it('snaps back to the shown value after a drag the caller does not show', async () => {
 			renderRow()
 
-			await fireEvent.input(getSlider(), { target: { value: '600' } })
+			await fireEvent.input(querySlider(), { target: { value: '600' } })
 
-			expect(getSlider()).toHaveValue('412.5')
+			expect(querySlider()).toHaveValue('412.5')
 		})
 
 		it('ends the seek when the drag lets go', async () => {
-			const { onSeekEnd } = renderRow()
+			const { onseekend } = renderRow()
 
-			await fireEvent.change(getSlider(), { target: { value: '600' } })
+			await fireEvent.change(querySlider(), { target: { value: '600' } })
 
-			expect(onSeekEnd).toHaveBeenCalledOnce()
+			expect(onseekend).toHaveBeenCalledOnce()
 		})
 
 		it.each([
@@ -389,55 +403,55 @@ describe('JogRow', () => {
 			{ key: 'Home', target: 0 },
 			{ key: 'End', target: 1000 },
 		])('seeks to $target on $key, then ends the seek', async ({ key, target }) => {
-			const { onSeek, onSeekEnd } = renderRow()
+			const { onseek, onseekend } = renderRow()
 
-			await fireEvent.keyDown(getSlider(), { key })
+			await fireEvent.keyDown(querySlider(), { key })
 
-			expect([onSeek.mock.calls, onSeekEnd.mock.calls.length]).toEqual([[[target]], 1])
+			expect([onseek.mock.calls, onseekend.mock.calls.length]).toEqual([[[target]], 1])
 		})
 
 		it('stops a key seek at max', async () => {
-			const { onSeek } = renderRow({ value: 995 })
+			const { onseek } = renderRow({ value: 995 })
 
-			await fireEvent.keyDown(getSlider(), { key: 'ArrowRight' })
+			await fireEvent.keyDown(querySlider(), { key: 'ArrowRight' })
 
-			expect(onSeek.mock.calls).toEqual([[1000]])
+			expect(onseek.mock.calls).toEqual([[1000]])
 		})
 
 		it('seeks nothing from a drag or a key while busy', async () => {
-			const { onSeek, onSeekEnd } = renderRow({ isBusy: true })
+			const { onseek, onseekend } = renderRow({ isBusy: true })
 
-			await fireEvent.input(getSlider(), { target: { value: '600' } })
-			await fireEvent.change(getSlider(), { target: { value: '600' } })
-			await fireEvent.keyDown(getSlider(), { key: 'ArrowRight' })
+			await fireEvent.input(querySlider(), { target: { value: '600' } })
+			await fireEvent.change(querySlider(), { target: { value: '600' } })
+			await fireEvent.keyDown(querySlider(), { key: 'ArrowRight' })
 
-			expect([onSeek.mock.calls, onSeekEnd.mock.calls]).toEqual([[], []])
+			expect([onseek.mock.calls, onseekend.mock.calls]).toEqual([[], []])
 		})
 
 		it('is aria-disabled and says why while busy', () => {
 			renderRow({ isBusy: true })
 
-			expect(getSlider()).toHaveAttribute('aria-disabled', 'true')
-			expect(getSlider()).toHaveAccessibleDescription('Wait for the move in flight to finish.')
+			expect(querySlider()).toHaveAttribute('aria-disabled', 'true')
+			expect(querySlider()).toHaveAccessibleDescription('Wait for the move in flight to finish.')
 		})
 
 		it('says the caller blocked reason in place of the busy sentence', () => {
 			renderRow({ isBusy: true, blockedReason: 'Exit manual mode to move' })
 
-			expect(getSlider()).toHaveAccessibleDescription('Exit manual mode to move')
+			expect(querySlider()).toHaveAccessibleDescription('Exit manual mode to move')
 		})
 
 		it('stays live at a bound, where only one stepper is held back', () => {
 			renderRow({ value: 1000 })
 
-			expect(getSlider()).not.toHaveAttribute('aria-disabled')
+			expect(querySlider()).not.toHaveAttribute('aria-disabled')
 		})
 
-		it.each<{ name: string; overrides: Partial<JogRowProps> }>([
+		it.each<JogRowCase>([
 			{ name: 'without a max', overrides: { max: undefined } },
 			{ name: 'without a min', overrides: { min: undefined } },
 			{ name: 'when max does not exceed min', overrides: { value: 5, min: 5, max: 5 } },
-			{ name: 'without onSeek', overrides: { onSeek: undefined } },
+			{ name: 'without onseek', overrides: { onseek: undefined } },
 		])('is not drawn $name', ({ overrides }) => {
 			renderRow(overrides)
 

@@ -4,24 +4,20 @@
 
 	import { untrack } from 'svelte'
 
-	import type { SectionErrorReporter } from './Section/section-error-reporter'
+	import type { CollectedErrors } from './control-section.ts'
 
 	import { Section } from './Section'
 	import { claimSectionHostScope } from './Section/section-scope-context.svelte'
-
-	interface CollectedErrors extends SectionErrorReporter {
-		readonly errors: Error[]
-	}
 
 	type Props = HTMLAttributes<HTMLElement> & {
 		/** Names the control in its heading and in its error announcements, such as "Quick move". */
 		title: string
 		/** The control's `useSectionErrors` result. Leave it out for a control that reads nothing. */
 		sectionErrors?: CollectedErrors
-		/** Replaces the title in the heading, such as links to the methods the control calls. */
-		heading?: Snippet
 		headingClass?: ClassValue
 		children: Snippet
+		/** Replaces the title in the heading, such as links to the methods the control calls. */
+		heading?: Snippet
 	}
 
 	const { title, sectionErrors, heading, headingClass, children, ...rest }: Props = $props()
@@ -52,8 +48,8 @@
 			{#snippet aside()}
 				{#if sectionErrors}
 					<Section.Errors
-						errors={sectionErrors.errors}
 						label={title}
+						errors={sectionErrors.errors}
 					/>
 				{/if}
 			{/snippet}

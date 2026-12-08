@@ -1,7 +1,7 @@
 <!--
 @component
-A visualizer plugin: mount it inside `<Visualizer>` and bind `capture` to get a function that
-saves the drawn view as a PNG. Bind `redraw` to ask the on-demand canvas for one more frame.
+A visualizer plugin: mount it inside `<Visualizer>` and bind `captureScene` to get a function that
+saves the drawn view as a PNG. Bind `redrawScene` to ask the on-demand canvas for one more frame.
 -->
 <script lang="ts">
 	import { useThrelte } from '@threlte/core/webgpu'
@@ -10,18 +10,18 @@ saves the drawn view as a PNG. Bind `redraw` to ask the on-demand canvas for one
 
 	interface Props {
 		/** Set by the plugin. Bind it to read it. */
-		capture?: () => Promise<MediaFrameCapture>
+		captureScene?: () => Promise<MediaFrameCapture>
 		/** Set by the plugin. Bind it to read it. */
-		redraw?: () => void
+		redrawScene?: () => void
 	}
 
-	let { capture = $bindable(), redraw = $bindable() }: Props = $props()
+	let { captureScene = $bindable(), redrawScene = $bindable() }: Props = $props()
 
 	const { scene, camera, renderer, invalidate } = useThrelte()
 
 	// The canvas renders on demand and clears its buffer after the frame, so this draws the scene and
 	// copies the pixels in the same task.
-	const captureView = async (): Promise<MediaFrameCapture> => {
+	async function captureView(): Promise<MediaFrameCapture> {
 		const { domElement } = renderer
 		// A render before the backend is ready throws. `init` resolves at once when it already is.
 		await renderer.init()
@@ -35,6 +35,6 @@ saves the drawn view as a PNG. Bind `redraw` to ask the on-demand canvas for one
 		return { binaryData: new Uint8Array(await blob.arrayBuffer()), mimeType: blob.type }
 	}
 
-	capture = captureView
-	redraw = invalidate
+	captureScene = captureView
+	redrawScene = invalidate
 </script>

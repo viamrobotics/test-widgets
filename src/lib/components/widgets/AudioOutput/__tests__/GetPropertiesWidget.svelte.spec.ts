@@ -3,17 +3,17 @@ import { AudioOutClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPropertiesWidget.svelte'
 
+const props = { partID: 'test-part', resourceName: 'test-audio' }
+
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const PROPS = { partID: 'test-part', resourceName: 'test-audio' }
 
 describe('Audio output GetProperties widget', () => {
 	beforeEach(() => {
@@ -23,13 +23,13 @@ describe('Audio output GetProperties widget', () => {
 	})
 
 	it('reads the properties of the audio output it is given', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(queryRequest('getProperties').clientClass).toBe(AudioOutClient)
 	})
 
 	it('links its heading to the audio output docs', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('link', { name: 'GetProperties' })).toHaveAttribute(
 			'href',

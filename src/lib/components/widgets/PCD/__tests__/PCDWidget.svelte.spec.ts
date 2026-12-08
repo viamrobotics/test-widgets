@@ -10,169 +10,9 @@ import type { MediaFrameCapture } from '../../../MediaFrame/media-frame-capture'
 
 import { CANVAS_FITS } from '../../../MediaFrame/media-fit'
 import Subject from '../PCDWidget.svelte'
-import { pcd } from './__fixtures__/pcd.ts'
-
-const pipHost = vi.hoisted(() => ({ available: false }))
-
-vi.mock('#lib/pip/context.svelte.js', () => ({
-	usePip: () =>
-		pipHost.available
-			? {
-					toggle: async () => {},
-					setStream: () => {},
-					setRate: () => {},
-					error: undefined,
-					readyState: 'inactive',
-					key: undefined,
-				}
-			: undefined,
-}))
+import { pcd } from './fixtures/pcd.ts'
 
 const SCENE_WIDTH = '160px'
-
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-
-const observeThreeScenes = () => {
-	const scenes: Scene[] = []
-	const devtools = new EventTarget()
-	devtools.addEventListener('observe', (event) => {
-		if (event instanceof CustomEvent && event.detail instanceof Scene) {
-			scenes.push(event.detail)
-		}
-	})
-	vi.stubGlobal('__THREE_DEVTOOLS__', devtools)
-	return scenes
-}
-
-/**
- * Resolves when the next three.js scene is created. The visualizer's webgpu `<Canvas>` creates its
- * scene, and mounts the visualizer's plugins with it, only once `WebGPURenderer.init()` resolves.
- */
-const sceneCreated = () => {
-	const devtools: unknown = Reflect.get(globalThis, '__THREE_DEVTOOLS__')
-	if (!(devtools instanceof EventTarget)) throw new Error('No three.js devtools hook to watch')
-	return new Promise<void>((resolve) => {
-		const onObserve = (event: Event) => {
-			if (!(event instanceof CustomEvent) || !(event.detail instanceof Scene)) return
-			devtools.removeEventListener('observe', onObserve)
-			resolve()
-		}
-		devtools.addEventListener('observe', onObserve)
-	})
-}
-
-interface DrawnCloud extends Object3D {
-	size: { value: number }
-}
-
-const isDrawnCloud = (object: Object3D): object is DrawnCloud =>
-	'size' in object &&
-	typeof object.size === 'object' &&
-	object.size !== null &&
-	'value' in object.size &&
-	typeof object.size.value === 'number'
-
-const findDrawnCloud = (scenes: Scene[]) => {
-	let found: DrawnCloud | undefined
-	for (const scene of scenes) {
-		scene.traverse((object) => {
-			if (isDrawnCloud(object)) found = object
-		})
-	}
-	return found
-}
-
-interface DebugWorld {
-	query: (
-		trait: typeof traits.Points
-	) => { get: (trait: typeof traits.BufferGeometry) => unknown }[]
-	onAdd: (trait: typeof traits.Points, callback: () => void) => () => void
-	onChange: (trait: typeof traits.PointSampling, callback: () => void) => () => void
-}
-
-const isDebugWorld = (value: unknown): value is DebugWorld =>
-	typeof value === 'object' &&
-	value !== null &&
-	'query' in value &&
-	'onAdd' in value &&
-	'onChange' in value
-
-// The visualizer writes its newest world to `__koota__` for debugging.
-const debugWorld = () => {
-	const debug: unknown = Reflect.get(globalThis, '__koota__')
-	const world: unknown =
-		typeof debug === 'object' && debug !== null ? Reflect.get(debug, 'world') : undefined
-	return isDebugWorld(world) ? world : undefined
-}
-
-const heldPointCount = () => {
-	const geometry = debugWorld()?.query(traits.Points)[0]?.get(traits.BufferGeometry)
-	return geometry instanceof BufferGeometry ? geometry.getAttribute('position').count : undefined
-}
-
-/**
- * Resolves when the mounted visualizer's world spawns the cloud's entity. `PointCloudView` mounts
- * with the scene and spawns the entity once the worker has parsed the bytes. Its drawn object mounts
- * a flush later.
- */
-const cloudSpawned = () => {
-	const world = debugWorld()
-	if (!world) throw new Error('No visualizer world to watch for the cloud')
-	return new Promise<void>((resolve) => {
-		if (world.query(traits.Points).length > 0) {
-			resolve()
-			return
-		}
-		const unsubscribe = world.onAdd(traits.Points, () => {
-			unsubscribe()
-			resolve()
-		})
-	})
-}
-
-/**
- * Resolves when the mounted visualizer's world next writes a parse into the spawned cloud. Each
- * write starts by setting the cloud's `PointSampling`, and the new geometry lands in the same task.
- */
-const cloudRewritten = () => {
-	const world = debugWorld()
-	if (!world) throw new Error('No visualizer world to watch for the cloud')
-	return new Promise<void>((resolve) => {
-		const unsubscribe = world.onChange(traits.PointSampling, () => {
-			unsubscribe()
-			resolve()
-		})
-	})
-}
-
-/**
- * Resolves once a scene capture has encoded its PNG, the capture's last step before the frame
- * previews or saves it. The capture draws the scene first, so this also waits out that render.
- */
-const captureEncoded = () => {
-	const encode = OffscreenCanvas.prototype.convertToBlob
-	return new Promise<void>((resolve) => {
-		vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockImplementation(async function (
-			this: OffscreenCanvas,
-			options?: ImageEncodeOptions
-		) {
-			const blob = await encode.call(this, options)
-			resolve()
-			return blob
-		})
-	})
-}
-
-const renderedPointSize = (scenes: Scene[]) => findDrawnCloud(scenes)?.size.value
-
-const renderedDirectionOf = (scenes: Scene[], axis: Vector3Tuple) => {
-	const cloud = findDrawnCloud(scenes)
-	if (!cloud) return undefined
-	return new Vector3(...axis)
-		.transformDirection(cloud.matrix)
-		.toArray()
-		.map((value) => Math.round(value) + 0)
-}
 
 const centeredData = new TextEncoder().encode(
 	[
@@ -201,12 +41,171 @@ const nextData = new TextEncoder().encode(
 
 const unreadableData = new TextEncoder().encode('not a point cloud')
 
-describe('PCD widget', () => {
-	const data = new TextEncoder().encode(pcd)
-	const label = 'GetPointCloud'
-	let user: ReturnType<typeof userEvent.setup>
-	let scenes: Scene[]
+const data = new TextEncoder().encode(pcd)
 
+const label = 'GetPointCloud'
+
+let user: ReturnType<typeof userEvent.setup>
+
+let scenes: Scene[]
+
+interface DrawnCloud extends Object3D {
+	size: { value: number }
+}
+
+interface DebugWorld {
+	query: (
+		trait: typeof traits.Points
+	) => { get: (trait: typeof traits.BufferGeometry) => unknown }[]
+	onAdd: (trait: typeof traits.Points, callback: () => void) => () => void
+	onChange: (trait: typeof traits.PointSampling, callback: () => void) => () => void
+}
+
+function nextFrame() {
+	return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+}
+
+function observeThreeScenes() {
+	const scenes: Scene[] = []
+	const devtools = new EventTarget()
+	devtools.addEventListener('observe', (event) => {
+		if (event instanceof CustomEvent && event.detail instanceof Scene) {
+			scenes.push(event.detail)
+		}
+	})
+
+	vi.stubGlobal('__THREE_DEVTOOLS__', devtools)
+	return scenes
+}
+
+function sceneCreated() {
+	const devtools: unknown = Reflect.get(globalThis, '__THREE_DEVTOOLS__')
+	if (!(devtools instanceof EventTarget)) throw new Error('No three.js devtools hook to watch')
+	return new Promise<void>((resolve) => {
+		const onObserve = (event: Event) => {
+			if (!(event instanceof CustomEvent) || !(event.detail instanceof Scene)) return
+			devtools.removeEventListener('observe', onObserve)
+			resolve()
+		}
+
+		devtools.addEventListener('observe', onObserve)
+	})
+}
+
+function isDrawnCloud(object: Object3D): object is DrawnCloud {
+	return (
+		'size' in object &&
+		typeof object.size === 'object' &&
+		object.size !== null &&
+		'value' in object.size &&
+		typeof object.size.value === 'number'
+	)
+}
+
+function findDrawnCloud(scenes: Scene[]) {
+	let found: DrawnCloud | undefined
+	for (const scene of scenes) {
+		scene.traverse((object) => {
+			if (isDrawnCloud(object)) found = object
+		})
+	}
+
+	return found
+}
+
+function isDebugWorld(value: unknown): value is DebugWorld {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'query' in value &&
+		'onAdd' in value &&
+		'onChange' in value
+	)
+}
+
+function newestVisualizerWorld() {
+	const debug: unknown = Reflect.get(globalThis, '__koota__')
+	const world: unknown =
+		typeof debug === 'object' && debug !== null ? Reflect.get(debug, 'world') : undefined
+
+	return isDebugWorld(world) ? world : undefined
+}
+
+function untilWorldFreed() {
+	return Promise.resolve()
+}
+
+function heldPointCount() {
+	const geometry = newestVisualizerWorld()?.query(traits.Points)[0]?.get(traits.BufferGeometry)
+	return geometry instanceof BufferGeometry ? geometry.getAttribute('position').count : undefined
+}
+
+function cloudSpawned() {
+	const world = newestVisualizerWorld()
+	if (!world) throw new Error('No visualizer world to watch for the cloud')
+	return new Promise<void>((resolve) => {
+		if (world.query(traits.Points).length > 0) {
+			resolve()
+			return
+		}
+
+		const unsubscribe = world.onAdd(traits.Points, () => {
+			unsubscribe()
+			resolve()
+		})
+	})
+}
+
+function cloudRewritten() {
+	const world = newestVisualizerWorld()
+	if (!world) throw new Error('No visualizer world to watch for the cloud')
+	return new Promise<void>((resolve) => {
+		const unsubscribe = world.onChange(traits.PointSampling, () => {
+			unsubscribe()
+			resolve()
+		})
+	})
+}
+
+function captureEncoded() {
+	const encode = OffscreenCanvas.prototype.convertToBlob
+	return new Promise<void>((resolve) => {
+		vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockImplementation(async function (
+			this: OffscreenCanvas,
+			options?: ImageEncodeOptions
+		) {
+			const blob = await encode.call(this, options)
+			resolve()
+			return blob
+		})
+	})
+}
+
+function renderedPointSize(scenes: Scene[]) {
+	return findDrawnCloud(scenes)?.size.value
+}
+
+function renderedDirectionOf(scenes: Scene[], axis: Vector3Tuple) {
+	const cloud = findDrawnCloud(scenes)
+	if (!cloud) return undefined
+	return new Vector3(...axis)
+		.transformDirection(cloud.matrix)
+		.toArray()
+		.map((value) => Math.round(value) + 0)
+}
+
+vi.mock('#lib/pip/context.svelte.js', () => ({
+	usePip: () => ({
+		error: undefined,
+		readyState: 'inactive',
+		key: undefined,
+		toggle: async () => {},
+		setStream: () => {},
+		setRate: () => {},
+	}),
+}))
+
+describe('PCD widget', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		scenes = observeThreeScenes()
@@ -214,7 +213,6 @@ describe('PCD widget', () => {
 	})
 
 	afterEach(() => {
-		pipHost.available = false
 		document.body.style.width = ''
 	})
 
@@ -231,7 +229,6 @@ describe('PCD widget', () => {
 	})
 
 	it('offers the screenshot, picture-in-picture, and raw data downloads', () => {
-		pipHost.available = true
 		render(Subject, { data, label })
 
 		expect(screen.getByRole('button', { name: /screenshot/iu })).toBeInTheDocument()
@@ -302,15 +299,14 @@ describe('PCD widget', () => {
 	it('mounts more views over a page lifetime than the visualizer allows live worlds', async () => {
 		const MOUNTS = 17
 		for (let count = 0; count < MOUNTS; count += 1) {
-			const rendererReady = sceneCreated()
+			const pluginsMountable = sceneCreated()
 			const { unmount } = render(Subject, { data: centeredData, label })
-			// The visualizer mounts its plugins with its scene, once its renderer is ready.
-			await rendererReady
+			await pluginsMountable
 			await screen.findByRole('button', { name: 'Measurement' })
 			unmount()
-			// The world is freed a microtask after the unmount.
-			await Promise.resolve()
+			await untilWorldFreed()
 		}
+
 		render(Subject, { data: centeredData, label })
 
 		expect(screen.getByRole('group', { name: label })).toBeInTheDocument()
@@ -332,13 +328,14 @@ describe('PCD widget', () => {
 	})
 
 	it('adds the PCD bytes to the dataset, previewed by a capture of the scene', async () => {
-		const onConfirm = vi.fn<(capture: MediaFrameCapture) => Promise<void>>(async () => {})
+		const onconfirm = vi.fn<(capture: MediaFrameCapture) => Promise<void>>(async () => {})
 		const form = createRawSnippet(() => ({ render: () => '<p>Host form</p>' }))
 		render(Subject, {
 			data: centeredData,
 			label,
-			addToDataset: { form, onConfirm, resourceName: label, methodName: 'getPointCloud' },
+			addToDataset: { form, onconfirm, resourceName: label, methodName: 'getPointCloud' },
 		})
+
 		await cloudSpawned()
 		await expect.poll(() => renderedPointSize(scenes)).toBe(0.02)
 		const captured = captureEncoded()
@@ -348,8 +345,8 @@ describe('PCD widget', () => {
 		await screen.findByRole('img', { name: `Preview of the capture from ${label}` })
 		await user.click(screen.getByRole('button', { name: 'Add' }))
 
-		await expect.poll(() => onConfirm.mock.calls.length).toBe(1)
-		const [capture] = onConfirm.mock.calls[0] ?? []
+		await expect.poll(() => onconfirm.mock.calls.length).toBe(1)
+		const [capture] = onconfirm.mock.calls[0] ?? []
 		expect(capture?.binaryData).toBe(centeredData)
 		expect(capture?.mimeType).toBe('pointcloud/pcd')
 		expect(capture?.preview?.mimeType).toBe('image/png')
@@ -359,7 +356,7 @@ describe('PCD widget', () => {
 		render(Subject, {
 			data: centeredData,
 			label,
-			addToDataset: { onConfirm: async () => {}, resourceName: label, methodName: 'getPointCloud' },
+			addToDataset: { resourceName: label, methodName: 'getPointCloud', onconfirm: async () => {} },
 		})
 
 		expect(screen.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
@@ -371,6 +368,7 @@ describe('PCD widget', () => {
 			if (object instanceof Blob) saved.push(object)
 			return 'blob:screenshot'
 		})
+
 		vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 		vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 		render(Subject, { data: centeredData, label })
@@ -459,9 +457,9 @@ describe('PCD widget', () => {
 			label,
 			addToDataset: {
 				form,
-				onConfirm: async () => {},
 				resourceName: label,
 				methodName: 'getPointCloud',
+				onconfirm: async () => {},
 			},
 		})
 
@@ -514,19 +512,19 @@ describe('PCD widget', () => {
 	})
 
 	it('shows the splash and draws no scene while not running', async () => {
-		const onStart = vi.fn()
+		const onstart = vi.fn()
 		const { baseElement } = render(Subject, {
 			data: centeredData,
 			label,
 			running: false,
-			onStart,
+			onstart,
 			startLabel: 'Start point cloud',
 		})
 
 		expect(baseElement.querySelector('canvas')).toBeNull()
 		await user.click(screen.getByRole('button', { name: 'Start point cloud' }))
 
-		expect(onStart).toHaveBeenCalledOnce()
+		expect(onstart).toHaveBeenCalledOnce()
 	})
 
 	it('draws the host children after Download raw data', () => {

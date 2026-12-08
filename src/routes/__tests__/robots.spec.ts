@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getDialConf, getDialConfs, loadRobots } from '../robots'
+import { buildDialConf, buildDialConfs, loadRobots } from '../robots'
+
+const robot = { host: 'h', partId: 'p', signalingAddress: 's' }
 
 describe('loadRobots', () => {
 	afterEach(() => {
@@ -13,7 +15,6 @@ describe('loadRobots', () => {
 	})
 
 	it('returns the record for valid JSON', () => {
-		const robot = { host: 'h', partId: 'p', signalingAddress: 's' }
 		vi.stubEnv('VITE_PLAYGROUND_ROBOTS', JSON.stringify({ a: robot }))
 		expect(loadRobots()).toEqual({ a: robot })
 	})
@@ -35,34 +36,32 @@ describe('loadRobots', () => {
 	})
 })
 
-describe('getDialConf', () => {
-	const robot = { host: 'h', partId: 'p', signalingAddress: 's' }
-
+describe('buildDialConf', () => {
 	it('returns api-key credentials when both key fields are set', () => {
-		const conf = getDialConf({ ...robot, apiKeyId: 'id', apiKeyValue: 'secret' })
+		const conf = buildDialConf({ ...robot, apiKeyId: 'id', apiKeyValue: 'secret' })
 
 		expect(conf.credentials).toEqual({ type: 'api-key', payload: 'secret', authEntity: 'id' })
 	})
 
 	it('falls back serviceHost to host', () => {
-		expect(getDialConf(robot).serviceHost).toBe('h')
+		expect(buildDialConf(robot).serviceHost).toBe('h')
 	})
 
 	it('keeps an explicit serviceHost', () => {
-		expect(getDialConf({ ...robot, serviceHost: 'svc' }).serviceHost).toBe('svc')
+		expect(buildDialConf({ ...robot, serviceHost: 'svc' }).serviceHost).toBe('svc')
 	})
 
 	it.each([
 		{ disableSessions: undefined, expected: false },
 		{ disableSessions: true, expected: true },
 	])('coerces disableSessions $disableSessions to $expected', ({ disableSessions, expected }) => {
-		expect(getDialConf({ ...robot, disableSessions }).disableSessions).toBe(expected)
+		expect(buildDialConf({ ...robot, disableSessions }).disableSessions).toBe(expected)
 	})
 })
 
-describe('getDialConfs', () => {
+describe('buildDialConfs', () => {
 	it('keys the confs by partId', () => {
-		const confs = getDialConfs({
+		const confs = buildDialConfs({
 			first: { host: 'h1', partId: 'p1', signalingAddress: 's' },
 			second: { host: 'h2', partId: 'p2', signalingAddress: 's' },
 		})

@@ -1,6 +1,6 @@
 <!--
 @component
-One labelled readout: the label, then the value in a readout box, named by the label for a screen
+One labeled readout: the label, then the value in a readout box, named by the label for a screen
 reader. Rows stacked in a `field-grid` share one label column. A value that is `undefined` reads
 as a dash with no unit.
 
@@ -10,6 +10,8 @@ as a dash with no unit.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte'
+
+	import { MISSING_VALUE } from './missing-value.ts'
 
 	interface Props {
 		label: string
@@ -23,24 +25,22 @@ as a dash with no unit.
 
 	const { label, value, suffix, children }: Props = $props()
 
-	const MISSING_VALUE = '-'
-
 	const labelId = $props.id()
 </script>
 
 <div class="field-row min-w-0">
 	<span
 		id={labelId}
-		class="control-label min-w-0 shrink-0 truncate"
 		title={label}
+		class="control-label min-w-0 shrink-0 truncate"
 	>
 		{label}
 	</span>
 	<span class="flex min-w-0 flex-1 items-center gap-2">
 		<span
-			role="group"
 			aria-labelledby={labelId}
 			class="readout font-roboto-mono min-w-0 truncate"
+			role="group"
 		>
 			<span class="readout-value">{value ?? MISSING_VALUE}</span>
 			{#if suffix !== undefined && value !== undefined}

@@ -16,7 +16,7 @@
 
 	let open = $state(false)
 
-	const addMachine = () => {
+	function addMachine() {
 		open = false
 		onaddmachine()
 	}
@@ -24,14 +24,14 @@
 
 <Popover bind:open>
 	<Popover.Trigger
-		class="button min-w-56 justify-between bg-white"
 		aria-label="Machine: {selectedName ?? 'none'}"
+		class="button min-w-56 justify-between bg-white"
 	>
 		<span class="flex min-w-0 items-center gap-1.5">
 			<Icon
+				class="text-gray-6"
 				icon={mdiRobotOutline}
 				aria-hidden="true"
-				class="text-gray-6"
 			/>
 			<span class={['truncate', !selectedName && 'text-subtle-2']}>
 				{selectedName ?? 'No machine'}
@@ -44,8 +44,8 @@
 	</Popover.Trigger>
 	<Popover.Content
 		label="Machines"
-		align="start"
 		class="w-80 p-0"
+		align="start"
 	>
 		{#if machines.current.length > 0}
 			<ul class="py-1">
@@ -53,15 +53,15 @@
 					{@const isSelected = name === selectedName}
 					<li class={['flex items-center pr-2', isSelected ? 'bg-medium' : 'hover:bg-ghost-light']}>
 						<a
+							class="focus-ring flex min-w-0 grow items-center gap-2 px-3 py-2 text-sm"
 							href={hrefFor(name)}
 							aria-current={isSelected ? 'page' : undefined}
-							class="focus-ring flex min-w-0 grow items-center gap-2 px-3 py-2 text-sm"
 							onclick={() => (open = false)}
 						>
 							<Icon
+								class={['shrink-0', !isSelected && 'invisible']}
 								icon={mdiCheck}
 								aria-hidden="true"
-								class={['shrink-0', !isSelected && 'invisible']}
 							/>
 							<span class="flex min-w-0 flex-col">
 								<span class={['truncate', isSelected && 'font-semibold']}>{name}</span>
@@ -72,9 +72,9 @@
 							<span class="badge shrink-0">.env.local</span>
 						{:else}
 							<button
-								type="button"
-								class="icon-button shrink-0"
 								aria-label="Remove {name}"
+								class="icon-button shrink-0"
+								type="button"
 								onclick={() => machines.remove(name)}
 							>
 								<Icon
@@ -89,8 +89,8 @@
 		{/if}
 		<div class="border-light border-t py-1">
 			<button
-				type="button"
 				class="text-link hover:bg-ghost-light focus-ring flex w-full items-center gap-2 px-3 py-2 text-sm font-medium"
+				type="button"
 				onclick={addMachine}
 			>
 				<Icon
@@ -101,8 +101,8 @@
 			</button>
 		</div>
 		<p class="text-subtle-2 border-light border-t px-3 py-2 text-xs">
-			Machines from <span class="font-roboto-mono">.env.local</span> cannot be removed here. Added machines
-			live in this browser only.
+			Machines from <span class="font-roboto-mono">.env.local</span>
+			cannot be removed here. Added machines live in this browser only.
 		</p>
 	</Popover.Content>
 </Popover>

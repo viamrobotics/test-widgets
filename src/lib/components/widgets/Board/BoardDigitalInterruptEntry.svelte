@@ -1,16 +1,18 @@
 <!--
 @component
 One named digital interrupt in `Board.DigitalInterrupt`'s list: its polled count. Reads only.
-Status text goes to `onStatusChange` and every error to the enclosing section's indicator.
+Status text goes to `onstatuschange` and every error to the enclosing section's indicator.
 -->
 <script lang="ts">
 	import { BoardClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
-	import { useReportedError } from '#lib/components/MediaFrame/use-reported-error.svelte.js'
+	import { useReportedError } from '#lib/components/MediaFrame/useReportedError.svelte.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
+	import type { NamedEntryArgs } from './board-entry-args'
 	import type { BoardNameEntryProps } from './board-name-entry-props'
+	import type { PollOptions } from './board-poll-options'
 
 	import BoardNamedEntry from './BoardNamedEntry.svelte'
 	import { retryKeepingFocus } from './retry-keeping-focus'
@@ -21,8 +23,8 @@ Status text goes to `onStatusChange` and every error to the enclosing section's 
 		name,
 		refetchInterval,
 		polledQueries,
-		onRemove,
-		onStatusChange,
+		onremove,
+		onstatuschange,
 	}: BoardNameEntryProps = $props()
 
 	const client = createResourceClient(
@@ -35,30 +37,12 @@ Status text goes to `onStatusChange` and every error to the enclosing section's 
 	let isPolling = $state(true)
 	let readoutRow = $state<HTMLDivElement>()
 
-	const interruptArgs = (): [name: string] => [name]
-	const pollOptions = (): { refetchInterval: number | false } => ({
-		refetchInterval: isPolling ? refetchInterval.current : false,
-	})
-
 	const countQuery = createResourceQuery(
 		client,
 		'getDigitalInterruptValue',
 		interruptArgs,
 		pollOptions
 	)
-
-	$effect(() => polledQueries.register(name, () => [countQuery]))
-
-	useReportedError(() => countQuery.error)
-
-	$effect(() => {
-		if (countQuery.isError) isPolling = false
-	})
-
-	const retry = async () => {
-		const result = await countQuery.refetch()
-		if (result.isSuccess) isPolling = true
-	}
 
 	const countText = $derived(
 		countQuery.isError || countQuery.data === undefined
@@ -68,20 +52,43 @@ Status text goes to `onStatusChange` and every error to the enclosing section's 
 
 	const statusText = $derived(countQuery.isError ? `${name} is not polling` : '')
 
+	$effect(() => polledQueries.register(name, () => [countQuery]))
+
+	useReportedError(() => countQuery.error)
+
 	$effect(() => {
-		onStatusChange(statusText)
+		if (countQuery.isError) isPolling = false
 	})
+
+	$effect(() => {
+		onstatuschange(statusText)
+	})
+
+	function interruptArgs(): NamedEntryArgs {
+		return [name]
+	}
+
+	function pollOptions(): PollOptions {
+		return {
+			refetchInterval: isPolling ? refetchInterval.current : false,
+		}
+	}
+
+	async function retry() {
+		const result = await countQuery.refetch()
+		if (result.isSuccess) isPolling = true
+	}
 </script>
 
 <BoardNamedEntry
 	{name}
 	removeLabel={`Remove digital interrupt ${name}`}
-	{onRemove}
+	{onremove}
 >
 	<div
 		bind:this={readoutRow}
-		tabindex="-1"
 		class="outline-none"
+		tabindex="-1"
 	>
 		<ReadoutRow
 			label="Value"
@@ -89,9 +96,9 @@ Status text goes to `onStatusChange` and every error to the enclosing section's 
 		>
 			{#if countQuery.isError}
 				<button
-					type="button"
-					class="button button-dark button-xs"
 					aria-label={`Retry value of digital interrupt ${name}`}
+					class="button button-dark button-xs"
+					type="button"
 					onclick={(event) => retryKeepingFocus(event.currentTarget, retry, () => readoutRow)}
 				>
 					Retry

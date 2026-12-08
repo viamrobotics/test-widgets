@@ -2,24 +2,26 @@ import type { ComponentProps } from 'svelte'
 
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../Spin.svelte'
 
-describe('Base Spin', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let spin: (angleDeg: number, degsPerSec: number) => void
+let user: ReturnType<typeof userEvent.setup>
+let spin: (angleDeg: number, degsPerSec: number) => void
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	render(Subject, {
+		spin,
+		...props,
+	})
+}
+
+describe('Base Spin', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		spin = vi.fn()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			spin,
-			...props,
-		})
 
 	it('calls spin with the correct default values when Execute button is clicked', async () => {
 		renderSubject({})
@@ -36,12 +38,14 @@ describe('Base Spin', () => {
 		const angleInput = screen.getByRole('spinbutton', {
 			name: /^angle/iu,
 		})
+
 		await user.clear(angleInput)
 		await user.type(angleInput, '180')
 
 		const angularVelocityInput = screen.getByRole('spinbutton', {
 			name: /^angular velocity/iu,
 		})
+
 		await user.clear(angularVelocityInput)
 		await user.type(angularVelocityInput, '-60')
 
@@ -57,12 +61,8 @@ describe('Base Spin', () => {
 
 		await user.click(executeButton)
 
-		expect(executeButton).toBeDisabled()
-		expect(executeButton).not.toHaveAttribute('disabled')
-		expect(executeButton).not.toHaveAttribute('aria-busy')
-		expect(executeButton).toHaveAccessibleDescription(
-			'Wait for the base to finish its current move.'
-		)
+		expectHeldBack(executeButton, 'Wait for the base to finish its current move.')
+
 		expect(spin).not.toHaveBeenCalled()
 	})
 

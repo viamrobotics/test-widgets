@@ -6,34 +6,39 @@ export type PlaygroundRobotsConfig = Record<
 	string,
 	{
 		host: string
-		serviceHost?: string
 		partId: string
+		signalingAddress: string
+		serviceHost?: string
 		apiKeyId?: string
 		apiKeyValue?: string
-		signalingAddress: string
 		disableSessions?: boolean
 	}
 >
 
-export const loadRobots = (): PlaygroundRobotsConfig => {
+export function loadRobots(): PlaygroundRobotsConfig {
 	const rawRobots = import.meta.env.VITE_PLAYGROUND_ROBOTS
 	if (!rawRobots) {
 		return {}
 	}
+
 	const configs = parseMachineConfigs(rawRobots)
 	if (!configs) {
 		throw new Error(
 			'Cannot parse VITE_PLAYGROUND_ROBOTS. Please read the README.md playground section for more info'
 		)
 	}
+
 	return Object.fromEntries(configs.map(({ name, ...config }) => [name, config]))
 }
 
-export const getDialConfs = (robots: PlaygroundRobotsConfig): Record<string, DialWebRTCConf> =>
-	Object.fromEntries(Object.values(robots).map((robot) => [robot.partId, getDialConf(robot)]))
+export function buildDialConfs(robots: PlaygroundRobotsConfig): Record<string, DialWebRTCConf> {
+	return Object.fromEntries(
+		Object.values(robots).map((robot) => [robot.partId, buildDialConf(robot)])
+	)
+}
 
-export const getDialConf = (robot: PlaygroundRobotsConfig[string]): DialWebRTCConf =>
-	robot.apiKeyId && robot.apiKeyValue
+export function buildDialConf(robot: PlaygroundRobotsConfig[string]): DialWebRTCConf {
+	return robot.apiKeyId && robot.apiKeyValue
 		? {
 				host: robot.host,
 				serviceHost: robot.serviceHost ?? robot.host,
@@ -51,3 +56,4 @@ export const getDialConf = (robot: PlaygroundRobotsConfig[string]): DialWebRTCCo
 				signalingAddress: robot.signalingAddress,
 				disableSessions: Boolean(robot.disableSessions),
 			}
+}

@@ -1,34 +1,33 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../ResetPositionWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { resetButton } from './fixtures/encoder-buttons'
 
 const BUSY_REASON = 'Wait for the reset in flight to finish.'
 
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-encoder' } },
 	})
+}
 
-const resetButton = () => screen.getByRole('button', { name: 'Reset to zero' })
-
-const statusText = () => screen.getByTestId('status-line').textContent.trim()
-
-const startReset = async () => {
+async function startReset() {
 	renderSubject()
 	await fireEvent.click(resetButton())
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Encoder ResetPosition widget', () => {
 	it('calls the resetPosition mutation with no arguments when Reset to zero is pressed', async () => {

@@ -10,8 +10,9 @@
 
 	const { data }: Props = $props()
 
-	const formatOrUndefined = (value: number | undefined) =>
-		value === undefined ? undefined : formatNumeric(value)
+	function formatOrUndefined(value: number | undefined) {
+		return value === undefined ? undefined : formatNumeric(value)
+	}
 
 	const cells = $derived([
 		{ tag: 'OX', value: formatOrUndefined(data.oX), suffix: undefined },

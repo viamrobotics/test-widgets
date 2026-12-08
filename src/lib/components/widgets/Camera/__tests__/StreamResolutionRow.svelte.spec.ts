@@ -1,16 +1,19 @@
+import type { PixelSize } from '#lib/components/pixel-size.js'
+
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { RobotClient } from '@viamrobotics/sdk'
-import { stubRobotClient } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
+import { stubRobotClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../StreamResolutionRow.svelte'
 
 const stream = vi.hoisted(() => {
-	const options: { width: number; height: number }[] = []
+	const options: PixelSize[] = []
 	const state: {
-		options: { width: number; height: number }[]
+		options: PixelSize[]
 		setOptions: (name: string, width: number, height: number) => Promise<void>
 		resetOptions: (name: string) => Promise<void>
 	} = {
@@ -18,8 +21,25 @@ const stream = vi.hoisted(() => {
 		setOptions: vi.fn<(name: string, width: number, height: number) => Promise<void>>(),
 		resetOptions: vi.fn<(name: string) => Promise<void>>(),
 	}
+
 	return state
 })
+
+const partID = 'test-part'
+
+const resourceName = 'test-camera'
+
+function select() {
+	return screen.getByRole('combobox', { name: 'Resolution (width x height)' })
+}
+
+function resetButton() {
+	return screen.getByRole('button', { name: 'Reset' })
+}
+
+function renderRow() {
+	return renderInPane(Subject, { partID, resourceName })
+}
 
 vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@viamrobotics/sdk')>()),
@@ -40,17 +60,8 @@ vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const partID = 'test-part'
-const resourceName = 'test-camera'
-
-const select = () => screen.getByRole('combobox', { name: 'Resolution (width x height)' })
-const resetButton = () => screen.getByRole('button', { name: 'Reset' })
-const executeButton = () => screen.getByRole('button', { name: 'Execute' })
-
-const renderRow = () => renderInPane(Subject, { partID, resourceName })
 
 describe('StreamResolutionRow', () => {
 	beforeEach(() => {
@@ -59,6 +70,7 @@ describe('StreamResolutionRow', () => {
 		stream.setOptions = vi.fn<(name: string, width: number, height: number) => Promise<void>>(() =>
 			Promise.resolve()
 		)
+
 		stream.resetOptions = vi.fn<(name: string) => Promise<void>>(() => Promise.resolve())
 	})
 
@@ -70,6 +82,7 @@ describe('StreamResolutionRow', () => {
 		expect(select()).toHaveAccessibleDescription(
 			expect.stringContaining('The camera returned no resolution options.')
 		)
+
 		await userEvent.click(select())
 		expect(screen.queryByRole('listbox')).toBeNull()
 		expect(select()).toHaveAttribute('aria-expanded', 'false')
@@ -134,6 +147,7 @@ describe('StreamResolutionRow', () => {
 		await vi.waitFor(() => {
 			expect(select()).toBeEnabled()
 		})
+
 		await userEvent.click(select())
 		await userEvent.click(await screen.findByRole('option', { name: '640 x 480' }))
 
@@ -160,6 +174,7 @@ describe('StreamResolutionRow', () => {
 		stream.setOptions = vi.fn<(name: string, width: number, height: number) => Promise<void>>(
 			() => pending.promise
 		)
+
 		await renderRow()
 		await vi.waitFor(() => {
 			expect(select()).toBeEnabled()
@@ -170,10 +185,12 @@ describe('StreamResolutionRow', () => {
 		await vi.waitFor(() => {
 			expect(executeButton()).toBeDisabled()
 		})
+
 		expect(resetButton()).toBeDisabled()
 		expect(executeButton()).toHaveAccessibleDescription(
 			'Wait for the resolution change in flight to finish.'
 		)
+
 		pending.resolve()
 	})
 
@@ -183,10 +200,12 @@ describe('StreamResolutionRow', () => {
 		stream.setOptions = vi.fn<(name: string, width: number, height: number) => Promise<void>>(
 			() => pending.promise
 		)
+
 		await renderRow()
 		await vi.waitFor(() => {
 			expect(select()).toBeEnabled()
 		})
+
 		await userEvent.click(executeButton())
 		await vi.waitFor(() => {
 			expect(executeButton(), 'the first press is in flight').toBeDisabled()

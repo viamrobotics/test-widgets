@@ -33,19 +33,7 @@ export const lightTextColors = ['#0000F5', '#965635', '#463D86', '#7F1786', '#CA
 
 const cache: Record<string, string> = {}
 
-const uniqueIndexFromString = (str: string): number => {
-	let hash = 0
-	for (let i = 0; i < str.length; i += 1) {
-		const char = str.codePointAt(i)
-		if (char) {
-			hash = (hash << 5) - hash + char
-		}
-		hash = Math.trunc(hash)
-	}
-	return Math.abs(hash) % colors.length
-}
-
-export const labelToColor = (label: string): string => {
+export function labelToColor(label: string): string {
 	const result = cache[label]
 
 	if (result) {
@@ -58,4 +46,18 @@ export const labelToColor = (label: string): string => {
 	cache[label] = color
 
 	return color
+}
+
+function uniqueIndexFromString(str: string): number {
+	let hash = 0
+	for (let i = 0; i < str.length; i += 1) {
+		const char = str.codePointAt(i)
+		if (char) {
+			hash = (hash << 5) - hash + char
+		}
+
+		hash = Math.trunc(hash)
+	}
+
+	return Math.abs(hash) % colors.length
 }

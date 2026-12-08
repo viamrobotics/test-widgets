@@ -4,11 +4,11 @@ import { tick } from 'svelte'
  * Runs a retry from its Retry button. A retry that succeeds unmounts the button, and focus would
  * drop to the page, so focus moves to `nextFocusTarget()` when the button held it.
  */
-export const retryKeepingFocus = async (
+export async function retryKeepingFocus(
 	button: HTMLElement,
 	retry: () => Promise<void>,
 	nextFocusTarget: () => HTMLElement | null | undefined
-): Promise<void> => {
+): Promise<void> {
 	const hadFocus = document.activeElement === button
 	await retry()
 	await tick()

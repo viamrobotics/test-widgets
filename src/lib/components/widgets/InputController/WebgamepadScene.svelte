@@ -4,24 +4,24 @@
 	import type { StandardGamepadEvent } from './standard-gamepad-event'
 
 	interface Props {
-		onChange: (event: StandardGamepadEvent) => void
-		onConnectionChange: (connected: boolean) => void
+		onchange: (event: StandardGamepadEvent) => void
+		onconnectionchange: (connected: boolean) => void
 	}
 
-	const { onChange, onConnectionChange }: Props = $props()
+	const { onchange, onconnectionchange }: Props = $props()
 
 	const { on, connected } = useGamepad()
 
 	$effect.pre(() => {
-		on('change', onChange)
+		on('change', onchange)
 	})
 
 	$effect.pre(() => {
-		onConnectionChange($connected)
+		onconnectionchange($connected)
 	})
 
 	// A scene taken down, as when the machine connection drops, reads no gamepad.
 	$effect(() => () => {
-		onConnectionChange(false)
+		onconnectionchange(false)
 	})
 </script>

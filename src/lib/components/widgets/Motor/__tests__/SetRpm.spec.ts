@@ -6,20 +6,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../SetRpm.svelte'
 
-describe('Motor SetRPM', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let setRPM: (rpm: number) => void
+let user: ReturnType<typeof userEvent.setup>
+let setRPM: (rpm: number) => void
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	render(Subject, {
+		setRPM,
+		...props,
+	})
+}
+
+describe('Motor SetRPM', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		setRPM = vi.fn()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			setRPM,
-			...props,
-		})
 
 	it('labels the field RPM', () => {
 		renderSubject({})

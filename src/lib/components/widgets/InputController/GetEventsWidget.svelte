@@ -1,24 +1,9 @@
-<script lang="ts">
-	import { InputControllerClient, type InputControllerEvent } from '@viamrobotics/sdk'
-	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
-	import ApiSection from '#lib/components/ApiSection.svelte'
-	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
-	import { ResourceTriplets } from '#lib/resource-triplet.js'
-
-	interface Props {
-		partID: string
-		resourceName: string
-	}
-
-	const { partID, resourceName }: Props = $props()
-
-	const MISSING_VALUE = '-'
+<script
+	lang="ts"
+	module
+>
 	const BUTTON_CONTROL_PREFIX = 'Button'
 	const PRESSED_VALUE = 1
-	const MS_PER_SECOND = 1000
-	const NANOS_PER_MS = 1_000_000
 	const CLOCK_LOCALE = 'en-GB'
 	const MILLISECOND_DIGITS = 3
 	const CLOCK_FORMAT: Intl.DateTimeFormatOptions = {
@@ -27,6 +12,26 @@
 		second: '2-digit',
 		hour12: false,
 	}
+</script>
+
+<script lang="ts">
+	import { InputControllerClient, type InputControllerEvent } from '@viamrobotics/sdk'
+	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
+	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
+	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import RefetchController from '#lib/components/RefetchController.svelte'
+	import { ResourceTriplets } from '#lib/resource-triplet.js'
+
+	import { MILLISECONDS_PER_SECOND, NANOSECONDS_PER_MILLISECOND } from './input-event-time'
+
+	interface Props {
+		partID: string
+		resourceName: string
+	}
+
+	const { partID, resourceName }: Props = $props()
 
 	const client = createResourceClient(
 		InputControllerClient,
@@ -47,18 +52,23 @@
 	const sortedEvents = $derived(
 		eventsQuery.data?.toSorted((a, b) => a.control.localeCompare(b.control))
 	)
+
 	const hasEvents = $derived(sortedEvents !== undefined && sortedEvents.length > 0)
 
-	const isButton = (event: InputControllerEvent) => event.control.startsWith(BUTTON_CONTROL_PREFIX)
+	function isButton(event: InputControllerEvent) {
+		return event.control.startsWith(BUTTON_CONTROL_PREFIX)
+	}
 
-	const valueLabel = (event: InputControllerEvent) => {
+	function valueLabel(event: InputControllerEvent) {
 		if (!isButton(event)) return String(event.value)
 		return event.value === PRESSED_VALUE ? 'Pressed' : 'Released'
 	}
 
-	const timeLabel = (event: InputControllerEvent) => {
+	function timeLabel(event: InputControllerEvent) {
 		if (event.time === undefined) return MISSING_VALUE
-		const millis = Number(event.time.seconds) * MS_PER_SECOND + event.time.nanos / NANOS_PER_MS
+		const millis =
+			Number(event.time.seconds) * MILLISECONDS_PER_SECOND +
+			event.time.nanos / NANOSECONDS_PER_MILLISECOND
 		const date = new Date(millis)
 		const clock = date.toLocaleTimeString(CLOCK_LOCALE, CLOCK_FORMAT)
 		return `${clock}.${String(date.getMilliseconds()).padStart(MILLISECOND_DIGITS, '0')}`
@@ -66,10 +76,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetEvents"
 	api={ResourceTriplets.InputController}
 	queries={[eventsQuery]}
-	class="grow flex-col gap-2"
 >
 	{#if !hasEvents}
 		<ReadoutRow
@@ -86,11 +96,11 @@
 					<dd class="flex min-w-0 items-center gap-1">
 						{#if isButton(event)}
 							<span
-								aria-hidden="true"
 								class={[
 									'status-dot',
 									event.value === PRESSED_VALUE ? 'status-dot-success' : 'status-dot-disabled',
 								]}
+								aria-hidden="true"
 							></span>
 						{/if}
 						<span class="readout font-roboto-mono">

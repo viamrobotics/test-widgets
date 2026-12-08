@@ -4,24 +4,28 @@ import { GripperClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GripperStatusPill.svelte'
 import IsHoldingSomethingWidget from '../IsHoldingSomethingWidget.svelte'
 import IsMovingWidget from '../IsMovingWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
 const props = { partID: 'test-part', resourceName: 'test-gripper' }
 
-const renderSubject = () => render(Subject, { props })
+function renderSubject() {
+	return render(Subject, { props })
+}
 
-const pill = () => within(screen.getByRole('group', { name: 'Gripper status' }))
+function pill() {
+	return within(screen.getByRole('group', { name: 'Gripper status' }))
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Gripper Status', () => {
 	beforeEach(() => {

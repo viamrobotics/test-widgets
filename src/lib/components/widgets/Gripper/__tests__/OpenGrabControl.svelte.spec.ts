@@ -1,41 +1,45 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+	mutationMethods,
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import GrabWidget from '../GrabWidget.svelte'
 import Subject from '../OpenGrabControl.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { grab, open } from './fixtures/gripper-buttons'
 
 const BUSY_REASON = 'Wait for the gripper to finish moving.'
-const PROPS = { partID: 'test-part', resourceName: 'test-gripper' }
 
-const renderSubject = () =>
-	render(InWidgetsProvider, { props: { component: Subject, props: PROPS } })
+const props = { partID: 'test-part', resourceName: 'test-gripper' }
 
-const open = () => screen.getByRole('button', { name: 'Open' })
-const grab = () => screen.getByRole('button', { name: 'Grab' })
-const statusLine = () => screen.getByTestId('status-line')
+function renderSubject() {
+	render(InWidgetsProvider, { props: { component: Subject, props } })
+}
 
-const hasBusyCue = (button: HTMLElement) => button.querySelector('[aria-hidden="true"]') !== null
+function hasBusyCue(button: HTMLElement) {
+	return button.querySelector('[aria-hidden="true"]') !== null
+}
 
-const grabWidgetButton = () => {
+function grabWidgetButton() {
 	const group = screen.getByRole('group', { name: 'Open and Grab' })
 	const button = screen
 		.getAllByRole('button', { name: 'Grab' })
 		.find((candidate) => !group.contains(candidate))
+
 	if (button === undefined) throw new Error('The Grab widget drew no Grab button')
 	return button
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Gripper Open / Grab control', () => {
 	it('renders one heading naming both methods', () => {
@@ -101,7 +105,7 @@ describe('Gripper Open / Grab control', () => {
 		await userEvent.click(grab())
 		await mutationCall('open').resolve()
 
-		expect(mutationCalls().map((call) => call.method)).toEqual(['open'])
+		expect(mutationMethods()).toEqual(['open'])
 		expect(grab()).toBeEnabled()
 	})
 
@@ -112,13 +116,14 @@ describe('Gripper Open / Grab control', () => {
 		await userEvent.click(open())
 		await mutationCall('grab').resolve()
 
-		expect(mutationCalls().map((call) => call.method)).toEqual(['grab'])
+		expect(mutationMethods()).toEqual(['grab'])
 	})
 
 	it('shows no busy cue on Open when another widget moves the gripper after an Open', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [Subject, GrabWidget], props: PROPS },
+			props: { component: [Subject, GrabWidget], props },
 		})
+
 		await userEvent.click(open())
 		await mutationCall('open').resolve()
 
@@ -135,7 +140,7 @@ describe('Gripper Open / Grab control', () => {
 
 		await userEvent.click(grab())
 
-		expect(mutationCalls().map((call) => call.method)).toEqual(['open', 'grab'])
+		expect(mutationMethods()).toEqual(['open', 'grab'])
 	})
 
 	it.each([
@@ -192,6 +197,7 @@ describe('Gripper Open / Grab control in a 320 px pane', () => {
 		await vi.waitFor(() => {
 			expect(within(root).getByTestId('status-line')).toHaveTextContent('Grab finished')
 		})
+
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})

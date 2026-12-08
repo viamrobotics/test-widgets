@@ -1,50 +1,52 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { type appRobotApi, DiscoveryClient } from '@viamrobotics/sdk'
+import { DiscoveryClient } from '@viamrobotics/sdk'
 import {
 	holdRefetches,
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../DiscoverResourcesWidget.svelte'
-import { makeConfig } from './__fixtures__/discoveries-config'
-import Pane from './__fixtures__/DiscoverResourcesPane.svelte'
+import { makeConfig } from './fixtures/discoveries-config'
+import Pane from './fixtures/DiscoverResourcesPane.svelte'
+import { stageDiscovery } from './fixtures/stage-discovery.ts'
+import { lastCopied, stubClipboard } from './fixtures/stub-clipboard.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const camera = 'rdk:component:camera'
 
-const stageDiscovery = (data: appRobotApi.ComponentConfig[]) => {
-	stageQuery(DiscoveryClient, 'discoverResources', { data })
-}
-
-const stageFailure = () => {
+function stageFailure() {
 	stageQuery(DiscoveryClient, 'discoverResources', { error: new Error('module crashed') })
 }
 
-const fetches = () => queryRequest('discoverResources').fetches
+function fetches() {
+	return queryRequest('discoverResources').fetches
+}
 
-const CAMERA = 'rdk:component:camera'
+function alphaAndZeta() {
+	return [
+		makeConfig('zeta', camera, 'v:c:z', { width_px: 640 }),
+		makeConfig('alpha', camera, 'v:c:a', { nested: { deep: 1 } }),
+	]
+}
 
-const alphaAndZeta = () => [
-	makeConfig('zeta', CAMERA, 'v:c:z', { width_px: 640 }),
-	makeConfig('alpha', CAMERA, 'v:c:a', { nested: { deep: 1 } }),
-]
+function renderSubject() {
+	return render(Pane, { props: { widget: Subject } })
+}
 
-const renderSubject = () => render(Pane, { props: { widget: Subject } })
+function pressDiscover() {
+	return userEvent.click(screen.getByRole('button', { name: 'Discover resources' }))
+}
 
-const pressDiscover = () =>
-	userEvent.click(screen.getByRole('button', { name: 'Discover resources' }))
+function statusText() {
+	return screen.getByTestId('status-line').textContent.trim()
+}
 
-const statusText = () => screen.getByTestId('status-line').textContent.trim()
-
-const stubClipboard = () => vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-
-const lastCopied = (writeText: ReturnType<typeof stubClipboard>): unknown =>
-	JSON.parse(String(writeText.mock.lastCall?.[0]))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Discovery DiscoverResources widget', () => {
 	it('does not fetch until Discover resources is pressed', () => {
@@ -54,6 +56,7 @@ describe('Discovery DiscoverResources widget', () => {
 			enabled: false,
 			refetchInterval: false,
 		})
+
 		expect(fetches()).toBe(0)
 	})
 
@@ -64,7 +67,7 @@ describe('Discovery DiscoverResources widget', () => {
 	})
 
 	it('shows the number of discovered resources in Found', async () => {
-		stageDiscovery([makeConfig('b', CAMERA, 'v:c:b'), makeConfig('a', CAMERA, 'v:c:a')])
+		stageDiscovery([makeConfig('b', camera, 'v:c:b'), makeConfig('a', camera, 'v:c:a')])
 		renderSubject()
 
 		await pressDiscover()
@@ -180,7 +183,7 @@ describe('Discovery DiscoverResources widget', () => {
 
 		await pressDiscover()
 
-		expect(screen.getByText(CAMERA)).toBeInTheDocument()
+		expect(screen.getByText(camera)).toBeInTheDocument()
 		expect(screen.getByText('v:c:a')).toBeInTheDocument()
 	})
 
@@ -215,7 +218,7 @@ describe('Discovery DiscoverResources widget', () => {
 
 		expect(lastCopied(writeText)).toEqual({
 			name: 'alpha',
-			api: CAMERA,
+			api: camera,
 			model: 'v:c:a',
 			attributes: { nested: { deep: 1 } },
 		})
@@ -230,8 +233,8 @@ describe('Discovery DiscoverResources widget', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Copy JSON' }))
 
 		expect(lastCopied(writeText)).toEqual([
-			{ name: 'alpha', api: CAMERA, model: 'v:c:a', attributes: { nested: { deep: 1 } } },
-			{ name: 'zeta', api: CAMERA, model: 'v:c:z', attributes: { width_px: 640 } },
+			{ name: 'alpha', api: camera, model: 'v:c:a', attributes: { nested: { deep: 1 } } },
+			{ name: 'zeta', api: camera, model: 'v:c:z', attributes: { width_px: 640 } },
 		])
 	})
 
@@ -250,7 +253,7 @@ describe('Discovery DiscoverResources widget', () => {
 		stageDiscovery([
 			makeConfig(
 				'webcam-usb-1-with-a-very-long-discovered-name-that-keeps-going',
-				CAMERA,
+				camera,
 				'v:c:w',
 				{
 					calibration_file:
@@ -258,6 +261,7 @@ describe('Discovery DiscoverResources widget', () => {
 				}
 			),
 		])
+
 		const { container } = renderSubject()
 		await pressDiscover()
 		await screen.findByRole('code')

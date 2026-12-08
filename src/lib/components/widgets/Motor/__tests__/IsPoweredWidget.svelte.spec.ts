@@ -4,21 +4,22 @@ import { MotorClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../IsPoweredWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-motor' },
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Motor IsPowered widget', () => {
 	beforeEach(() => {
@@ -70,6 +71,7 @@ describe('Motor IsPowered widget', () => {
 			'aria-busy',
 			'true'
 		)
+
 		expect(screen.getByRole('group', { name: 'Power' })).toHaveTextContent('-')
 	})
 
@@ -125,6 +127,7 @@ describe('Motor IsPowered widget in a 320 px pane', () => {
 		expect(readout.scrollWidth, 'the readout clips none of the value').toBeLessThanOrEqual(
 			readout.clientWidth
 		)
+
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})

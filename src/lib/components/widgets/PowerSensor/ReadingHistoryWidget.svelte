@@ -32,12 +32,17 @@
 		() => resourceName
 	)
 
+	// The last rate that polled. Pause and Resume to the same rate keep the history.
+	let lastPollingRate = refetchInterval.current === false ? undefined : refetchInterval.current
+
 	const voltageQuery = createResourceQuery(client, 'getVoltage', () => ({
 		refetchInterval: refetchInterval.current,
 	}))
+
 	const currentQuery = createResourceQuery(client, 'getCurrent', () => ({
 		refetchInterval: refetchInterval.current,
 	}))
+
 	const powerQuery = createResourceQuery(client, 'getPower', () => ({
 		refetchInterval: refetchInterval.current,
 	}))
@@ -46,8 +51,6 @@
 		queries: [voltageQuery, currentQuery, powerQuery],
 	}))
 
-	// The last rate that polled. Pause and Resume to the same rate keep the history.
-	let lastPollingRate = refetchInterval.current === false ? undefined : refetchInterval.current
 	const historyKey = $derived.by(() => {
 		const rate = refetchInterval.current
 		if (rate !== false) lastPollingRate = rate
@@ -61,11 +64,13 @@
 		() => voltageQuery.data?.[0],
 		() => historyKey
 	)
+
 	const currentHistory = createSampleHistory(
 		() => currentQuery.dataUpdatedAt,
 		() => currentQuery.data?.[0],
 		() => historyKey
 	)
+
 	const powerHistory = createSampleHistory(
 		() => powerQuery.dataUpdatedAt,
 		() => powerQuery.data,
@@ -76,8 +81,8 @@
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
 		title="Reading history"
-		{sectionErrors}
 		class="min-w-0 grow flex-col gap-3 p-2"
+		{sectionErrors}
 	>
 		<Section.Body isLoading={sectionErrors.isLoading}>
 			<div class="flex w-full min-w-0 grow flex-col gap-3">

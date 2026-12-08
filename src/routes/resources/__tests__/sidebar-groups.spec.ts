@@ -5,16 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { sidebarGroups } from '../sidebar-groups'
 
-const resourceStatus = (
-	name: string,
-	subtype: string,
-	type = 'component'
-): NamedResourceStatus => ({
-	...new robotApi.ResourceStatus({ state: robotApi.ResourceStatus_State.READY }),
-	name: new commonApi.ResourceName({ name, namespace: 'rdk', type, subtype }),
-})
-
-const RESOURCES = [
+const resourceList = [
 	resourceStatus('vision-1', 'vision', 'service'),
 	resourceStatus('motor-2', 'motor'),
 	resourceStatus('arm-1', 'arm'),
@@ -23,11 +14,20 @@ const RESOURCES = [
 	resourceStatus('builtin', 'motion', 'service'),
 ]
 
-const namesByGroup = (filter?: string) =>
-	sidebarGroups(RESOURCES, filter).map(({ label, resources }) => [
-		label,
-		resources.map(({ name }) => name.name),
-	])
+function resourceStatus(name: string, subtype: string, type = 'component'): NamedResourceStatus {
+	return {
+		...new robotApi.ResourceStatus({ state: robotApi.ResourceStatus_State.READY }),
+		name: new commonApi.ResourceName({ name, namespace: 'rdk', type, subtype }),
+	}
+}
+
+function namesByGroup(filter?: string) {
+	const names: [groupName: string, resourceNames: string[]][] = []
+	for (const { label, resources } of sidebarGroups(resourceList, filter)) {
+		names.push([label, resources.map(({ name }) => name.name)])
+	}
+	return names
+}
 
 describe(sidebarGroups, () => {
 	it('groups components before services, each sorted by subtype then name', () => {

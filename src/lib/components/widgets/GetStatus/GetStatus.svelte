@@ -9,7 +9,7 @@
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { createCommonMethodClient } from '#lib/create-common-method-client.svelte.js'
-	import { getResourceAPI } from '#lib/get-resource-api.js'
+	import { formatResourceAPI } from '#lib/format-resource-api.js'
 	import { type ResourceTriplet, ResourceTriplets } from '#lib/resource-triplet.js'
 
 	interface Props {
@@ -18,11 +18,6 @@
 	}
 
 	const { partID, resource }: Props = $props()
-
-	const api = $derived(getResourceAPI(resource))
-	const triplet = $derived<ResourceTriplet | undefined>(
-		Object.values(ResourceTriplets).find((known) => known === api)
-	)
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
@@ -40,30 +35,37 @@
 		refetchInterval: refetchInterval.current,
 	}))
 
+	const uid = $props.id()
+
+	const api = $derived(formatResourceAPI(resource))
+	const triplet = $derived<ResourceTriplet | undefined>(
+		Object.values(ResourceTriplets).find((known) => known === api)
+	)
+
 	const output = $derived(
 		statusQuery.data === undefined ? '' : JSON.stringify(statusQuery.data, null, 2)
 	)
-
-	const uid = $props.id()
 </script>
 
 {#if triplet && supportsGetStatus(resource)}
 	<ApiSection
+		class="grow flex-col gap-2"
 		method="GetStatus"
 		api={triplet}
 		queries={[statusQuery]}
-		class="grow flex-col gap-2"
 	>
 		<span
 			id="{uid}-output"
-			class="text-default text-sm font-medium">Output</span
+			class="text-default text-sm font-medium"
 		>
+			Output
+		</span>
 		<CodeEditor
 			aria-labelledby="{uid}-output"
+			class="h-40 [&_.cm-editor]:h-full"
 			language="json"
 			value={output}
 			readonly
-			class="h-40 [&_.cm-editor]:h-full"
 		/>
 		<RefetchController
 			{refetchInterval}

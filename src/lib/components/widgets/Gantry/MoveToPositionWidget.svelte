@@ -31,10 +31,11 @@
 	const positionQuery = createResourceQuery(client, 'getPosition', {
 		refetchInterval: false,
 	})
+
 	const moveMutation = createResourceMutation(client, 'moveToPosition')
 	const { motion } = untrack(() => useGantryState(partID, resourceName))
 
-	const moveTo = async (newPos: number[], speeds: number[]) => {
+	async function moveTo(newPos: number[], speeds: number[]) {
 		await motion.run(() => moveMutation.mutateAsync([newPos, speeds]))
 		// Read again whether the move landed or not, so the form shows where the gantry is.
 		await positionQuery.refetch()
@@ -51,7 +52,7 @@
 	{#if positionQuery.data !== undefined}
 		<MoveToPosition
 			positions={positionQuery.data}
-			moveTo={(newPos: number[], speeds: number[]) => {
+			moveToPosition={(newPos: number[], speeds: number[]) => {
 				void moveTo(newPos, speeds)
 			}}
 			isBusy={motion.isBusy}
@@ -59,9 +60,9 @@
 	{/if}
 	<div class="mt-auto flex items-center gap-2">
 		<button
-			type="button"
-			class="icon-button size-6"
 			aria-label="Refresh position"
+			class="icon-button size-6"
+			type="button"
 			onclick={() => {
 				void positionQuery.refetch()
 			}}

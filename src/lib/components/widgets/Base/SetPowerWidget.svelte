@@ -5,7 +5,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useBaseState } from './base-state.svelte'
+	import { useBaseState } from './base-state'
 	import SetPower from './SetPower.svelte'
 
 	interface Props {

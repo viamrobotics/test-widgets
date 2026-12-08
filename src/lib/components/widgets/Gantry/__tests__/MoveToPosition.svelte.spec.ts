@@ -6,35 +6,48 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveToPosition.svelte'
 
-describe('Gantry move-to-position', () => {
-	let user: ReturnType<typeof userEvent.setup>
+let user: ReturnType<typeof userEvent.setup>
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	return render(Subject, {
+		positions: [],
+		moveToPosition: vi.fn(),
+		...props,
+	})
+}
+
+async function typeInto(input: HTMLElement, text: string) {
+	await user.clear(input)
+	await user.click(input)
+	await user.keyboard(`${text}{Enter}`)
+}
+
+function fieldAt(fields: HTMLElement[], index: number) {
+	const field = fields[index]
+	if (field === undefined) throw new Error(`No field at index ${index}`)
+	return field
+}
+
+function positionInputs() {
+	return screen.getAllByRole('spinbutton', { name: /^position/iu })
+}
+
+function positionInput(index: number) {
+	return fieldAt(positionInputs(), index)
+}
+
+function speedField(index: number) {
+	return fieldAt(screen.getAllByRole('spinbutton', { name: /speed/iu }), index)
+}
+
+async function typeZeroSpeed() {
+	await typeInto(screen.getByRole('spinbutton', { name: /speed/iu }), '0')
+}
+
+describe('Gantry move-to-position', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			positions: [],
-			moveTo: vi.fn(),
-			...props,
-		})
-
-	const typeInto = async (input: HTMLElement, text: string) => {
-		await user.clear(input)
-		await user.click(input)
-		await user.keyboard(`${text}{Enter}`)
-	}
-
-	const fieldAt = (fields: HTMLElement[], index: number) => {
-		const field = fields[index]
-		if (field === undefined) throw new Error(`No field at index ${index}`)
-		return field
-	}
-	const positionInputs = () => screen.getAllByRole('spinbutton', { name: /^position/iu })
-	const positionInput = (index: number) => fieldAt(positionInputs(), index)
-	const speedField = (index: number) =>
-		fieldAt(screen.getAllByRole('spinbutton', { name: /speed/iu }), index)
 
 	it('renders a group for each axis with inputs for position and speed', () => {
 		renderSubject({
@@ -69,14 +82,14 @@ describe('Gantry move-to-position', () => {
 	})
 
 	it('sends only the remaining axis after an axis disappears between renders', async () => {
-		const moveTo = vi.fn()
-		const { rerender } = renderSubject({ positions: [1, 2, 3], moveTo })
+		const moveToPosition = vi.fn()
+		const { rerender } = renderSubject({ positions: [1, 2, 3], moveToPosition })
 
 		await rerender({ positions: [1] })
 		await user.click(screen.getByRole('button', { name: /execute/iu }))
 
 		expect(screen.queryByRole('group', { name: 'Axis 1' })).not.toBeInTheDocument()
-		expect(moveTo).toHaveBeenCalledWith([1], [50])
+		expect(moveToPosition).toHaveBeenCalledWith([1], [50])
 	})
 
 	it('restores one axis to its current value from its restore button', async () => {
@@ -112,44 +125,41 @@ describe('Gantry move-to-position', () => {
 		expect(second).toHaveValue(2)
 	})
 
-	it('calls moveTo with the correct parameters when Execute button is clicked', async () => {
-		const moveTo = vi.fn()
+	it('calls moveToPosition with the correct parameters when Execute button is clicked', async () => {
+		const moveToPosition = vi.fn()
 		renderSubject({
 			positions: [1],
-			moveTo,
+			moveToPosition,
 		})
+
 		await typeInto(screen.getByRole('spinbutton', { name: /^position/iu }), '5')
 		await typeInto(screen.getByRole('spinbutton', { name: /speed/iu }), '100')
 
 		await user.click(screen.getByRole('button', { name: /execute/iu }))
 
-		expect(moveTo).toHaveBeenCalledWith([5], [100])
+		expect(moveToPosition).toHaveBeenCalledWith([5], [100])
 	})
 
-	it('calls moveTo with every axis position and speed when Execute is clicked on a multi-axis gantry', async () => {
-		const moveTo = vi.fn()
-		renderSubject({ positions: [1, 2], moveTo })
+	it('calls moveToPosition with every axis position and speed when Execute is clicked on a multi-axis gantry', async () => {
+		const moveToPosition = vi.fn()
+		renderSubject({ positions: [1, 2], moveToPosition })
 		await typeInto(positionInput(1), '9')
 		await typeInto(speedField(0), '20')
 
 		await user.click(screen.getByRole('button', { name: /execute/iu }))
 
-		expect(moveTo).toHaveBeenCalledWith([1, 9], [20, 50])
+		expect(moveToPosition).toHaveBeenCalledWith([1, 9], [20, 50])
 	})
 
 	describe('with a speed of 0', () => {
-		const typeZeroSpeed = async () => {
-			await typeInto(screen.getByRole('spinbutton', { name: /speed/iu }), '0')
-		}
-
 		it('sends no move from Execute', async () => {
-			const moveTo = vi.fn()
-			renderSubject({ positions: [1], moveTo })
+			const moveToPosition = vi.fn()
+			renderSubject({ positions: [1], moveToPosition })
 			await typeZeroSpeed()
 
 			await user.click(screen.getByRole('button', { name: /execute/iu }))
 
-			expect(moveTo).not.toHaveBeenCalled()
+			expect(moveToPosition).not.toHaveBeenCalled()
 		})
 
 		it('describes Execute with the reason', async () => {
@@ -174,6 +184,7 @@ describe('Gantry move-to-position', () => {
 		expect(screen.getByRole('spinbutton', { name: /^position/iu })).toHaveAccessibleDescription(
 			expect.stringContaining('Enter a position.')
 		)
+
 		expect(screen.getByRole('spinbutton', { name: /^position/iu })).toBeInvalid()
 	})
 
@@ -212,8 +223,8 @@ describe('Gantry move-to-position', () => {
 	})
 
 	it('keeps Execute focusable while another move is in flight, and says to wait', async () => {
-		const moveTo = vi.fn()
-		renderSubject({ positions: [1], moveTo, isBusy: true })
+		const moveToPosition = vi.fn()
+		renderSubject({ positions: [1], moveToPosition, isBusy: true })
 		const execute = screen.getByRole('button', { name: /execute/iu })
 
 		await user.click(execute)
@@ -222,7 +233,7 @@ describe('Gantry move-to-position', () => {
 		expect(execute).not.toHaveAttribute('disabled')
 		expect(execute).not.toHaveAttribute('aria-busy')
 		expect(execute).toHaveAccessibleDescription('Wait for the move in flight to finish.')
-		expect(moveTo).not.toHaveBeenCalled()
+		expect(moveToPosition).not.toHaveBeenCalled()
 	})
 
 	it('describes Execute with the busy reason over the invalid-speed reason', async () => {

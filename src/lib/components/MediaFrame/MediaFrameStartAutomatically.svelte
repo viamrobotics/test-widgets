@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Checkbox } from '@viamrobotics/prime-controls'
 
-	import { useMediaFrame } from './media-frame-context.svelte'
+	import { useMediaFrame } from './media-frame-context'
 
 	interface Props {
 		checked: boolean
@@ -13,6 +13,6 @@
 </script>
 
 <Checkbox
-	label="Start feed automatically"
 	bind:checked
+	label="Start feed automatically"
 />

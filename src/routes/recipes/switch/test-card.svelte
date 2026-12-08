@@ -13,9 +13,9 @@
 	<div class="@container mx-auto w-full max-w-2xl">
 		<div class="divide-light flex flex-col divide-y">
 			<div
-				role="group"
 				aria-label="At a glance"
 				class="flex flex-wrap items-start justify-between gap-2 p-2"
+				role="group"
 			>
 				<Switch.GetPosition
 					{partID}

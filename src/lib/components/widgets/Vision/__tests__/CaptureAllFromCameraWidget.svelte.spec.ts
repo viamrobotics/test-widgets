@@ -22,39 +22,39 @@ import {
 	holdRefetches,
 	queryRequest,
 	refetchCall,
-	resourceStatus,
 	stageQuery,
-	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../CaptureAllFromCameraWidget.svelte'
-import HostSubject from './__fixtures__/CaptureAllFromCameraHost.svelte'
-import { encodeImage } from './__fixtures__/encode-image'
+import { captureSavedBlobs } from './fixtures/capture-saved-blobs.ts'
+import HostSubject from './fixtures/CaptureAllFromCameraHost.svelte'
+import { encodeImage } from './fixtures/encode-image'
+import { stageCameras } from './fixtures/stage-cameras.ts'
 
-vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')),
-	createStreamClient: () => ({ mediaStream: undefined }),
-}))
+const props = { partID: 'test-part', resourceName: 'test-vision' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-vision' }
 const METHOD = 'captureAllFromCamera'
 
-const captureQuery = () => queryRequest(METHOD)
+const IMAGE_WIDTH = 4
 
-const captureButton = () => screen.getByRole('button', { name: 'Capture' })
+const IMAGE_HEIGHT = 3
 
-const sentFlags = () => {
+function captureQuery() {
+	return queryRequest(METHOD)
+}
+
+function captureButton() {
+	return screen.getByRole('button', { name: 'Capture' })
+}
+
+function sentFlags() {
 	const { args } = captureQuery()
 	if (!Array.isArray(args)) throw new Error('CaptureAllFromCamera was given no arguments')
 	return args[1]
 }
 
-const stageCameras = (names: string[]) => {
-	stageResourceStatuses(names.map((name) => resourceStatus({ name, subtype: 'camera' })))
-}
-
-const supports = ({
+function supports({
 	detections,
 	classifications,
 	objectPointClouds,
@@ -66,7 +66,7 @@ const supports = ({
 	objectPointClouds: boolean
 	detections3d?: boolean
 	defaultCamera?: string
-}) => {
+}) {
 	stageQuery(VisionClient, 'getProperties', {
 		data: {
 			detectionsSupported: detections,
@@ -78,10 +78,7 @@ const supports = ({
 	})
 }
 
-const IMAGE_WIDTH = 4
-const IMAGE_HEIGHT = 3
-
-const respond = async ({
+async function respond({
 	mimeType = 'image/png',
 	detections = [],
 	classifications = [],
@@ -95,7 +92,7 @@ const respond = async ({
 	objectPointClouds?: commonApi.PointCloudObject[]
 	detections3d?: visionApi.Detection3D[]
 	extra?: Struct
-} = {}) => {
+} = {}) {
 	const bytes = await encodeImage(IMAGE_WIDTH, IMAGE_HEIGHT, mimeType)
 	stageQuery(VisionClient, METHOD, {
 		data: {
@@ -107,42 +104,31 @@ const respond = async ({
 			extra,
 		},
 	})
+
 	return bytes
 }
 
-const captureSavedBlobs = () => {
-	const blobsByUrl = new Map<string, Blob>()
-	const saved: Blob[] = []
-	const createObjectURL = URL.createObjectURL.bind(URL)
-	vi.spyOn(URL, 'createObjectURL').mockImplementation((object) => {
-		const url = createObjectURL(object)
-		if (object instanceof Blob) blobsByUrl.set(url, object)
-		return url
-	})
-	vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-		this: HTMLAnchorElement
-	) {
-		const blob = blobsByUrl.get(this.href)
-		if (blob) saved.push(blob)
-	})
-	return saved
-}
-
-const pcdWithPoints = (count: number) =>
-	new TextEncoder().encode(
+function pcdWithPoints(count: number) {
+	return new TextEncoder().encode(
 		['VERSION 0.7', 'FIELDS x y z', `POINTS ${count.toString()}`, 'DATA ascii', ''].join('\n')
 	)
+}
 
-const renderCaptured = async () => {
-	const view = render(Subject, { props: PROPS })
+async function renderCaptured() {
+	const view = render(Subject, { props })
 	await userEvent.click(captureButton())
 	return view
 }
 
-const openReturn = async () => {
+async function openReturn() {
 	await userEvent.click(screen.getByRole('combobox', { name: 'Return' }))
 	return screen.findByRole('listbox')
 }
+
+vi.mock('@viamrobotics/svelte-sdk', async () => ({
+	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
+	createStreamClient: () => ({ mediaStream: undefined }),
+}))
 
 describe('CaptureAllFromCamera widget', () => {
 	beforeEach(() => {
@@ -150,7 +136,7 @@ describe('CaptureAllFromCamera widget', () => {
 	})
 
 	it('creates the capture query disabled, so nothing is sent on render', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(captureQuery().options).toMatchObject({ enabled: false })
 		expect(captureQuery().fetches).toBe(0)
@@ -168,7 +154,7 @@ describe('CaptureAllFromCamera widget', () => {
 	it('keeps Capture drawn, busy, and held back with its reason until GetProperties settles', () => {
 		stageQuery(VisionClient, 'getProperties', {})
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
 		expect(captureButton().closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
@@ -180,7 +166,7 @@ describe('CaptureAllFromCamera widget', () => {
 	it('holds Capture back while a capture is in flight, and drops a press', async () => {
 		holdRefetches(METHOD)
 		await respond()
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 		await userEvent.click(captureButton())
 		await refetchCall(METHOD).resolve()
 		const button = captureButton()
@@ -207,7 +193,8 @@ describe('CaptureAllFromCamera widget', () => {
 				extra: undefined,
 			},
 		})
-		render(Subject, { props: PROPS })
+
+		render(Subject, { props })
 		await userEvent.click(captureButton())
 		await refetchCall(METHOD).resolve()
 		await userEvent.click(captureButton())
@@ -217,7 +204,7 @@ describe('CaptureAllFromCamera widget', () => {
 
 	it('releases Capture when GetProperties failed', async () => {
 		stageQuery(VisionClient, 'getProperties', { error: new Error('no properties') })
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 		const button = captureButton()
 
 		await userEvent.click(button)
@@ -233,6 +220,7 @@ describe('CaptureAllFromCamera widget', () => {
 			objectPointClouds: false,
 			detections3d: true,
 		})
+
 		await respond({
 			detections3d: [
 				new Detection3D({
@@ -264,7 +252,7 @@ describe('CaptureAllFromCamera widget', () => {
 
 	it('says a failed capture failed', async () => {
 		stageQuery(VisionClient, METHOD, { error: new Error('no camera') })
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		await userEvent.click(captureButton())
 
@@ -281,11 +269,12 @@ describe('CaptureAllFromCamera widget', () => {
 			detections3d: true,
 		})
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('combobox', { name: 'Return' })).toHaveTextContent(
 			'Image, Detections, Object point clouds, 3D detections'
 		)
+
 		expect(sentFlags()).toEqual({
 			returnImage: true,
 			returnDetections: true,
@@ -296,7 +285,7 @@ describe('CaptureAllFromCamera widget', () => {
 	})
 
 	it('returns only the image until GetProperties answers', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(sentFlags()).toEqual({
 			returnImage: true,
@@ -309,7 +298,7 @@ describe('CaptureAllFromCamera widget', () => {
 
 	it('keeps an unsupported flag disabled and off when it is picked', async () => {
 		supports({ detections: true, classifications: false, objectPointClouds: false })
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 		const listbox = await openReturn()
 		const option = within(listbox).getByRole('option', { name: 'Classifications' })
 
@@ -322,7 +311,7 @@ describe('CaptureAllFromCamera widget', () => {
 
 	it('sends every flag off once the user clears them all', async () => {
 		supports({ detections: true, classifications: false, objectPointClouds: false })
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 		const listbox = await openReturn()
 
 		await userEvent.click(within(listbox).getByRole('option', { name: 'Image' }))
@@ -335,13 +324,14 @@ describe('CaptureAllFromCamera widget', () => {
 			returnObjectPointClouds: false,
 			returnDetections3d: false,
 		})
+
 		expect(screen.getByRole('button', { name: 'Capture' })).toBeEnabled()
 	})
 
 	it("sends the Camera row's camera", () => {
 		stageCameras(['cam-1'])
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('combobox', { name: 'Camera' })).toHaveTextContent('cam-1')
 		expect(captureQuery().args).toEqual(['cam-1', expect.anything()])
@@ -350,14 +340,14 @@ describe('CaptureAllFromCamera widget', () => {
 	it('hides the Camera row and sends the cameraName it is given', () => {
 		stageCameras(['cam-1'])
 
-		render(Subject, { props: { ...PROPS, cameraName: 'cam-2' } })
+		render(Subject, { props: { ...props, cameraName: 'cam-2' } })
 
 		expect(screen.queryByRole('combobox', { name: 'Camera' })).not.toBeInTheDocument()
 		expect(captureQuery().args).toEqual(['cam-2', expect.anything()])
 	})
 
 	it('draws no frame and asks for a capture before the first response', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.queryByRole('group', { name: 'CaptureAllFromCamera' })).not.toBeInTheDocument()
 		expect(screen.getByText('Press Capture to read the camera')).toBeInTheDocument()
@@ -371,6 +361,7 @@ describe('CaptureAllFromCamera widget', () => {
 		const image = within(screen.getByRole('group', { name: 'CaptureAllFromCamera' })).getByRole(
 			'img'
 		)
+
 		if (!(image instanceof HTMLImageElement)) throw new Error('The captured image is not an img')
 		await image.decode()
 		expect([image.naturalWidth, image.naturalHeight]).toEqual([IMAGE_WIDTH, IMAGE_HEIGHT])
@@ -395,6 +386,7 @@ describe('CaptureAllFromCamera widget', () => {
 		await vi.waitFor(() => {
 			expect(saved).toHaveLength(1)
 		})
+
 		const [blob] = saved
 		if (blob === undefined) throw new Error('No screenshot was saved')
 		expect(blob.type).toBe('image/jpeg')
@@ -403,36 +395,38 @@ describe('CaptureAllFromCamera widget', () => {
 
 	it("adds the response's own bytes to the dataset", async () => {
 		const bytes = await respond()
-		const onAddImage = vi.fn()
-		render(HostSubject, { props: { onAddImage } })
+		const onaddimage = vi.fn()
+		render(HostSubject, { props: { onaddimage } })
 		await userEvent.click(captureButton())
 
 		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
 		await vi.waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 		})
+
 		await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
 		await vi.waitFor(() => {
-			expect(onAddImage).toHaveBeenCalledWith(expect.objectContaining({ binaryData: bytes }))
+			expect(onaddimage).toHaveBeenCalledWith(expect.objectContaining({ binaryData: bytes }))
 		})
 	})
 
 	it('adds the image under the picked camera and its own mime type', async () => {
 		stageCameras(['cam-1'])
 		await respond({ mimeType: 'image/jpeg' })
-		const onAddImage = vi.fn()
-		render(HostSubject, { props: { onAddImage } })
+		const onaddimage = vi.fn()
+		render(HostSubject, { props: { onaddimage } })
 		await userEvent.click(captureButton())
 
 		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
 		await vi.waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 		})
+
 		await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
 		await vi.waitFor(() => {
-			expect(onAddImage).toHaveBeenCalledWith(
+			expect(onaddimage).toHaveBeenCalledWith(
 				expect.objectContaining({
 					componentName: 'cam-1',
 					methodName: 'captureAllFromCamera',
@@ -449,19 +443,21 @@ describe('CaptureAllFromCamera widget', () => {
 			objectPointClouds: true,
 			defaultCamera: 'cam-default',
 		})
+
 		await respond()
-		const onAddImage = vi.fn()
-		render(HostSubject, { props: { onAddImage, cameraName: '' } })
+		const onaddimage = vi.fn()
+		render(HostSubject, { props: { onaddimage, cameraName: '' } })
 		await userEvent.click(captureButton())
 
 		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
 		await vi.waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 		})
+
 		await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
 		await vi.waitFor(() => {
-			expect(onAddImage).toHaveBeenCalledWith(
+			expect(onaddimage).toHaveBeenCalledWith(
 				expect.objectContaining({ componentName: 'cam-default' })
 			)
 		})
@@ -488,6 +484,7 @@ describe('CaptureAllFromCamera widget', () => {
 		expect(
 			within(screen.getByRole('list', { name: 'Detections' })).getByRole('listitem')
 		).toHaveTextContent('dog 50.00 % (1, 2) to (3, 4)')
+
 		expect(
 			within(screen.getByRole('list', { name: 'Classifications' })).getByRole('listitem')
 		).toHaveTextContent('tabby cat 91.20 %')

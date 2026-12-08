@@ -14,6 +14,7 @@
 		partID: string
 		resourceName: string
 		/** The camera to read. Set, the widget draws no `Camera` row, and `''` is the service's default camera. */
+		// Set, the widget draws no Camera row. An empty string is the service's default camera.
 		cameraName?: string
 	}
 
@@ -26,7 +27,6 @@
 	)
 
 	const choice = createCameraChoice(() => partID)
-	const activeCameraName = $derived(cameraName ?? choice.cameraName)
 
 	const client = createResourceClient(
 		VisionClient,
@@ -40,13 +40,15 @@
 		(): Parameters<VisionClient['getDetectionsFromCamera']> => [activeCameraName],
 		() => ({ refetchInterval: refetchInterval.current })
 	)
+
+	const activeCameraName = $derived(cameraName ?? choice.cameraName)
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetDetectionsFromCamera"
 	api={ResourceTriplets.Vision}
 	queries={[detectionsQuery]}
-	class="grow flex-col gap-2"
 >
 	<div class="flex flex-col gap-2">
 		{#if cameraName === undefined}

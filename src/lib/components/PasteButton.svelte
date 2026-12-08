@@ -1,27 +1,29 @@
 <script lang="ts">
-	import { mdiCheck, mdiClose, mdiContentPaste } from '@mdi/js'
+	import { mdiContentPaste } from '@mdi/js'
 	import { Icon, Tooltip } from '@viamrobotics/prime-ui'
 
+	import {
+		PASTE_RESULT_ICON,
+		PASTE_RESULT_TEXT,
+		type PasteResult,
+		RESULT_MS,
+	} from './clipboard-result.ts'
+
 	interface Props {
-		onPaste: (data: string) => boolean
 		ariaLabel?: string
+		onpaste: (data: string) => boolean
 	}
 
-	const { onPaste, ariaLabel = 'Paste from clipboard' }: Props = $props()
+	const { onpaste, ariaLabel = 'Paste from clipboard' }: Props = $props()
 
-	type PasteResult = 'pasted' | 'failed'
-
-	const RESULT_MS = 750
-	const RESULT_TEXT: Record<PasteResult, string> = { pasted: 'Pasted', failed: 'Paste failed' }
-	const RESULT_ICON: Record<PasteResult, string> = { pasted: mdiCheck, failed: mdiClose }
-
-	let result = $state<PasteResult>()
 	let resultTimer: ReturnType<typeof setTimeout> | undefined
 
-	const icon = $derived(result === undefined ? mdiContentPaste : RESULT_ICON[result])
-	const announcement = $derived(result === undefined ? '' : RESULT_TEXT[result])
+	let result = $state<PasteResult>()
 
-	const showResult = (next: PasteResult) => {
+	const icon = $derived(result === undefined ? mdiContentPaste : PASTE_RESULT_ICON[result])
+	const announcement = $derived(result === undefined ? '' : PASTE_RESULT_TEXT[result])
+
+	function showResult(next: PasteResult) {
 		result = next
 		clearTimeout(resultTimer)
 		resultTimer = setTimeout(() => {
@@ -29,7 +31,7 @@
 		}, RESULT_MS)
 	}
 
-	const readClipboard = async () => {
+	async function readClipboard() {
 		try {
 			return await globalThis.navigator.clipboard.readText()
 		} catch {
@@ -37,7 +39,7 @@
 		}
 	}
 
-	const handlePasteClick = async (event: Event) => {
+	async function onclick(event: Event) {
 		event.stopPropagation()
 		event.preventDefault()
 		const data = await readClipboard()
@@ -45,7 +47,8 @@
 			showResult('failed')
 			return
 		}
-		showResult(onPaste(data) ? 'pasted' : 'failed')
+
+		showResult(onpaste(data) ? 'pasted' : 'failed')
 	}
 
 	$effect(() => () => {
@@ -54,16 +57,18 @@
 </script>
 
 <span
+	class="sr-only"
 	aria-live="polite"
-	class="sr-only">{announcement}</span
 >
+	{announcement}
+</span>
 <Tooltip>
 	<Tooltip.Trigger>
 		<button
-			type="button"
-			class="icon-button size-6"
 			aria-label={ariaLabel}
-			onclick={handlePasteClick}
+			class="icon-button size-6"
+			type="button"
+			{onclick}
 		>
 			<Icon
 				{icon}

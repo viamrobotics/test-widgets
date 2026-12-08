@@ -6,89 +6,92 @@ import { tick } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../pane-playground.svelte'
-import {
-	DEFAULT_RESOURCE_STATUSES,
-	machineResources,
-} from './__fixtures__/machine-resources.svelte'
-import { pickWidget } from './__fixtures__/pane-sidebar'
+import { defaultResourceStatuses, machineResources } from './fixtures/machine-resources.svelte'
+import { paneIds } from './fixtures/pane-ids'
+import { pickWidget } from './fixtures/pane-sidebar'
 
-vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
-vi.mock('#lib/resource-widgets.js', async () => {
-	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
-	return { widgetsForResource: stubWidgetsForResource }
-})
+const PANES_HORIZONTAL_CHROME = 256
 
-vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => {
-	const { machineResources: resources } = await import('./__fixtures__/machine-resources.svelte')
-	return {
-		...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
-		useConnectionStatus: () => ({ current: 'connected' }),
-		useResourceStatuses: () => ({ current: [] }),
-		useMachineStatus: () => ({
-			query: { isPending: false, error: null },
-			get current() {
-				return { resources: resources.current }
-			},
-		}),
-	}
-})
-
-const renderAt = (width: number) => {
+function renderAt(width: number) {
 	const { container } = render(Subject, { partID: 'part-1' })
 	container.style.cssText = `display: flex; flex-direction: column; height: 700px; width: ${width}px`
 	return container
 }
 
-const PANES_HORIZONTAL_CHROME = 256
-
-const panesBox = () => {
+function panesBox() {
 	const box = document.querySelector<HTMLElement>('main > div')
 	if (!box) throw new Error('No Panes box')
 	return box
 }
 
-const nextFrame = () =>
-	new Promise<void>((resolve) => {
+function nextFrame() {
+	return new Promise<void>((resolve) => {
 		requestAnimationFrame(() => {
 			resolve()
 		})
 	})
+}
 
-const renderSettledAt = async (width: number) => {
+async function renderSettledAt(width: number) {
 	const container = renderAt(width)
 	await document.fonts.ready
 	await waitFor(() => {
 		expect(rowSplitShare()).toBe(50)
 	})
+
 	await vi.waitFor(() => {
 		expect(panesBox().clientWidth).toBe(width - PANES_HORIZONTAL_CHROME)
 	})
+
 	await nextFrame()
 	await nextFrame()
 	return container
 }
 
-const rowSeparator = () => {
+function rowSeparator() {
 	const [separator] = screen.getAllByRole('separator')
 	if (!separator) throw new Error('No row split')
 	return separator
 }
 
-const columnSeparator = () => {
+function columnSeparator() {
 	const separator = screen.getAllByRole('separator').at(1)
 	if (!separator) throw new Error('No column split')
 	return separator
 }
 
-const rowSplitShare = () => Number(rowSeparator().getAttribute('aria-valuenow'))
+function rowSplitShare() {
+	return Number(rowSeparator().getAttribute('aria-valuenow'))
+}
 
-const columnSplitShare = () => Number(columnSeparator().getAttribute('aria-valuenow'))
+function columnSplitShare() {
+	return Number(columnSeparator().getAttribute('aria-valuenow'))
+}
 
-const paneIds = () =>
-	[...document.querySelectorAll<HTMLElement>('[data-pane-id]')].map((pane) => pane.dataset.paneId)
+vi.mock('#lib/common-widgets.js', () => import('./fixtures/no-common-widgets'))
+
+vi.mock('#lib/resource-widgets.js', async () => {
+	const { stubWidgetsForResource } = await import('./fixtures/stub-widgets-for-resource')
+	return { widgetsForResource: stubWidgetsForResource }
+})
+
+vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => {
+	const { machineResources: resources } = await import('./fixtures/machine-resources.svelte')
+	return {
+		...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
+		useConnectionStatus: () => ({ current: 'connected' }),
+		useResourceStatuses: () => ({ current: [] }),
+		useMachineStatus: () => ({
+			get current() {
+				return { resources: resources.current }
+			},
+			query: { isPending: false, error: null },
+		}),
+	}
+})
 
 afterEach(() => {
-	machineResources.current = DEFAULT_RESOURCE_STATUSES
+	machineResources.current = defaultResourceStatuses
 })
 
 describe('Pane playground layout', () => {
@@ -176,15 +179,17 @@ describe('Pane playground layout', () => {
 		await waitFor(() => {
 			expect(paneIds()).toContain('rdk:component:motor/motor-2::quickMove')
 		})
+
 		expect(paneIds()).toContain('rdk:component:motor/motor-1::quickMove')
 
-		machineResources.current = DEFAULT_RESOURCE_STATUSES.filter(
+		machineResources.current = defaultResourceStatuses.filter(
 			({ name }) => name?.name !== 'motor-1'
 		)
 
 		await waitFor(() => {
 			expect(paneIds().filter((id) => id?.includes('motor-1'))).toEqual([])
 		})
+
 		expect(paneIds()).toContain('rdk:component:motor/motor-2::quickMove')
 	})
 })

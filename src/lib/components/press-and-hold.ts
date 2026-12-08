@@ -1,12 +1,13 @@
 import type { Attachment } from 'svelte/attachments'
 
+const holdKeys = new Set([' ', 'Enter'])
+
+const PRIMARY_POINTER_BUTTON = 0
+
 export interface PressAndHoldOptions {
 	onPress: () => void
 	onRelease: () => void
 }
-
-const HOLD_KEYS = new Set([' ', 'Enter'])
-const PRIMARY_POINTER_BUTTON = 0
 
 /**
  * Turns a button into a hold control. `onPress` fires once when the pointer or Space or Enter goes
@@ -15,54 +16,58 @@ const PRIMARY_POINTER_BUTTON = 0
  * leaving the page). `onRelease` never fires
  * without a prior `onPress`.
  */
-export const pressAndHold = ({
+export function pressAndHold({
 	onPress,
 	onRelease,
-}: PressAndHoldOptions): Attachment<HTMLButtonElement> => {
+}: PressAndHoldOptions): Attachment<HTMLButtonElement> {
 	return (button) => {
 		let isHeld = false
 
-		const press = () => {
+		function press() {
 			if (isHeld) {
 				return
 			}
+
 			isHeld = true
 			onPress()
 		}
 
-		const release = () => {
+		function release() {
 			if (!isHeld) {
 				return
 			}
+
 			isHeld = false
 			onRelease()
 		}
 
-		const onPointerDown = (event: PointerEvent) => {
+		function onPointerDown(event: PointerEvent) {
 			if (event.button !== PRIMARY_POINTER_BUTTON) {
 				return
 			}
+
 			button.setPointerCapture(event.pointerId)
 			press()
 		}
 
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (!HOLD_KEYS.has(event.key)) {
+		function onKeyDown(event: KeyboardEvent) {
+			if (!holdKeys.has(event.key)) {
 				return
 			}
+
 			event.preventDefault()
 			if (!event.repeat) {
 				press()
 			}
 		}
 
-		const onKeyUp = (event: KeyboardEvent) => {
-			if (HOLD_KEYS.has(event.key)) {
+		function onKeyUp(event: KeyboardEvent) {
+			if (holdKeys.has(event.key)) {
 				release()
 			}
 		}
 
-		const onVisibilityChange = () => {
+		function onVisibilityChange() {
 			if (document.visibilityState === 'hidden') {
 				release()
 			}

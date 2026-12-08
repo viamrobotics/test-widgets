@@ -25,13 +25,11 @@ import * as Servo from './components/widgets/Servo/index.ts'
 import * as Slam from './components/widgets/Slam/index.ts'
 import * as Switch from './components/widgets/Switch/index.ts'
 import * as Vision from './components/widgets/Vision/index.ts'
-import { getResourceAPI } from './get-resource-api.ts'
+import { formatResourceAPI } from './format-resource-api.ts'
 import { ResourceTriplets } from './resource-triplet.ts'
 
-/**
- * Each resource's widget keys. Declaring them keeps the keys of `resourceWidgets` literal while its
- * type stays nameable in the emitted `.d.ts`, which the components' own `Props` are not.
- */
+// Each resource's widget keys. Declaring them keeps the keys of `resourceWidgets` literal while
+// its type stays nameable in the emitted `.d.ts`, which the components' own `Props` are not.
 interface ResourceWidgetKeys {
 	[ResourceTriplets.Arm]:
 		| 'jog'
@@ -156,7 +154,6 @@ interface ResourceWidgetKeys {
 		| 'getClassifications'
 }
 
-/** The declared type of `resourceWidgets`: each triplet's entry, with exactly its own keys. */
 type ResourceWidgetsCatalog = {
 	[Triplet in keyof ResourceWidgetKeys]: {
 		widgets: Record<ResourceWidgetKeys[Triplet], ResourceWidgetDefinition>
@@ -905,8 +902,9 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 	},
 }
 
-const hasEntry = (api: string): api is keyof typeof resourceWidgets =>
-	Object.hasOwn(resourceWidgets, api)
+function hasEntry(api: string): api is keyof typeof resourceWidgets {
+	return Object.hasOwn(resourceWidgets, api)
+}
 
 /**
  * Returns a resource's entry, or `undefined` for a resource with no widgets.
@@ -915,8 +913,8 @@ const hasEntry = (api: string): api is keyof typeof resourceWidgets =>
  * widgetsForResource(armResourceName)?.widgets.jog
  * // { component: Arm.Jog, kind: 'control', size: { width: { min: 'xs', max: 'xs' }, height: 'lg' } }
  */
-export const widgetsForResource = (resource: ResourceName): ResourceWidgetsEntry | undefined => {
-	const api = getResourceAPI(resource)
+export function widgetsForResource(resource: ResourceName): ResourceWidgetsEntry | undefined {
+	const api = formatResourceAPI(resource)
 	return hasEntry(api) ? resourceWidgets[api] : undefined
 }
 
@@ -929,10 +927,10 @@ export const widgetsForResource = (resource: ResourceName): ResourceWidgetsEntry
  * resolveResourceWidget(armResourceName, 'jog') // the arm's Jog definition
  * resolveResourceWidget(genericResourceName, 'doCommand') // commonWidgets.widgets.doCommand
  */
-export const resolveResourceWidget = (
+export function resolveResourceWidget(
 	resource: ResourceName,
 	key: string
-): ResourceWidgetDefinition | undefined => {
+): ResourceWidgetDefinition | undefined {
 	const ownWidgets = widgetsForResource(resource)?.widgets
 	if (ownWidgets && Object.hasOwn(ownWidgets, key)) return ownWidgets[key]
 	return isCommonWidgetKey(key) ? commonWidgets.widgets[key] : undefined

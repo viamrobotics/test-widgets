@@ -12,9 +12,10 @@ import {
 	type SectionMutation,
 	type SectionQuery,
 	useSectionErrors,
-} from './use-section-errors.svelte'
+} from './useSectionErrors.svelte'
 
 const SECTION_SCOPE_KEY = Symbol('section-scope')
+
 const SECTION_HOST_SCOPE_KEY = Symbol('section-host-scope')
 
 /** What one contributor, the scope's own props or a section inside it, tells the scope. */
@@ -46,17 +47,13 @@ export interface SectionScope extends SectionErrorReporter {
 	 * Adds a section's method, queries, and mutations to the scope. The scope's own props win
 	 * over a registered method, API, or docs URL. Returns a function that removes it.
 	 */
-	register: (getSources: () => SectionScopeSources) => () => void
+	register: (readSources: () => SectionScopeSources) => () => void
 }
 
-// Method names are the camelCase form of the PascalCase heading (GetPosition → getPosition).
-const methodDocsHref = (api: ResourceTriplet, method: string) =>
-	apiDocsHref(api, method.charAt(0).toLowerCase() + method.slice(1))
-
-export const createSectionScope = (getOwn: () => SectionScopeSources): SectionScope => {
+export function createSectionScope(getOwn: () => SectionScopeSources): SectionScope {
 	const registered = new SvelteSet<() => SectionScopeSources>()
 
-	const contributors = $derived([getOwn(), ...[...registered].map((getSources) => getSources())])
+	const contributors = $derived([getOwn(), ...[...registered].map((readSources) => readSources())])
 
 	const sectionErrors = useSectionErrors(() => ({
 		queries: contributors.flatMap((sources) => sources.queries ?? []),
@@ -99,10 +96,10 @@ export const createSectionScope = (getOwn: () => SectionScopeSources): SectionSc
 			return errors.length === 0 && sectionErrors.isLoading
 		},
 		report: sectionErrors.report,
-		register(getSources) {
-			registered.add(getSources)
+		register(readSources) {
+			registered.add(readSources)
 			return () => {
-				registered.delete(getSources)
+				registered.delete(readSources)
 			}
 		},
 	}
@@ -112,17 +109,19 @@ export const createSectionScope = (getOwn: () => SectionScopeSources): SectionSc
  * Makes `scope` the nearest scope for the parts below. A `Section.Error` below reports into it
  * unless a `Section` in between collects errors itself.
  */
-export const provideSectionScope = (scope: SectionScope) => {
+export function provideSectionScope(scope: SectionScope) {
 	setContext(SECTION_SCOPE_KEY, scope)
 	provideSectionErrorReporter(() => scope)
 	return scope
 }
 
 /** The nearest `Section.Scope`, or undefined outside one. */
-export const useSectionScope = () => getContext<SectionScope | undefined>(SECTION_SCOPE_KEY)
+export function useSectionScope() {
+	return getContext<SectionScope | undefined>(SECTION_SCOPE_KEY)
+}
 
 /** Provides `scope` as a host's scope, the one an `ApiSection` below lifts its heading into. */
-export const provideSectionHostScope = (scope: SectionScope) => {
+export function provideSectionHostScope(scope: SectionScope) {
 	setContext(SECTION_HOST_SCOPE_KEY, scope)
 	return provideSectionScope(scope)
 }
@@ -131,8 +130,13 @@ export const provideSectionHostScope = (scope: SectionScope) => {
  * The host scope above, for an `ApiSection` to lift its heading into. Hides it from everything
  * below, so a section nested in this one keeps its own heading row.
  */
-export const claimSectionHostScope = () => {
+export function claimSectionHostScope() {
 	const host = getContext<SectionScope | undefined>(SECTION_HOST_SCOPE_KEY)
 	setContext(SECTION_HOST_SCOPE_KEY, undefined)
 	return host
+}
+
+// Method names are the camelCase form of the PascalCase heading (GetPosition → getPosition).
+function methodDocsHref(api: ResourceTriplet, method: string) {
+	return apiDocsHref(api, method.charAt(0).toLowerCase() + method.slice(1))
 }

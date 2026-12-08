@@ -10,7 +10,7 @@ export interface LayoutPane<TData> {
  * Every pane of the layout in tree order: a split's first child before its second, a float's base
  * before its windows. A stack shows its active pane, or its first when `activeId` names none.
  */
-export const layoutPanes = <TData>(node: LayoutNode<TData> | undefined): LayoutPane<TData>[] => {
+export function layoutPanes<TData>(node: LayoutNode<TData> | undefined): LayoutPane<TData>[] {
 	if (!node) return []
 
 	switch (node.type) {
@@ -21,6 +21,7 @@ export const layoutPanes = <TData>(node: LayoutNode<TData> | undefined): LayoutP
 			const shownId = node.panes.some(({ id }) => id === node.activeId)
 				? node.activeId
 				: node.panes.at(0)?.id
+
 			return node.panes.map((pane) => ({ pane, isShown: pane.id === shownId }))
 		}
 		case 'split': {

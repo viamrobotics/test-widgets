@@ -4,7 +4,7 @@
 	import type { MediaFitState } from './media-fit.svelte'
 
 	import { isMediaFit, MEDIA_FIT_LABELS } from './media-fit'
-	import { useMediaFrame } from './media-frame-context.svelte'
+	import { useMediaFrame } from './media-frame-context'
 
 	interface Props {
 		/** From `createMediaFit`. */
@@ -13,10 +13,12 @@
 
 	const { fit }: Props = $props()
 
-	const frame = useMediaFrame('Fit')
-
 	const id = $props.id()
 	const fitLabelId = `${id}-fit`
+
+	const frame = useMediaFrame('Fit')
+
+	const fitItems = $derived(fit.fits.map((value) => ({ value, label: MEDIA_FIT_LABELS[value] })))
 
 	// The root sizes the media box by the fit, so it reads the state from here.
 	$effect.pre(() => {
@@ -24,9 +26,7 @@
 		return () => frame.setFit(undefined)
 	})
 
-	const fitItems = $derived(fit.fits.map((value) => ({ value, label: MEDIA_FIT_LABELS[value] })))
-	const getFit = () => fit.current
-	const setFit = (next: string | undefined) => {
+	function setFit(next: string | undefined) {
 		if (isMediaFit(next)) fit.current = next
 	}
 </script>
@@ -40,9 +40,9 @@
 	</span>
 	<div class="max-w-50 min-w-0 flex-1">
 		<Select
-			items={fitItems}
-			bind:value={getFit, setFit}
+			bind:value={() => fit.current, setFit}
 			aria-labelledby={fitLabelId}
+			items={fitItems}
 		/>
 	</div>
 </div>

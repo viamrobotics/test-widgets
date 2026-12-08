@@ -8,33 +8,31 @@ export interface MediaFitOptions {
 }
 
 export interface MediaFitState {
+	readonly fits: readonly MediaFit[]
 	/** The person's pick, else `defaultFit`, else `'keep-ratio'`. A value outside `fits` is skipped. */
 	current: MediaFit
-	readonly fits: readonly MediaFit[]
-}
-
-const readStoredPick = (key: string): unknown => {
-	try {
-		const stored = localStorage.getItem(key)
-		if (stored === null) return null
-		return JSON.parse(stored)
-	} catch {
-		return null
-	}
 }
 
 /**
  * The frame's persisted fit, one store per key, such as one per resource. Pass it to
  * `MediaFrame`'s `fit`. Call it during component init.
  */
-export const createMediaFit = (getKey: () => string, options: MediaFitOptions): MediaFitState => {
-	const key = $derived(getKey())
+export function createMediaFit(readKey: () => string, options: MediaFitOptions): MediaFitState {
+	const key = $derived(readKey())
+	// Rebuilt only when the key changes, so an override made under an old key no longer matches by identity.
+	const keyed = $derived({ key })
+	let override = $state.raw<{ for: typeof keyed; pick: unknown }>()
 	// Not runed's PersistedState: it writes its initial value to an empty key, and the store must hold only a person's pick.
-	let storedPick = $derived(readStoredPick(key))
+	const storedPick = $derived(override?.for === keyed ? override.pick : readStoredPick(key))
 
-	const isOffered = (fit: unknown): fit is MediaFit => isMediaFit(fit) && options.fits.includes(fit)
+	function isOffered(fit: unknown): fit is MediaFit {
+		return isMediaFit(fit) && options.fits.includes(fit)
+	}
 
 	return {
+		get fits() {
+			return options.fits
+		},
 		get current() {
 			if (isOffered(storedPick)) return storedPick
 			if (isOffered(options.defaultFit)) return options.defaultFit
@@ -46,10 +44,18 @@ export const createMediaFit = (getKey: () => string, options: MediaFitOptions): 
 			} catch {
 				// Storage refused the write. The pick still holds for this session.
 			}
-			storedPick = next
+
+			override = { for: keyed, pick: next }
 		},
-		get fits() {
-			return options.fits
-		},
+	}
+}
+
+function readStoredPick(key: string): unknown {
+	try {
+		const stored = localStorage.getItem(key)
+		if (stored === null) return null
+		return JSON.parse(stored)
+	} catch {
+		return null
 	}
 }

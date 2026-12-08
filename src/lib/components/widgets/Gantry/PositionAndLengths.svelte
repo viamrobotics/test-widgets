@@ -10,9 +10,9 @@
 </script>
 
 <div
-	role="group"
 	aria-label="Axis positions"
 	class="flex min-w-0 flex-col gap-1"
+	role="group"
 >
 	{#each positions as position, index (index)}
 		<ReadoutRow

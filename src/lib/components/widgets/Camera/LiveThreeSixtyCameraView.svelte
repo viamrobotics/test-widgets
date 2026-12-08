@@ -3,7 +3,7 @@
 	import { createStreamClient } from '@viamrobotics/svelte-sdk'
 	import { VideoTexture } from 'three'
 
-	import type { PanoCoverage } from './get-pano-coverage-from-xmp'
+	import type { PanoCoverage } from './compute-pano-coverage-from-xmp'
 
 	import PanoSphereScene from './PanoSphereScene.svelte'
 
@@ -19,17 +19,18 @@
 		() => partID,
 		() => resourceName
 	)
-	const { renderer } = useThrelte()
 
 	// A muted, inline, autoplaying <video> backs the VideoTexture. Mirrors the
 	// element setup in live-or-polling-video.svelte; created up front like the
 	// other camera widgets create their <img>/<canvas> elements.
 	const video = document.createElement('video')
+	const { renderer } = useThrelte()
+
+	let map = $state.raw<VideoTexture>()
+
 	video.muted = true
 	video.autoplay = true
 	video.playsInline = true
-
-	let map = $state.raw<VideoTexture>()
 
 	$effect(() => {
 		const mediaStream = stream.mediaStream

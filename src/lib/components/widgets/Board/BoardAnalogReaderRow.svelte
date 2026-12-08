@@ -12,7 +12,7 @@ row text.
 	import StatusLine from '#lib/components/StatusLine.svelte'
 
 	import { useBoardNameList } from './board-name-list.svelte'
-	import { createPolledQueries } from './board-polled-queries.svelte'
+	import { createPolledQueries } from './board-polled-queries'
 	import { createBoardStatusReports } from './board-status-reports.svelte'
 	import BoardAnalogReaderEntry from './BoardAnalogReaderEntry.svelte'
 	import BoardNameAddForm from './BoardNameAddForm.svelte'
@@ -26,14 +26,6 @@ row text.
 
 	const { partID, resourceName, analogReaders = [] }: Props = $props()
 
-	const sectionErrors = useSectionErrors(() => ({}))
-
-	const readers = useBoardNameList(
-		() => partID,
-		() => resourceName,
-		'analog-readers',
-		() => analogReaders
-	)
 	const statusReports = createBoardStatusReports()
 	const polledQueries = createPolledQueries()
 	const refetchInterval = createRefetchIntervalStore(
@@ -42,7 +34,16 @@ row text.
 		'board/readAnalogReader'
 	)
 
-	const removeReader = (name: string) => {
+	const sectionErrors = useSectionErrors(() => ({}))
+
+	const readers = useBoardNameList(
+		() => partID,
+		() => resourceName,
+		'analog-readers',
+		() => analogReaders
+	)
+
+	function removeReader(name: string) {
 		readers.remove(name)
 		statusReports.report(name, '')
 	}
@@ -50,8 +51,8 @@ row text.
 
 <ControlSection
 	title="Analog reader"
-	{sectionErrors}
 	class="grow flex-col gap-3"
+	{sectionErrors}
 >
 	<Section.Body>
 		<div class="flex w-full min-w-0 flex-col gap-1">
@@ -59,7 +60,7 @@ row text.
 				label="Reader"
 				placeholder="a1"
 				addLabel="Add reader"
-				onAdd={readers.add}
+				onadd={readers.add}
 			/>
 			{#each readers.names as name (name)}
 				<BoardAnalogReaderEntry
@@ -68,8 +69,8 @@ row text.
 					{name}
 					{refetchInterval}
 					{polledQueries}
-					onRemove={() => removeReader(name)}
-					onStatusChange={(text) => statusReports.report(name, text)}
+					onremove={() => removeReader(name)}
+					onstatuschange={(text) => statusReports.report(name, text)}
 				/>
 			{/each}
 			<StatusLine text={statusReports.text} />

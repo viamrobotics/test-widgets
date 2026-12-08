@@ -10,6 +10,8 @@
 	import { toError } from '#lib/to-error.js'
 	import { type Snippet, untrack } from 'svelte'
 
+	import type { ControlFailureSnippet } from './control-failure'
+
 	import ControlFrame from './ControlFrame.svelte'
 
 	interface Props {
@@ -17,7 +19,7 @@
 		resourceName: string
 		html: string
 		loading?: Snippet
-		error?: Snippet<[{ failure: Error; reset: () => void }]>
+		error?: ControlFailureSnippet
 		/**
 		 * Receives the guest's stated layout once per connect, bounded: `minWidth` is capped at 320,
 		 * and each ideal is at least its minimum. Never called for a guest that states no layout.
@@ -25,19 +27,22 @@
 		 *
 		 * A guest that never reports a size keeps the frame at its 160 px class height.
 		 */
-		onLayout?: (layout: GuestLayout) => void
+		onlayout?: (layout: GuestLayout) => void
 	}
 
-	const { partID, resourceName, html, loading, error, onLayout }: Props = $props()
+	const { partID, resourceName, html, loading, error, onlayout }: Props = $props()
 
 	// Inside a host's scope the host's header carries the indicator. Bare, the widget scopes itself.
 	const hostScope = claimSectionHostScope()
-	const getOwnSources = () => ({})
-	if (hostScope === undefined) provideSectionScope(createSectionScope(getOwnSources))
+	function buildOwnSources() {
+		return {}
+	}
+
+	if (hostScope === undefined) provideSectionScope(createSectionScope(buildOwnSources))
 
 	$effect(() => {
 		// Registering writes the scope's contributors, so it must not subscribe this effect to them.
-		return untrack(() => hostScope?.register(getOwnSources))
+		return untrack(() => hostScope?.register(buildOwnSources))
 	})
 </script>
 
@@ -54,14 +59,14 @@
 			{resourceName}
 			{html}
 			{loading}
-			{onLayout}
+			{onlayout}
 		/>
 
 		{#snippet failed(thrown, reset)}
 			{@const failure = toError(thrown)}
 			<div
-				role="alert"
 				class="bg-extralight flex min-h-40 w-full items-center justify-center p-2"
+				role="alert"
 			>
 				{#if error}
 					{@render error({ failure, reset })}

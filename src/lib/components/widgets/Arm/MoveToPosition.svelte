@@ -25,17 +25,21 @@
 	import { Icon } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import PoseEditor from '#lib/components/PoseEditor.svelte'
-	import { useEditedTargets } from '#lib/components/use-edited-targets.svelte.js'
+	import { useEditedTargets } from '#lib/components/useEditedTargets.js'
+
+	import { MOVING_REASON } from './arm-widget-reasons'
 
 	interface Props {
 		endPosition: Pose
-		moveToPosition: (position: Pose) => void
-		isMoving?: boolean
 		/** Names the frame the pose is in, such as "Pose in arm frame". */
 		poseHeading: string
+		isMoving?: boolean
+		moveToPosition: (position: Pose) => void
 	}
 
 	const { endPosition, moveToPosition, isMoving = false, poseHeading }: Props = $props()
+
+	const quickSetId = $props.id()
 
 	const targets = useEditedTargets<PoseKey>(
 		(key) => endPosition[key],
@@ -52,25 +56,22 @@
 		theta: targets.target('theta'),
 	})
 
-	const MOVING_REASON = 'Wait for the arm to stop moving.'
 	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
 
 	// The editor names every field the change set, so a paste pins all of them, including one equal to
 	// the live value, and a typed edit pins only its own.
-	const handlePoseChange = (next: Pose, changedKeys: PoseKey[]) => {
+	function onposechange(next: Pose, changedKeys: PoseKey[]) {
 		for (const key of changedKeys) {
 			targets.edit(key, next[key])
 		}
 	}
 
-	const move = () => {
+	function move() {
 		if (movingReason !== undefined) return
 		moveToPosition(desiredPosition)
 	}
 
-	const quickSetId = $props.id()
-
-	const resetToZero = () => {
+	function resetToZero() {
 		for (const key of POSE_KEYS) {
 			targets.edit(key, 0)
 		}
@@ -80,14 +81,14 @@
 <div class="flex min-w-0 flex-col gap-3">
 	<PoseEditor
 		pose={desiredPosition}
-		onPoseChange={handlePoseChange}
 		fieldStatus={(key) => ({
 			current: endPosition[key],
 			isEdited: targets.isEdited(key),
 			drift: targets.drift(key),
 			isMoving,
 		})}
-		onFieldReset={(key) => {
+		{onposechange}
+		onfieldreset={(key) => {
 			targets.reset(key)
 		}}
 	>
@@ -102,20 +103,20 @@
 			Quick set
 		</span>
 		<div
-			role="group"
 			aria-labelledby={quickSetId}
 			class="flex flex-wrap gap-2"
+			role="group"
 		>
 			<button
-				type="button"
 				class="button button-xs"
+				type="button"
 				onclick={resetToZero}
 			>
 				Set fields to 0
 			</button>
 			<button
-				type="button"
 				class="button button-xs"
+				type="button"
 				onclick={() => {
 					targets.resetAll()
 				}}
@@ -128,8 +129,8 @@
 		<HeldBack reason={movingReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={move}
 				>

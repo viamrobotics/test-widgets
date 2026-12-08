@@ -26,7 +26,7 @@
 	const { holdCancel } = untrack(() => useGantryState(partID, resourceName))
 
 	// Stop is in no group, so it always sends. It ends QuickMove's hold first, so no further step goes out.
-	const stop = () => {
+	function stop() {
 		holdCancel.raise()
 		stopMutation.mutate([])
 	}
@@ -38,5 +38,5 @@
 	api={ResourceTriplets.Gantry}
 	mutations={[stopMutation]}
 >
-	<StopButton onStop={stop} />
+	<StopButton onstop={stop} />
 </ApiSection>

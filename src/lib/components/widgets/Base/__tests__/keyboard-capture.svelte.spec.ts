@@ -2,15 +2,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createKeyboardCapture, type KeyboardCapture } from '../keyboard-capture.svelte'
 
+const created: KeyboardCapture[] = []
+
+function create(onRelease = vi.fn()) {
+	const capture = createKeyboardCapture(onRelease)
+	created.push(capture)
+	return { capture, onRelease }
+}
+
 describe('createKeyboardCapture', () => {
-	const created: KeyboardCapture[] = []
-
-	const create = (onRelease = vi.fn()) => {
-		const capture = createKeyboardCapture(onRelease)
-		created.push(capture)
-		return { capture, onRelease }
-	}
-
 	afterEach(() => {
 		for (const capture of created.splice(0)) {
 			capture.release()

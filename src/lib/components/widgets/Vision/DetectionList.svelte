@@ -1,3 +1,11 @@
+<script
+	module
+	lang="ts"
+>
+	const PERCENT = 100
+	const CONFIDENCE_DECIMALS = 2
+</script>
+
 <script lang="ts">
 	import type { Detection } from '@viamrobotics/sdk'
 
@@ -10,13 +18,11 @@
 
 	const { detections }: Props = $props()
 
-	const PERCENT = 100
-	const CONFIDENCE_DECIMALS = 2
-
-	const formatBox = ({ xMin, yMin, xMax, yMax }: Detection): string | undefined => {
+	function formatBox({ xMin, yMin, xMax, yMax }: Detection): string | undefined {
 		if (xMin === undefined || yMin === undefined || xMax === undefined || yMax === undefined) {
 			return undefined
 		}
+
 		return `(${xMin.toString()}, ${yMin.toString()}) to (${xMax.toString()}, ${yMax.toString()})`
 	}
 </script>

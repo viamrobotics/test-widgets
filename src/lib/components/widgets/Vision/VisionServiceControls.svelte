@@ -1,9 +1,29 @@
+<script
+	module
+	lang="ts"
+>
+	const CAPTURE_ALL_METHOD = 'CaptureAllFromCamera'
+	const OBJECT_POINT_CLOUDS_METHOD = 'GetObjectPointClouds'
+	const SLOW_MESSAGE = 'This request is taking a long time to complete.'
+
+	// GetProperties polls at most once a second, and the image and point clouds at most every 50 ms.
+	const PROPERTIES_MIN_INTERVAL_MS = 1000
+	const CAPTURE_MIN_INTERVAL_MS = 50
+
+	const DETECTIONS_MODE = 'detections'
+	const OBJECT_POINT_CLOUDS_MODE = 'object-point-clouds'
+	const MODE_ITEMS = [
+		{ value: DETECTIONS_MODE, label: 'Detections' },
+		{ value: OBJECT_POINT_CLOUDS_MODE, label: 'Object point clouds' },
+	]
+</script>
+
 <script lang="ts">
 	import type { MediaFrameCapture } from '#lib/components/MediaFrame/media-frame-capture.js'
 
 	import { Checkbox, ToggleButtons } from '@viamrobotics/prime-controls'
 	import { Progress } from '@viamrobotics/prime-ui'
-	import { CameraClient, type PointCloudObject, VisionClient } from '@viamrobotics/sdk'
+	import { CameraClient, VisionClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import { useAddToDatasetAction } from '#lib/add-image-to-dataset.js'
 	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
@@ -19,31 +39,27 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { tick, untrack } from 'svelte'
 
+	import type { ObjectsScene } from './vision-service-controls.ts'
+
 	import { createCameraChoice } from './camera-choice.svelte'
 	import CameraSelect from './CameraSelect.svelte'
 	import { describeConfidenceLine } from './confidence-line'
 	import Image from './Image.svelte'
 	import ObjectPointClouds from './ObjectPointClouds.svelte'
-	import { useSlowRequest } from './use-slow-request.svelte.ts'
+	import { useSlowRequest } from './useSlowRequest.svelte.ts'
 
 	interface Props {
 		partID: string
 		resourceName: string
 		/** The mlmodel service's `default_minimum_confidence`. Only 0 to 1 shows. The service applies it. */
+		// The mlmodel service's default_minimum_confidence. Only 0 to 1 shows. The service applies it.
 		minimumConfidence?: number
 		/** The mlmodel service's `label_confidences`. Only values from 0 to 1 show. The service applies them. */
+		// The mlmodel service's label_confidences. Only values from 0 to 1 show. The service applies them.
 		labelConfidences?: Record<string, number>
 	}
 
 	const { partID, resourceName, minimumConfidence, labelConfidences }: Props = $props()
-
-	const CAPTURE_ALL_METHOD = 'CaptureAllFromCamera'
-	const OBJECT_POINT_CLOUDS_METHOD = 'GetObjectPointClouds'
-	const SLOW_MESSAGE = 'This request is taking a long time to complete.'
-
-	// GetProperties polls at most once a second, and the image and point clouds at most every 50 ms.
-	const PROPERTIES_MIN_INTERVAL_MS = 1000
-	const CAPTURE_MIN_INTERVAL_MS = 50
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
@@ -63,42 +79,25 @@
 		() => `vision-service-wait-to-start-feed/${partID}/${resourceName}`,
 		false
 	)
+
 	const pointCloudsStart = createStartGate(
 		() => `vision-service-wait-to-start-point-clouds/${partID}/${resourceName}`,
 		true
 	)
-
-	const isImageStarted = $derived(imageStart.isRunning)
-	const arePointCloudsStarted = $derived(pointCloudsStart.isRunning)
-
-	const DETECTIONS_MODE = 'detections'
-	const OBJECT_POINT_CLOUDS_MODE = 'object-point-clouds'
-	const MODE_ITEMS = [
-		{ value: DETECTIONS_MODE, label: 'Detections' },
-		{ value: OBJECT_POINT_CLOUDS_MODE, label: 'Object point clouds' },
-	]
-
-	let mode = $state(DETECTIONS_MODE)
-	const getMode = () => mode
-	// A single-choice toggle reports an empty value when its pressed option is pressed again, which keeps the mode.
-	const selectMode = (next: string | undefined) => {
-		if (next) mode = next
-	}
-
-	const boundedInterval = (interval: RefetchInterval, minimumMs: number): number | false =>
-		interval === false ? false : Math.max(interval, minimumMs)
-
-	// GetProperties follows the capture's refresh row, which Object point clouds mode hides, so it stops there.
-	const propertiesInterval = (): number | false => {
-		if (mode === OBJECT_POINT_CLOUDS_MODE) return false
-		return boundedInterval(refetchInterval.current, PROPERTIES_MIN_INTERVAL_MS)
-	}
 
 	const client = createResourceClient(
 		VisionClient,
 		() => partID,
 		() => resourceName
 	)
+
+	let mode = $state(DETECTIONS_MODE)
+	let showsCameraPointCloud = $state(true)
+	// The objects and the cloud they are drawn on, from one round of reads.
+	let objectsScene = $state.raw<ObjectsScene>()
+
+	const isImageStarted = $derived(imageStart.isRunning)
+	const arePointCloudsStarted = $derived(pointCloudsStart.isRunning)
 
 	const propertiesQuery = createResourceQuery(client, 'getProperties', () => ({
 		refetchInterval: propertiesInterval(),
@@ -115,6 +114,7 @@
 	const supportsObjectPointClouds = $derived(
 		propertiesQuery.data?.objectPointCloudsSupported === true
 	)
+
 	const isObjectPointCloudsMode = $derived(
 		supportsObjectPointClouds && mode === OBJECT_POINT_CLOUDS_MODE
 	)
@@ -147,8 +147,6 @@
 		})
 	)
 
-	let showsCameraPointCloud = $state(true)
-
 	// The camera whose frame the objects are in. `Default camera` sends an empty name, which only GetProperties can resolve.
 	const objectsCameraName = $derived(
 		cameraChoice.cameraName || (propertiesQuery.data?.defaultCamera ?? '')
@@ -170,38 +168,15 @@
 		refetchInterval: false,
 	}))
 
+	const sectionErrors = useSectionErrors(() => ({ queries: modeQueries }))
+
+	const readAddToDatasetAction = useAddToDatasetAction(() => ({
+		partID,
+		cameraName: capturedCameraName,
+		methodName: 'captureAllFromCamera',
+	}))
+
 	const drawsCameraPointCloud = $derived(showsCameraPointCloud && objectsCameraName !== '')
-
-	interface ObjectsScene {
-		objects: PointCloudObject[]
-		backdrop: Uint8Array | undefined
-	}
-
-	// The objects and the cloud they are drawn on, from one round of reads.
-	let objectsScene = $state.raw<ObjectsScene>()
-
-	// Latches a pair only once both reads of a round have settled, so objects are not drawn on another round's cloud.
-	$effect(() => {
-		const objects = getObjectPointCloudsQuery.data
-		// A new camera has no response yet, and the last camera's objects are not its own.
-		if (objects === undefined) {
-			objectsScene = undefined
-			return
-		}
-		if (getObjectPointCloudsQuery.isFetching) return
-		if (!drawsCameraPointCloud) {
-			objectsScene = { objects, backdrop: undefined }
-			return
-		}
-		if (cameraPointCloudQuery.isFetching) return
-		objectsScene = { objects, backdrop: cameraPointCloudQuery.data }
-	})
-
-	const captureAllSlow = useSlowRequest(() => captureAllQuery.isFetching)
-	const propertiesSlow = useSlowRequest(() => propertiesQuery.isFetching)
-	const objectPointCloudsSlow = useSlowRequest(() => getObjectPointCloudsQuery.isFetching)
-
-	const detectionsSlow = $derived(captureAllSlow.isSlow || propertiesSlow.isSlow)
 
 	const objectPointCloudsQueries = $derived(
 		drawsCameraPointCloud
@@ -209,43 +184,11 @@
 			: [getObjectPointCloudsQuery]
 	)
 
-	const readObjectsRound = () =>
-		Promise.all(untrack(() => objectPointCloudsQueries).map(async (query) => query.refetch()))
-
-	// Neither read polls on its own timer, since two timers drift apart. This one starts both reads of a round together.
-	$effect(() => {
-		const interval = boundedInterval(
-			getObjectPointCloudsRefetchInterval.current,
-			CAPTURE_MIN_INTERVAL_MS
-		)
-		if (interval === false || !arePointCloudsStarted || !isObjectPointCloudsMode) return
-		let timeout: ReturnType<typeof setTimeout> | undefined
-		let isStopped = false
-
-		const readThenWait = async () => {
-			await readObjectsRound()
-			if (!isStopped) timeout = setTimeout(readThenWait, interval)
-		}
-		timeout = setTimeout(readThenWait, interval)
-
-		return () => {
-			isStopped = true
-			clearTimeout(timeout)
-		}
-	})
-
-	// Turning the camera cloud on reads the objects again too, so the pair comes from one round.
-	const setShowsCameraPointCloud = (next: boolean) => {
-		showsCameraPointCloud = next
-		if (next && arePointCloudsStarted) void tick().then(readObjectsRound)
-	}
-
 	const modeQueries = $derived(
 		isObjectPointCloudsMode
 			? [propertiesQuery, ...objectPointCloudsQueries]
 			: [propertiesQuery, captureAllQuery]
 	)
-	const sectionErrors = useSectionErrors(() => ({ queries: modeQueries }))
 
 	const sectionMethod = $derived(
 		isObjectPointCloudsMode ? OBJECT_POINT_CLOUDS_METHOD : CAPTURE_ALL_METHOD
@@ -256,24 +199,94 @@
 		cameraChoice.cameraName || (propertiesQuery.data?.defaultCamera ?? '')
 	)
 
-	const getAddToDatasetAction = useAddToDatasetAction(() => ({
-		partID,
-		cameraName: capturedCameraName,
-		methodName: 'captureAllFromCamera',
-	}))
+	const addToDataset = $derived.by(() => {
+		const action = readAddToDatasetAction()
+		if (!action) return undefined
+		return { ...action, captureFrame: captureRawFrame }
+	})
+
+	// Latches a pair only once both reads of a round have settled, so objects are not drawn on another round's cloud.
+	$effect(() => {
+		const objects = getObjectPointCloudsQuery.data
+		// A new camera has no response yet, and the last camera's objects are not its own.
+		if (objects === undefined) {
+			objectsScene = undefined
+			return
+		}
+
+		if (getObjectPointCloudsQuery.isFetching) return
+		if (!drawsCameraPointCloud) {
+			objectsScene = { objects, backdrop: undefined }
+			return
+		}
+
+		if (cameraPointCloudQuery.isFetching) return
+		objectsScene = { objects, backdrop: cameraPointCloudQuery.data }
+	})
+
+	const captureAllSlow = useSlowRequest(() => captureAllQuery.isFetching)
+	const propertiesSlow = useSlowRequest(() => propertiesQuery.isFetching)
+	const objectPointCloudsSlow = useSlowRequest(() => getObjectPointCloudsQuery.isFetching)
+
+	const detectionsSlow = $derived(captureAllSlow.isSlow || propertiesSlow.isSlow)
+
+	// Neither read polls on its own timer, since two timers drift apart. This one starts both reads of a round together.
+	$effect(() => {
+		const interval = boundedInterval(
+			getObjectPointCloudsRefetchInterval.current,
+			CAPTURE_MIN_INTERVAL_MS
+		)
+
+		if (interval === false || !arePointCloudsStarted || !isObjectPointCloudsMode) return
+		let timeout: ReturnType<typeof setTimeout> | undefined
+		let isStopped = false
+
+		const readThenWait = async () => {
+			await readObjectsRound()
+			if (!isStopped) timeout = setTimeout(readThenWait, interval)
+		}
+
+		timeout = setTimeout(readThenWait, interval)
+
+		return () => {
+			isStopped = true
+			clearTimeout(timeout)
+		}
+	})
+
+	// A single-choice toggle reports an empty value when its pressed option is pressed again, which keeps the mode.
+	function selectMode(next: string | undefined) {
+		if (next) mode = next
+	}
+
+	function boundedInterval(interval: RefetchInterval, minimumMs: number): number | false {
+		return interval === false ? false : Math.max(interval, minimumMs)
+	}
+
+	// GetProperties follows the capture's refresh row, which Object point clouds mode hides, so it stops there.
+	function propertiesInterval(): number | false {
+		if (mode === OBJECT_POINT_CLOUDS_MODE) return false
+		return boundedInterval(refetchInterval.current, PROPERTIES_MIN_INTERVAL_MS)
+	}
+
+	function readObjectsRound() {
+		return Promise.all(
+			untrack(() => objectPointCloudsQueries).map(async (query) => query.refetch())
+		)
+	}
+
+	// Turning the camera cloud on reads the objects again too, so the pair comes from one round.
+	function setShowsCameraPointCloud(next: boolean) {
+		showsCameraPointCloud = next
+		if (next && arePointCloudsStarted) void tick().then(readObjectsRound)
+	}
 
 	// The dataset gets the raw frame in its own format. The boxes are only drawn on screen.
-	const captureRawFrame = async (): Promise<MediaFrameCapture> => {
+	async function captureRawFrame(): Promise<MediaFrameCapture> {
 		const image = captureAllQuery.data?.image
 		if (!image) throw new Error('No frame has been captured yet')
 		return { binaryData: image.image, mimeType: image.mimeType }
 	}
-
-	const addToDataset = $derived.by(() => {
-		const action = getAddToDatasetAction()
-		if (!action) return undefined
-		return { ...action, capture: captureRawFrame }
-	})
 </script>
 
 {#snippet slowLine()}
@@ -286,8 +299,8 @@
 		<div class="mx-auto flex w-full max-w-4xl min-w-0 flex-col">
 			<ControlSection
 				title={sectionMethod}
-				{sectionErrors}
 				class="min-w-0 flex-col gap-2"
+				{sectionErrors}
 			>
 				{#snippet heading()}
 					<Section.Method
@@ -298,9 +311,9 @@
 
 				{#if supportsObjectPointClouds}
 					<ToggleButtons
+						bind:value={() => mode, selectMode}
 						label="Mode"
 						items={MODE_ITEMS}
-						bind:value={getMode, selectMode}
 					/>
 				{/if}
 
@@ -323,21 +336,21 @@
 {#snippet detections()}
 	<Section.Body>
 		<Image
-			label={CAPTURE_ALL_METHOD}
-			data={captureAllQuery.data}
-			detectionsSupported={Boolean(propertiesQuery.data?.detectionsSupported)}
-			classificationsSupported={Boolean(propertiesQuery.data?.classificationsSupported)}
-			running={isImageStarted}
-			onStart={imageStart.start}
 			bind:startAutomatically={
 				() => imageStart.startsAutomatically,
 				(checked) => {
 					imageStart.startsAutomatically = checked
 				}
 			}
+			label={CAPTURE_ALL_METHOD}
+			data={captureAllQuery.data}
+			detectionsSupported={Boolean(propertiesQuery.data?.detectionsSupported)}
+			classificationsSupported={Boolean(propertiesQuery.data?.classificationsSupported)}
+			running={isImageStarted}
 			pictureInPictureKey={`${resourceName}-capture`}
 			{addToDataset}
 			source={cameraRow}
+			onstart={imageStart.start}
 		>
 			<div class="w-58 max-w-full">
 				<RefetchController
@@ -370,24 +383,24 @@
 {#snippet objectPointClouds()}
 	<Section.Body>
 		<ObjectPointClouds
-			label={OBJECT_POINT_CLOUDS_METHOD}
-			objects={objectsScene?.objects}
-			backdrop={objectsScene?.backdrop}
-			running={arePointCloudsStarted}
-			onStart={pointCloudsStart.start}
-			startLabel="Start object point clouds"
-			placeholder={objectPointCloudsLoading}
-			source={cameraRow}
 			bind:startAutomatically={
 				() => pointCloudsStart.startsAutomatically,
 				(checked) => {
 					pointCloudsStart.startsAutomatically = checked
 				}
 			}
+			label={OBJECT_POINT_CLOUDS_METHOD}
+			objects={objectsScene?.objects}
+			backdrop={objectsScene?.backdrop}
+			running={arePointCloudsStarted}
+			startLabel="Start object point clouds"
+			placeholder={objectPointCloudsLoading}
+			source={cameraRow}
+			onstart={pointCloudsStart.start}
 		>
 			<Checkbox
-				label="Show camera point cloud"
 				bind:checked={() => showsCameraPointCloud, setShowsCameraPointCloud}
+				label="Show camera point cloud"
 			/>
 			<div class="w-58 max-w-full">
 				<RefetchController

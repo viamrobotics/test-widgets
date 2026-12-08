@@ -20,6 +20,8 @@
 		resolveServoRange,
 		SERVO_MAX_DEGREES_CAP,
 	} from './servo-angle-limits'
+	import { MOVE_IN_FLIGHT_REASON } from './servo-busy-reason'
+	import { POLL_INTERVAL_MS } from './servo-position-poll'
 	import { recordServoMove, useServoState } from './servo-state.svelte'
 
 	interface Props {
@@ -29,19 +31,18 @@
 		 * The slider's lowest angle. A host fills it from the servo config's `min_angle_deg`. Outside
 		 * 0 to 360, or not below `maxDegrees`, it is ignored. @default 0
 		 */
+		// The slider's lowest angle, from `min_angle_deg`. Outside 0 to 360, or not below `maxDegrees`, it is ignored. Default 0.
 		minDegrees?: number
 		/**
 		 * The slider's highest angle. A host fills it from the servo config's `max_angle_deg`. Given,
 		 * the manual Max field is removed. Outside 0 to 360, or not above `minDegrees`, it is
 		 * ignored. @default 180
 		 */
+		// The slider's highest angle, from `max_angle_deg`. Given, the manual Max field is removed. Outside 0 to 360, or not above `minDegrees`, it is ignored. Default 180.
 		maxDegrees?: number
 	}
 
 	let { partID, resourceName, minDegrees, maxDegrees }: Props = $props()
-
-	const POLL_INTERVAL_MS = 500
-	const MOVE_IN_FLIGHT_REASON = 'Wait for the move in flight to finish.'
 
 	const client = createResourceClient(
 		ServoClient,
@@ -52,76 +53,12 @@
 	const positionQuery = createResourceQuery(client, 'getPosition', {
 		refetchInterval: POLL_INTERVAL_MS,
 	})
-	const moveMutation = createResourceMutation(client, 'move')
 
-	const sectionErrors = useSectionErrors(() => ({
-		queries: [positionQuery],
-		mutations: [moveMutation],
-	}))
+	const moveMutation = createResourceMutation(client, 'move')
 
 	const { motion, limits, commanded } = untrack(() => useServoState(partID, resourceName))
 
-	// The thumb while it is dragged, until its release settles. Undefined, the thumb follows the servo.
-	let draggedTo = $state<number | undefined>()
-	// The angle of this control's Move in flight.
-	let movingTo = $state<number | undefined>()
-
-	const range = $derived(resolveServoRange(minDegrees, maxDegrees))
-	const lowest = $derived(range.min)
-	const highest = $derived(effectiveServoMax(range, limits.userMaxDegrees))
-	const hasConfiguredMax = $derived(range.max !== undefined)
-	// The user's Max stays above the minimum so the slider keeps a span.
-	const lowestUserMax = $derived(lowest + MINIMUM_SPAN_DEGREES)
-
-	const clampAngle = (angle: number) => Math.min(Math.max(angle, lowest), highest)
-
-	const sliderValue = $derived(clampAngle(draggedTo ?? movingTo ?? positionQuery.data ?? lowest))
-	// Another move holds the group. The slider is held back, not disabled, so keyboard focus stays on it.
-	const sliderHeldBackReason = $derived(
-		motion.isBusy && draggedTo === undefined ? MOVE_IN_FLIGHT_REASON : undefined
-	)
-	// While this control's own Move is in flight, the thumb and readout take no change. A change
-	// made then would be dropped by the group, so the control shows that it is not taken.
-	const isOwnMoveInFlight = $derived(movingTo !== undefined)
-	// A failed Move stays on the line until the next one starts.
-	let failedText = $state('')
-	const statusText = $derived(movingTo === undefined ? failedText : `Moving to ${movingTo}°`)
-
-	const setSliderValue = (value: number) => {
-		if (isOwnMoveInFlight) return
-		draggedTo = value
-	}
-
-	// The field holds what was typed, so it can be emptied and retyped. Max itself is held to one above the minimum up to 360,
-	// and an emptied field keeps the last Max.
-	let maxField = $state<number | undefined>(limits.userMaxDegrees)
-
-	const isMaxFieldValid = $derived(
-		maxField !== undefined &&
-			Number.isFinite(maxField) &&
-			maxField >= lowestUserMax &&
-			maxField <= SERVO_MAX_DEGREES_CAP
-	)
-
-	const setMaxField = (value: number | undefined) => {
-		maxField = value
-		if (value === undefined || !Number.isFinite(value)) return
-		limits.userMaxDegrees = Math.min(Math.max(value, lowestUserMax), SERVO_MAX_DEGREES_CAP)
-	}
-
-	const moveTo = async (angle: number) => {
-		const outcome = await motion.run(() => {
-			failedText = ''
-			movingTo = angle
-			return moveMutation.mutateAsync([angle])
-		})
-		if (outcome === undefined) return
-		movingTo = undefined
-		if (outcome === 'failed') failedText = 'Move failed'
-		recordServoMove(commanded, angle, outcome)
-	}
-
-	const STEP_KEYS = new Set([
+	const stepKeys = new Set([
 		'ArrowLeft',
 		'ArrowRight',
 		'ArrowUp',
@@ -131,15 +68,87 @@
 		'Home',
 		'End',
 	])
+
 	// A key held on an arrow fires a change per step, and all but the first would be dropped while
 	// that Move is in flight. So a step key sends once, on its keyup, from where the thumb ended.
 	let isKeyStepping = false
 
-	const startKeyStep = (event: KeyboardEvent) => {
-		if (STEP_KEYS.has(event.key)) isKeyStepping = true
+	const maxHintId = $props.id()
+	const sliderReasonId = `${maxHintId}-slider-reason`
+
+	const sectionErrors = useSectionErrors(() => ({
+		queries: [positionQuery],
+		mutations: [moveMutation],
+	}))
+
+	// The thumb while it is dragged, until its release settles. Undefined, the thumb follows the servo.
+	let draggedTo = $state<number | undefined>()
+	// The angle of this control's Move in flight.
+	let movingTo = $state<number | undefined>()
+	// A failed Move stays on the line until the next one starts.
+	let failedText = $state('')
+	// The field holds what was typed, so it can be emptied and retyped. Max itself is held to one above the minimum up to 360,
+	// and an emptied field keeps the last Max.
+	let maxField = $state<number | undefined>(limits.userMaxDegrees)
+
+	const range = $derived(resolveServoRange(minDegrees, maxDegrees))
+	const lowest = $derived(range.min)
+	const highest = $derived(effectiveServoMax(range, limits.userMaxDegrees))
+	const hasConfiguredMax = $derived(range.max !== undefined)
+	// The user's Max stays above the minimum so the slider keeps a span.
+	const lowestUserMax = $derived(lowest + MINIMUM_SPAN_DEGREES)
+
+	function clampAngle(angle: number) {
+		return Math.min(Math.max(angle, lowest), highest)
 	}
 
-	const sendDraggedAngle = async () => {
+	const sliderValue = $derived(clampAngle(draggedTo ?? movingTo ?? positionQuery.data ?? lowest))
+	// Another move holds the group. The slider is held back, not disabled, so keyboard focus stays on it.
+	const sliderHeldBackReason = $derived(
+		motion.isBusy && draggedTo === undefined ? MOVE_IN_FLIGHT_REASON : undefined
+	)
+
+	// While this control's own Move is in flight, the thumb and readout take no change. A change
+	// made then would be dropped by the group, so the control shows that it is not taken.
+	const isOwnMoveInFlight = $derived(movingTo !== undefined)
+	const statusText = $derived(movingTo === undefined ? failedText : `Moving to ${movingTo}°`)
+
+	function setSliderValue(value: number) {
+		if (isOwnMoveInFlight) return
+		draggedTo = value
+	}
+
+	const isMaxFieldValid = $derived(
+		maxField !== undefined &&
+			Number.isFinite(maxField) &&
+			maxField >= lowestUserMax &&
+			maxField <= SERVO_MAX_DEGREES_CAP
+	)
+
+	function setMaxField(value: number | undefined) {
+		maxField = value
+		if (value === undefined || !Number.isFinite(value)) return
+		limits.userMaxDegrees = Math.min(Math.max(value, lowestUserMax), SERVO_MAX_DEGREES_CAP)
+	}
+
+	async function moveTo(angle: number) {
+		const outcome = await motion.run(() => {
+			failedText = ''
+			movingTo = angle
+			return moveMutation.mutateAsync([angle])
+		})
+
+		if (outcome === undefined) return
+		movingTo = undefined
+		if (outcome === 'failed') failedText = 'Move failed'
+		recordServoMove(commanded, angle, outcome)
+	}
+
+	function startKeyStep(event: KeyboardEvent) {
+		if (stepKeys.has(event.key)) isKeyStepping = true
+	}
+
+	async function sendDraggedAngle() {
 		if (isOwnMoveInFlight || draggedTo === undefined) return
 		const angle = clampAngle(Math.round(draggedTo))
 		draggedTo = angle
@@ -147,35 +156,35 @@
 		draggedTo = undefined
 	}
 
-	const endKeyStep = async (event: KeyboardEvent) => {
-		if (!isKeyStepping || !STEP_KEYS.has(event.key)) return
+	async function endKeyStep(event: KeyboardEvent) {
+		if (!isKeyStepping || !stepKeys.has(event.key)) return
 		isKeyStepping = false
 		await sendDraggedAngle()
 	}
 
 	// Only the change event moves the servo. The input event of a drag moves the thumb alone.
 	// The Servo API takes whole degrees, so a fraction typed in the readout is rounded.
-	const release = async (event: Event) => {
+	async function release(event: Event) {
 		if (isOwnMoveInFlight || isKeyStepping) return
 		const target = event.target
 		const angle =
 			target instanceof HTMLInputElement && Number.isFinite(target.valueAsNumber)
 				? clampAngle(Math.round(target.valueAsNumber))
 				: draggedTo
+
 		if (angle === undefined) return
 		draggedTo = angle
 		await moveTo(angle)
 		draggedTo = undefined
 	}
 
-	const moveToLowest = () => {
+	function moveToLowest() {
 		if (motion.isBusy) return
 		return moveTo(lowest)
 	}
+
 	const lowestLabel = $derived(`Move to ${lowest}°`)
 	const lowestHeldBackReason = $derived(motion.isBusy ? MOVE_IN_FLIGHT_REASON : undefined)
-	const maxHintId = $props.id()
-	const sliderReasonId = `${maxHintId}-slider-reason`
 </script>
 
 {#snippet controls()}
@@ -189,6 +198,7 @@
 				onkeyup={endKeyStep}
 			>
 				<Slider
+					bind:value={() => sliderValue, setSliderValue}
 					label="Move to"
 					suffix="°"
 					min={lowest}
@@ -196,28 +206,29 @@
 					step={1}
 					aria-disabled={sliderHeldBackReason === undefined ? undefined : true}
 					aria-describedby={sliderHeldBackReason === undefined ? undefined : sliderReasonId}
-					bind:value={() => sliderValue, setSliderValue}
 				/>
 				{#if sliderHeldBackReason !== undefined}
 					<span
 						id={sliderReasonId}
-						class="sr-only">{sliderHeldBackReason}</span
+						class="sr-only"
 					>
+						{sliderHeldBackReason}
+					</span>
 				{/if}
 			</div>
 			<div class="flex flex-wrap items-end gap-2">
 				{#if !hasConfiguredMax}
 					<div class="w-28">
 						<NumberField
+							bind:value={() => maxField, setMaxField}
 							label="Max"
 							suffix="°"
 							min={lowestUserMax}
 							max={SERVO_MAX_DEGREES_CAP}
 							step={1}
 							state={isMaxFieldValid ? undefined : 'error'}
-							aria-describedby={isMaxFieldValid ? undefined : maxHintId}
 							clearable
-							bind:value={() => maxField, setMaxField}
+							aria-describedby={isMaxFieldValid ? undefined : maxHintId}
 						/>
 					</div>
 				{/if}
@@ -225,8 +236,8 @@
 					<HeldBack reason={lowestHeldBackReason}>
 						{#snippet children(heldBack)}
 							<button
-								type="button"
 								class="button button-dark button-compact"
+								type="button"
 								{...heldBack}
 								onclick={moveToLowest}
 							>
@@ -255,8 +266,8 @@
 
 <ControlSection
 	title="Move to"
-	{sectionErrors}
 	class="grow flex-col gap-3"
+	{sectionErrors}
 >
 	{@render controls()}
 </ControlSection>

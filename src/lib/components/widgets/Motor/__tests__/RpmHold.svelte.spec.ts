@@ -5,36 +5,34 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../RpmHold.svelte'
+import { backward, forward } from './fixtures/direction-buttons.js'
+import { rpmField } from './fixtures/rpm-field.js'
 
 const EMPTY_REASON = "Enter an RPM from 0 up to the motor's limit to hold."
 const BUSY_REASON = 'Wait for the motor move in flight to finish.'
 
-describe('Motor RpmHold', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let setRPM: (rpm: number) => void
-	let onRelease: () => void
+let user: ReturnType<typeof userEvent.setup>
+let setRPM: (rpm: number) => void
+let onrelease: () => void
+const buttons = [
+	{ name: 'forward', find: forward },
+	{ name: 'backward', find: backward },
+]
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
+	render(Subject, { setRPM, onrelease, ...props })
+}
+
+async function press(find: () => HTMLElement) {
+	await user.pointer({ target: find(), keys: '[MouseLeft>]' })
+}
+
+describe('Motor RpmHold', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		setRPM = vi.fn()
-		onRelease = vi.fn()
+		onrelease = vi.fn()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>> = {}) =>
-		render(Subject, { setRPM, onRelease, ...props })
-
-	const forward = () => screen.getByRole('button', { name: /forward/iu })
-	const backward = () => screen.getByRole('button', { name: /backward/iu })
-	const rpmField = () => screen.getByRole('spinbutton', { name: /rpm/iu })
-
-	const buttons = [
-		{ name: 'forward', find: forward },
-		{ name: 'backward', find: backward },
-	]
-
-	const press = async (find: () => HTMLElement) => {
-		await user.pointer({ target: find(), keys: '[MouseLeft>]' })
-	}
 
 	it('sends the RPM while Forward is held', async () => {
 		renderSubject()
@@ -58,7 +56,7 @@ describe('Motor RpmHold', () => {
 
 		await user.pointer({ keys: '[/MouseLeft]' })
 
-		expect(onRelease).toHaveBeenCalledOnce()
+		expect(onrelease).toHaveBeenCalledOnce()
 	})
 
 	describe('with an empty RPM', () => {

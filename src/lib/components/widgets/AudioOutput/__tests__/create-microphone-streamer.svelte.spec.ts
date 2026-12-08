@@ -2,23 +2,45 @@ import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
-import { createMicrophoneStreamer } from '../create-microphone-streamer.svelte.ts'
-import { createOscillatorMicrophones } from './__fixtures__/create-oscillator-microphones.ts'
+import { createMicrophoneStreamer } from '../create-microphone-streamer.ts'
+import { createOscillatorMicrophones } from './fixtures/create-oscillator-microphones.ts'
 
 const DEVICE_SAMPLE_RATE_HZ = 16_000
 
 const RealAudioContext = globalThis.AudioContext
+
 const contexts: AudioContext[] = []
+
 const microphones = createOscillatorMicrophones()
 
-class RecordedAudioContext extends RealAudioContext {
-	constructor(options?: AudioContextOptions) {
-		super(options)
-		contexts.push(this)
+let getUserMedia: Mock<MediaDevices['getUserMedia']>
+
+function makeStreamer() {
+	const anyChunkArrived = Promise.withResolvers<void>()
+	const toneChunkArrived = Promise.withResolvers<void>()
+	let isHeard = false
+	let chunkCount = 0
+	const onChunk = vi.fn<(chunk: Uint8Array<ArrayBuffer>) => void>((chunk) => {
+		anyChunkArrived.resolve()
+		chunkCount += 1
+		isHeard ||= chunk.some((byte) => byte !== 0)
+		if (isHeard && chunkCount > 1) toneChunkArrived.resolve()
+	})
+
+	let streamer: ReturnType<typeof createMicrophoneStreamer> | undefined
+	const cleanup = $effect.root(() => {
+		streamer = createMicrophoneStreamer(onChunk)
+	})
+
+	if (streamer === undefined) throw new Error('The streamer was not created')
+	return {
+		streamer,
+		cleanup,
+		onChunk,
+		anyChunkArrived: anyChunkArrived.promise,
+		toneChunkArrived: toneChunkArrived.promise,
 	}
 }
-
-let getUserMedia: Mock<MediaDevices['getUserMedia']>
 
 beforeEach(async () => {
 	await userEvent.click(document.body)
@@ -35,26 +57,11 @@ afterEach(async () => {
 	await microphones.close()
 })
 
-const makeStreamer = () => {
-	// The worklet's first quanta can be silence while the microphone's track fills, so a case
-	// waits for the first chunk it needs: any at all (`firstChunk`), or a chunk with the tone among
-	// more than one (`heard`).
-	const firstChunk = Promise.withResolvers<void>()
-	const heard = Promise.withResolvers<void>()
-	let isHeard = false
-	let chunkCount = 0
-	const onChunk = vi.fn<(chunk: Uint8Array<ArrayBuffer>) => void>((chunk) => {
-		firstChunk.resolve()
-		chunkCount += 1
-		isHeard ||= chunk.some((byte) => byte !== 0)
-		if (isHeard && chunkCount > 1) heard.resolve()
-	})
-	let streamer: ReturnType<typeof createMicrophoneStreamer> | undefined
-	const cleanup = $effect.root(() => {
-		streamer = createMicrophoneStreamer(onChunk)
-	})
-	if (streamer === undefined) throw new Error('The streamer was not created')
-	return { streamer, cleanup, onChunk, firstChunk: firstChunk.promise, heard: heard.promise }
+class RecordedAudioContext extends RealAudioContext {
+	constructor(options?: AudioContextOptions) {
+		super(options)
+		contexts.push(this)
+	}
 }
 
 describe('createMicrophoneStreamer', () => {
@@ -72,7 +79,7 @@ describe('createMicrophoneStreamer', () => {
 	})
 
 	it('hands each captured quantum to onChunk as whole little-endian int16 samples while held', async () => {
-		const { streamer, cleanup, onChunk, heard } = makeStreamer()
+		const { streamer, cleanup, onChunk, toneChunkArrived } = makeStreamer()
 
 		try {
 			streamer.press(DEVICE_SAMPLE_RATE_HZ)
@@ -80,12 +87,15 @@ describe('createMicrophoneStreamer', () => {
 			expect(streamer.isHeld).toBe(true)
 			expect(contexts[0]?.sampleRate).toBe(DEVICE_SAMPLE_RATE_HZ)
 
-			await heard
+			await toneChunkArrived
 			expect(onChunk.mock.calls.length).toBeGreaterThan(1)
-			expect(
-				onChunk.mock.calls.some(([chunk]) => chunk.some((byte) => byte !== 0)),
-				'the oscillator is heard'
-			).toBe(true)
+			let isHeard = false
+			for (const [chunk] of onChunk.mock.calls) {
+				if (chunk.some((byte) => byte !== 0)) isHeard = true
+			}
+
+			expect(isHeard, 'the oscillator is heard').toBe(true)
+
 			for (const [chunk] of onChunk.mock.calls) {
 				expect(chunk).toBeInstanceOf(Uint8Array)
 				expect(chunk.byteLength).toBeGreaterThan(0)
@@ -97,11 +107,11 @@ describe('createMicrophoneStreamer', () => {
 	})
 
 	it('ends the capture on release, stopping the microphone and closing the context', async () => {
-		const { streamer, cleanup, onChunk, firstChunk } = makeStreamer()
+		const { streamer, cleanup, onChunk, anyChunkArrived } = makeStreamer()
 
 		try {
 			streamer.press(DEVICE_SAMPLE_RATE_HZ)
-			await firstChunk
+			await anyChunkArrived
 			expect(onChunk).toHaveBeenCalled()
 			streamer.release()
 			flushSync()
@@ -115,11 +125,11 @@ describe('createMicrophoneStreamer', () => {
 	})
 
 	it('sends no chunk after a release', async () => {
-		const { streamer, cleanup, onChunk, firstChunk } = makeStreamer()
+		const { streamer, cleanup, onChunk, anyChunkArrived } = makeStreamer()
 
 		try {
 			streamer.press(DEVICE_SAMPLE_RATE_HZ)
-			await firstChunk
+			await anyChunkArrived
 			expect(onChunk).toHaveBeenCalled()
 			streamer.release()
 			const sent = onChunk.mock.calls.length
@@ -147,10 +157,10 @@ describe('createMicrophoneStreamer', () => {
 	})
 
 	it('ends the capture on unmount', async () => {
-		const { streamer, cleanup, onChunk, firstChunk } = makeStreamer()
+		const { streamer, cleanup, onChunk, anyChunkArrived } = makeStreamer()
 
 		streamer.press(DEVICE_SAMPLE_RATE_HZ)
-		await firstChunk
+		await anyChunkArrived
 		expect(onChunk).toHaveBeenCalled()
 		cleanup()
 

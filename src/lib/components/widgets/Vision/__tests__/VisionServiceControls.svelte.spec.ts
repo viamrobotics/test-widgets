@@ -1,43 +1,42 @@
 import { act, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { cameraApi, CameraClient, Detection, VisionClient } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { follows } from '#lib/components/__tests__/fixtures/dom-order.js'
 import {
 	queryRequest,
-	resourceStatus,
 	stageQuery,
-	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../VisionServiceControls.svelte'
-import { encodeImage } from './__fixtures__/encode-image'
-import { objectWithBoxAndSphere } from './__fixtures__/object-point-clouds'
-import HostSubject from './__fixtures__/VisionServiceControlsHost.svelte'
+import { captureSavedBlobs } from './fixtures/capture-saved-blobs.ts'
+import { encodeImage } from './fixtures/encode-image'
+import { objectWithBoxAndSphere } from './fixtures/object-point-clouds'
+import { stageCameras } from './fixtures/stage-cameras.ts'
+import HostSubject from './fixtures/VisionServiceControlsHost.svelte'
 
-vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')),
-	createStreamClient: () => ({ mediaStream: undefined }),
-}))
+const props = { partID: 'test-part', resourceName: 'test-vision' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-vision' }
-const WAIT_TO_START_IMAGE_KEY = 'vision-service-wait-to-start-feed/test-part/test-vision'
-const WAIT_TO_START_POINT_CLOUDS_KEY =
-	'vision-service-wait-to-start-point-clouds/test-part/test-vision'
+const waitToStartImageKey = 'vision-service-wait-to-start-feed/test-part/test-vision'
 
-const renderSubject = () => render(Subject, { props: PROPS })
+const waitToStartPointCloudsKey = 'vision-service-wait-to-start-point-clouds/test-part/test-vision'
 
 const SLOW_MESSAGE = 'This request is taking a long time to complete.'
+
 const SLOW_REQUEST_THRESHOLD_MS = 5000
 
 const FRAME_WIDTH = 640
+
 const FRAME_HEIGHT = 480
 
 const FRAME_GRAY = 128
+
 const FRAME_FILL = `rgb(${FRAME_GRAY.toString()} ${FRAME_GRAY.toString()} ${FRAME_GRAY.toString()})`
 
-const PROPERTIES = {
+const visionProperties = {
 	classificationsSupported: false,
 	detectionsSupported: true,
 	objectPointCloudsSupported: true,
@@ -45,18 +44,31 @@ const PROPERTIES = {
 	defaultCamera: '',
 }
 
-const stageProperties = (properties: Partial<typeof PROPERTIES> = {}) => {
-	stageQuery(VisionClient, 'getProperties', { data: { ...PROPERTIES, ...properties } })
+const boxedDetection = new Detection({
+	xMin: 100n,
+	yMin: 100n,
+	xMax: 300n,
+	yMax: 300n,
+	confidence: 0.9,
+	className: 'Wagyu',
+})
+
+const BOX_LEFT_EDGE_STRIP = { x: 96, y: 200, width: 12 }
+
+const BOX_EDGE_MIN_DIFFERENCE = 16
+
+function renderSubject() {
+	return render(InWidgetsProvider, { props: { component: Subject, props } })
 }
 
-const stageCameras = (names: string[]) => {
-	stageResourceStatuses(names.map((name) => resourceStatus({ name, subtype: 'camera' })))
+function stageProperties(properties: Partial<typeof visionProperties> = {}) {
+	stageQuery(VisionClient, 'getProperties', { data: { ...visionProperties, ...properties } })
 }
 
-const provideFrame = async ({
+async function provideFrame({
 	mimeType = 'image/png',
 	detections = [],
-}: { mimeType?: string; detections?: InstanceType<typeof Detection>[] } = {}) => {
+}: { mimeType?: string; detections?: InstanceType<typeof Detection>[] } = {}) {
 	const bytes = await encodeImage(FRAME_WIDTH, FRAME_HEIGHT, mimeType, FRAME_FILL)
 	stageQuery(VisionClient, 'captureAllFromCamera', {
 		data: {
@@ -68,25 +80,14 @@ const provideFrame = async ({
 			extra: undefined,
 		},
 	})
+
 	return bytes
 }
 
-const BOXED_DETECTION = new Detection({
-	xMin: 100n,
-	yMin: 100n,
-	xMax: 300n,
-	yMax: 300n,
-	confidence: 0.9,
-	className: 'Wagyu',
-})
-
-const BOX_LEFT_EDGE_STRIP = { x: 96, y: 200, width: 12 }
-const BOX_EDGE_MIN_DIFFERENCE = 16
-
-const largestDifferenceFromGray = async (
+async function largestDifferenceFromGray(
 	bitmap: ImageBitmap,
 	strip: { x: number; y: number; width: number }
-) => {
+) {
 	const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
 	const context = canvas.getContext('2d')
 	if (!context) throw new Error('No 2D context to read the screenshot')
@@ -97,65 +98,57 @@ const largestDifferenceFromGray = async (
 	)
 }
 
-const captureSavedBlobs = () => {
-	const blobsByUrl = new Map<string, Blob>()
-	const saved: Blob[] = []
-	const createObjectURL = URL.createObjectURL.bind(URL)
-	vi.spyOn(URL, 'createObjectURL').mockImplementation((object) => {
-		const url = createObjectURL(object)
-		if (object instanceof Blob) blobsByUrl.set(url, object)
-		return url
-	})
-	vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-		this: HTMLAnchorElement
-	) {
-		const blob = blobsByUrl.get(this.href)
-		if (blob) saved.push(blob)
-	})
-	return saved
-}
-
-const waitForFrame = async (root: ParentNode) => {
+async function waitForFrame(root: ParentNode) {
 	await vi.waitFor(() => {
 		const image = root.querySelector('img')
 		expect(image?.naturalWidth).toBe(FRAME_WIDTH)
 		expect(within(document.body).getByRole('button', { name: 'Legend' })).toBeInTheDocument()
 	})
+
 	const image = root.querySelector('img')
 	if (!(image?.parentElement instanceof HTMLElement)) throw new Error('No media box was drawn')
 	return image.parentElement
 }
 
-const imageGroup = () => screen.getByRole('group', { name: 'CaptureAllFromCamera' })
+function imageGroup() {
+	return screen.getByRole('group', { name: 'CaptureAllFromCamera' })
+}
 
-const follows = (first: HTMLElement, second: HTMLElement) =>
-	Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
-const pointCloudsGroup = () => screen.getByRole('group', { name: 'GetObjectPointClouds' })
+function pointCloudsGroup() {
+	return screen.getByRole('group', { name: 'GetObjectPointClouds' })
+}
 
-const renderInObjectPointCloudsMode = async () => {
+async function renderInObjectPointCloudsMode() {
 	stageProperties()
 	const result = renderSubject()
 	await userEvent.click(screen.getByRole('radio', { name: 'Object point clouds' }))
 	return result
 }
 
-const startPointClouds = () =>
-	userEvent.click(screen.getByRole('button', { name: 'Start object point clouds' }))
+function startPointClouds() {
+	return userEvent.click(screen.getByRole('button', { name: 'Start object point clouds' }))
+}
 
-const pickRate = async (group: HTMLElement, rate: string) => {
+async function pickRate(group: HTMLElement, rate: string) {
 	await userEvent.click(within(group).getByRole('combobox', { name: 'Updates' }))
 	await userEvent.click(
 		within(await screen.findByRole('listbox')).getByRole('option', { name: rate })
 	)
 }
 
-const addFrameToDataset = async () => {
+async function addFrameToDataset() {
 	await userEvent.click(within(imageGroup()).getByRole('button', { name: 'Add to dataset' }))
 	await vi.waitFor(() => {
 		expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 	})
+
 	await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 }
+
+vi.mock('@viamrobotics/svelte-sdk', async () => ({
+	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
+	createStreamClient: () => ({ mediaStream: undefined }),
+}))
 
 describe('VisionServiceControls', () => {
 	beforeEach(() => {
@@ -175,8 +168,11 @@ describe('VisionServiceControls', () => {
 	})
 
 	it('draws the confidence line', () => {
-		render(Subject, {
-			props: { ...PROPS, minimumConfidence: 0.5, labelConfidences: { person: 0.8, car: 0.6 } },
+		render(InWidgetsProvider, {
+			props: {
+				component: Subject,
+				props: { ...props, minimumConfidence: 0.5, labelConfidences: { person: 0.8, car: 0.6 } },
+			},
 		})
 
 		expect(screen.getByText('Showing person 0.8, car 0.6, others 0.5 and above')).toBeVisible()
@@ -201,6 +197,7 @@ describe('VisionServiceControls', () => {
 		expect(
 			within(imageGroup()).getByRole('checkbox', { name: 'Start feed automatically' })
 		).toBeChecked()
+
 		expect(screen.queryByRole('button', { name: 'Start feed' })).not.toBeInTheDocument()
 		expect(queryRequest('captureAllFromCamera').options.enabled).toBe(true)
 	})
@@ -221,6 +218,7 @@ describe('VisionServiceControls', () => {
 		await userEvent.click(
 			within(imageGroup()).getByRole('checkbox', { name: 'Start feed automatically' })
 		)
+
 		first.unmount()
 
 		renderSubject()
@@ -229,7 +227,7 @@ describe('VisionServiceControls', () => {
 	})
 
 	it('starts a waiting image from the splash', async () => {
-		localStorage.setItem(WAIT_TO_START_IMAGE_KEY, 'true')
+		localStorage.setItem(waitToStartImageKey, 'true')
 		renderSubject()
 
 		await userEvent.click(screen.getByRole('button', { name: 'Start feed' }))
@@ -283,14 +281,14 @@ describe('VisionServiceControls', () => {
 	it('adds the frame under the selected camera and its own mime type', async () => {
 		stageCameras(['cam-1'])
 		await provideFrame({ mimeType: 'image/jpeg' })
-		const onAddImage = vi.fn()
-		render(HostSubject, { props: { onAddImage, paneClass: 'w-80' } })
+		const onaddimage = vi.fn()
+		render(HostSubject, { props: { onaddimage, paneClass: 'w-80' } })
 		await waitForFrame(screen.getByTestId('pane'))
 
 		await addFrameToDataset()
 
 		await vi.waitFor(() => {
-			expect(onAddImage).toHaveBeenCalledWith(
+			expect(onaddimage).toHaveBeenCalledWith(
 				expect.objectContaining({
 					componentType: 'camera',
 					componentName: 'cam-1',
@@ -302,38 +300,30 @@ describe('VisionServiceControls', () => {
 	})
 
 	it('adds the raw frame, with no boxes drawn in', async () => {
-		await provideFrame({ detections: [BOXED_DETECTION] })
-		const onAddImage = vi.fn()
-		render(HostSubject, { props: { onAddImage, paneClass: 'w-80' } })
+		await provideFrame({ detections: [boxedDetection] })
+		const onaddimage = vi.fn()
+		render(HostSubject, { props: { onaddimage, paneClass: 'w-80' } })
 		await waitForFrame(screen.getByTestId('pane'))
 
 		await addFrameToDataset()
 
 		await vi.waitFor(() => {
-			expect(onAddImage).toHaveBeenCalledTimes(1)
+			expect(onaddimage).toHaveBeenCalledTimes(1)
 		})
-		const sent = onAddImage.mock.lastCall?.[0]
+
+		const sent = onaddimage.mock.lastCall?.[0]
 		if (typeof sent !== 'object' || sent === null || !('binaryData' in sent)) {
 			throw new Error('No image data was added')
 		}
+
 		if (!(sent.binaryData instanceof Uint8Array)) throw new Error('The added data is not bytes')
 		const bitmap = await createImageBitmap(new Blob([new Uint8Array(sent.binaryData)]))
 		expect([bitmap.width, bitmap.height]).toEqual([FRAME_WIDTH, FRAME_HEIGHT])
 		expect(await largestDifferenceFromGray(bitmap, BOX_LEFT_EDGE_STRIP)).toBe(0)
 	})
 
-	it('renders with no pip provider and shows no Picture-in-picture button', async () => {
-		await provideFrame()
-		renderSubject()
-
-		await waitForFrame(document.body)
-
-		expect(imageGroup()).toBeInTheDocument()
-		expect(screen.queryByRole('button', { name: 'Picture-in-picture' })).not.toBeInTheDocument()
-	})
-
-	it('shows Picture-in-picture under a pip provider', () => {
-		render(HostSubject, { props: { withPip: true } })
+	it('shows Picture-in-picture on the image', () => {
+		render(HostSubject)
 
 		expect(
 			within(imageGroup()).getByRole('button', { name: 'Picture-in-picture' })
@@ -341,7 +331,7 @@ describe('VisionServiceControls', () => {
 	})
 
 	it('saves a screenshot of the frame with its boxes at the frame resolution', async () => {
-		await provideFrame({ detections: [BOXED_DETECTION] })
+		await provideFrame({ detections: [boxedDetection] })
 		const saved = captureSavedBlobs()
 		render(HostSubject, { props: { paneClass: 'w-80' } })
 		await waitForFrame(screen.getByTestId('pane'))
@@ -351,6 +341,7 @@ describe('VisionServiceControls', () => {
 		await vi.waitFor(() => {
 			expect(saved).toHaveLength(1)
 		})
+
 		const [blob] = saved
 		if (blob === undefined) throw new Error('No screenshot was saved')
 		const bitmap = await createImageBitmap(blob)
@@ -425,6 +416,7 @@ describe('VisionServiceControls', () => {
 		await userEvent.click(
 			within(pointCloudsGroup()).getByRole('checkbox', { name: 'Start feed automatically' })
 		)
+
 		first.unmount()
 
 		renderSubject()
@@ -479,14 +471,14 @@ describe('VisionServiceControls', () => {
 	})
 
 	it('reads no camera point cloud when no camera can be named', async () => {
-		localStorage.setItem(WAIT_TO_START_POINT_CLOUDS_KEY, 'false')
+		localStorage.setItem(waitToStartPointCloudsKey, 'false')
 		await renderInObjectPointCloudsMode()
 
 		expect(queryRequest('getPointCloud').options.enabled).toBe(false)
 	})
 
 	it('keeps GetObjectPointClouds off in Detections mode, even with its start setting on', () => {
-		localStorage.setItem(WAIT_TO_START_POINT_CLOUDS_KEY, 'false')
+		localStorage.setItem(waitToStartPointCloudsKey, 'false')
 		stageProperties()
 
 		renderSubject()
@@ -507,6 +499,7 @@ describe('VisionServiceControls', () => {
 		await user.click(
 			within(screen.getByRole('listbox')).getByRole('option', { name: 'every 500 ms' })
 		)
+
 		const objects = queryRequest('getObjectPointClouds')
 		const cloud = queryRequest('getPointCloud')
 		const before = { objects: objects.fetches, cloud: cloud.fetches }
@@ -524,7 +517,7 @@ describe('VisionServiceControls', () => {
 		stageProperties()
 		stageQuery(VisionClient, 'getObjectPointClouds', { data: [objectWithBoxAndSphere] })
 		stageQuery(CameraClient, 'getPointCloud', { data: objectWithBoxAndSphere.pointCloud })
-		localStorage.setItem(WAIT_TO_START_POINT_CLOUDS_KEY, 'false')
+		localStorage.setItem(waitToStartPointCloudsKey, 'false')
 		renderSubject()
 		await userEvent.click(screen.getByRole('radio', { name: 'Object point clouds' }))
 		await vi.waitFor(() => {
@@ -535,6 +528,7 @@ describe('VisionServiceControls', () => {
 		stageQuery(VisionClient, 'getObjectPointClouds', {
 			data: [objectWithBoxAndSphere, objectWithBoxAndSphere],
 		})
+
 		await tick()
 
 		expect(screen.getAllByRole('group', { name: /^Object \d+$/u })).toHaveLength(1)
@@ -618,13 +612,14 @@ describe('VisionServiceControls', () => {
 			target.style.width = `${width.toString()}px`
 			document.body.append(target)
 
-			render(Subject, { props: PROPS, target })
+			render(InWidgetsProvider, { props: { component: Subject, props }, target })
 			await waitForFrame(target)
 
 			expect(within(target).getByRole('button', { name: 'Legend' })).toHaveAttribute(
 				'aria-expanded',
 				isOpen
 			)
+
 			target.remove()
 		}
 	)

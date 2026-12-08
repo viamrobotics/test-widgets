@@ -13,7 +13,7 @@
 	import { untrack } from 'svelte'
 
 	import Position from './Position.svelte'
-	import { useSwitchState } from './switch-state.svelte.ts'
+	import { useSwitchState } from './switch-state.ts'
 
 	interface Props {
 		partID: string
@@ -47,11 +47,12 @@
 	let statusText = $state('')
 
 	// No optimistic write: the selection follows GetPosition, re-read once SetPosition settles.
-	const onSelect = async (index: number, label: string) => {
+	async function onSelect(index: number, label: string) {
 		const outcome = await position.run(() => {
 			statusText = `Sending ${label}.`
 			return setPositionMutation.mutateAsync([index])
 		})
+
 		if (outcome === undefined) return
 		statusText = outcome === 'succeeded' ? `Set to ${label}.` : 'Set position failed'
 		void positionQuery.refetch()
@@ -73,7 +74,7 @@
 				{labels}
 				currentPosition={positionQuery.data}
 				isBusy={position.isBusy}
-				onSelect={(index) => onSelect(index, labels[index] ?? String(index))}
+				onselect={(index) => onSelect(index, labels[index] ?? String(index))}
 			/>
 			<StatusLine text={statusText} />
 		</div>

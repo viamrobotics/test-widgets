@@ -19,26 +19,7 @@ const colorMapGrey = [
 	[0, 0, 0],
 ].map(([red, green, blue]) => new Vector3(red, green, blue).multiplyScalar(1 / 255))
 
-/*
- * Find the desired color bucket for a given probability. This assumes the probability will be a value from 0 to 100
- * ticket to add testing: https://viam.atlassian.net/browse/RSDK-2606
- */
-const probToColorMapBucket = (probability: number, numBuckets: number): number => {
-	const prob = Math.max(Math.min(100, probability * 255), 0)
-	return Math.floor(((numBuckets - 1) * prob) / 100)
-}
-
-/*
- * Map the color of a pixel to a color bucket value.
- * probability represents the probability value normalized by the size of a byte(255) to be between 0 to 1.
- * ticket to add testing: https://viam.atlassian.net/browse/RSDK-2606
- */
-const colorBuckets = (probability: number): Vector3 => {
-	const bucket = probToColorMapBucket(probability, colorMapGrey.length)
-	return colorMapGrey[bucket] ?? new Vector3()
-}
-
-export const mapColorAttributeGrayscale = (colors: BufferAttribute) => {
+export function mapColorAttributeGrayscale(colors: BufferAttribute) {
 	const userGeneratedPointColor = new Color(themeColor('--color-cyberpunk-bright'))
 
 	for (let i = 0; i < colors.count; i += 1) {
@@ -58,10 +39,30 @@ export const mapColorAttributeGrayscale = (colors: BufferAttribute) => {
 				userGeneratedPointColor.g,
 				userGeneratedPointColor.b
 			)
+
 			continue
 		}
 
 		const colorMapPoint = colorBuckets(colors.getZ(i) * 10)
 		colors.setXYZ(i, colorMapPoint.x, colorMapPoint.y, colorMapPoint.z)
 	}
+}
+
+/*
+ * Find the desired color bucket for a given probability. This assumes the probability will be a value from 0 to 100
+ * ticket to add testing: https://viam.atlassian.net/browse/RSDK-2606
+ */
+function probToColorMapBucket(probability: number, numBuckets: number): number {
+	const prob = Math.max(Math.min(100, probability * 255), 0)
+	return Math.floor(((numBuckets - 1) * prob) / 100)
+}
+
+/*
+ * Map the color of a pixel to a color bucket value.
+ * probability represents the probability value normalized by the size of a byte(255) to be between 0 to 1.
+ * ticket to add testing: https://viam.atlassian.net/browse/RSDK-2606
+ */
+function colorBuckets(probability: number): Vector3 {
+	const bucket = probToColorMapBucket(probability, colorMapGrey.length)
+	return colorMapGrey[bucket] ?? new Vector3()
 }

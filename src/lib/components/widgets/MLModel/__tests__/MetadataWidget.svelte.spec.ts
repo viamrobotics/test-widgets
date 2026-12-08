@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
-import { queryRequest } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { queryRequest } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MetadataWidget.svelte'
-import { stageMetadata, stageMetadataError } from './__fixtures__/metadata-state.svelte'
+import { stageMetadata, stageMetadataError } from './fixtures/metadata-state'
 
 interface FileFixture {
 	name: string
@@ -28,21 +28,18 @@ interface MetadataFixture {
 	outputInfo: TensorFixture[]
 }
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+function tensor(overrides: Partial<TensorFixture> = {}): TensorFixture {
+	return {
+		name: '',
+		description: '',
+		dataType: 'float32',
+		shape: [],
+		associatedFiles: [],
+		...overrides,
+	}
+}
 
-const tensor = (overrides: Partial<TensorFixture> = {}): TensorFixture => ({
-	name: '',
-	description: '',
-	dataType: 'float32',
-	shape: [],
-	associatedFiles: [],
-	...overrides,
-})
-
-const stage = (overrides: Partial<MetadataFixture> = {}) => {
+function stage(overrides: Partial<MetadataFixture> = {}) {
 	stageMetadata({
 		name: '',
 		description: '',
@@ -53,14 +50,20 @@ const stage = (overrides: Partial<MetadataFixture> = {}) => {
 	})
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, { props: { partID: 'test-part', resourceName: 'test-ml-model' } })
+}
 
-const tensorFolder = (title: string) => {
+function tensorFolder(title: string) {
 	const folder = screen.getByRole('button', { name: title }).closest('[data-collapsible-root]')
 	if (!(folder instanceof HTMLElement)) throw new Error(`There is no folder titled ${title}`)
 	return within(folder)
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('ML model Metadata widget', () => {
 	it('renders the model name, type, and description', async () => {
@@ -122,6 +125,7 @@ describe('ML model Metadata widget', () => {
 			'aria-busy',
 			'true'
 		)
+
 		expect(screen.getByRole('heading', { name: 'Inputs' })).toBeInTheDocument()
 		expect(screen.queryByText('None')).not.toBeInTheDocument()
 	})

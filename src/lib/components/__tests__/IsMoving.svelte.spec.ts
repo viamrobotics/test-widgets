@@ -4,19 +4,14 @@ import { GantryClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { ResourceTriplets } from '#lib/resource-triplet.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../IsMoving.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const renderSubject = () =>
-	render(Subject, {
+function renderSubject() {
+	return render(Subject, {
 		props: {
 			client: GantryClient,
 			partID: 'test-part',
@@ -24,6 +19,12 @@ const renderSubject = () =>
 			api: ResourceTriplets.Gantry,
 		},
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('IsMoving', () => {
 	beforeEach(() => {
@@ -62,6 +63,7 @@ describe('IsMoving', () => {
 			'aria-busy',
 			'true'
 		)
+
 		expect(screen.getByText('-').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
 	})
 

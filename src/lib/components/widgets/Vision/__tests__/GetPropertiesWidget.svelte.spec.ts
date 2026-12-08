@@ -4,21 +4,14 @@ import { VisionClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPropertiesWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-vision' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-vision' }
-
-const row = (name: string) => screen.getByRole('group', { name })
-
-const NO_SUPPORT = {
+const noSupport = {
 	classificationsSupported: false,
 	detectionsSupported: false,
 	objectPointCloudsSupported: false,
@@ -26,14 +19,23 @@ const NO_SUPPORT = {
 	defaultCamera: 'camera-1',
 }
 
+function row(name: string) {
+	return screen.getByRole('group', { name })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
 describe('GetPropertiesWidget', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		stageQuery(VisionClient, 'getProperties', { data: NO_SUPPORT })
+		stageQuery(VisionClient, 'getProperties', { data: noSupport })
 	})
 
 	it('polls once a second, and stops polling when Pause is pressed', async () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 		expect(queryRequest('getProperties').options, 'before Pause').toMatchObject({
 			refetchInterval: 1000,
 		})
@@ -46,7 +48,7 @@ describe('GetPropertiesWidget', () => {
 	})
 
 	it('reads GetProperties again on Refresh while paused', async () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
 
@@ -61,9 +63,9 @@ describe('GetPropertiesWidget', () => {
 		{ label: 'Object point clouds', property: 'objectPointCloudsSupported' },
 		{ label: '3D detections', property: 'detections3dSupported' },
 	])('reads only $label as Supported when only $property is true', ({ label, property }) => {
-		stageQuery(VisionClient, 'getProperties', { data: { ...NO_SUPPORT, [property]: true } })
+		stageQuery(VisionClient, 'getProperties', { data: { ...noSupport, [property]: true } })
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		const texts = Object.fromEntries(
 			['Classifications', 'Detections', 'Object point clouds', '3D detections'].map((name) => [
@@ -71,6 +73,7 @@ describe('GetPropertiesWidget', () => {
 				row(name).textContent.trim(),
 			])
 		)
+
 		expect(texts).toEqual({
 			Classifications: 'Not supported',
 			Detections: 'Not supported',
@@ -82,18 +85,18 @@ describe('GetPropertiesWidget', () => {
 
 	it('reads the default camera by name', () => {
 		stageQuery(VisionClient, 'getProperties', {
-			data: { ...NO_SUPPORT, defaultCamera: 'camera-1' },
+			data: { ...noSupport, defaultCamera: 'camera-1' },
 		})
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(row('Default camera').textContent.trim()).toBe('camera-1')
 	})
 
 	it('reads an empty default camera as -', () => {
-		stageQuery(VisionClient, 'getProperties', { data: { ...NO_SUPPORT, defaultCamera: '' } })
+		stageQuery(VisionClient, 'getProperties', { data: { ...noSupport, defaultCamera: '' } })
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(row('Default camera').textContent.trim()).toBe('-')
 	})
@@ -101,7 +104,7 @@ describe('GetPropertiesWidget', () => {
 	it('draws the loading bar above busy rows while the first read is in flight', () => {
 		stageQuery(VisionClient, 'getProperties', {})
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('progressbar')).toHaveAccessibleName('Loading')
 		const rows = screen.getByRole('group', { name: '3D detections' })
@@ -112,7 +115,7 @@ describe('GetPropertiesWidget', () => {
 	it('names the failed read in the GetProperties error indicator', () => {
 		stageQuery(VisionClient, 'getProperties', { error: new Error('vision unreachable') })
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('button', { name: /^GetProperties: / })).toHaveAccessibleName(
 			'GetProperties: 1 error, copy to clipboard'

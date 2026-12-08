@@ -12,7 +12,7 @@
 
 	const { factor = 0 }: Props = $props()
 
-	const context = useDetections()
+	const context = useDetections('Scene')
 
 	interactivity()
 </script>

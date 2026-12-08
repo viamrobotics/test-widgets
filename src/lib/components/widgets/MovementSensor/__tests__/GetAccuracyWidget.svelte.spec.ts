@@ -4,27 +4,30 @@ import { MovementSensorAccuracy, MovementSensorClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetAccuracyWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
 	})
+}
 
-const stageAccuracy = (init: ConstructorParameters<typeof MovementSensorAccuracy>[0]) => {
+function stageAccuracy(init: ConstructorParameters<typeof MovementSensorAccuracy>[0]) {
 	stageQuery(MovementSensorClient, 'getAccuracy', { data: new MovementSensorAccuracy(init) })
 }
 
-const fixField = () => screen.getByRole('textbox', { name: 'Fix quality' })
+function fixField() {
+	return screen.getByRole('textbox', { name: 'Fix quality' })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 beforeEach(() => {
 	localStorage.clear()
@@ -170,11 +173,13 @@ describe('MovementSensor GetAccuracy widget', () => {
 			compassDegreesError: 2.5,
 			accuracy: { a_long_accuracy_key_name: 1.5 },
 		})
+
 		const { pane, root } = await renderInPane(Subject)
 
 		expect(screen.getByRole('group', { name: 'a_long_accuracy_key_name' })).toHaveTextContent(
 			'1.50'
 		)
+
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})

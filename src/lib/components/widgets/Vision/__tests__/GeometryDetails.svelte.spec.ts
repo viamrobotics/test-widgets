@@ -32,11 +32,13 @@ const pill = new Geometry({
 	geometryType: { case: 'capsule', value: new Capsule({ radiusMm: 5, lengthMm: 30 }) },
 })
 
-const framed = (geometries: Geometry[], referenceFrame = '') =>
-	new GeometriesInFrame({ referenceFrame, geometries })
+function framed(geometries: Geometry[], referenceFrame = '') {
+	return new GeometriesInFrame({ referenceFrame, geometries })
+}
 
-const readoutIn = (groupName: string, tag: string) =>
-	within(screen.getByRole('group', { name: groupName })).getByRole('group', { name: tag })
+function readoutIn(groupName: string, tag: string) {
+	return within(screen.getByRole('group', { name: groupName })).getByRole('group', { name: tag })
+}
 
 describe('<GeometryDetails>', () => {
 	it('names each geometry by its label and shape', () => {
@@ -63,6 +65,7 @@ describe('<GeometryDetails>', () => {
 			'aria-expanded',
 			'true'
 		)
+
 		expect(screen.getByRole('button', { name: 'ball (sphere)' })).toHaveAttribute(
 			'aria-expanded',
 			'false'

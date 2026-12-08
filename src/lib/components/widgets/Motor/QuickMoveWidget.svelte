@@ -8,7 +8,7 @@
 	import ControlSection from '#lib/components/ControlSection.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 
-	import { useMotorState } from './motor-state.svelte'
+	import { useMotorState } from './motor-state'
 	import QuickMove from './QuickMove.svelte'
 	import RpmHold from './RpmHold.svelte'
 
@@ -43,6 +43,9 @@
 		() => resourceName
 	)
 
+	// The start call of the hold in progress, until it settles. It never rejects.
+	let pendingStart: Promise<unknown> | undefined
+
 	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
 	const setPowerMutation = createResourceMutation(client, 'setPower')
 	const setRpmMutation = createResourceMutation(client, 'setRPM')
@@ -52,20 +55,18 @@
 		() => partID,
 		() => resourceName
 	)
-	const motion = $derived(motionOf().motion)
 
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [propertiesQuery],
 		mutations: [setPowerMutation, setRpmMutation, stopMutation],
 	}))
 
+	const motion = $derived(motionOf().motion)
+
 	// A motor that reports its position holds at a speed, and one that does not holds at a power.
 	const reportsPosition = $derived(propertiesQuery.data?.positionReporting === true)
 
-	// The start call of the hold in progress, until it settles. It never rejects.
-	let pendingStart: Promise<unknown> | undefined
-
-	const start = (call: () => Promise<unknown>) => {
+	function start(call: () => Promise<unknown>) {
 		const started = motion.run(call)
 		pendingStart = started
 		void started?.then(() => {
@@ -74,13 +75,14 @@
 	}
 
 	// A stop sent while the start is in flight could land first, and the start would then keep the motor running.
-	const stop = () => {
+	function stop() {
 		const started = pendingStart
 		pendingStart = undefined
 		if (started === undefined) {
 			stopMutation.mutate([], {})
 			return
 		}
+
 		void started.then(() => {
 			stopMutation.mutate([], {})
 		})
@@ -96,7 +98,7 @@
 					start(() => setRpmMutation.mutateAsync([rpm]))
 				}}
 				isBusy={motion.isBusy}
-				onRelease={stop}
+				onrelease={stop}
 			/>
 		{:else}
 			<QuickMove
@@ -106,7 +108,7 @@
 					start(() => setPowerMutation.mutateAsync([power]))
 				}}
 				isBusy={motion.isBusy}
-				onRelease={stop}
+				onrelease={stop}
 			/>
 		{/if}
 	</Section.Body>
@@ -114,8 +116,8 @@
 
 <ControlSection
 	title="Quick move"
-	{sectionErrors}
 	class="grow flex-col gap-2"
+	{sectionErrors}
 >
 	{@render controls()}
 </ControlSection>

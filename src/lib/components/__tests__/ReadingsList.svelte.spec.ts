@@ -98,6 +98,7 @@ describe('<ReadingsList>', () => {
 		expect(drawn, 'the unit truncates a string reading to 300 characters').toHaveLength(
 			TRUNCATE_LENGTH
 		)
+
 		expect(drawn).toMatch(/\.\.\.$/u)
 	})
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import Subject from '../DetectionList.svelte'
 
-const PERSON = new Detection({
+const person = new Detection({
 	xMin: 112n,
 	yMin: 64n,
 	xMax: 298n,
@@ -13,7 +13,7 @@ const PERSON = new Detection({
 	className: 'person',
 })
 
-const DOG = new Detection({
+const dog = new Detection({
 	xMin: 205n,
 	yMin: 260n,
 	xMax: 330n,
@@ -22,16 +22,17 @@ const DOG = new Detection({
 	className: 'dog',
 })
 
-const UNBOXED = new Detection({ confidence: 0.5, className: 'cloud' })
+const unboxed = new Detection({ confidence: 0.5, className: 'cloud' })
 
-const rowTexts = () =>
-	within(screen.getByRole('list', { name: 'Detections' }))
+function rowTexts() {
+	return within(screen.getByRole('list', { name: 'Detections' }))
 		.getAllByRole('listitem')
 		.map((row) => row.textContent.replaceAll(/\s+/g, ' ').trim())
+}
 
 describe('DetectionList', () => {
 	it('draws one row per detection', () => {
-		render(Subject, { props: { detections: [PERSON, DOG] } })
+		render(Subject, { props: { detections: [person, dog] } })
 
 		expect(rowTexts()).toEqual([
 			'person 92.40 % (112, 64) to (298, 410)',
@@ -40,7 +41,7 @@ describe('DetectionList', () => {
 	})
 
 	it('draws no box line for a detection without a pixel box', () => {
-		render(Subject, { props: { detections: [UNBOXED] } })
+		render(Subject, { props: { detections: [unboxed] } })
 
 		expect(rowTexts()).toEqual(['cloud 50.00 %'])
 	})

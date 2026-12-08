@@ -1,32 +1,36 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ResetPosition from '../ResetPositionWidget.svelte'
 import ZeroPosition from '../ZeroPositionWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-encoder' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-encoder' }
 const BUSY_REASON = 'Wait for the reset in flight to finish.'
 
-const resetButton = (index: number) => {
+function resetButton(index: number) {
 	const button = screen.getAllByRole('button', { name: 'Reset to zero' })[index]
 	if (button === undefined) throw new Error(`No Reset to zero button at index ${index}`)
 	return button
 }
 
-const statusLines = () =>
-	screen.getAllByTestId('status-line').map((line) => line.textContent.trim())
+function statusLines() {
+	return screen.getAllByTestId('status-line').map((line) => line.textContent.trim())
+}
 
-const failReset = () => mutationCall('resetPosition').reject(new Error('encoder refused to reset'))
+function failReset() {
+	return mutationCall('resetPosition').reject(new Error('encoder refused to reset'))
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Encoder widgets sharing one WidgetsProvider', () => {
 	beforeEach(() => {
@@ -35,7 +39,7 @@ describe('Encoder widgets sharing one WidgetsProvider', () => {
 
 	it('holds both ResetPosition widgets back while either one resets', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [ResetPosition, ResetPosition], props: PROPS },
+			props: { component: [ResetPosition, ResetPosition], props },
 		})
 
 		await fireEvent.click(resetButton(0))
@@ -49,8 +53,9 @@ describe('Encoder widgets sharing one WidgetsProvider', () => {
 
 	it('frees both ResetPosition widgets when the reset settles', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [ResetPosition, ResetPosition], props: PROPS },
+			props: { component: [ResetPosition, ResetPosition], props },
 		})
+
 		await fireEvent.click(resetButton(0))
 
 		await mutationCall('resetPosition').resolve()
@@ -60,16 +65,16 @@ describe('Encoder widgets sharing one WidgetsProvider', () => {
 	})
 
 	it.each([
-		{ name: 'another resource name', other: { ...PROPS, resourceName: 'other-encoder' } },
-		{ name: 'another part ID', other: { ...PROPS, partID: 'other-part' } },
+		{ name: 'another resource name', other: { ...props, resourceName: 'other-encoder' } },
+		{ name: 'another part ID', other: { ...props, partID: 'other-part' } },
 	])('shares no group with an encoder under $name', async ({ other }) => {
 		render(InWidgetsProvider, {
 			props: {
 				component: [
-					{ component: ResetPosition, props: PROPS },
+					{ component: ResetPosition, props },
 					{ component: ResetPosition, props: other },
 				],
-				props: PROPS,
+				props,
 			},
 		})
 
@@ -81,7 +86,7 @@ describe('Encoder widgets sharing one WidgetsProvider', () => {
 
 	it('holds ZeroPosition back with the busy reason while ResetPosition resets', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [ResetPosition, ZeroPosition], props: PROPS },
+			props: { component: [ResetPosition, ZeroPosition], props },
 		})
 
 		await fireEvent.click(resetButton(0))
@@ -92,8 +97,9 @@ describe('Encoder widgets sharing one WidgetsProvider', () => {
 
 	it('shows ZeroPosition the failure of a reset ResetPosition sent', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [ResetPosition, ZeroPosition], props: PROPS },
+			props: { component: [ResetPosition, ZeroPosition], props },
 		})
+
 		await fireEvent.click(resetButton(0))
 
 		await failReset()
@@ -103,8 +109,9 @@ describe('Encoder widgets sharing one WidgetsProvider', () => {
 
 	it('reads Position reset after a failed reset is followed by a success', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [ResetPosition, ZeroPosition], props: PROPS },
+			props: { component: [ResetPosition, ZeroPosition], props },
 		})
+
 		await fireEvent.click(resetButton(0))
 		await failReset()
 		await expect.poll(statusLines).toEqual(['Reset failed', 'Reset failed'])

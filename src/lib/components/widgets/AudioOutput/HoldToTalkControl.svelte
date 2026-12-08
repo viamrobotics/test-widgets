@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const PRIMARY_POINTER_BUTTON = 0
+</script>
+
 <script lang="ts">
 	import { AudioOutClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
@@ -8,7 +15,8 @@
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { untrack } from 'svelte'
 
-	import { useAudioOutputState } from './audio-output-state.svelte.ts'
+	import { DEFAULT_SAMPLE_RATE_HZ } from './audio-output-defaults.ts'
+	import { useAudioOutputState } from './audio-output-state.ts'
 	import { createHoldToTalk } from './create-hold-to-talk.svelte.ts'
 
 	interface Props {
@@ -18,9 +26,7 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const DEFAULT_SAMPLE_RATE_HZ = 48_000
-	const PRIMARY_POINTER_BUTTON = 0
-	const TALK_KEYS = new Set([' ', 'Enter'])
+	const talkKeys = new Set([' ', 'Enter'])
 
 	const client = createResourceClient(
 		AudioOutClient,
@@ -61,26 +67,26 @@
 	})
 
 	// The button stays focusable while held back, so a press then is dropped here.
-	const startTalking = () => {
+	function startTalking() {
 		if (blockedReason !== undefined) return
 		talk.press(sampleRateHz)
 	}
 
-	const onTalkPointerDown = (event: PointerEvent) => {
+	function onTalkPointerDown(event: PointerEvent) {
 		if (event.button !== PRIMARY_POINTER_BUTTON) return
 		startTalking()
 	}
 
-	const onTalkKeyDown = (event: KeyboardEvent) => {
-		if (!TALK_KEYS.has(event.key)) return
+	function onTalkKeyDown(event: KeyboardEvent) {
+		if (!talkKeys.has(event.key)) return
 		// The press is the key going down, so the key's own click and page scroll are dropped.
 		event.preventDefault()
 		if (event.repeat) return
 		startTalking()
 	}
 
-	const onWindowKeyUp = (event: KeyboardEvent) => {
-		if (TALK_KEYS.has(event.key)) talk.release()
+	function onWindowKeyUp(event: KeyboardEvent) {
+		if (talkKeys.has(event.key)) talk.release()
 	}
 </script>
 
@@ -102,17 +108,17 @@
 	{#snippet connected()}
 		<ControlSection
 			title="Hold to talk"
-			{sectionErrors}
 			class="min-w-0 flex-col gap-2 p-2"
+			{sectionErrors}
 		>
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class={[
 							'button button-compact w-full touch-none select-none',
 							talk.isHeld && 'button-dark',
 						]}
+						type="button"
 						aria-pressed={talk.isHeld}
 						{...heldBack}
 						onpointerdown={onTalkPointerDown}

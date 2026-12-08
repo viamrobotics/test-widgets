@@ -7,19 +7,23 @@ import { isMachineConfig, isRecord } from './parse-machine-configs'
 
 const STORAGE_KEY = 'test-widgets:machines'
 
-export const createMachineConfigs = (envConfigs: PlaygroundRobotsConfig): MachineConfigs => {
+export function createMachineConfigs(envConfigs: PlaygroundRobotsConfig): MachineConfigs {
 	const stored = new PersistedState<PlaygroundRobotsConfig>(STORAGE_KEY, {})
 
-	const storedConfigs = (): PlaygroundRobotsConfig =>
-		isRecord(stored.current) ? stored.current : {}
+	function storedConfigs(): PlaygroundRobotsConfig {
+		return isRecord(stored.current) ? stored.current : {}
+	}
 
-	const isEnvConfig = (name: string) => Object.hasOwn(envConfigs, name)
+	function isEnvConfig(name: string) {
+		return Object.hasOwn(envConfigs, name)
+	}
 
 	const current = $derived.by<NamedMachineConfig[]>(() => {
 		const env = Object.entries(envConfigs).map(([name, config]) => ({ ...config, name }))
 		const extra = Object.entries(storedConfigs())
 			.filter(([name, config]) => !isEnvConfig(name) && isMachineConfig(config))
 			.map(([name, config]) => ({ ...config, name }))
+
 		return [...env, ...extra]
 	})
 
@@ -34,6 +38,7 @@ export const createMachineConfigs = (envConfigs: PlaygroundRobotsConfig): Machin
 					next[name] = config
 				}
 			}
+
 			stored.current = next
 		},
 		remove: (name) => {
@@ -41,6 +46,7 @@ export const createMachineConfigs = (envConfigs: PlaygroundRobotsConfig): Machin
 			if (isEnvConfig(name) || !Object.hasOwn(existing, name)) {
 				return
 			}
+
 			stored.current = Object.fromEntries(Object.entries(existing).filter(([key]) => key !== name))
 		},
 		isEnvConfig,

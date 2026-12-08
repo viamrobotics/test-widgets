@@ -8,37 +8,28 @@
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import { providePip } from '#lib/pip/context.svelte.js'
 
+	import type { VideoFrameInfo } from '../live-or-polling-video'
+	import type { PolledImage } from './fixtures/polled-image'
+
 	import LiveOrPollingVideo from '../LiveOrPollingVideo.svelte'
 	import SectionErrorReporterReset from '../SectionErrorReporterReset.svelte'
-
-	interface PolledImage {
-		sourceName: string
-		mimeType: string
-		image: Uint8Array
-	}
 
 	interface Props {
 		partID: string
 		resourceName: string
 		error?: Error
-		/** Shows a button that fails the poll with this error after the video has mounted. */
 		failsLater?: Error
 		isLive?: boolean
-		/** The polling query's loading state. */
 		isLoading?: boolean
-		/** The last polled GetImages response's images. */
 		images?: PolledImage[]
 		fit?: MediaFit
-		/** Classes for a box around the video, to give it a size. */
 		boxClass?: string
 		showMousePositionTooltip?: boolean
-		/** Draws the video inside a section whose indicator lists the errors it reports. */
 		inSection?: boolean
-		/** With `inSection`, wraps the video in `SectionErrorReporterReset`. */
 		resetsSectionErrors?: boolean
-		onFrame?: (frame: { fps: number; width: number; height: number }) => void
-		onPollingError?: (error: Error | undefined) => void
-		onStreamError?: (error: Error) => void
+		onframe?: (frame: VideoFrameInfo) => void
+		onpollingerror?: (error: Error | undefined) => void
+		onstreamerror?: (error: Error) => void
 	}
 
 	const {
@@ -54,19 +45,20 @@
 		showMousePositionTooltip,
 		inSection = false,
 		resetsSectionErrors = false,
-		onFrame,
-		onPollingError,
-		onStreamError,
+		onframe,
+		onpollingerror,
+		onstreamerror,
 	}: Props = $props()
 
 	const { capturedAt } = new commonApi.ResponseMetadata({ capturedAt: {} })
-	const data = $derived(images && capturedAt ? { images, metadata: { capturedAt } } : undefined)
-
-	providePip()
 	const queryClient = new QueryClient()
 	const sectionErrors = useSectionErrors(() => ({}))
 
 	let laterError = $state.raw<Error>()
+
+	const data = $derived(images && capturedAt ? { images, metadata: { capturedAt } } : undefined)
+
+	providePip()
 </script>
 
 {#snippet video()}
@@ -91,9 +83,9 @@
 			refetch={() => Promise.resolve()}
 			{fit}
 			{showMousePositionTooltip}
-			{onFrame}
-			{onPollingError}
-			{onStreamError}
+			{onframe}
+			{onpollingerror}
+			{onstreamerror}
 		/>
 	</div>
 {/snippet}
@@ -117,8 +109,8 @@
 		</Section>
 	{:else}
 		<div
-			data-testid="scroller"
 			class="h-50 overflow-auto"
+			data-testid="scroller"
 		>
 			{@render video()}
 			<div class="h-500"></div>

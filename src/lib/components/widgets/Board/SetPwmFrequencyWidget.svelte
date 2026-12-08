@@ -1,3 +1,12 @@
+<script
+	module
+	lang="ts"
+>
+	const MIN_FREQUENCY_HZ = 0
+	const DEFAULT_FREQUENCY_HZ = 0
+	const VALUE_HINT = 'Enter a whole number of hertz to execute.'
+</script>
+
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField, TextField } from '@viamrobotics/prime-controls'
@@ -9,7 +18,8 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useBoardState } from './board-state.svelte'
+	import { PIN_PLACEHOLDER } from './board-pin-field'
+	import { useBoardState } from './board-state'
 	import { missingPinReason, PIN_BUSY_REASON } from './pin-held-back-reason'
 
 	interface Props {
@@ -21,9 +31,8 @@
 
 	const { partID, resourceName, pin: sharedPin }: Props = $props()
 
-	const MIN_FREQUENCY_HZ = 0
-	const PIN_PLACEHOLDER = '11'
-	const DEFAULT_FREQUENCY_HZ = 0
+	const id = $props.id()
+	const valueHintId = `${id}-value`
 
 	const client = createResourceClient(
 		BoardClient,
@@ -43,11 +52,9 @@
 	const isFrequencyValid = $derived(
 		frequencyHz !== undefined && Number.isInteger(frequencyHz) && frequencyHz >= MIN_FREQUENCY_HZ
 	)
+
 	const canExecute = $derived(hasPin && isFrequencyValid)
 	const guard = $derived(pinGuard(activePin))
-	const id = $props.id()
-	const valueHintId = `${id}-value`
-	const VALUE_HINT = 'Enter a whole number of hertz to execute.'
 
 	const blockedReason = $derived.by(() => {
 		if (!hasPin) return missingPinReason(sharedPin === undefined)
@@ -55,7 +62,7 @@
 		return guard.isBusy ? PIN_BUSY_REASON : undefined
 	})
 
-	const execute = () => {
+	function execute() {
 		if (!canExecute || frequencyHz === undefined) return
 		const frequencyToSend = frequencyHz
 		void guard.run(() => setFrequencyMutation.mutateAsync([activePin, frequencyToSend]))
@@ -63,37 +70,39 @@
 </script>
 
 <ApiSection
+	class="@container flex-col gap-2"
 	method="SetPWMFrequency"
 	api={ResourceTriplets.Board}
 	mutations={[setFrequencyMutation]}
-	class="flex-col gap-2"
 >
-	<div class="flex flex-wrap items-end gap-2">
+	<div class="flex flex-col gap-2 @min-[22.5rem]:flex-row @min-[22.5rem]:items-end">
 		{#if sharedPin === undefined}
 			<TextField
-				class="min-w-40 flex-1"
-				label="Pin"
-				placeholder={PIN_PLACEHOLDER}
 				bind:value={ownPin}
+				label="Pin"
+				class="min-w-40 flex-1"
+				placeholder={PIN_PLACEHOLDER}
 			/>
 		{/if}
 		<NumberField
-			class="min-w-40 flex-1"
+			bind:value={frequencyHz}
 			label="Frequency"
+			class="min-w-40 flex-1"
 			suffix="Hz"
 			min={MIN_FREQUENCY_HZ}
 			step={1}
 			state={isFrequencyValid ? undefined : 'error'}
-			aria-describedby={isFrequencyValid ? undefined : valueHintId}
 			clearable
-			bind:value={frequencyHz}
+			aria-describedby={isFrequencyValid ? undefined : valueHintId}
 		/>
 	</div>
 	{#if !isFrequencyValid}
 		<span
 			id={valueHintId}
-			class="text-subtle-1 text-xs">{VALUE_HINT}</span
+			class="text-subtle-1 text-xs"
 		>
+			{VALUE_HINT}
+		</span>
 	{/if}
 	<div class="flex justify-end">
 		<HeldBack
@@ -102,8 +111,8 @@
 		>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
 					onclick={execute}
 				>

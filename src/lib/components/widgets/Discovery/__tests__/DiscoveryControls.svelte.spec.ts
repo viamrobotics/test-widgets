@@ -1,81 +1,85 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import {
-	type appRobotApi,
-	DiscoveryClient,
-	type JsonValue,
-	MachineConnectionEvent,
-} from '@viamrobotics/sdk'
+import { DiscoveryClient, type JsonValue, MachineConnectionEvent } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	queryRequests,
 	stageConnectionStatus,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { RefetchIntervals } from '#lib/components/refetch-interval-store.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-	fakeServices,
-	makeConfig,
-	onvifStreams,
-	webcamModes,
-} from './__fixtures__/discoveries-config'
-import Pane from './__fixtures__/DiscoveryControlsPane.svelte'
+import { fakeServices, makeConfig, onvifStreams, webcamModes } from './fixtures/discoveries-config'
+import Pane from './fixtures/DiscoveryControlsPane.svelte'
+import { stageDiscovery } from './fixtures/stage-discovery.ts'
+import { lastCopied, stubClipboard } from './fixtures/stub-clipboard.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const cameraApi = 'rdk:component:camera'
 
-const stageDiscovery = (data: appRobotApi.ComponentConfig[]) => {
-	stageQuery(DiscoveryClient, 'discoverResources', { data })
+function singleVariant() {
+	stageDiscovery([
+		makeConfig('USB20HDUVCWebCam', cameraApi, 'rdk:builtin:webcam', {
+			format: 'MJPEG',
+			width_px: 1280,
+		}),
+	])
 }
 
-const stageInFlight = () => {
+function withAbsentMode() {
+	stageDiscovery([
+		makeConfig('cam-0', cameraApi, 'viam:camera:webcam', { mode: 'low' }),
+		makeConfig('cam-1', cameraApi, 'viam:camera:webcam', {}),
+	])
+}
+
+function stageInFlight() {
 	stageQuery(DiscoveryClient, 'discoverResources', {})
 }
 
-const stagePreview = (data: NonNullable<JsonValue>) => {
+function stagePreview(data: NonNullable<JsonValue>) {
 	stageQuery(DiscoveryClient, 'doCommand', { data })
 }
 
-const CAMERA = 'rdk:component:camera'
+function block(name: string) {
+	return screen.getByRole('group', { name })
+}
 
-const block = (name: string) => screen.getByRole('group', { name })
-
-const blockNames = () =>
-	screen
+function blockNames() {
+	return screen
 		.getAllByRole('group')
 		.filter((group) => !Object.hasOwn(group.dataset, 'toggleGroupRoot'))
 		.map((group) => group.getAttribute('aria-labelledby'))
 		.filter((id) => id !== null)
 		.map((id) => document.querySelector(`#${CSS.escape(id)}`)?.textContent.trim())
 		.filter((name) => name !== undefined && name !== '')
+}
 
-const readoutText = (scope: HTMLElement, label: string) =>
-	within(scope)
+function readoutText(scope: HTMLElement, label: string) {
+	return within(scope)
 		.getByRole('group', { name: label })
 		.querySelector('.readout-value')
 		?.textContent.trim()
+}
 
-const pickToggle = async (scope: HTMLElement, field: string, option: string) => {
+async function pickToggle(scope: HTMLElement, field: string, option: string) {
 	const group = within(scope).getByRole('radiogroup', { name: field })
 	await userEvent.click(within(group).getByRole('radio', { name: option }))
 }
 
-const stubClipboard = () => vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-
-const lastCopied = (writeText: ReturnType<typeof stubClipboard>): unknown =>
-	JSON.parse(String(writeText.mock.lastCall?.[0]))
-
-const settleLayout = async () => {
+async function settleLayout() {
 	await document.fonts.ready
 }
 
-const copyIndicator = () =>
-	screen.getByRole('button', { name: 'Resource preview: 1 error, copy to clipboard' })
+function copyIndicator() {
+	return screen.getByRole('button', { name: 'Resource preview: 1 error, copy to clipboard' })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('DiscoveryControls', () => {
 	beforeEach(() => {
@@ -109,6 +113,7 @@ describe('DiscoveryControls', () => {
 			makeConfig('cam-0', 'rdk:component:camera', 'viam:camera:b', { mode: 'low' }),
 			makeConfig('cam-1', 'rdk:component:camera', 'viam:camera:b', { mode: 'high' }),
 		])
+
 		render(Pane)
 		const [first, second] = screen.getAllByRole('group', { name: 'cam' })
 		if (first === undefined || second === undefined) throw new Error('expected two cam blocks')
@@ -126,10 +131,12 @@ describe('DiscoveryControls', () => {
 
 		const camera = block('IntegratedCamera')
 		expect(within(camera).queryAllByRole('combobox')).toHaveLength(0)
-		const checked = (field: string, option: string) =>
-			within(within(camera).getByRole('radiogroup', { name: field })).getByRole('radio', {
+		function checked(field: string, option: string) {
+			return within(within(camera).getByRole('radiogroup', { name: field })).getByRole('radio', {
 				name: option,
 			})
+		}
+
 		expect(checked('frame_rate', '30')).toBeChecked()
 		expect(checked('height_px', '480')).toBeChecked()
 		expect(checked('width_px', '640')).toBeChecked()
@@ -186,7 +193,7 @@ describe('DiscoveryControls', () => {
 	])('draws a $drawn for a field with $case', (row) => {
 		stageDiscovery(
 			row.values.map((value, index) =>
-				makeConfig(`cam-${index}`, CAMERA, 'viam:camera:webcam', { mode: value })
+				makeConfig(`cam-${index}`, cameraApi, 'viam:camera:webcam', { mode: value })
 			)
 		)
 
@@ -200,9 +207,10 @@ describe('DiscoveryControls', () => {
 	it('lists every value of a select field as an option', async () => {
 		stageDiscovery(
 			[10, 20, 30, 40].map((rate, index) =>
-				makeConfig(`cam-${index}`, CAMERA, 'viam:camera:webcam', { frame_rate: rate })
+				makeConfig(`cam-${index}`, cameraApi, 'viam:camera:webcam', { frame_rate: rate })
 			)
 		)
+
 		render(Pane)
 
 		await userEvent.click(within(block('cam')).getByRole('combobox', { name: 'frame_rate' }))
@@ -214,9 +222,10 @@ describe('DiscoveryControls', () => {
 	it('keeps a three-value toggle inside its column in the 320 px pane', async () => {
 		stageDiscovery(
 			['auto', 'high', 'low'].map((mode, index) =>
-				makeConfig(`cam-${index}`, CAMERA, 'viam:camera:webcam', { mode })
+				makeConfig(`cam-${index}`, cameraApi, 'viam:camera:webcam', { mode })
 			)
 		)
+
 		render(Pane)
 
 		const group = await screen.findByRole('radiogroup', { name: 'mode' })
@@ -239,17 +248,17 @@ describe('DiscoveryControls', () => {
 
 	it('adds the picked variant own config, name included', async () => {
 		stageDiscovery(webcamModes)
-		const onAddComponent = vi.fn()
-		render(Pane, { props: { onAddComponent } })
+		const onaddcomponent = vi.fn()
+		render(Pane, { props: { onaddcomponent } })
 		await pickToggle(block('IntegratedCamera'), 'frame_rate', '60')
 
 		await userEvent.click(
 			within(block('IntegratedCamera')).getByRole('button', { name: 'Add to config' })
 		)
 
-		expect(onAddComponent.mock.lastCall?.[0].toJson()).toEqual({
+		expect(onaddcomponent.mock.lastCall?.[0].toJson()).toEqual({
 			name: 'IntegratedCamera-4',
-			api: CAMERA,
+			api: cameraApi,
 			model: 'viam:camera:webcam',
 			attributes: { video_path: 'video0', width_px: 640, height_px: 480, frame_rate: 60 },
 		})
@@ -267,7 +276,7 @@ describe('DiscoveryControls', () => {
 
 		expect(lastCopied(writeText)).toEqual({
 			name: 'IntegratedCamera-1',
-			api: CAMERA,
+			api: cameraApi,
 			model: 'viam:camera:webcam',
 			attributes: { video_path: 'video0', width_px: 1280, height_px: 720, frame_rate: 30 },
 		})
@@ -317,15 +326,6 @@ describe('DiscoveryControls', () => {
 	})
 
 	describe('given a single variant', () => {
-		const singleVariant = () => {
-			stageDiscovery([
-				makeConfig('USB20HDUVCWebCam', CAMERA, 'rdk:builtin:webcam', {
-					format: 'MJPEG',
-					width_px: 1280,
-				}),
-			])
-		}
-
 		it('draws no toggle and no select', () => {
 			singleVariant()
 
@@ -455,6 +455,7 @@ describe('DiscoveryControls', () => {
 		vi.spyOn(navigator.clipboard, 'writeText')
 			.mockRejectedValueOnce(new Error('denied'))
 			.mockResolvedValue()
+
 		render(Pane)
 		await userEvent.click(within(block('fake1')).getByRole('button', { name: 'Copy resource' }))
 		await screen.findByRole('button', { name: 'Resource preview: 1 error, copy to clipboard' })
@@ -520,7 +521,7 @@ describe('DiscoveryControls', () => {
 	it('draws an attribute called name as attributes.name beside the variant name', () => {
 		stageDiscovery(
 			['low', 'high'].map((mode, index) =>
-				makeConfig(`cam-${index}`, CAMERA, 'viam:camera:webcam', {
+				makeConfig(`cam-${index}`, cameraApi, 'viam:camera:webcam', {
 					name: `a${index}`,
 					mode,
 				})
@@ -538,12 +539,13 @@ describe('DiscoveryControls', () => {
 	it('picks the variant through the attributes.name toggle', async () => {
 		stageDiscovery(
 			['low', 'high'].map((mode, index) =>
-				makeConfig(`cam-${index}`, CAMERA, 'viam:camera:webcam', {
+				makeConfig(`cam-${index}`, cameraApi, 'viam:camera:webcam', {
 					name: `a${index}`,
 					mode,
 				})
 			)
 		)
+
 		render(Pane)
 
 		await pickToggle(block('cam'), 'attributes.name', 'a1')
@@ -554,9 +556,10 @@ describe('DiscoveryControls', () => {
 	it('draws a fixed attribute called name as an attributes.name readout', () => {
 		stageDiscovery(
 			['low', 'high'].map((mode, index) =>
-				makeConfig(`cam-${index}`, CAMERA, 'viam:camera:webcam', { name: 'shared', mode })
+				makeConfig(`cam-${index}`, cameraApi, 'viam:camera:webcam', { name: 'shared', mode })
 			)
 		)
+
 		render(Pane)
 
 		const camera = block('cam')
@@ -565,13 +568,6 @@ describe('DiscoveryControls', () => {
 	})
 
 	describe('given a field some variants lack', () => {
-		const withAbsentMode = () => {
-			stageDiscovery([
-				makeConfig('cam-0', CAMERA, 'viam:camera:webcam', { mode: 'low' }),
-				makeConfig('cam-1', CAMERA, 'viam:camera:webcam', {}),
-			])
-		}
-
 		it('offers a Not set option after the values', () => {
 			withAbsentMode()
 			render(Pane)
@@ -612,18 +608,19 @@ describe('DiscoveryControls', () => {
 
 	it('adds the variant without the field when Not set is picked', async () => {
 		stageDiscovery([
-			makeConfig('cam-0', CAMERA, 'viam:camera:webcam', { mode: 'low', width_px: 640 }),
-			makeConfig('cam-1', CAMERA, 'viam:camera:webcam', { width_px: 640 }),
+			makeConfig('cam-0', cameraApi, 'viam:camera:webcam', { mode: 'low', width_px: 640 }),
+			makeConfig('cam-1', cameraApi, 'viam:camera:webcam', { width_px: 640 }),
 		])
-		const onAddComponent = vi.fn()
-		render(Pane, { props: { onAddComponent } })
+
+		const onaddcomponent = vi.fn()
+		render(Pane, { props: { onaddcomponent } })
 		await pickToggle(block('cam'), 'mode', 'Not set')
 
 		await userEvent.click(within(block('cam')).getByRole('button', { name: 'Add to config' }))
 
-		expect(onAddComponent.mock.lastCall?.[0].toJson()).toEqual({
+		expect(onaddcomponent.mock.lastCall?.[0].toJson()).toEqual({
 			name: 'cam-1',
-			api: CAMERA,
+			api: cameraApi,
 			model: 'viam:camera:webcam',
 			attributes: { width_px: 640 },
 		})
@@ -658,6 +655,7 @@ describe('DiscoveryControls', () => {
 		expect(
 			within(block('fake1')).getByRole('progressbar', { name: 'Loading preview' })
 		).toBeInTheDocument()
+
 		expect(within(block('fake1')).getByText('fake1: loading')).toBeInTheDocument()
 	})
 
@@ -674,6 +672,7 @@ describe('DiscoveryControls', () => {
 				attributes: { video_path: 'video0', width_px: 640, height_px: 480, frame_rate: 60 },
 			},
 		])
+
 		expect(
 			within(block('IntegratedCamera')).getByText('IntegratedCamera-4: none')
 		).toBeInTheDocument()
@@ -704,13 +703,14 @@ describe('DiscoveryControls', () => {
 		stageDiscovery([
 			makeConfig(
 				'HIKVISION-DS2CD2043G2I-G12345678-with-a-very-long-discovered-name',
-				CAMERA,
+				cameraApi,
 				'viam:viamrtsp:rtsp',
 				{ rtsp_address: 'rtsp://192.168.1.64:554/Streaming/Channels/101/with/a/long/path' }
 			),
 			...webcamModes,
 		])
-		const { container } = render(Pane, { props: { onAddComponent: vi.fn() } })
+
+		const { container } = render(Pane, { props: { onaddcomponent: vi.fn() } })
 		await screen.findByRole('group', { name: 'IntegratedCamera' })
 		await settleLayout()
 

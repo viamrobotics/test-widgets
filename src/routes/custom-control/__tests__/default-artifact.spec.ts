@@ -1,22 +1,24 @@
 import { render, screen } from '@testing-library/svelte'
 import { ResourceName, RobotClient, Struct } from '@viamrobotics/sdk'
-import { stubRobotClient } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { stubRobotClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import CustomControl from '#lib/components/widgets/CustomControl/CustomControl.svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createDefaultArtifact } from '../default-artifact'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const readResourceLiteral = (artifact: string) => {
+function readResourceLiteral(artifact: string) {
 	const line = artifact.split('\n').find((candidate) => candidate.includes('const resource = '))
 	return line?.trim().replace('const resource = ', '')
 }
 
-const countClosingScriptTags = (artifact: string) => artifact.match(/<\/script/giu)?.length ?? 0
+function countClosingScriptTags(artifact: string) {
+	return artifact.match(/<\/script/giu)?.length ?? 0
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('createDefaultArtifact', () => {
 	it.each([
@@ -64,6 +66,7 @@ describe('the default artifact in a custom control', () => {
 					}),
 				]),
 		})
+
 		stubRobotClient(robot)
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
@@ -77,8 +80,8 @@ describe('the default artifact in a custom control', () => {
 		await expect
 			.poll(() => screen.getByTitle(/custom control for my-sensor/iu).style.height)
 			.toMatch(/^\d+(\.\d+)?px$/u)
+
 		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
-		// The SDK warns once when a size message arrives without a width, and 0.5.0 rejects it.
 		expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('without a width'))
 		warn.mockRestore()
 	})

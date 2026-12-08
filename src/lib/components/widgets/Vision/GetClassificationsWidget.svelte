@@ -1,3 +1,13 @@
+<script
+	module
+	lang="ts"
+>
+	const DEFAULT_COUNT = 3
+	const MIN_COUNT = 1
+	const BUSY_REASON = 'Wait for the classifications in flight to finish.'
+	const INVALID_COUNT_REASON = 'Enter a whole count of at least 1.'
+</script>
+
 <script lang="ts">
 	import { NumberField } from '@viamrobotics/prime-controls'
 	import { Hint } from '@viamrobotics/prime-ui'
@@ -17,17 +27,7 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const DEFAULT_COUNT = 3
-	const MIN_COUNT = 1
-
-	let count = $state<number | undefined>(DEFAULT_COUNT)
-
 	const countErrorId = $props.id()
-
-	// `n` is a count of results, so only a whole number of at least one is sent.
-	const validCount = $derived(
-		count !== undefined && Number.isInteger(count) && count >= MIN_COUNT ? count : undefined
-	)
 
 	const client = createResourceClient(
 		VisionClient,
@@ -37,8 +37,15 @@
 
 	const classificationsMutation = createResourceMutation(client, 'getClassifications')
 
-	const BUSY_REASON = 'Wait for the classifications in flight to finish.'
-	const INVALID_COUNT_REASON = 'Enter a whole count of at least 1.'
+	let count = $state<number | undefined>(DEFAULT_COUNT)
+
+	// The image and its classifications are kept together, so the rows always belong to the image drawn.
+	let result = $state.raw<{ image: ChosenImage; classifications: Classification[] }>()
+
+	// `n` is a count of results, so only a whole number of at least one is sent.
+	const validCount = $derived(
+		count !== undefined && Number.isInteger(count) && count >= MIN_COUNT ? count : undefined
+	)
 
 	const blockedReason = $derived.by(() => {
 		if (validCount === undefined) return INVALID_COUNT_REASON
@@ -50,13 +57,11 @@
 		return classificationsMutation.isError ? 'Get classifications failed' : ''
 	})
 
-	// The image and its classifications are kept together, so the rows always belong to the image drawn.
-	let result = $state.raw<{ image: ChosenImage; classifications: Classification[] }>()
-
-	const execute = (image: ChosenImage) => {
+	function execute(image: ChosenImage) {
 		if (validCount === undefined) {
 			return
 		}
+
 		classificationsMutation.mutate(
 			[image.bytes, image.width, image.height, image.mimeType, validCount],
 			{
@@ -69,25 +74,25 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetClassifications"
 	api={ResourceTriplets.Vision}
 	mutations={[classificationsMutation]}
-	class="grow flex-col gap-2"
 >
 	<ChosenImageInput
 		{blockedReason}
 		{statusText}
-		onExecute={execute}
+		onexecute={execute}
 	>
 		<NumberField
+			bind:value={count}
 			label="Count"
 			class="max-w-60"
 			min={MIN_COUNT}
 			step={1}
 			state={validCount === undefined ? 'error' : undefined}
-			aria-describedby={validCount === undefined ? countErrorId : undefined}
 			clearable
-			bind:value={count}
+			aria-describedby={validCount === undefined ? countErrorId : undefined}
 		/>
 		{#if validCount === undefined}
 			<Hint

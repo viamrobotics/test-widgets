@@ -12,7 +12,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useArmState } from './arm-state.svelte'
+	import { useArmState } from './arm-state'
 	import ManualMode from './ManualMode.svelte'
 
 	interface Props {
@@ -21,6 +21,8 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
+
+	const { manualMode: manualModeGuard } = untrack(() => useArmState(partID, resourceName))
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
@@ -36,7 +38,6 @@
 
 	const propertiesQuery = createResourceQuery(client, 'getProperties')
 	const supportsManualMode = $derived(propertiesQuery.data?.supportManualMode === true)
-
 	const manualModeQuery = createResourceQuery(client, 'getManualMode', () => ({
 		refetchInterval: refetchInterval.current,
 		enabled: supportsManualMode,
@@ -44,30 +45,29 @@
 
 	const setManualModeMutation = createResourceMutation(client, 'setManualMode')
 
-	const { manualMode: manualModeGuard } = untrack(() => useArmState(partID, resourceName))
-
 	let statusText = $state('')
 
-	const sendManualMode = async (manualMode: boolean, enabledFor: number) => {
+	async function sendManualMode(manualMode: boolean, enabledFor: number) {
 		const outcome = await manualModeGuard.run(() => {
 			statusText = ''
 			return setManualModeMutation.mutateAsync([manualMode, enabledFor])
 		})
+
 		if (outcome === 'failed') statusText = 'Set manual mode failed'
 	}
 
-	const setManualMode = (manualMode: boolean, enabledFor: number) => {
+	function setManualMode(manualMode: boolean, enabledFor: number) {
 		void sendManualMode(manualMode, enabledFor)
 	}
 </script>
 
 {#if supportsManualMode}
 	<ApiSection
+		class="grow flex-col gap-2"
 		method="SetManualMode"
 		api={ResourceTriplets.Arm}
 		queries={[propertiesQuery, manualModeQuery]}
 		mutations={[setManualModeMutation]}
-		class="grow flex-col gap-2"
 	>
 		<ManualMode
 			isManualMode={manualModeQuery.data ?? false}

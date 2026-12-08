@@ -2,10 +2,10 @@
 	import type { MediaFrameAddToDataset } from './media-frame-capture'
 
 	import AddToDatasetDialog from './AddToDatasetDialog.svelte'
-	import { useMediaFrame } from './media-frame-context.svelte'
+	import { useMediaFrame } from './media-frame-context'
 
 	interface Props {
-		/** From `useAddToDatasetAction`, plus the host's `capture`. */
+		/** From `useAddToDatasetAction`, plus the host's `captureFrame`. */
 		addToDataset: MediaFrameAddToDataset
 	}
 

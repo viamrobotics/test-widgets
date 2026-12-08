@@ -8,48 +8,90 @@ import type { JointLimit } from '../joint-position-limits'
 
 import Subject from '../MoveToJointPositions.svelte'
 
-const jointLimitsForCount = (
+let user: ReturnType<typeof userEvent.setup>
+
+function jointLimitsForCount(
 	count: number,
 	limit: JointLimit = { minDegrees: -180, maxDegrees: 180 }
-): JointLimit[] => Array.from({ length: count }, () => ({ ...limit }))
+): JointLimit[] {
+	return Array.from({ length: count }, () => ({ ...limit }))
+}
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	const positions = props.positions ?? []
+	return render(Subject, {
+		positions: [],
+		moveToJointPositions: vi.fn(),
+		jointLimitsDegrees: jointLimitsForCount(positions.length),
+		...props,
+	})
+}
+
+async function switchToJointPositions() {
+	await user.click(screen.getByRole('radio', { name: /joint positions/iu }))
+}
+
+async function renderJointPositionsEditor(props: Partial<ComponentProps<typeof Subject>>) {
+	const result = renderSubject(props)
+	await switchToJointPositions()
+	return result
+}
+
+function jointReadout(jointIndex: number) {
+	const readout = screen.getByRole('spinbutton', { name: `Joint ${jointIndex}` })
+	if (!(readout instanceof HTMLInputElement)) throw new Error(`Joint ${jointIndex} is not an input`)
+
+	return readout
+}
+
+function typeJointValue(jointIndex: number, value: string) {
+	fireEvent.input(jointReadout(jointIndex), { target: { value } })
+}
+
+async function renderWithNarrowLimit(moveToJointPositions = vi.fn()) {
+	await renderJointPositionsEditor({
+		positions: [0],
+		moveToJointPositions,
+		jointLimitsDegrees: [{ minDegrees: -90, maxDegrees: 90 }],
+	})
+
+	typeJointValue(0, '120')
+	return moveToJointPositions
+}
+
+async function renderDrifted(liveDegrees: number) {
+	const { rerender } = await renderJointPositionsEditor({
+		positions: [10],
+		jointLimitsDegrees: jointLimitsForCount(1),
+	})
+
+	typeJointValue(0, '45')
+	await rerender({ positions: [liveDegrees] })
+}
+
+async function renderMovingWithEdit() {
+	const { rerender } = await renderJointPositionsEditor({
+		positions: [10, 20],
+		jointLimitsDegrees: jointLimitsForCount(2),
+	})
+
+	typeJointValue(0, '45')
+	await rerender({ isMoving: true })
+}
+
+async function pasteFrom(clipboard: string) {
+	vi.mocked(navigator.clipboard.readText).mockResolvedValue(clipboard)
+	await user.click(screen.getByRole('button', { name: /paste from clipboard/iu }))
+}
+
+function readouts(count: number) {
+	return Array.from({ length: count }, (_, index) => jointReadout(index).valueAsNumber)
+}
 
 describe('Arm move-to-joint-positions', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
 	beforeEach(() => {
 		user = userEvent.setup()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) => {
-		const positions = props.positions ?? []
-		return render(Subject, {
-			positions: [],
-			moveToJointPositions: vi.fn(),
-			jointLimitsDegrees: jointLimitsForCount(positions.length),
-			...props,
-		})
-	}
-
-	const switchToJointPositions = async () => {
-		await user.click(screen.getByRole('radio', { name: /joint positions/iu }))
-	}
-
-	const renderJointPositionsEditor = async (props: Partial<ComponentProps<typeof Subject>>) => {
-		const result = renderSubject(props)
-		await switchToJointPositions()
-		return result
-	}
-
-	const jointReadout = (jointIndex: number) => {
-		const readout = screen.getByRole('spinbutton', { name: `Joint ${jointIndex}` })
-		if (!(readout instanceof HTMLInputElement))
-			throw new Error(`Joint ${jointIndex} is not an input`)
-		return readout
-	}
-
-	const typeJointValue = (jointIndex: number, value: string) => {
-		fireEvent.input(jointReadout(jointIndex), { target: { value } })
-	}
 
 	it('labels each slider and readout with its joint index', async () => {
 		await renderJointPositionsEditor({
@@ -92,6 +134,7 @@ describe('Arm move-to-joint-positions', () => {
 			moveToJointPositions,
 			jointLimitsDegrees: jointLimitsForCount(1),
 		})
+
 		const range = screen.getByRole('slider', { name: 'Joint 0' })
 
 		for (const value of ['10', '20', '30', '40', '50']) {
@@ -145,16 +188,6 @@ describe('Arm move-to-joint-positions', () => {
 	})
 
 	describe('a typed value past the joint limit', () => {
-		const renderWithNarrowLimit = async (moveToJointPositions = vi.fn()) => {
-			await renderJointPositionsEditor({
-				positions: [0],
-				moveToJointPositions,
-				jointLimitsDegrees: [{ minDegrees: -90, maxDegrees: 90 }],
-			})
-			typeJointValue(0, '120')
-			return moveToJointPositions
-		}
-
 		it('is flagged on the readout before the move runs', async () => {
 			await renderWithNarrowLimit()
 
@@ -242,15 +275,6 @@ describe('Arm move-to-joint-positions', () => {
 	})
 
 	describe('with an edited joint and an arm that drifts', () => {
-		const renderDrifted = async (liveDegrees: number) => {
-			const { rerender } = await renderJointPositionsEditor({
-				positions: [10],
-				jointLimitsDegrees: jointLimitsForCount(1),
-			})
-			typeJointValue(0, '45')
-			await rerender({ positions: [liveDegrees] })
-		}
-
 		it('keeps the edited value', async () => {
 			await renderDrifted(12)
 
@@ -299,6 +323,7 @@ describe('Arm move-to-joint-positions', () => {
 			positions: [10],
 			jointLimitsDegrees: jointLimitsForCount(1),
 		})
+
 		typeJointValue(0, '45')
 		await rerender({ positions: [12] })
 
@@ -322,15 +347,6 @@ describe('Arm move-to-joint-positions', () => {
 	})
 
 	describe('while the arm moves with an edited joint', () => {
-		const renderMovingWithEdit = async () => {
-			const { rerender } = await renderJointPositionsEditor({
-				positions: [10, 20],
-				jointLimitsDegrees: jointLimitsForCount(2),
-			})
-			typeJointValue(0, '45')
-			await rerender({ isMoving: true })
-		}
-
 		it('holds Move arm back and names why', async () => {
 			await renderMovingWithEdit()
 
@@ -352,6 +368,7 @@ describe('Arm move-to-joint-positions', () => {
 			expect(screen.getByRole('slider', { name: 'Joint 0' })).toHaveAccessibleDescription(
 				'The arm is moving. Your edit is kept.'
 			)
+
 			expect(screen.getByRole('slider', { name: 'Joint 1' })).not.toHaveAccessibleDescription()
 		})
 	})
@@ -374,14 +391,6 @@ describe('Arm move-to-joint-positions', () => {
 		beforeEach(() => {
 			vi.spyOn(globalThis.navigator.clipboard, 'readText')
 		})
-
-		const pasteFrom = async (clipboard: string) => {
-			vi.mocked(navigator.clipboard.readText).mockResolvedValue(clipboard)
-			await user.click(screen.getByRole('button', { name: /paste from clipboard/iu }))
-		}
-
-		const readouts = (count: number) =>
-			Array.from({ length: count }, (_, index) => jointReadout(index).valueAsNumber)
 
 		it('does not auto-execute when values are pasted', async () => {
 			const moveToJointPositions = vi.fn()

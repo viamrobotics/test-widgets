@@ -3,30 +3,20 @@ import userEvent from '@testing-library/user-event'
 import { Classification, VisionClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
-	resourceStatus,
 	stageQuery,
-	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetClassificationsFromCameraWidget.svelte'
+import { stageCameras } from './fixtures/stage-cameras.ts'
+import { typeCount } from './fixtures/type-count.ts'
+
+const props = { partID: 'test-part', resourceName: 'test-vision' }
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const PROPS = { partID: 'test-part', resourceName: 'test-vision' }
-
-const stageCameras = (...names: string[]) => {
-	stageResourceStatuses(names.map((name) => resourceStatus({ name, subtype: 'camera' })))
-}
-
-const typeCount = async (text: string) => {
-	const field = screen.getByRole('spinbutton', { name: 'Count' })
-	await userEvent.clear(field)
-	if (text !== '') await userEvent.type(field, text)
-}
 
 describe('GetClassificationsFromCamera widget', () => {
 	beforeEach(() => {
@@ -35,7 +25,7 @@ describe('GetClassificationsFromCamera widget', () => {
 	})
 
 	it('polls once a second, and stops polling when Pause is pressed', async () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 		expect(queryRequest('getClassificationsFromCamera').options, 'before Pause').toMatchObject({
 			enabled: true,
 			refetchInterval: 1000,
@@ -49,22 +39,22 @@ describe('GetClassificationsFromCamera widget', () => {
 	})
 
 	it("sends the Camera row's camera", () => {
-		stageCameras('cam-1')
+		stageCameras(['cam-1'])
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(queryRequest('getClassificationsFromCamera').args?.[0]).toBe('cam-1')
 	})
 
 	it('starts the Count at 3 and sends it as n', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(3)
 		expect(queryRequest('getClassificationsFromCamera').args?.[1]).toBe(3)
 	})
 
 	it('sends the Count as n', async () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		await typeCount('7')
 
@@ -76,7 +66,7 @@ describe('GetClassificationsFromCamera widget', () => {
 		{ text: '1.5', label: 'not a whole number' },
 		{ text: '', label: 'cleared' },
 	])('stops polling while the Count is $label', async ({ text }) => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		await typeCount(text)
 
@@ -88,7 +78,7 @@ describe('GetClassificationsFromCamera widget', () => {
 		{ text: '1.5', label: 'not a whole number' },
 		{ text: '', label: 'cleared' },
 	])('says under the Count why polling stopped when it is $label', async ({ text }) => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		await typeCount(text)
 
@@ -99,9 +89,9 @@ describe('GetClassificationsFromCamera widget', () => {
 	})
 
 	it('hides the Camera row and sends the cameraName it is given', () => {
-		stageCameras('cam-1')
+		stageCameras(['cam-1'])
 
-		render(Subject, { props: { ...PROPS, cameraName: 'cam-2' } })
+		render(Subject, { props: { ...props, cameraName: 'cam-2' } })
 
 		expect(screen.queryByRole('combobox', { name: 'Camera' })).not.toBeInTheDocument()
 		expect(queryRequest('getClassificationsFromCamera').args).toEqual(['cam-2', 3])
@@ -112,7 +102,7 @@ describe('GetClassificationsFromCamera widget', () => {
 			data: [new Classification({ className: 'tabby cat', confidence: 0.912 })],
 		})
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(
 			within(screen.getByRole('list', { name: 'Classifications' })).getByRole('listitem')
@@ -120,7 +110,7 @@ describe('GetClassificationsFromCamera widget', () => {
 	})
 
 	it('reads - when the read returns no classifications', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('group', { name: 'Classifications' })).toHaveTextContent('-')
 	})
@@ -130,7 +120,7 @@ describe('GetClassificationsFromCamera widget', () => {
 			error: new Error('vision unreachable'),
 		})
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(
 			screen.getByRole('button', { name: /^GetClassificationsFromCamera: / })

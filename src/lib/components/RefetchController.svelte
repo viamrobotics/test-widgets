@@ -1,3 +1,10 @@
+<script
+	lang="ts"
+	module
+>
+	const REFETCHING_NOTICE_DELAY_MS = 250
+</script>
+
 <script lang="ts">
 	import type { QueryObserverResult } from '@tanstack/svelte-query'
 
@@ -29,8 +36,18 @@
 		allowLive = false,
 	}: Props = $props()
 
-	const REFETCHING_NOTICE_DELAY_MS = 250
 	const rateLabelId = $props.id()
+
+	let refetchesInFlight = 0
+	let hasFailedRefetch = false
+	let isDestroyed = false
+	let refetchingNoticeTimeout: number | undefined
+	let idleTimeout: number | undefined
+
+	let refetchState = $state<'idle' | 'success' | 'refetching' | 'failed'>('idle')
+
+	// Read by a screen reader only. The visible "Paused" and "Updates" text is not a live region.
+	let announcement = $state('')
 
 	const isPaused = $derived(refetchInterval.current === RefetchIntervals.MANUAL)
 
@@ -41,13 +58,11 @@
 			.map((rate) => ({ value: rate, label: rate }))
 	)
 
-	const rateOf = (interval: RefetchInterval): RefetchRate | undefined =>
-		RefetchRateToInterval.find(([, candidate]) => candidate === interval)?.[0]
-
 	const offeredRate = $derived.by(() => {
 		const rate = rateOf(refetchInterval.current)
 		return rateItems.some((item) => item.value === rate) ? rate : undefined
 	})
+
 	const selectedRate = $derived(offeredRate ?? RefetchRates.ONE_SEC)
 
 	// A stored rate this control does not offer, such as live, would poll at a rate the picker cannot show.
@@ -55,44 +70,37 @@
 		if (!isPaused && offeredRate === undefined) refetchInterval.current = RefetchIntervals.ONE_SEC
 	})
 
-	const getSelectedRate = () => selectedRate
-	const pickRate = (next: string | undefined) => {
+	function rateOf(interval: RefetchInterval): RefetchRate | undefined {
+		return RefetchRateToInterval.find(([, candidate]) => candidate === interval)?.[0]
+	}
+
+	function pickRate(next: string | undefined) {
 		const interval = RefetchRateToInterval.find(([rate]) => rate === next)?.[1]
 		if (interval === undefined || interval === RefetchIntervals.MANUAL) return
 		refetchInterval.current = interval
 	}
 
-	let refetchState = $state<'idle' | 'success' | 'refetching' | 'failed'>('idle')
-
-	// Read by a screen reader only. The visible "Paused" and "Updates" text is not a live region.
-	let announcement = $state('')
-
 	// Clearing first, then setting after a tick, makes a repeated message announce again.
-	const announce = async (message: string) => {
+	async function announce(message: string) {
 		announcement = ''
 		await tick()
 		announcement = message
 	}
 
-	const togglePause = () => {
+	function togglePause() {
 		if (isPaused) {
 			refetchInterval.current = refetchInterval.resumeInterval
 			refetchState = 'idle'
 			announcement = 'Updates resumed'
 			return
 		}
+
 		refetchInterval.resumeInterval = refetchInterval.current
 		refetchInterval.current = RefetchIntervals.MANUAL
 		announcement = 'Updates paused'
 	}
 
-	let refetchesInFlight = 0
-	let hasFailedRefetch = false
-	let isDestroyed = false
-	let refetchingNoticeTimeout: number | undefined
-	let idleTimeout: number | undefined
-
-	const refetchQueries = async () => {
+	async function refetchQueries() {
 		refetchesInFlight += 1
 		window.clearTimeout(refetchingNoticeTimeout)
 		window.clearTimeout(idleTimeout)
@@ -101,6 +109,7 @@
 			refetchState = 'refetching'
 			void announce('Refreshing')
 		}, REFETCHING_NOTICE_DELAY_MS)
+
 		// A refetch settles with its error rather than throwing. A rejection counts as failed too.
 		const failures = await Promise.all(
 			queries.map(async (query) => {
@@ -112,6 +121,7 @@
 				}
 			})
 		)
+
 		if (failures.includes(true)) hasFailedRefetch = true
 		refetchesInFlight -= 1
 		if (refetchesInFlight > 0 || isDestroyed) return
@@ -122,6 +132,7 @@
 			void announce('Refresh failed')
 			return
 		}
+
 		refetchState = 'success'
 		void announce('Refreshed')
 		idleTimeout = window.setTimeout(() => {
@@ -140,9 +151,9 @@
 
 <div class="text-default flex min-w-0 items-center gap-2 text-xs">
 	<button
-		type="button"
-		class="icon-button -ml-2 size-6"
 		aria-label={isPaused ? 'Resume' : 'Pause'}
+		class="icon-button -ml-2 size-6"
+		type="button"
 		onclick={togglePause}
 	>
 		<Icon
@@ -152,9 +163,9 @@
 	</button>
 	{#if isPaused}
 		<button
-			type="button"
-			class="icon-button size-6"
 			aria-label="Refresh"
+			class="icon-button size-6"
+			type="button"
 			onclick={refetchQueries}
 		>
 			<Icon
@@ -168,13 +179,15 @@
 	{:else}
 		<span
 			id={rateLabelId}
-			class="text-subtle-2 shrink-0">Updates</span
+			class="text-subtle-2 shrink-0"
 		>
+			Updates
+		</span>
 		<div class="max-w-40 min-w-0 flex-1">
 			<Select
-				items={rateItems}
-				bind:value={getSelectedRate, pickRate}
+				bind:value={() => selectedRate, pickRate}
 				aria-labelledby={rateLabelId}
+				items={rateItems}
 			/>
 		</div>
 	{/if}

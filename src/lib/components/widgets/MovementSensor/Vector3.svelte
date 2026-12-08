@@ -11,8 +11,9 @@
 
 	const { data, unit = '' }: Props = $props()
 
-	const formatOrUndefined = (value: number | undefined) =>
-		value === undefined ? undefined : formatNumeric(value)
+	function formatOrUndefined(value: number | undefined) {
+		return value === undefined ? undefined : formatNumeric(value)
+	}
 
 	const suffix = $derived(unit === '' ? undefined : unit)
 

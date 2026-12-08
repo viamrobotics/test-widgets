@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { decodePcm, PcmDecodeError, PLAYABLE_CODECS } from '../pcm-decode'
+import { decodePcm, PcmDecodeError, playableCodecSet } from '../pcm-decode'
 
-const channelsOf = (decoded: Float32Array[]) => decoded.map((samples) => [...samples])
+function channelsOf(decoded: Float32Array[]) {
+	return decoded.map((samples) => [...samples])
+}
 
 describe('decodePcm', () => {
 	it('splits interleaved little-endian int16 frames into channels scaled by 32768', () => {
@@ -121,8 +123,8 @@ describe('decodePcm', () => {
 	})
 })
 
-describe('PLAYABLE_CODECS', () => {
+describe('playableCodecSet', () => {
 	it('holds the three PCM codecs and no compressed one', () => {
-		expect([...PLAYABLE_CODECS]).toEqual(['pcm16', 'pcm32', 'pcm32_float'])
+		expect([...playableCodecSet]).toEqual(['pcm16', 'pcm32', 'pcm32_float'])
 	})
 })

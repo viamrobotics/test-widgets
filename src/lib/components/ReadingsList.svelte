@@ -45,24 +45,24 @@
 						<div class="@3xs:field-row flex flex-col gap-1 @3xs:items-start">
 							<span
 								id={labelId}
-								class="control-label min-w-0 shrink-0 truncate py-1"
 								title={key}
+								class="control-label min-w-0 shrink-0 truncate py-1"
 							>
 								{key}
 							</span>
 							{#if typeof value === 'object'}
 								<div
-									role="group"
 									aria-labelledby={labelId}
 									class="border-light bg-extralight min-w-0 flex-1 border px-3 py-2 wrap-break-word"
+									role="group"
 								>
 									<pre class="whitespace-pre-wrap"><code>{valueString}</code></pre>
 								</div>
 							{:else if value.startsWith('data:image/')}
 								<div
-									role="group"
 									aria-labelledby={labelId}
 									class="min-w-0 flex-1"
+									role="group"
 								>
 									<img
 										class="max-h-80 max-w-full"
@@ -72,9 +72,9 @@
 								</div>
 							{:else}
 								<div
-									role="group"
 									aria-labelledby={labelId}
 									class="text-default min-w-0 flex-1 py-1 wrap-break-word"
+									role="group"
 								>
 									{truncate(valueString, { length: 300 })}
 								</div>

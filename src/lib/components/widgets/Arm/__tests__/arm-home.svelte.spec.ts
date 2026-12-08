@@ -5,13 +5,14 @@ import { type ArmHome, createArmHome } from '../arm-home.svelte'
 
 const disposers: (() => void)[] = []
 
-const createHome = (partID: string, resourceName: string): ArmHome => {
+function createHome(partID: string, resourceName: string): ArmHome {
 	let home: ArmHome | undefined
 	disposers.push(
 		$effect.root(() => {
 			home = createArmHome(() => ({ partID, resourceName }))
 		})
 	)
+
 	if (!home) throw new Error('createArmHome returned nothing')
 	return home
 }
@@ -80,6 +81,7 @@ describe('createArmHome', () => {
 				home = createArmHome(() => ({ partID: 'part-1', resourceName }))
 			})
 		)
+
 		if (!home) throw new Error('createArmHome returned nothing')
 
 		resourceName = 'arm-2'

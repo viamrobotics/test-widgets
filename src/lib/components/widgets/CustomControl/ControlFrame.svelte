@@ -5,7 +5,7 @@
 	import { Progress } from '@viamrobotics/prime-ui'
 	import { useRobotClient } from '@viamrobotics/svelte-sdk'
 
-	import { createControlHost } from './create-control-host.svelte'
+	import { createControlHost } from './create-control-host'
 	import { prepareArtifact } from './custom-control'
 
 	interface Props {
@@ -13,22 +13,10 @@
 		resourceName: string
 		html: string
 		loading?: Snippet
-		onLayout?: (layout: GuestLayout) => void
+		onlayout?: (layout: GuestLayout) => void
 	}
 
-	const { partID, resourceName, html, loading, onLayout }: Props = $props()
-
-	const robot = useRobotClient(() => partID)
-	const srcdoc = $derived(prepareArtifact(html))
-
-	let iframe = $state<HTMLIFrameElement | null>(null)
-	let height = $state<number>()
-	let layout = $state<GuestLayout>({})
-	// Any message from the guest ends loading, since a guest may connect and never report a height.
-	let hasHeardGuest = $state(false)
-
-	const toPixels = (length: number | undefined) =>
-		length === undefined ? undefined : `${length}px`
+	const { partID, resourceName, html, loading, onlayout }: Props = $props()
 
 	const controlHost = createControlHost({
 		getRobot: () => robot.current,
@@ -41,9 +29,23 @@
 		onLayout: (bounded) => {
 			hasHeardGuest = true
 			layout = bounded
-			onLayout?.(bounded)
+			onlayout?.(bounded)
 		},
 	})
+
+	const robot = useRobotClient(() => partID)
+
+	let iframe = $state<HTMLIFrameElement | null>(null)
+	let height = $state<number>()
+	let layout = $state<GuestLayout>({})
+	// Any message from the guest ends loading, since a guest may connect and never report a height.
+	let hasHeardGuest = $state(false)
+
+	const srcdoc = $derived(prepareArtifact(html))
+
+	function toPixels(length: number | undefined) {
+		return length === undefined ? undefined : `${length}px`
+	}
 
 	$effect(() => {
 		controlHost.start()
@@ -60,12 +62,12 @@
 <div class="relative w-full">
 	<iframe
 		bind:this={iframe}
-		sandbox="allow-scripts"
 		title="Custom control for {resourceName}"
 		class="block h-40 min-h-px w-full border-0"
 		style:height={toPixels(height)}
 		style:min-width={toPixels(layout.minWidth)}
 		style:min-height={toPixels(layout.minHeight)}
+		sandbox="allow-scripts"
 		{srcdoc}
 	></iframe>
 

@@ -5,20 +5,21 @@ import {
 	queryRequest,
 	stageConnectionStatus,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetReadingsWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
 const readings = { temperature_c: 21.6, firmware: 'v2.4.1' }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, { props: { partID: 'test-part', resourceName: 'test-sensor' } })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 beforeEach(() => {
 	stageQuery(SensorClient, 'getReadings', { data: readings })

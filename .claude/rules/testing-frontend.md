@@ -29,7 +29,7 @@ The same holds for `mockClear()`, `mockReset()` and `vi.restoreAllMocks()` in a 
 
 Where a spec needs SDK data, mock the SDK boundary rather than the widget: `vi.mock('@viamrobotics/svelte-sdk')` or `vi.mock('@viamrobotics/sdk')`, then `vi.mocked(createResourceQuery).mockReturnValue(...)` per test. Threlte scenes are tested with `render` and `cleanup` from `@threlte/test`, asserting on the returned `scene` and `camera` rather than on pixels (see `src/lib/components/widgets/Vision/__tests__/Scene.spec.ts`).
 
-Mock `@viamrobotics/svelte-sdk` through one shared, typed fake in `__tests__/__fixtures__/` that honors `enabled` and `refetchInterval` and has its own spec. Read what a widget asked for through the fake, never `createResourceQuery.mock.calls.at(-1)?.[2]` and a `typeof options !== 'function'` guard. Until the fake exists, a read of the options a widget hands `createResourceQuery` is a boundary assertion.
+Mock `@viamrobotics/svelte-sdk` through one shared, typed fake in `__tests__/fixtures/` that honors `enabled` and `refetchInterval` and has its own spec. Read what a widget asked for through the fake, never `createResourceQuery.mock.calls.at(-1)?.[2]` and a `typeof options !== 'function'` guard. Until the fake exists, a read of the options a widget hands `createResourceQuery` is a boundary assertion.
 
 ## Shared components
 
@@ -43,7 +43,7 @@ Find a readout through the `group` role `ReadoutRow` names by its label, never b
 
 ## Layout
 
-Specs colocate under `__tests__/` beside the subject. Shared host components go in `__tests__/__fixtures__/`, for example `HeldBackHost.svelte`, which renders a `HeldBack` button with the reason the spec passes in. The `__screenshots__/` directories are leftovers from removed screenshot assertions, not a convention. Do not add new ones.
+Specs colocate under `__tests__/` beside the subject. Shared host components go in `__tests__/fixtures/`, for example `HeldBackHost.svelte`, which renders a `HeldBack` button with the reason the spec passes in. The `__screenshots__/` directories are leftovers from removed screenshot assertions, not a convention. Do not add new ones.
 
 ## Pane and layout cases
 
@@ -62,7 +62,7 @@ Never start a default-deadline `findBy*`, `expect.poll`, or `vi.waitFor` at `ren
 The existing signals:
 
 - Visualizer scene: `sceneCreated`, `cloudSpawned`, `cloudRewritten`, and `captureEncoded` in `src/lib/components/widgets/PCD/__tests__/PCDWidget.svelte.spec.ts`.
-- Fake microphone: `createOscillatorMicrophones` in `src/lib/components/widgets/AudioOutput/__tests__/__fixtures__/create-oscillator-microphones.ts` returns a stream only after its context runs and has rendered one quantum. `listenForHeardQuanta` in `listen-for-heard-quanta.ts` beside it resolves on the real `AudioWorkletNode` port, so the worklet path stays under test.
+- Fake microphone: `createOscillatorMicrophones` in `src/lib/components/widgets/AudioOutput/__tests__/fixtures/create-oscillator-microphones.ts` returns a stream only after its context runs and has rendered one quantum. `listenForHeardQuanta` in `listen-for-heard-quanta.ts` beside it resolves on the real `AudioWorkletNode` port, so the worklet path stays under test.
 
 A new subsystem with no signal gets one in its fixture before its first case.
 

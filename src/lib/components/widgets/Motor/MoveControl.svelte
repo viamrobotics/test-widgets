@@ -1,3 +1,20 @@
+<script
+	module
+	lang="ts"
+>
+	const RELATIVE_MODE = 'relative'
+	const ABSOLUTE_MODE = 'absolute'
+	const MODE_ITEMS = [
+		{ value: RELATIVE_MODE, label: 'Relative' },
+		{ value: ABSOLUTE_MODE, label: 'Absolute' },
+	]
+
+	const DEFAULT_DISTANCE = 1
+	const DISTANCE_STEP = 0.1
+	const ZERO_OFFSET = 0
+	const NO_POSITION_MESSAGE = 'This motor does not report its position.'
+</script>
+
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField, ToggleButtons } from '@viamrobotics/prime-controls'
@@ -15,7 +32,7 @@
 
 	import { DEFAULT_RPM } from './default-rpm'
 	import { MOTION_BUSY_REASON } from './motion-busy-reason'
-	import { useMotorState } from './motor-state.svelte'
+	import { useMotorState } from './motor-state'
 	import { readValidRpm } from './read-valid-rpm'
 	import RpmField from './RpmField.svelte'
 
@@ -32,17 +49,6 @@
 
 	const { partID, resourceName, maxRpm }: Props = $props()
 
-	const RELATIVE_MODE = 'relative'
-	const ABSOLUTE_MODE = 'absolute'
-	const MODE_ITEMS = [
-		{ value: RELATIVE_MODE, label: 'Relative' },
-		{ value: ABSOLUTE_MODE, label: 'Absolute' },
-	]
-	const DEFAULT_DISTANCE = 1
-	const DISTANCE_STEP = 0.1
-	const ZERO_OFFSET = 0
-	const NO_POSITION_MESSAGE = 'This motor does not report its position.'
-
 	const client = createResourceClient(
 		MotorClient,
 		() => partID,
@@ -53,31 +59,34 @@
 	const goForMutation = createResourceMutation(client, 'goFor')
 	const goToMutation = createResourceMutation(client, 'goTo')
 	const resetZeroMutation = createResourceMutation(client, 'resetZeroPosition')
+	const instanceId = $props.id()
+	const distanceErrorId = `${instanceId}-distance-error`
 	// A change of part or resource swaps the guard with it.
 	const motionOf = useMotorState(
 		() => partID,
 		() => resourceName
 	)
-	const motion = $derived(motionOf().motion)
 
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [propertiesQuery],
 		mutations: [goForMutation, goToMutation, resetZeroMutation],
 	}))
 
-	const hasNoPosition = $derived(propertiesQuery.data?.positionReporting === false)
-
-	const instanceId = $props.id()
-	const distanceErrorId = `${instanceId}-distance-error`
-
 	let mode = $state(RELATIVE_MODE)
 	let distance = $state<number | undefined>(DEFAULT_DISTANCE)
 	let rpm = $state<number | undefined>(DEFAULT_RPM)
+	// What the last move or zero reset came to. The pending text below shows while a call is in flight.
+	let outcomeText = $state('')
+
+	const motion = $derived(motionOf().motion)
+
+	const hasNoPosition = $derived(propertiesQuery.data?.positionReporting === false)
 
 	// An empty field is `undefined`, so it holds back the move.
 	const validDistance: number | undefined = $derived(
 		distance !== undefined && Number.isFinite(distance) ? distance : undefined
 	)
+
 	const validRpm: number | undefined = $derived(readValidRpm(rpm, maxRpm))
 
 	const isMovePending = $derived(goForMutation.isPending || goToMutation.isPending)
@@ -87,11 +96,13 @@
 			? "Enter the revolutions to turn and an RPM within the motor's limit."
 			: "Enter a target position and an RPM within the motor's limit."
 	)
+
 	const moveReason = $derived.by(() => {
 		if (motion.isBusy) return MOTION_BUSY_REASON
 		if (validDistance === undefined || validRpm === undefined) return moveBlockedReason
 		return undefined
 	})
+
 	const resetZeroReason = $derived(motion.isBusy ? MOTION_BUSY_REASON : undefined)
 
 	const moveLabel = $derived(mode === RELATIVE_MODE ? 'Go for' : 'Go to')
@@ -108,23 +119,23 @@
 			: 'Enter the target position in revolutions.'
 	)
 
-	// What the last move or zero reset came to. The pending text below shows while a call is in flight.
-	let outcomeText = $state('')
-
 	const moveStatus = $derived.by(() => {
 		if (goForMutation.isPending && goForMutation.variables !== undefined) {
 			const [pendingRpm, revolutions] = goForMutation.variables
 			return `Moving ${revolutions} rev at ${pendingRpm} RPM`
 		}
+
 		if (goToMutation.isPending && goToMutation.variables !== undefined) {
 			const [pendingRpm, position] = goToMutation.variables
 			return `Moving to ${position} rev at ${pendingRpm} RPM`
 		}
+
 		return ''
 	})
+
 	const statusText = $derived(moveStatus === '' ? outcomeText : moveStatus)
 
-	const move = async () => {
+	async function move() {
 		if (moveReason !== undefined || validDistance === undefined || validRpm === undefined) return
 		const rpmToSend = validRpm
 		const distanceToSend = validDistance
@@ -135,21 +146,24 @@
 				? goForMutation.mutateAsync([rpmToSend, distanceToSend])
 				: goToMutation.mutateAsync([rpmToSend, distanceToSend])
 		})
+
 		if (outcome === undefined) return
 		if (outcome === 'failed') {
 			outcomeText = 'Move failed'
 			return
 		}
+
 		const target = isRelative ? `${distanceToSend} rev` : `to ${distanceToSend} rev`
 		outcomeText = `Moved ${target} at ${rpmToSend} RPM`
 	}
 
-	const resetZero = async () => {
+	async function resetZero() {
 		if (resetZeroReason !== undefined) return
 		const outcome = await motion.run(() => {
 			outcomeText = ''
 			return resetZeroMutation.mutateAsync([ZERO_OFFSET])
 		})
+
 		if (outcome === undefined) return
 		outcomeText = outcome === 'succeeded' ? 'Zero reset' : 'Reset zero failed'
 	}
@@ -162,19 +176,19 @@
 		{:else}
 			<div class="field-grid w-full min-w-0 gap-y-1">
 				<ToggleButtons
+					bind:value={mode}
 					label="Mode"
 					items={MODE_ITEMS}
-					bind:value={mode}
 				/>
 				<NumberField
+					bind:value={distance}
 					label={distanceLabel}
 					hint={distanceHint}
 					suffix="rev"
 					step={DISTANCE_STEP}
 					state={validDistance === undefined ? 'error' : undefined}
-					aria-describedby={validDistance === undefined ? distanceErrorId : undefined}
 					clearable
-					bind:value={distance}
+					aria-describedby={validDistance === undefined ? distanceErrorId : undefined}
 				/>
 				{#if validDistance === undefined}
 					<Hint
@@ -185,16 +199,16 @@
 					</Hint>
 				{/if}
 				<RpmField
+					bind:value={rpm}
 					hint="Speed in revolutions per minute. The sign of the revolutions or the target sets the direction."
 					{maxRpm}
-					bind:value={rpm}
 				/>
 				<div class="mt-1 flex items-center gap-2">
 					<HeldBack reason={resetZeroReason}>
 						{#snippet children(heldBack)}
 							<button
-								type="button"
 								class="button button-dark button-xs"
+								type="button"
 								{...heldBack}
 								onclick={resetZero}
 							>
@@ -206,8 +220,8 @@
 						<HeldBack reason={moveReason}>
 							{#snippet children(heldBack)}
 								<button
-									type="button"
 									class="button button-dark button-compact"
+									type="button"
 									{...heldBack}
 									onclick={move}
 								>
@@ -236,8 +250,8 @@
 
 <ControlSection
 	title="Move"
-	{sectionErrors}
 	class="flex-col gap-2"
+	{sectionErrors}
 >
 	{@render controls()}
 </ControlSection>

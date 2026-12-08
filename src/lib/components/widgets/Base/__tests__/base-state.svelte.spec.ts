@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { stopButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import MoveStraight from '../MoveStraightWidget.svelte'
@@ -13,21 +14,20 @@ import SetPower from '../SetPowerWidget.svelte'
 import SetVelocity from '../SetVelocityWidget.svelte'
 import Spin from '../SpinWidget.svelte'
 import Stop from '../StopWidget.svelte'
+import { forwardPad } from './fixtures/quick-move-locators.js'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-base' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-base' }
-
-const executeAt = (index: number) => {
+function executeAt(index: number) {
 	const button = screen.getAllByRole('button', { name: /execute/iu })[index]
 	if (!button) throw new Error(`No Execute button at ${index}`)
 	return button
 }
-const stopButton = () => screen.getByRole('button', { name: /^stop$/iu })
-const forwardPad = () => screen.getByRole('button', { name: 'Forward (W)' })
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Base widgets sharing one WidgetsProvider', () => {
 	it.each([
@@ -35,7 +35,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 		['SetPower', 2],
 	])('holds back the %s Execute while Spin is in flight', async (name, index) => {
 		render(InWidgetsProvider, {
-			props: { component: [Spin, MoveStraight, SetPower], props: PROPS },
+			props: { component: [Spin, MoveStraight, SetPower], props },
 		})
 
 		await fireEvent.click(executeAt(0))
@@ -44,7 +44,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('holds back SetVelocity while Spin is in flight', async () => {
-		render(InWidgetsProvider, { props: { component: [Spin, SetVelocity], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Spin, SetVelocity], props } })
 
 		await fireEvent.click(executeAt(0))
 
@@ -52,7 +52,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('holds back the Quick move pads while Spin is in flight', async () => {
-		render(InWidgetsProvider, { props: { component: [Spin, QuickMove], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Spin, QuickMove], props } })
 
 		await fireEvent.click(executeAt(0))
 
@@ -61,7 +61,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 
 	it('holds back Spin while a Quick move drive is in flight', async () => {
 		const user = userEvent.setup()
-		render(InWidgetsProvider, { props: { component: [QuickMove, Spin], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [QuickMove, Spin], props } })
 
 		await user.pointer({ target: forwardPad(), keys: '[MouseLeft>]' })
 
@@ -69,7 +69,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('keeps Stop live while a call is in flight', async () => {
-		render(InWidgetsProvider, { props: { component: [Spin, Stop], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Spin, Stop], props } })
 
 		await fireEvent.click(executeAt(0))
 
@@ -77,7 +77,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('sends only the call that was made while it is in flight', async () => {
-		render(InWidgetsProvider, { props: { component: [Spin, MoveStraight], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Spin, MoveStraight], props } })
 
 		await fireEvent.click(executeAt(0))
 		await fireEvent.click(executeAt(1))
@@ -88,7 +88,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('sends Stop while a call is in flight', async () => {
-		render(InWidgetsProvider, { props: { component: [Spin, Stop], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Spin, Stop], props } })
 		await fireEvent.click(executeAt(0))
 
 		await fireEvent.click(stopButton())
@@ -97,7 +97,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('releases the other widgets once the call settles', async () => {
-		render(InWidgetsProvider, { props: { component: [Spin, MoveStraight], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Spin, MoveStraight], props } })
 		await fireEvent.click(executeAt(0))
 
 		await mutationCall('spin').resolve()
@@ -108,7 +108,7 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('releases the other widgets once the call fails', async () => {
-		render(InWidgetsProvider, { props: { component: [Spin, MoveStraight], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Spin, MoveStraight], props } })
 		await fireEvent.click(executeAt(0))
 
 		await mutationCall('spin').reject(new Error('base offline'))
@@ -123,9 +123,9 @@ describe('Base widgets sharing one WidgetsProvider', () => {
 			props: {
 				component: [
 					Spin,
-					{ component: MoveStraight, props: { ...PROPS, resourceName: 'other-base' } },
+					{ component: MoveStraight, props: { ...props, resourceName: 'other-base' } },
 				],
-				props: PROPS,
+				props,
 			},
 		})
 

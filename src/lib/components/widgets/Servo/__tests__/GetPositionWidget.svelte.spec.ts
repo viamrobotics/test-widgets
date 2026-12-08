@@ -4,23 +4,26 @@ import { ServoClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPositionWidget.svelte'
+
+function renderSubject() {
+	return render(Subject, {
+		props: { partID: 'test-part', resourceName: 'test-servo' },
+	})
+}
+
+function positionText() {
+	return screen.getByRole('group', { name: 'Position' }).textContent.trim()
+}
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const renderSubject = () =>
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-servo' },
-	})
-
-const positionText = () => screen.getByRole('group', { name: 'Position' }).textContent.trim()
 
 describe('Servo GetPosition widget', () => {
 	beforeEach(() => {
@@ -43,6 +46,7 @@ describe('Servo GetPosition widget', () => {
 			'aria-busy',
 			'true'
 		)
+
 		expect(screen.getByRole('group', { name: 'Position' })).toHaveTextContent('-')
 	})
 

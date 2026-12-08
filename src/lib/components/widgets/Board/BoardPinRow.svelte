@@ -12,7 +12,7 @@ and SetPwmFrequency. The status line shows the latest row text.
 	import StatusLine from '#lib/components/StatusLine.svelte'
 
 	import { useBoardNameList } from './board-name-list.svelte'
-	import { createPolledQueries } from './board-polled-queries.svelte'
+	import { createPolledQueries } from './board-polled-queries'
 	import { createBoardStatusReports } from './board-status-reports.svelte'
 	import BoardNameAddForm from './BoardNameAddForm.svelte'
 	import BoardPinEntry from './BoardPinEntry.svelte'
@@ -24,13 +24,6 @@ and SetPwmFrequency. The status line shows the latest row text.
 
 	const { partID, resourceName }: Props = $props()
 
-	const sectionErrors = useSectionErrors(() => ({}))
-
-	const pins = useBoardNameList(
-		() => partID,
-		() => resourceName,
-		'pins'
-	)
 	const statusReports = createBoardStatusReports()
 	const polledQueries = createPolledQueries()
 	const refetchInterval = createRefetchIntervalStore(
@@ -39,7 +32,15 @@ and SetPwmFrequency. The status line shows the latest row text.
 		'board/getPWM'
 	)
 
-	const removePin = (name: string) => {
+	const sectionErrors = useSectionErrors(() => ({}))
+
+	const pins = useBoardNameList(
+		() => partID,
+		() => resourceName,
+		'pins'
+	)
+
+	function removePin(name: string) {
 		pins.remove(name)
 		statusReports.report(name, '')
 	}
@@ -47,8 +48,8 @@ and SetPwmFrequency. The status line shows the latest row text.
 
 <ControlSection
 	title="Pin"
-	{sectionErrors}
 	class="grow flex-col gap-3"
+	{sectionErrors}
 >
 	<Section.Body>
 		<div class="flex w-full min-w-0 flex-col gap-1">
@@ -56,7 +57,7 @@ and SetPwmFrequency. The status line shows the latest row text.
 				label="Pin"
 				placeholder="11"
 				addLabel="Add pin"
-				onAdd={pins.add}
+				onadd={pins.add}
 			/>
 			{#each pins.names as name (name)}
 				<BoardPinEntry
@@ -65,8 +66,8 @@ and SetPwmFrequency. The status line shows the latest row text.
 					{name}
 					{refetchInterval}
 					{polledQueries}
-					onRemove={() => removePin(name)}
-					onStatusChange={(text) => statusReports.report(name, text)}
+					onremove={() => removePin(name)}
+					onstatuschange={(text) => statusReports.report(name, text)}
 				/>
 			{/each}
 			<StatusLine text={statusReports.text} />

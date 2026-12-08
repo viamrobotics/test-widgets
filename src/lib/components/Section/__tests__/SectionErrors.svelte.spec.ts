@@ -2,24 +2,29 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../SectionErrors.svelte'
-import { namedError, notFound } from './__fixtures__/section-errors'
+import { namedError, notFound } from './fixtures/section-errors'
 import Scoped from './SectionErrorsScoped.spec.svelte'
 
-const notPowered = () => namedError('RpcError', 'base is not powered')
+function notPowered() {
+	return namedError('RpcError', 'base is not powered')
+}
 
-const glyph = () => screen.getByRole('button').firstElementChild
+function glyph() {
+	return screen.getByRole('button').firstElementChild
+}
 
-const liveRegion = () => {
+function liveRegion() {
 	const region = document.querySelector('[aria-live="polite"]')
 	if (!region) throw new Error('<SectionErrors> rendered no polite live region')
 	return region
 }
 
-const watchMutationTypes = (node: Node) => {
+function watchMutationTypes(node: Node) {
 	const delivered: MutationRecord[] = []
 	const observer = new MutationObserver((records) => {
 		delivered.push(...records)
 	})
+
 	observer.observe(node, { childList: true, characterData: true, subtree: true })
 
 	return () => [...delivered, ...observer.takeRecords()].map((record) => record.type)
@@ -74,6 +79,7 @@ describe('<SectionErrors>', () => {
 		expect(
 			screen.getByRole('button', { name: 'Stop: 1 error, copy to clipboard' })
 		).toBeInTheDocument()
+
 		expect(liveRegion().textContent).toBe('Stop failed')
 	})
 

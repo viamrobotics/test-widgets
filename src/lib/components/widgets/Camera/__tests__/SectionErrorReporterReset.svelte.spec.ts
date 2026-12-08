@@ -1,24 +1,26 @@
 import { render, screen, within } from '@testing-library/svelte'
 import { RobotClient } from '@viamrobotics/sdk'
-import { stubRobotClient } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { stubRobotClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from './LiveOrPollingVideo.spec.svelte'
 
-vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')),
-	createStreamClient: vi.fn(),
-}))
-
 const partID = 'test-part'
+
 const resourceName = 'test-camera'
+
 const error = new Error('no node found')
 
-const section = () => {
+function section() {
 	const found = screen.getByRole('heading', { name: 'Feed' }).closest('section')
 	if (!found) throw new Error('No section around the Feed heading')
 	return within(found)
 }
+
+vi.mock('@viamrobotics/svelte-sdk', async () => ({
+	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
+	createStreamClient: vi.fn(),
+}))
 
 describe('SectionErrorReporterReset', () => {
 	beforeEach(() => {
@@ -50,6 +52,7 @@ describe('SectionErrorReporterReset', () => {
 		expect(
 			section().getByRole('button', { name: '1 error, copy to clipboard' })
 		).toBeInTheDocument()
+
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
 	})
 })

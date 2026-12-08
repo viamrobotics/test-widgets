@@ -1,3 +1,15 @@
+/** Each width class in px. */
+export const WIDTH_CLASS_PX = { xs: 320, '2xl': 672, '4xl': 896 } as const satisfies Record<
+	WidthClass,
+	number
+>
+
+/** The tallest height in px of each bounded band. `xl` has no bound. */
+export const HEIGHT_BAND_PX = { sm: 120, md: 240, lg: 480 } as const satisfies Record<
+	Exclude<HeightBand, 'xl'>,
+	number
+>
+
 /**
  * A width class, named for Tailwind's container sizes. The widgets switch layout at exactly these
  * widths through `@xs:` and `@2xl:` container classes, so a class says which layout a host sees.
@@ -24,15 +36,3 @@ export interface WidgetSize {
 	/** The band the widget's height falls in at its class floor. */
 	height: HeightBand
 }
-
-/** Each width class in px. */
-export const WIDTH_CLASS_PX = { xs: 320, '2xl': 672, '4xl': 896 } as const satisfies Record<
-	WidthClass,
-	number
->
-
-/** The tallest height in px of each bounded band. `xl` has no bound. */
-export const HEIGHT_BAND_PX = { sm: 120, md: 240, lg: 480 } as const satisfies Record<
-	Exclude<HeightBand, 'xl'>,
-	number
->

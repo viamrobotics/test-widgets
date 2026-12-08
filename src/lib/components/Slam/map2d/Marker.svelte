@@ -16,7 +16,7 @@
 	import { T } from '@threlte/core'
 	import { themeColor } from '@viamrobotics/tailwind-config/theme-color'
 
-	import { renderOrder } from './render-order'
+	import { RENDER_ORDER } from './render-order'
 
 	interface Props {
 		name: string
@@ -31,7 +31,7 @@
 <T.Sprite
 	{name}
 	{...rest}
-	renderOrder={renderOrder.markers}
+	renderOrder={RENDER_ORDER.markers}
 >
 	<T.SpriteMaterial
 		map={textureLoader.load(url)}

@@ -1,9 +1,11 @@
 import type { MediaFit } from '#lib/components/MediaFrame/media-fit.js'
 import type { DatasetFormProps } from '#lib/components/MediaFrame/media-frame-capture.js'
+import type { PixelSize } from '#lib/components/pixel-size.js'
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { cameraApi, CameraClient, commonApi, RobotClient } from '@viamrobotics/sdk'
+import { follows } from '#lib/components/__tests__/fixtures/dom-order.js'
 import {
 	holdRefetches,
 	queryRequest,
@@ -11,47 +13,264 @@ import {
 	refetchCall,
 	stageQuery,
 	stubRobotClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { RefetchRates } from '#lib/components/refetch-interval-store.svelte.js'
 import { createRawSnippet } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
-import { pcd } from '../../PCD/__tests__/__fixtures__/pcd'
+import type { PolledImage } from './fixtures/polled-image'
+
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
+import { pcd } from '../../PCD/__tests__/fixtures/pcd'
 import { VIAM_DEPTH_MIME_TYPE } from '../decode-viam-depth'
-import Subject from './__fixtures__/CameraControlsHost.svelte'
-import { buildJpegWithXmp, EQUIRECTANGULAR_XMP, GPANO_XMP } from './__fixtures__/jpeg-with-xmp'
-
-interface StagedImage {
-	sourceName: string
-	mimeType: string
-	image: Uint8Array
-}
-
-type TrackHandler = (event: { streams: MediaStream[] }) => void
+import Subject from './fixtures/CameraControlsHost.svelte'
+import { capturedAtOf } from './fixtures/captured-at-of.ts'
+import { encodeDepthFrame } from './fixtures/encode-depth-frame.ts'
+import { buildJpegWithXmp, equirectangularXmp, gpanoXmp } from './fixtures/jpeg-with-xmp'
 
 const stream = vi.hoisted(() => {
 	const failures: Error[] = []
-	const options: { width: number; height: number }[] = []
+	const options: PixelSize[] = []
 	const state: {
+		setOptionsFailure: Error | undefined
+		failures: Error[]
+		options: PixelSize[]
 		getStream: (name: string) => void
 		setOptions: (name: string, width: number, height: number) => void
 		resetOptions: (name: string) => void
 		makeTrack: (name: string) => MediaStream | undefined
-		setOptionsFailure: Error | undefined
-		failures: Error[]
-		options: { width: number; height: number }[]
 	} = {
 		getStream: vi.fn<(name: string) => void>(),
 		setOptions: vi.fn<(name: string, width: number, height: number) => void>(),
 		resetOptions: vi.fn<(name: string) => void>(),
-		makeTrack: () => undefined,
 		setOptionsFailure: undefined,
 		failures,
 		options,
+		makeTrack: () => undefined,
 	}
+
 	return state
 })
+
+const partID = 'test-part'
+
+const resourceName = 'test-camera'
+
+const waitToStartFeedKey = `camera-wait-to-start-feed/${partID}/${resourceName}`
+
+const waitToStartPointCloudKey = `camera-wait-to-start-point-cloud/${partID}/${resourceName}`
+
+const pointCloudRateKey = `control-card-refresh/${partID}/${resourceName}/camera-point-cloud`
+
+const feedRateKey = `control-card-refresh/${partID}/${resourceName}/camera`
+
+const imageFitKey = `camera-media-fit/${partID}/${resourceName}`
+
+const pointCloudFitKey = `camera-point-cloud-fit/${partID}/${resourceName}`
+
+const liveInterval = '33.3333'
+
+const pngSignature = [0x89, 0x50, 0x4e, 0x47]
+
+const stoppers: (() => void)[] = []
+
+const capturedAt = capturedAtOf(new commonApi.ResponseMetadata({ capturedAt: {} }))
+
+const unrecognizedFitFromConfig: MediaFit = JSON.parse('"zoom"')
+
+let blobs: Map<string, Blob>
+let download: MockInstance<typeof HTMLAnchorElement.prototype.click>
+let downloadedUrls: string[]
+let downloaded: Promise<void>
+
+interface AutoplayState {
+	autoplay: boolean
+}
+
+type TrackHandler = (event: Pick<RTCTrackEvent, 'streams'>) => void
+
+function stageImages(images: PolledImage[]) {
+	stageQuery(CameraClient, 'getImages', {
+		data: { images, metadata: { capturedAt } },
+	})
+}
+
+function stageProperties(supportsPcd: boolean) {
+	stageQuery(CameraClient, 'getProperties', {
+		data: new cameraApi.GetPropertiesResponse({ supportsPcd }),
+	})
+}
+
+function pickImagesRequest(which: 'feed' | 'probe' | 'export') {
+	const order = { feed: 0, probe: 1, export: 2 }
+	const request = queryRequests().filter((entry) => entry.method === 'getImages')[order[which]]
+	if (!request) throw new Error(`The camera made no ${which} GetImages query`)
+	return request
+}
+
+function controlsSection() {
+	const section = screen.getByRole('heading', { name: 'Live feed' }).closest('section')
+	if (!section) throw new Error('No section around the Live feed heading')
+	return within(section)
+}
+
+function groupFor(mode: string) {
+	return within(screen.getByRole('group', { name: mode }))
+}
+
+function resolutionSelect() {
+	return groupFor('Image').getByRole('combobox', { name: 'Resolution (width x height)' })
+}
+
+async function savedFile() {
+	const url = downloadedUrls[0]
+	const blob = url ? blobs.get(url) : undefined
+	if (!blob) throw new Error('No file was saved')
+	return { type: blob.type, bytes: [...new Uint8Array(await blob.arrayBuffer())] }
+}
+
+async function savedImageSize() {
+	const { bytes } = await savedFile()
+	const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]))
+	return { width: bitmap.width, height: bitmap.height }
+}
+
+function expectWithinPane(pane: HTMLElement, root: HTMLElement) {
+	expect(root.scrollWidth, 'the widget root does not scroll sideways').toBeLessThanOrEqual(
+		root.clientWidth
+	)
+
+	expect(pane.scrollWidth, 'the pane does not scroll sideways').toBeLessThanOrEqual(
+		pane.clientWidth
+	)
+}
+
+function startsAutomatically(mode: string) {
+	return groupFor(mode).getByRole('checkbox', { name: 'Start feed automatically' })
+}
+
+function mediaBox() {
+	const box = screen.getByRole('group', { name: resourceName }).firstElementChild
+	if (!(box instanceof HTMLElement)) throw new Error('The frame drew no media box')
+	return box
+}
+
+function mediaBoxRatio() {
+	const { width, height } = mediaBox().getBoundingClientRect()
+	return width / height
+}
+
+function videoElement() {
+	return screen.getByLabelText<HTMLVideoElement>(`${resourceName} stream`)
+}
+
+function playingStreamNamed(name: string, width: number, height: number) {
+	const canvas = document.createElement('canvas')
+	canvas.width = width
+	canvas.height = height
+	const context = canvas.getContext('2d')
+	if (!context) throw new Error('No 2D context to draw the test frame')
+	const mediaStream = canvas.captureStream()
+	let shade = 255
+	const paint = () => {
+		shade = shade === 255 ? 254 : 255
+		context.fillStyle = `rgb(${shade} 0 0)`
+		context.fillRect(0, 0, width, height)
+	}
+
+	paint()
+	const timer = setInterval(paint, 16)
+	stoppers.push(() => {
+		clearInterval(timer)
+		for (const track of mediaStream.getTracks()) track.stop()
+	})
+
+	Object.defineProperty(mediaStream, 'id', { value: name })
+	return mediaStream
+}
+
+function untilDrawn(isReady: () => boolean) {
+	return new Promise<void>((resolve) => {
+		const observer = new MutationObserver(() => {
+			if (!isReady()) return
+			observer.disconnect()
+			resolve()
+		})
+
+		observer.observe(document.body, {
+			attributes: true,
+			childList: true,
+			subtree: true,
+			characterData: true,
+		})
+
+		if (!isReady()) return
+		observer.disconnect()
+		resolve()
+	})
+}
+
+function untilVideoWidth(width: number) {
+	return new Promise<void>((resolve) => {
+		const video = videoElement()
+		function check() {
+			if (video.videoWidth !== width) return
+			video.removeEventListener('loadedmetadata', check)
+			video.removeEventListener('resize', check)
+			resolve()
+		}
+
+		video.addEventListener('loadedmetadata', check)
+		video.addEventListener('resize', check)
+		check()
+	})
+}
+
+function renderLive(props: { widthPx?: number; heightPx?: number; onaddimage?: () => void } = {}) {
+	localStorage.setItem(feedRateKey, liveInterval)
+	stubRobotClient(new RobotClient())
+	return render(Subject, { props: { partID, resourceName, autoplay: true, ...props } })
+}
+
+function renderDroppedLiveStream() {
+	stream.failures.push(new Error('stream dropped'))
+	renderLive()
+}
+
+async function fitOptions(mode: string) {
+	await userEvent.click(groupFor(mode).getByRole('combobox', { name: 'Fit' }))
+	const options = await screen.findAllByRole('option')
+	return options.map((option) => option.textContent?.trim())
+}
+
+async function renderInPointCloudMode(props: { autoplay?: boolean } = {}) {
+	stageProperties(true)
+	const result = render(Subject, { props: { partID, resourceName, ...props } })
+	await userEvent.click(screen.getByRole('radio', { name: 'Point cloud' }))
+	return result
+}
+
+function jpegImage(sourceName: string, xmp?: string): PolledImage {
+	return {
+		sourceName,
+		mimeType: 'image/jpeg',
+		image: xmp === undefined ? new Uint8Array([1, 2, 3]) : buildJpegWithXmp(xmp),
+	}
+}
+
+async function decodableJpegWithXmp(xmp: string): Promise<PolledImage> {
+	const canvas = new OffscreenCanvas(16, 8)
+	canvas.getContext('2d')?.fillRect(0, 0, 16, 8)
+	const blob = await canvas.convertToBlob({ type: 'image/jpeg' })
+	const jpeg = new Uint8Array(await blob.arrayBuffer())
+	const withXmp = buildJpegWithXmp(xmp)
+	const xmpSegment = withXmp.subarray(2, -2)
+	return {
+		sourceName: 'color',
+		mimeType: 'image/jpeg',
+		image: new Uint8Array([0xff, 0xd8, ...xmpSegment, ...jpeg.subarray(2)]),
+	}
+}
 
 vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@viamrobotics/sdk')>()),
@@ -92,7 +311,7 @@ vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
 }))
 
 vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')),
+	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
 	createStreamClient: () => ({
 		current: undefined,
 		error: undefined,
@@ -101,183 +320,6 @@ vi.mock('@viamrobotics/svelte-sdk', async () => ({
 		setResolution() {},
 	}),
 }))
-
-const partID = 'test-part'
-const resourceName = 'test-camera'
-const waitToStartFeedKey = `camera-wait-to-start-feed/${partID}/${resourceName}`
-const waitToStartPointCloudKey = `camera-wait-to-start-point-cloud/${partID}/${resourceName}`
-const pointCloudRateKey = `control-card-refresh/${partID}/${resourceName}/camera-point-cloud`
-const feedRateKey = `control-card-refresh/${partID}/${resourceName}/camera`
-const imageFitKey = `camera-media-fit/${partID}/${resourceName}`
-const pointCloudFitKey = `camera-point-cloud-fit/${partID}/${resourceName}`
-const LIVE_INTERVAL = '33.3333'
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47]
-
-const stoppers: (() => void)[] = []
-
-const { capturedAt: CAPTURED_AT } = new commonApi.ResponseMetadata({ capturedAt: {} })
-if (CAPTURED_AT === undefined) throw new Error('ResponseMetadata built no capturedAt')
-
-const stageImages = (images: StagedImage[]) => {
-	stageQuery(CameraClient, 'getImages', {
-		data: { images, metadata: { capturedAt: CAPTURED_AT } },
-	})
-}
-
-const stageProperties = (supportsPcd: boolean) => {
-	stageQuery(CameraClient, 'getProperties', {
-		data: new cameraApi.GetPropertiesResponse({ supportsPcd }),
-	})
-}
-
-const getImagesRequest = (which: 'feed' | 'probe' | 'export') => {
-	const order = { feed: 0, probe: 1, export: 2 }
-	const request = queryRequests().filter((entry) => entry.method === 'getImages')[order[which]]
-	if (!request) throw new Error(`The camera made no ${which} GetImages query`)
-	return request
-}
-
-const controlsSection = () => {
-	const section = screen.getByRole('heading', { name: 'Live feed' }).closest('section')
-	if (!section) throw new Error('No section around the Live feed heading')
-	return within(section)
-}
-
-const groupFor = (mode: string) => within(screen.getByRole('group', { name: mode }))
-
-const follows = (first: HTMLElement, second: HTMLElement) =>
-	Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
-
-const startsAutomatically = (mode: string) =>
-	groupFor(mode).getByRole('checkbox', { name: 'Start feed automatically' })
-
-const mediaBox = () => {
-	const box = screen.getByRole('group', { name: resourceName }).firstElementChild
-	if (!(box instanceof HTMLElement)) throw new Error('The frame drew no media box')
-	return box
-}
-
-const mediaBoxRatio = () => {
-	const { width, height } = mediaBox().getBoundingClientRect()
-	return width / height
-}
-
-const videoElement = () => screen.getByLabelText<HTMLVideoElement>(`${resourceName} stream`)
-
-const playingStreamNamed = (name: string, width: number, height: number) => {
-	const canvas = document.createElement('canvas')
-	canvas.width = width
-	canvas.height = height
-	const context = canvas.getContext('2d')
-	if (!context) throw new Error('No 2D context to draw the test frame')
-	const mediaStream = canvas.captureStream()
-	let shade = 255
-	const paint = () => {
-		shade = shade === 255 ? 254 : 255
-		context.fillStyle = `rgb(${shade} 0 0)`
-		context.fillRect(0, 0, width, height)
-	}
-	paint()
-	const timer = setInterval(paint, 16)
-	stoppers.push(() => {
-		clearInterval(timer)
-		for (const track of mediaStream.getTracks()) track.stop()
-	})
-	Object.defineProperty(mediaStream, 'id', { value: name })
-	return mediaStream
-}
-
-const untilDrawn = (isReady: () => boolean) =>
-	new Promise<void>((resolve) => {
-		const observer = new MutationObserver(() => {
-			if (!isReady()) return
-			observer.disconnect()
-			resolve()
-		})
-		observer.observe(document.body, {
-			attributes: true,
-			childList: true,
-			subtree: true,
-			characterData: true,
-		})
-		if (!isReady()) return
-		observer.disconnect()
-		resolve()
-	})
-
-const untilVideoWidth = (width: number) =>
-	new Promise<void>((resolve) => {
-		const video = videoElement()
-		const check = () => {
-			if (video.videoWidth !== width) return
-			video.removeEventListener('loadedmetadata', check)
-			video.removeEventListener('resize', check)
-			resolve()
-		}
-		video.addEventListener('loadedmetadata', check)
-		video.addEventListener('resize', check)
-		check()
-	})
-
-const renderLive = (
-	props: { widthPx?: number; heightPx?: number; onAddImage?: () => void } = {}
-) => {
-	localStorage.setItem(feedRateKey, LIVE_INTERVAL)
-	stubRobotClient(new RobotClient())
-	return render(Subject, { props: { partID, resourceName, autoplay: true, ...props } })
-}
-
-const renderDroppedLiveStream = () => {
-	stream.failures.push(new Error('stream dropped'))
-	renderLive()
-}
-
-const fitOptions = async (mode: string) => {
-	await userEvent.click(groupFor(mode).getByRole('combobox', { name: 'Fit' }))
-	const options = await screen.findAllByRole('option')
-	return options.map((option) => option.textContent?.trim())
-}
-
-const renderInPointCloudMode = async (props: { autoplay?: boolean } = {}) => {
-	stageProperties(true)
-	const result = render(Subject, { props: { partID, resourceName, ...props } })
-	await userEvent.click(screen.getByRole('radio', { name: 'Point cloud' }))
-	return result
-}
-
-const jpegImage = (sourceName: string, xmp?: string): StagedImage => ({
-	sourceName,
-	mimeType: 'image/jpeg',
-	image: xmp === undefined ? new Uint8Array([1, 2, 3]) : buildJpegWithXmp(xmp),
-})
-
-const decodableJpegWithXmp = async (xmp: string): Promise<StagedImage> => {
-	const canvas = new OffscreenCanvas(16, 8)
-	canvas.getContext('2d')?.fillRect(0, 0, 16, 8)
-	const blob = await canvas.convertToBlob({ type: 'image/jpeg' })
-	const jpeg = new Uint8Array(await blob.arrayBuffer())
-	const withXmp = buildJpegWithXmp(xmp)
-	const xmpSegment = withXmp.subarray(2, -2)
-	return {
-		sourceName: 'color',
-		mimeType: 'image/jpeg',
-		image: new Uint8Array([0xff, 0xd8, ...xmpSegment, ...jpeg.subarray(2)]),
-	}
-}
-
-const depthFrame = (width: number, height: number, depths: number[]) => {
-	const bytes = new Uint8Array(24 + depths.length * 2)
-	const view = new DataView(bytes.buffer)
-	view.setBigUint64(0, 0x44_45_50_54_48_4d_41_50n, false)
-	view.setBigUint64(8, BigInt(width), false)
-	view.setBigUint64(16, BigInt(height), false)
-	for (const [index, depth] of depths.entries()) {
-		view.setUint16(24 + index * 2, depth, false)
-	}
-	return bytes
-}
-
-const unrecognizedFitFromConfig: MediaFit = JSON.parse('"zoom"')
 
 beforeEach(() => {
 	localStorage.setItem(waitToStartFeedKey, 'true')
@@ -298,6 +340,7 @@ afterEach(() => {
 	]) {
 		localStorage.removeItem(key)
 	}
+
 	for (const stop of stoppers.splice(0)) stop()
 })
 
@@ -398,7 +441,7 @@ describe('CameraControls', () => {
 
 		await userEvent.click(screen.getByRole('radio', { name: mode }))
 
-		expect(getImagesRequest('feed').options.enabled).toBe(enabled)
+		expect(pickImagesRequest('feed').options.enabled).toBe(enabled)
 	})
 
 	it('swaps the feed for the Start point cloud splash and its own checkbox in Point cloud mode', async () => {
@@ -516,6 +559,7 @@ describe('CameraControls', () => {
 		expect(
 			controlsSection().getByRole('button', { name: 'Live feed: 1 error, copy to clipboard' })
 		).toBeInTheDocument()
+
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
 	})
 
@@ -536,6 +580,7 @@ describe('CameraControls', () => {
 		expect(bar.getBoundingClientRect().top, "the bar starts at the media box's top edge").toBe(
 			mediaBox().getBoundingClientRect().top
 		)
+
 		expect(bar.getBoundingClientRect().height).toBeLessThan(
 			mediaBox().getBoundingClientRect().height
 		)
@@ -567,10 +612,12 @@ describe('CameraControls', () => {
 		const indicator = await controlsSection().findByRole('button', {
 			name: 'Live feed: 1 error, copy to clipboard',
 		})
+
 		await fireEvent.focusIn(indicator)
 		expect(
 			screen.getByText(`Error: GetImages returned no image for ${resourceName}`)
 		).toBeInTheDocument()
+
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
 	})
 
@@ -578,9 +625,11 @@ describe('CameraControls', () => {
 		vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(
 			HTMLMediaElement.HAVE_METADATA
 		)
+
 		vi.spyOn(HTMLVideoElement.prototype, 'requestPictureInPicture').mockRejectedValue(
 			new Error('pip denied')
 		)
+
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
 		await userEvent.click(screen.getByRole('button', { name: /picture-in-picture/iu }))
@@ -588,6 +637,7 @@ describe('CameraControls', () => {
 		const indicator = await controlsSection().findByRole('button', {
 			name: 'Live feed: 1 error, copy to clipboard',
 		})
+
 		await fireEvent.focusIn(indicator)
 		expect(screen.getByText('Error: pip denied')).toBeInTheDocument()
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
@@ -671,6 +721,7 @@ describe('CameraControls', () => {
 		await vi.waitFor(() => {
 			expect(stream.getStream).toHaveBeenCalledTimes(2)
 		})
+
 		expect(screen.queryByRole('button', { name: 'Start feed' })).not.toBeInTheDocument()
 	})
 
@@ -837,10 +888,12 @@ describe('CameraControls', () => {
 		const form = createRawSnippet<[DatasetFormProps]>(() => ({
 			render: () => '<p>Host form</p>',
 		}))
+
 		stageProperties(true)
 		render(Subject, {
-			props: { partID, resourceName, datasetForm: { form, onConfirm: async () => {} } },
+			props: { partID, resourceName, datasetForm: { form, onconfirm: async () => {} } },
 		})
+
 		await userEvent.click(screen.getByRole('radio', { name: 'Point cloud' }))
 
 		await userEvent.click(groupFor('Point cloud').getByRole('button', { name: 'Add to dataset' }))
@@ -855,8 +908,9 @@ describe('CameraControls', () => {
 			{ sourceName: 'color', mimeType: 'image/jpeg', image: new Uint8Array([1, 2, 3]) },
 			{ sourceName: 'depth', mimeType: 'image/png', image: new Uint8Array([4, 5]) },
 		])
-		const onAddImage = vi.fn()
-		render(Subject, { props: { partID, resourceName, autoplay: true, onAddImage } })
+
+		const onaddimage = vi.fn()
+		render(Subject, { props: { partID, resourceName, autoplay: true, onaddimage } })
 		await userEvent.click(screen.getByRole('combobox', { name: 'Source' }))
 		await userEvent.click(await screen.findByRole('option', { name: 'depth' }))
 		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
@@ -865,7 +919,7 @@ describe('CameraControls', () => {
 
 		await userEvent.click(confirm)
 
-		expect(onAddImage).toHaveBeenCalledWith(
+		expect(onaddimage).toHaveBeenCalledWith(
 			expect.objectContaining({
 				binaryData: new Uint8Array([4, 5]),
 				mimeType: 'image/png',
@@ -877,8 +931,8 @@ describe('CameraControls', () => {
 
 	it('adds a copy of the Live video frame to the dataset', async () => {
 		stream.makeTrack = (name) => playingStreamNamed(name, 64, 48)
-		const onAddImage = vi.fn()
-		renderLive({ onAddImage })
+		const onaddimage = vi.fn()
+		renderLive({ onaddimage })
 		await untilVideoWidth(64)
 		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
 		const confirm = await screen.findByRole('button', { name: 'Add' })
@@ -886,7 +940,7 @@ describe('CameraControls', () => {
 
 		await userEvent.click(confirm)
 
-		expect(onAddImage).toHaveBeenCalledWith(
+		expect(onaddimage).toHaveBeenCalledWith(
 			expect.objectContaining({
 				mimeType: 'image/png',
 				componentName: resourceName,
@@ -900,16 +954,18 @@ describe('CameraControls', () => {
 			{
 				sourceName: 'depth',
 				mimeType: VIAM_DEPTH_MIME_TYPE,
-				image: depthFrame(2, 1, [100, 200]),
+				image: encodeDepthFrame(2, 1, [100, 200]),
 			},
 		])
-		render(Subject, { props: { partID, resourceName, autoplay: true, onAddImage: vi.fn() } })
+
+		render(Subject, { props: { partID, resourceName, autoplay: true, onaddimage: vi.fn() } })
 
 		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
 
 		const preview = await screen.findByRole('img', {
 			name: `Preview of the capture from ${resourceName}`,
 		})
+
 		if (!(preview instanceof HTMLImageElement)) throw new Error('the preview is not an image')
 		await expect
 			.poll(() => preview.naturalWidth, {
@@ -919,17 +975,17 @@ describe('CameraControls', () => {
 	})
 
 	it('adds the depth frame bytes to the dataset, not their preview', async () => {
-		const image = depthFrame(2, 1, [100, 200])
+		const image = encodeDepthFrame(2, 1, [100, 200])
 		stageImages([{ sourceName: 'depth', mimeType: VIAM_DEPTH_MIME_TYPE, image }])
-		const onAddImage = vi.fn()
-		render(Subject, { props: { partID, resourceName, autoplay: true, onAddImage } })
+		const onaddimage = vi.fn()
+		render(Subject, { props: { partID, resourceName, autoplay: true, onaddimage } })
 		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
 		const confirm = await screen.findByRole('button', { name: 'Add' })
 		await expect.poll(() => confirm).not.toBeDisabled()
 
 		await userEvent.click(confirm)
 
-		expect(onAddImage).toHaveBeenCalledWith(
+		expect(onaddimage).toHaveBeenCalledWith(
 			expect.objectContaining({ binaryData: image, mimeType: VIAM_DEPTH_MIME_TYPE })
 		)
 	})
@@ -939,13 +995,13 @@ describe('CameraControls panorama toggle', () => {
 	it.each([
 		{
 			image: 'a full-sphere image',
-			xmp: EQUIRECTANGULAR_XMP,
+			xmp: equirectangularXmp,
 			offered: 'Display as 360°',
 			notOffered: 'Display as panorama',
 		},
 		{
 			image: 'a cropped GPano image',
-			xmp: GPANO_XMP,
+			xmp: gpanoXmp,
 			offered: 'Display as panorama',
 			notOffered: 'Display as 360°',
 		},
@@ -969,7 +1025,7 @@ describe('CameraControls panorama toggle', () => {
 	})
 
 	it('offers the panorama toggle while Live from the single frame it probes', () => {
-		stageImages([jpegImage('color', GPANO_XMP)])
+		stageImages([jpegImage('color', gpanoXmp)])
 
 		renderLive()
 
@@ -979,7 +1035,7 @@ describe('CameraControls panorama toggle', () => {
 	})
 
 	it('swaps the video for the 360 view when the toggle is checked', async () => {
-		stageImages([await decodableJpegWithXmp(EQUIRECTANGULAR_XMP)])
+		stageImages([await decodableJpegWithXmp(equirectangularXmp)])
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
 		await userEvent.click(groupFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
@@ -989,7 +1045,7 @@ describe('CameraControls panorama toggle', () => {
 	})
 
 	it('swaps the 360 view back for the video when the toggle is cleared', async () => {
-		stageImages([await decodableJpegWithXmp(EQUIRECTANGULAR_XMP)])
+		stageImages([await decodableJpegWithXmp(equirectangularXmp)])
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 		const toggle = groupFor('Image').getByRole('checkbox', { name: 'Display as 360°' })
 		await userEvent.click(toggle)
@@ -1047,14 +1103,15 @@ describe('CameraControls sources', () => {
 
 	it('narrows the GetImages request to the source picked', async () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
-		expect(getImagesRequest('feed').args, 'the first source is requested first').toEqual([
+		expect(pickImagesRequest('feed').args, 'the first source is requested first').toEqual([
 			['color'],
 		])
+
 		await userEvent.click(groupFor('Image').getByRole('combobox', { name: 'Source' }))
 
 		await userEvent.click(await screen.findByRole('option', { name: 'depth' }))
 
-		expect(getImagesRequest('feed').args).toEqual([['depth']])
+		expect(pickImagesRequest('feed').args).toEqual([['depth']])
 	})
 
 	it('keeps listing every source once the responses hold only the picked one', async () => {
@@ -1085,15 +1142,13 @@ describe('CameraControls sources', () => {
 })
 
 describe('CameraControls stream resolution', () => {
-	const resolutionSelect = () =>
-		groupFor('Image').getByRole('combobox', { name: 'Resolution (width x height)' })
-
 	it('says why the Resolution select is disabled when the camera has no options', () => {
 		renderLive()
 
 		expect(resolutionSelect()).toHaveAccessibleDescription(
 			expect.stringContaining('The camera returned no resolution options.')
 		)
+
 		expect(resolutionSelect()).toHaveAttribute('aria-disabled', 'true')
 		expect(resolutionSelect()).not.toHaveAttribute('disabled')
 	})
@@ -1105,6 +1160,7 @@ describe('CameraControls stream resolution', () => {
 		await vi.waitFor(() => {
 			expect(resolutionSelect()).toBeEnabled()
 		})
+
 		expect(resolutionSelect()).toHaveAccessibleDescription(
 			'Execute sets the stream to the picked size. Reset returns it to the default.'
 		)
@@ -1138,6 +1194,7 @@ describe('CameraControls stream resolution', () => {
 		await vi.waitFor(() => {
 			expect(resolutionSelect()).toBeEnabled()
 		})
+
 		await userEvent.click(resolutionSelect())
 		await userEvent.click(await screen.findByRole('option', { name: '640 x 480' }))
 
@@ -1177,24 +1234,6 @@ describe('CameraControls stream resolution', () => {
 })
 
 describe('CameraControls screenshot', () => {
-	let blobs: Map<string, Blob>
-	let download: MockInstance<typeof HTMLAnchorElement.prototype.click>
-	let downloadedUrls: string[]
-	let downloaded: Promise<void>
-
-	const savedFile = async () => {
-		const url = downloadedUrls[0]
-		const blob = url ? blobs.get(url) : undefined
-		if (!blob) throw new Error('No file was saved')
-		return { type: blob.type, bytes: [...new Uint8Array(await blob.arrayBuffer())] }
-	}
-
-	const savedImageSize = async () => {
-		const { bytes } = await savedFile()
-		const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]))
-		return { width: bitmap.width, height: bitmap.height }
-	}
-
 	beforeEach(() => {
 		blobs = new Map()
 		vi.spyOn(URL, 'createObjectURL').mockImplementation((object) => {
@@ -1202,6 +1241,7 @@ describe('CameraControls screenshot', () => {
 			if (object instanceof Blob) blobs.set(url, object)
 			return url
 		})
+
 		vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 		downloadedUrls = []
 		const { promise, resolve } = Promise.withResolvers<void>()
@@ -1238,8 +1278,13 @@ describe('CameraControls screenshot', () => {
 
 	it('saves a polled Viam depth frame as the decoded PNG', async () => {
 		stageImages([
-			{ sourceName: 'depth', mimeType: VIAM_DEPTH_MIME_TYPE, image: depthFrame(2, 1, [100, 200]) },
+			{
+				sourceName: 'depth',
+				mimeType: VIAM_DEPTH_MIME_TYPE,
+				image: encodeDepthFrame(2, 1, [100, 200]),
+			},
 		])
+
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
 		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
@@ -1248,7 +1293,7 @@ describe('CameraControls screenshot', () => {
 		expect(download).toHaveBeenCalledTimes(1)
 		const file = await savedFile()
 		expect(file.type).toBe('image/png')
-		expect(file.bytes.slice(0, 4)).toEqual(PNG_SIGNATURE)
+		expect(file.bytes.slice(0, 4)).toEqual(pngSignature)
 		expect(await savedImageSize()).toEqual({ width: 2, height: 1 })
 	})
 
@@ -1263,7 +1308,7 @@ describe('CameraControls screenshot', () => {
 		expect(download).toHaveBeenCalledTimes(1)
 		const file = await savedFile()
 		expect(file.type).toBe('image/png')
-		expect(file.bytes.slice(0, 4)).toEqual(PNG_SIGNATURE)
+		expect(file.bytes.slice(0, 4)).toEqual(pngSignature)
 		expect(await savedImageSize()).toEqual({ width: 64, height: 48 })
 	})
 
@@ -1277,7 +1322,7 @@ describe('CameraControls screenshot', () => {
 	})
 
 	it('saves the frame a live 360 export fetches in its own format', async () => {
-		stageImages([jpegImage('color', EQUIRECTANGULAR_XMP)])
+		stageImages([jpegImage('color', equirectangularXmp)])
 		renderLive()
 		await userEvent.click(groupFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
 
@@ -1288,11 +1333,11 @@ describe('CameraControls screenshot', () => {
 		const file = await savedFile()
 		expect(file.type).toBe('image/jpeg')
 		expect(file.bytes.slice(0, 2)).toEqual([0xff, 0xd8])
-		expect(getImagesRequest('export').fetches, 'the export fetched its own frame').toBe(1)
+		expect(pickImagesRequest('export').fetches, 'the export fetched its own frame').toBe(1)
 	})
 
 	it('reports a failed live 360 export in the section indicator', async () => {
-		stageImages([jpegImage('color', EQUIRECTANGULAR_XMP)])
+		stageImages([jpegImage('color', equirectangularXmp)])
 		holdRefetches('getImages')
 		renderLive()
 		await userEvent.click(groupFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
@@ -1305,30 +1350,23 @@ describe('CameraControls screenshot', () => {
 		const indicator = await controlsSection().findByRole('button', {
 			name: 'Live feed: 1 error, copy to clipboard',
 		})
+
 		await fireEvent.focusIn(indicator)
 		expect(
 			screen.getByText(`Error: GetImages returned no image for ${resourceName}`)
 		).toBeInTheDocument()
+
 		expect(download).not.toHaveBeenCalled()
 	})
 })
 
 describe('CameraControls in a pane', () => {
-	const expectWithinPane = (pane: HTMLElement, root: HTMLElement) => {
-		expect(root.scrollWidth, 'the widget root does not scroll sideways').toBeLessThanOrEqual(
-			root.clientWidth
-		)
-		expect(pane.scrollWidth, 'the pane does not scroll sideways').toBeLessThanOrEqual(
-			pane.clientWidth
-		)
-	}
-
 	it('keeps the Live feed with its Resolution row and panorama toggle inside the pane', async () => {
-		localStorage.setItem(feedRateKey, LIVE_INTERVAL)
+		localStorage.setItem(feedRateKey, liveInterval)
 		stubRobotClient(new RobotClient())
 		stream.options.push({ width: 1280, height: 720 })
-		stageImages([jpegImage('color', GPANO_XMP)])
-		const { pane, root } = await renderInPane<{ autoplay: boolean }>(Subject, {
+		stageImages([jpegImage('color', gpanoXmp)])
+		const { pane, root } = await renderInPane<AutoplayState>(Subject, {
 			props: { autoplay: true },
 			partID,
 			resourceName,
@@ -1353,12 +1391,13 @@ describe('CameraControls in a pane', () => {
 		expect(
 			await within(pane).findByRole('button', { name: 'Start point cloud' })
 		).toBeInTheDocument()
+
 		expectWithinPane(pane, root)
 	})
 
 	it('keeps the Source select and the panorama toggle inside the pane', async () => {
-		stageImages([jpegImage('color', GPANO_XMP), jpegImage('depth', GPANO_XMP)])
-		const { pane, root } = await renderInPane<{ autoplay: boolean }>(Subject, {
+		stageImages([jpegImage('color', gpanoXmp), jpegImage('depth', gpanoXmp)])
+		const { pane, root } = await renderInPane<AutoplayState>(Subject, {
 			props: { autoplay: true },
 			partID,
 			resourceName,
@@ -1373,11 +1412,14 @@ describe('CameraControls in a pane', () => {
 		localStorage.setItem(waitToStartFeedKey, 'false')
 		const { pane } = await renderInPane(Subject, { partID, resourceName })
 		const video = videoElement()
-		const widthBeyondPane = () =>
-			video.getBoundingClientRect().width - pane.getBoundingClientRect().width
+		function widthBeyondPane() {
+			return video.getBoundingClientRect().width - pane.getBoundingClientRect().width
+		}
+
 		await expect
 			.poll(widthBeyondPane, { message: 'the video fills the pane before it resizes' })
 			.toBe(0)
+
 		const widthBeforeResize = video.getBoundingClientRect().width
 
 		pane.style.width = `${widthBeforeResize + 160}px`
@@ -1385,6 +1427,7 @@ describe('CameraControls in a pane', () => {
 		await expect
 			.poll(widthBeyondPane, { message: 'the video follows the pane to its new width' })
 			.toBe(0)
+
 		expect(video.getBoundingClientRect().width, 'the video grew with the pane').toBeGreaterThan(
 			widthBeforeResize
 		)

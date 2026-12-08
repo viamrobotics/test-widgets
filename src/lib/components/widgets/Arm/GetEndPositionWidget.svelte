@@ -16,6 +16,8 @@
 
 	const { partID, resourceName }: Props = $props()
 
+	const labelId = $props.id()
+
 	const client = createResourceClient(
 		ArmClient,
 		() => partID,
@@ -44,8 +46,6 @@
 		{ label: 'Theta', value: pose?.theta, suffix: '°' },
 	])
 
-	const labelId = $props.id()
-
 	const copyData = $derived(
 		pose
 			? JSON.stringify({
@@ -62,10 +62,10 @@
 </script>
 
 <ApiSection
+	class="min-w-0 grow flex-col gap-2"
 	method="GetEndPosition"
 	api={ResourceTriplets.Arm}
 	queries={[query]}
-	class="min-w-0 grow flex-col gap-2"
 >
 	<div class="flex min-w-0 flex-col gap-3">
 		<div class="flex items-center gap-1">
@@ -81,9 +81,9 @@
 		</div>
 
 		<div
-			role="group"
 			aria-labelledby={labelId}
 			class="flex flex-col gap-1"
+			role="group"
 		>
 			{#each readouts as readout (readout.label)}
 				<ReadoutRow

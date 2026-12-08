@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const LISTENING_REASON = 'Stop listening to change the codec.'
+</script>
+
 <script lang="ts">
 	import { mdiBroadcast, mdiDownload, mdiRadioboxMarked } from '@mdi/js'
 	import { Select } from '@viamrobotics/prime-controls'
@@ -7,12 +14,14 @@
 	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
 	import ControlSection from '#lib/components/ControlSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+	import { PERCENT } from '#lib/components/percent.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 
+	import { BYTES_PER_KIBIBYTE, DEFAULT_CODEC } from './audio-input-defaults'
 	import { createAudioListener } from './create-audio-listener.svelte'
-	import { PLAYABLE_CODECS } from './pcm-decode'
+	import { playableCodecSet } from './pcm-decode'
 
 	interface Props {
 		partID: string
@@ -20,11 +29,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const DEFAULT_CODEC = 'pcm16'
-	const LISTENING_REASON = 'Stop listening to change the codec.'
-	const BYTES_PER_KB = 1024
-	const PERCENT = 100
 
 	const client = createResourceClient(
 		AudioInClient,
@@ -37,31 +41,40 @@
 
 	const listener = createAudioListener(client)
 
+	const id = $props.id()
+	const codecLabelId = `${id}-codec`
+	const codecReasonId = `${id}-codec-reason`
+	const levelLabelId = `${id}-level`
+	const recordingLabelId = `${id}-recording`
+
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [propertiesQuery],
 		mutations: [listener],
 	}))
 
+	let pickedCodec = $state('')
+
 	const codecs = $derived.by(() => {
 		const supported = propertiesQuery.data?.supportedCodecs ?? []
 		return supported.length > 0 ? supported : [DEFAULT_CODEC]
 	})
+
 	const playableCodecs = $derived([
 		...codecs.filter((codec) => codec === DEFAULT_CODEC),
-		...codecs.filter((codec) => codec !== DEFAULT_CODEC && PLAYABLE_CODECS.has(codec)),
+		...codecs.filter((codec) => codec !== DEFAULT_CODEC && playableCodecSet.has(codec)),
 	])
-	const unplayableCodecs = $derived(codecs.filter((codec) => !PLAYABLE_CODECS.has(codec)))
+
+	const unplayableCodecs = $derived(codecs.filter((codec) => !playableCodecSet.has(codec)))
 	const codecItems = $derived([
 		...playableCodecs.map((codec) => ({ value: codec, label: codec })),
 		...unplayableCodecs.map((codec) => ({ value: codec, label: codec, disabled: true })),
 	])
 
-	let pickedCodec = $state('')
 	const selectedCodec = $derived(
 		playableCodecs.includes(pickedCodec) ? pickedCodec : playableCodecs[0]
 	)
 
-	const setCodec = (next: string | undefined) => {
+	function setCodec(next: string | undefined) {
 		if (next !== undefined) pickedCodec = next
 	}
 
@@ -82,21 +95,23 @@
 	})
 
 	// Each button stays focusable while held back, so a press then is dropped in its handler.
-	const toggleListen = () => {
+	function toggleListen() {
 		if (listener.isListening) {
 			listener.stop()
 			return
 		}
+
 		if (listenBlockedReason !== undefined || selectedCodec === undefined) return
 		void listener.listen(selectedCodec)
 	}
 
-	const toggleRecord = () => {
+	function toggleRecord() {
 		if (recordBlockedReason !== undefined) return
 		if (listener.isRecording) {
 			listener.stopRecording()
 			return
 		}
+
 		listener.startRecording()
 	}
 
@@ -105,7 +120,7 @@
 		return listener.isListening ? 'Listening.' : ''
 	})
 
-	const saveRecording = () => {
+	function saveRecording() {
 		const recording = listener.download
 		if (downloadBlockedReason !== undefined || recording === undefined) return
 		const link = document.createElement('a')
@@ -120,14 +135,8 @@
 	)
 
 	const hasRecording = $derived(listener.isRecording || listener.download !== undefined)
-	const recordedText = $derived((listener.recordedBytes / BYTES_PER_KB).toFixed(1))
+	const recordedText = $derived((listener.recordedBytes / BYTES_PER_KIBIBYTE).toFixed(1))
 	const elapsedText = $derived(listener.elapsedSeconds.toFixed(1))
-
-	const id = $props.id()
-	const codecLabelId = `${id}-codec`
-	const codecReasonId = `${id}-codec-reason`
-	const levelLabelId = `${id}-level`
-	const recordingLabelId = `${id}-recording`
 </script>
 
 <ConnectionStatus {partID}>
@@ -135,8 +144,8 @@
 		<div class="@container">
 			<ControlSection
 				title="Listen"
-				{sectionErrors}
 				class="min-w-0 flex-col gap-2 px-2 py-2"
+				{sectionErrors}
 			>
 				<div class="grid grid-cols-1 gap-2 @2xl:grid-cols-2 @2xl:gap-x-4">
 					<div class="flex min-w-0 flex-col gap-2 @2xl:col-start-1">
@@ -149,8 +158,8 @@
 							</span>
 							<div class="min-w-0 flex-1">
 								<Select
-									items={codecItems}
 									bind:value={() => selectedCodec, setCodec}
+									items={codecItems}
 								>
 									<Select.Trigger
 										aria-labelledby={codecLabelId}
@@ -165,8 +174,8 @@
 												<Select.GroupHeading>Plays in this browser</Select.GroupHeading>
 												{#each playableCodecs as codec (codec)}
 													<Select.Item
-														value={codec}
 														label={codec}
+														value={codec}
 													/>
 												{/each}
 											</Select.Group>
@@ -175,8 +184,8 @@
 													<Select.GroupHeading>Cannot play here</Select.GroupHeading>
 													{#each unplayableCodecs as codec (codec)}
 														<Select.Item
-															value={codec}
 															label={codec}
+															value={codec}
 															disabled
 														/>
 													{/each}
@@ -188,8 +197,10 @@
 								{#if listener.isListening}
 									<span
 										id={codecReasonId}
-										class="sr-only">{LISTENING_REASON}</span
+										class="sr-only"
 									>
+										{LISTENING_REASON}
+									</span>
 								{/if}
 							</div>
 						</div>
@@ -198,8 +209,8 @@
 							<HeldBack reason={listener.isListening ? undefined : listenBlockedReason}>
 								{#snippet children(heldBack)}
 									<button
-										type="button"
 										class={['button button-compact', listener.isListening && 'button-dark']}
+										type="button"
 										aria-pressed={listener.isListening}
 										{...heldBack}
 										onclick={toggleListen}
@@ -212,8 +223,8 @@
 							<HeldBack reason={recordBlockedReason}>
 								{#snippet children(heldBack)}
 									<button
-										type="button"
 										class={['button button-compact', listener.isRecording && 'button-dark']}
+										type="button"
 										aria-pressed={listener.isRecording}
 										{...heldBack}
 										onclick={toggleRecord}
@@ -226,8 +237,8 @@
 							<HeldBack reason={downloadBlockedReason}>
 								{#snippet children(heldBack)}
 									<button
-										type="button"
 										class="button button-compact"
+										type="button"
 										{...heldBack}
 										onclick={saveRecording}
 									>
@@ -242,9 +253,9 @@
 
 					{#if meterLevels.length > 0}
 						<div
-							role="group"
 							aria-labelledby={levelLabelId}
 							class="flex min-w-0 flex-col gap-1 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1"
+							role="group"
 						>
 							<span
 								id={levelLabelId}
@@ -257,9 +268,9 @@
 								<div class="flex min-w-0 items-center gap-2">
 									<span class="text-subtle-1 w-18 shrink-0 truncate text-xs">{channelLabel}</span>
 									<Progress
-										value={level * PERCENT}
 										label="{channelLabel} level"
 										class="min-w-0 flex-1"
+										value={level * PERCENT}
 									/>
 								</div>
 							{/each}
@@ -268,9 +279,9 @@
 
 					{#if hasRecording}
 						<div
-							role="group"
 							aria-labelledby={recordingLabelId}
 							class="field-grid min-w-0 gap-y-1 @2xl:col-start-1"
+							role="group"
 						>
 							<span
 								id={recordingLabelId}

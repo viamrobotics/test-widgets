@@ -1,15 +1,32 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import { describe, expect, it } from 'vitest'
 
-import { failedQuery, loadingQuery, namedError, successQuery } from './__fixtures__/section-errors'
+import { failedQuery, loadingQuery, namedError, successQuery } from './fixtures/section-errors'
 import Hosted from './SectionScope.spec.svelte'
 import HostedControl from './SectionScopeControl.spec.svelte'
 import Nested from './SectionScopeNested.spec.svelte'
 
-const notPowered = () => namedError('RpcError', 'motor is not powered')
+function notPowered() {
+	return namedError('RpcError', 'motor is not powered')
+}
 
-const header = () => within(screen.getByTestId('pane-header'))
-const body = () => within(screen.getByTestId('pane-body'))
+function header() {
+	return within(screen.getByTestId('pane-header'))
+}
+
+function body() {
+	return within(screen.getByTestId('pane-body'))
+}
+
+function inner() {
+	return within(screen.getByTestId('inner'))
+}
+
+function indicatorNames() {
+	return screen
+		.getAllByRole('button', { name: /error/u })
+		.map((button) => button.getAttribute('aria-label'))
+}
 
 describe('<ApiSection> inside a host <Section.Scope>', () => {
 	it('renders its body only, with no heading row or subheading', () => {
@@ -80,6 +97,7 @@ describe('<ControlSection>', () => {
 		const indicator = header().getByRole('button', {
 			name: 'Quick move: 1 error, copy to clipboard',
 		})
+
 		await fireEvent.focusIn(indicator)
 		expect(screen.getByText('RpcError: motor is not powered')).toBeInTheDocument()
 	})
@@ -152,12 +170,6 @@ describe('createSectionScope through a host <Section.Scope>', () => {
 })
 
 describe('<ApiSection> nested in another <ApiSection>', () => {
-	const inner = () => within(screen.getByTestId('inner'))
-	const indicatorNames = () =>
-		screen
-			.getAllByRole('button', { name: /error/u })
-			.map((button) => button.getAttribute('aria-label'))
-
 	it('keeps its own heading row and indicator', () => {
 		render(Nested)
 
@@ -174,6 +186,7 @@ describe('<ApiSection> nested in another <ApiSection>', () => {
 		expect(
 			inner().getByRole('button', { name: 'IsPowered: 1 error, copy to clipboard' })
 		).toBeInTheDocument()
+
 		expect(indicatorNames()).toEqual([
 			'IsMoving: No errors',
 			'IsPowered: 1 error, copy to clipboard',

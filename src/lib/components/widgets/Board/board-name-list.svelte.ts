@@ -1,7 +1,7 @@
 import { PersistedState } from 'runed'
 import { untrack } from 'svelte'
 
-/** The kinds of name a board control keeps, as its storage key spells each. */
+// Each kind is spelled as it appears in the storage key.
 type BoardNameKind = 'pins' | 'analog-readers' | 'digital-interrupts'
 
 /**
@@ -9,12 +9,12 @@ type BoardNameKind = 'pins' | 'analog-readers' | 'digital-interrupts'
  * `board-controls/<partID>/<resourceName>/<kind>`. The seed fills the list only when nothing is
  * stored under that key, so a saved list wins over it. Call during component init.
  */
-export const useBoardNameList = (
+export function useBoardNameList(
 	getPartId: () => string,
 	getResourceName: () => string,
 	kind: BoardNameKind,
 	getSeed: () => string[] = () => []
-) => {
+) {
 	const key = $derived(`board-controls/${getPartId()}/${getResourceName()}/${kind}`)
 	const persisted = $derived(new PersistedState<string[]>(key, untrack(getSeed)))
 
@@ -22,7 +22,7 @@ export const useBoardNameList = (
 		get names(): string[] {
 			return persisted.current
 		},
-		/** Adds the trimmed name. A blank or listed name adds nothing and returns false. */
+		// Adds the trimmed name. A blank or listed name adds nothing and returns false.
 		add(draft: string): boolean {
 			const name = draft.trim()
 			if (name === '' || persisted.current.includes(name)) return false

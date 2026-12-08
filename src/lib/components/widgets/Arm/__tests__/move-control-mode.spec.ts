@@ -4,8 +4,9 @@ import type { FrameConfigEntry } from '../../Motion/frame-system-config'
 
 import { canPlanMotion, motionServiceOptions, moveMotionServiceName } from '../move-control-mode'
 
-const frameSystemOf = (...frameNames: string[]): FrameConfigEntry[] =>
-	frameNames.map((referenceFrame) => ({ frame: { referenceFrame } }))
+function frameSystemOf(...frameNames: string[]): FrameConfigEntry[] {
+	return frameNames.map((referenceFrame) => ({ frame: { referenceFrame } }))
+}
 
 describe('canPlanMotion', () => {
 	it('is false when no motion service exists', () => {

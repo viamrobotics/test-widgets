@@ -27,8 +27,8 @@ open, so a long list of objects holds no more than one.
 
 <Dialog bind:open={isOpen}>
 	<Dialog.Trigger
-		class="button button-compact"
 		aria-label="Preview {name}"
+		class="button button-compact"
 	>
 		Preview
 	</Dialog.Trigger>

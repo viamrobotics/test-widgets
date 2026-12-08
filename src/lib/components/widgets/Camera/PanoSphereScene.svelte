@@ -3,7 +3,7 @@
 	import { OrbitControls } from '@threlte/extras'
 	import { BackSide, type Texture } from 'three'
 
-	import type { PanoCoverage } from './get-pano-coverage-from-xmp'
+	import type { PanoCoverage } from './compute-pano-coverage-from-xmp'
 
 	interface Props {
 		coverage?: PanoCoverage | null

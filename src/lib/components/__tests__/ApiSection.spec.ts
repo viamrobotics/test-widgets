@@ -8,13 +8,17 @@ import {
 	namedError,
 	notFound,
 	successQuery,
-} from '../Section/__tests__/__fixtures__/section-errors'
+} from '../Section/__tests__/fixtures/section-errors'
 import Subject from './ApiSectionError.spec.svelte'
 import Queried from './ApiSectionQueries.spec.svelte'
 
-const notFoundQuery = () => failedQuery(notFound())
+function notFoundQuery() {
+	return failedQuery(notFound())
+}
 
-const indicator = (name: string) => screen.getByRole('button', { name })
+function indicator(name: string) {
+	return screen.getByRole('button', { name })
+}
 
 describe('<ApiSection>', () => {
 	it('contains a render error to its own section so sibling sections still render', () => {
@@ -34,6 +38,7 @@ describe('<ApiSection>', () => {
 			'href',
 			'https://docs.viam.com/reference/apis/components/servo/#getposition'
 		)
+
 		expect(screen.getByRole('button', { name: 'GetPosition: No errors' })).toBeInTheDocument()
 		expect(screen.queryByRole('link', { name: 'GetPosition docs' })).not.toBeInTheDocument()
 		expect(screen.getByText('Where the servo is')).toBeInTheDocument()

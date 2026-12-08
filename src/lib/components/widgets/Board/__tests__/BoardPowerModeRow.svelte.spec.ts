@@ -1,68 +1,73 @@
 import { render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Duration, PowerMode } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../BoardPowerModeRow.svelte'
 import SetPowerMode from '../SetPowerModeWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { durationField } from './fixtures/pin-fields'
 
 const METHOD = 'setPowerMode'
+
 const DURATION_REASON = 'Enter a duration of 0 seconds or more.'
+
 const ARMED_MODE_REASON = 'Cancel the Offline deep confirmation to change the mode.'
+
 const BUSY_REASON = 'Wait for the power mode call in flight to finish.'
 
-const lastStatus = () => screen.getByTestId('status-line').textContent?.trim()
+function renderSubject() {
+	return renderInPane(Subject, { resourceName: 'test-board' })
+}
 
-const renderSubject = () => renderInPane(Subject, { resourceName: 'test-board' })
-
-const durationField = () => screen.getByRole('spinbutton', { name: /duration/iu })
-
-const executeButton = () => screen.getByRole('button', { name: 'Execute' })
-
-const chooseOfflineDeep = async () => {
+async function chooseOfflineDeep() {
 	await userEvent.click(screen.getByRole('combobox', { name: 'Mode' }))
 	await userEvent.click(await screen.findByRole('option', { name: 'Offline deep' }))
 }
 
-const typeDuration = async (duration: string) => {
+async function typeDuration(duration: string) {
 	if (duration !== '') await userEvent.type(durationField(), duration)
 }
 
-const armOfflineDeep = async (duration: string) => {
+async function armOfflineDeep(duration: string) {
 	await chooseOfflineDeep()
 	await typeDuration(duration)
 	await userEvent.click(executeButton())
 }
 
-const confirmOfflineDeep = () =>
-	userEvent.click(screen.getByRole('button', { name: 'Confirm Offline deep' }))
+function confirmOfflineDeep() {
+	return userEvent.click(screen.getByRole('button', { name: 'Confirm Offline deep' }))
+}
 
-const settleSend = async () => {
+async function settleSend() {
 	await mutationCall(METHOD).resolve()
 	await waitFor(() => {
-		expect(lastStatus(), 'status once the send settles').toBe('')
+		expect(statusText(), 'status once the send settles').toBe('')
 	})
 }
 
-const sentArguments = () => mutationCall(METHOD).args
+function sentArguments() {
+	return mutationCall(METHOD).args
+}
 
-const expectHeldBack = (button: HTMLElement, reason: string) => {
+function expectHeldBack(button: HTMLElement, reason: string) {
 	expect(button, 'aria-disabled').toBeDisabled()
 	expect(button, 'native disabled').not.toHaveAttribute('disabled')
 	expect(button, 'aria-busy').not.toHaveAttribute('aria-busy', 'true')
 	expect(button, 'reason').toHaveAccessibleDescription(reason)
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board PowerMode', () => {
 	it('sends nothing for a pick of Offline deep and shows the warning and Duration', async () => {
@@ -84,6 +89,7 @@ describe('Board PowerMode', () => {
 			mutationCalls().map((call) => call.method),
 			'sent methods'
 		).toEqual([METHOD])
+
 		expect(sentArguments(), 'sent arguments').toEqual([PowerMode.NORMAL])
 		expect(screen.queryByRole('button', { name: 'Confirm Offline deep' })).not.toBeInTheDocument()
 	})
@@ -119,7 +125,7 @@ describe('Board PowerMode', () => {
 
 			await armOfflineDeep(typed)
 
-			expect(lastStatus()).toBe(status)
+			expect(statusText()).toBe(status)
 		}
 	)
 
@@ -133,10 +139,12 @@ describe('Board PowerMode', () => {
 			mutationCalls().map((call) => call.method),
 			'sent methods'
 		).toEqual([METHOD])
+
 		expect(sentArguments(), 'sent arguments').toEqual([
 			PowerMode.OFFLINE_DEEP,
 			new Duration({ seconds: 30n }),
 		])
+
 		await settleSend()
 	})
 
@@ -177,7 +185,7 @@ describe('Board PowerMode', () => {
 		expect(mutationCalls(), 'sent calls').toEqual([])
 		expect(screen.getByRole('combobox', { name: 'Mode' }), 'Mode').toBeEnabled()
 		expect(durationField(), 'Duration').not.toHaveAttribute('readonly')
-		expect(lastStatus(), 'status').toBe('')
+		expect(statusText(), 'status').toBe('')
 	})
 
 	it('switches back to Normal by hiding the warning and Duration, and sends on one press', async () => {
@@ -192,10 +200,12 @@ describe('Board PowerMode', () => {
 			screen.queryByText('The board may stop answering until it wakes.'),
 			'warning'
 		).not.toBeInTheDocument()
+
 		expect(
 			screen.queryByRole('spinbutton', { name: /duration/iu }),
 			'Duration'
 		).not.toBeInTheDocument()
+
 		expect(sentArguments(), 'sent arguments').toEqual([PowerMode.NORMAL])
 	})
 
@@ -205,7 +215,7 @@ describe('Board PowerMode', () => {
 
 		await confirmOfflineDeep()
 
-		expect(lastStatus()).toBe('Sending Offline deep.')
+		expect(statusText()).toBe('Sending Offline deep.')
 		await settleSend()
 	})
 
@@ -216,7 +226,7 @@ describe('Board PowerMode', () => {
 		await mutationCall(METHOD).reject(new Error('board unreachable'))
 
 		await waitFor(() => {
-			expect(lastStatus()).toBe('Set power mode failed')
+			expect(statusText()).toBe('Set power mode failed')
 		})
 	})
 
@@ -225,12 +235,12 @@ describe('Board PowerMode', () => {
 		await userEvent.click(executeButton())
 		await mutationCall(METHOD).reject(new Error('board unreachable'))
 		await waitFor(() => {
-			expect(lastStatus(), 'status after the failure').toBe('Set power mode failed')
+			expect(statusText(), 'status after the failure').toBe('Set power mode failed')
 		})
 
 		await userEvent.click(executeButton())
 
-		expect(lastStatus()).toBe('Sending Normal.')
+		expect(statusText()).toBe('Sending Normal.')
 	})
 
 	it('reports a failed send to the section indicator', async () => {
@@ -267,6 +277,7 @@ describe('Board PowerMode', () => {
 					props: { partID: 'test-part', resourceName: 'test-board' },
 				},
 			})
+
 			const buttons = screen.getAllByRole('button', { name: 'Execute' })
 			const [widgetExecute, rowExecute] = buttons
 			if (widgetExecute === undefined || rowExecute === undefined) {

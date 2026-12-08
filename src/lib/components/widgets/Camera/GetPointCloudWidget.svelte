@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const BUSY_REASON = 'Wait for the point cloud in flight to finish.'
+</script>
+
 <script lang="ts">
 	import { CameraClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
@@ -28,19 +35,17 @@
 		refetchInterval: false,
 	}))
 
-	const getAddToDatasetAction = useAddToDatasetAction(() => ({
+	const readAddToDatasetAction = useAddToDatasetAction(() => ({
 		partID,
 		cameraName: resourceName,
 		methodName: 'getPointCloud',
 	}))
 
-	const BUSY_REASON = 'Wait for the point cloud in flight to finish.'
-
 	let isGettingPointCloud = $state(false)
 	let hasLastFetchFailed = $state(false)
 
 	// The button stays focusable while a fetch is in flight, so a press then is dropped here.
-	const getPointCloud = async () => {
+	async function fetchPointCloud() {
 		if (isGettingPointCloud) return
 		isGettingPointCloud = true
 		hasLastFetchFailed = false
@@ -59,19 +64,19 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-3"
 	method="GetPointCloud"
 	api={ResourceTriplets.Camera}
 	queries={[pointCloudQuery]}
-	class="grow flex-col gap-3"
 >
 	<div class="flex flex-col gap-2">
 		<HeldBack reason={isGettingPointCloud ? BUSY_REASON : undefined}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-dark button-compact"
+					type="button"
 					{...heldBack}
-					onclick={getPointCloud}
+					onclick={fetchPointCloud}
 				>
 					{#if isGettingPointCloud}
 						<span
@@ -88,9 +93,9 @@
 
 	{#if pointCloudQuery.data !== undefined}
 		<PcdWidget
-			data={pointCloudQuery.data}
 			label={resourceName}
-			addToDataset={getAddToDatasetAction()}
+			data={pointCloudQuery.data}
+			addToDataset={readAddToDatasetAction()}
 		/>
 	{/if}
 </ApiSection>

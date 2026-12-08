@@ -2,18 +2,43 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type JogQueueTiming, type JogRange, useJogQueue } from '../useJogQueue.svelte'
 
-const timing: JogQueueTiming = {
+const TIMING: JogQueueTiming = {
 	sendDebounceMs: 200,
 	holdRepeatDelayMs: 500,
 	holdRepeatIntervalMs: 100,
 	resultDisplayMs: 1000,
 }
 
-const from = (
+function from(
 	start: number,
 	min = Number.NEGATIVE_INFINITY,
 	max = Number.POSITIVE_INFINITY
-): JogRange => ({ start, min, max })
+): JogRange {
+	return { start, min, max }
+}
+
+function createSubject(send = vi.fn().mockResolvedValue(undefined)) {
+	return {
+		send,
+		queue: useJogQueue({ send, timing: TIMING }),
+	}
+}
+
+function pendingSend() {
+	const resolvers: (() => void)[] = []
+	const send = vi.fn(
+		() =>
+			new Promise<void>((resolve) => {
+				resolvers.push(resolve)
+			})
+	)
+
+	function resolveMoves() {
+		for (const resolve of resolvers) resolve()
+	}
+
+	return { send, resolveMoves }
+}
 
 describe('useJogQueue', () => {
 	beforeEach(() => {
@@ -23,25 +48,6 @@ describe('useJogQueue', () => {
 	afterEach(() => {
 		vi.useRealTimers()
 	})
-
-	const createSubject = (send = vi.fn().mockResolvedValue(undefined)) => ({
-		send,
-		queue: useJogQueue({ send, timing }),
-	})
-
-	const pendingSend = () => {
-		const resolvers: (() => void)[] = []
-		const send = vi.fn(
-			() =>
-				new Promise<void>((resolve) => {
-					resolvers.push(resolve)
-				})
-		)
-		const resolveMoves = () => {
-			for (const resolve of resolvers) resolve()
-		}
-		return { send, resolveMoves }
-	}
 
 	it('queues one step on tap', () => {
 		const { queue } = createSubject()
@@ -62,7 +68,7 @@ describe('useJogQueue', () => {
 		const { send, queue } = createSubject()
 
 		queue.tap(0, 5, from(30))
-		vi.advanceTimersByTime(timing.sendDebounceMs - 1)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs - 1)
 
 		expect(send).not.toHaveBeenCalled()
 	})
@@ -71,7 +77,7 @@ describe('useJogQueue', () => {
 		const { send, queue } = createSubject()
 
 		queue.tap(0, 5, from(30))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).toHaveBeenCalledWith(new Map([[0, 35]]), 0)
 	})
@@ -80,11 +86,11 @@ describe('useJogQueue', () => {
 		const { send, queue } = createSubject()
 
 		queue.tap(0, 5, from(30))
-		vi.advanceTimersByTime(timing.sendDebounceMs - 1)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs - 1)
 		queue.tap(0, 5, from(30))
-		vi.advanceTimersByTime(timing.sendDebounceMs - 1)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs - 1)
 		queue.tap(0, -1, from(30))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).toHaveBeenCalledTimes(1)
 		expect(send).toHaveBeenCalledWith(new Map([[0, 39]]), 0)
@@ -102,7 +108,7 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject()
 
 		queue.beginHold(0, 5, from(30))
-		vi.advanceTimersByTime(timing.holdRepeatDelayMs - 1)
+		vi.advanceTimersByTime(TIMING.holdRepeatDelayMs - 1)
 
 		expect(queue.entryFor(0)?.delta).toBe(5)
 	})
@@ -111,7 +117,7 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject()
 
 		queue.beginHold(0, 5, from(30))
-		vi.advanceTimersByTime(timing.holdRepeatDelayMs + timing.holdRepeatIntervalMs * 2)
+		vi.advanceTimersByTime(TIMING.holdRepeatDelayMs + TIMING.holdRepeatIntervalMs * 2)
 
 		expect(queue.entryFor(0)?.delta).toBe(15)
 	})
@@ -120,9 +126,9 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject()
 
 		queue.beginHold(0, 5, from(30))
-		vi.advanceTimersByTime(timing.holdRepeatDelayMs + timing.holdRepeatIntervalMs * 2)
+		vi.advanceTimersByTime(TIMING.holdRepeatDelayMs + TIMING.holdRepeatIntervalMs * 2)
 		queue.endHold()
-		vi.advanceTimersByTime(timing.holdRepeatIntervalMs * 3)
+		vi.advanceTimersByTime(TIMING.holdRepeatIntervalMs * 3)
 
 		expect(queue.entryFor(0)?.delta).toBe(15)
 	})
@@ -131,9 +137,9 @@ describe('useJogQueue', () => {
 		const { send, queue } = createSubject()
 
 		queue.beginHold(0, 5, from(30))
-		vi.advanceTimersByTime(timing.holdRepeatDelayMs + timing.holdRepeatIntervalMs * 2)
+		vi.advanceTimersByTime(TIMING.holdRepeatDelayMs + TIMING.holdRepeatIntervalMs * 2)
 		queue.endHold()
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send.mock.calls, 'sends made').toEqual([[new Map([[0, 45]]), 0]])
 	})
@@ -143,7 +149,7 @@ describe('useJogQueue', () => {
 
 		queue.beginHold(0, 5, from(0))
 		queue.beginHold(1, 5, from(0))
-		vi.advanceTimersByTime(timing.holdRepeatDelayMs + timing.holdRepeatIntervalMs * 3)
+		vi.advanceTimersByTime(TIMING.holdRepeatDelayMs + TIMING.holdRepeatIntervalMs * 3)
 
 		expect(
 			[queue.entryFor(0)?.delta, queue.entryFor(1)?.delta],
@@ -155,7 +161,7 @@ describe('useJogQueue', () => {
 		const { send, queue } = createSubject()
 
 		queue.endHold()
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).not.toHaveBeenCalled()
 	})
@@ -171,7 +177,7 @@ describe('useJogQueue', () => {
 		expect(queue.entryFor(1)).toMatchObject({ delta: -5, status: 'queuing' })
 		expect(send).not.toHaveBeenCalled()
 
-		vi.advanceTimersByTime(timing.sendDebounceMs - 100)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs - 100)
 		expect(send).toHaveBeenCalledTimes(1)
 		expect(send).toHaveBeenLastCalledWith(new Map([[0, 15]]), 0)
 
@@ -184,11 +190,11 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject(send)
 
 		queue.tap(0, 5, from(10))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 		expect(queue.entryFor(0)?.status).toBe('sending')
 
 		queue.tap(1, 5, from(20))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).toHaveBeenLastCalledWith(
 			new Map([
@@ -208,11 +214,11 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject()
 
 		queue.tap(0, 5, from(10))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 		expect(queue.entryFor(0)?.status, 'status of joint 0 before joint 1 is jogged').toBe('sent')
 
 		queue.tap(1, 5, from(20))
-		vi.advanceTimersByTime(timing.resultDisplayMs)
+		vi.advanceTimersByTime(TIMING.resultDisplayMs)
 
 		expect(queue.entryFor(0), 'entry of joint 0 after its result display').toBeUndefined()
 	})
@@ -221,9 +227,9 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject()
 
 		queue.tap(0, 5, from(10))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 		queue.tap(1, 5, from(20))
-		vi.advanceTimersByTime(timing.resultDisplayMs)
+		vi.advanceTimersByTime(TIMING.resultDisplayMs)
 
 		expect(queue.entryFor(1)).toMatchObject({ delta: 5, status: 'sending' })
 	})
@@ -232,7 +238,7 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject()
 
 		queue.tap(0, 5, from(10))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 		queue.tap(0, 3, from(15))
 
 		expect(queue.entryFor(0)).toMatchObject({
@@ -246,9 +252,9 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject()
 
 		queue.tap(0, 5, from(10))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 		queue.tap(0, 3, from(15))
-		await vi.advanceTimersByTimeAsync(timing.resultDisplayMs)
+		await vi.advanceTimersByTimeAsync(TIMING.resultDisplayMs)
 
 		expect(queue.entryFor(0)).toMatchObject({ delta: 3, status: 'sent' })
 	})
@@ -259,7 +265,7 @@ describe('useJogQueue', () => {
 		queue.tap(0, 15, from(350, -360, 360))
 
 		expect(queue.entryFor(0)?.delta).toBe(10)
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 		expect(send).toHaveBeenCalledWith(new Map([[0, 360]]), 0)
 	})
 
@@ -267,12 +273,12 @@ describe('useJogQueue', () => {
 		const { send, queue } = createSubject()
 
 		queue.beginHold(0, 5, from(350, -360, 360))
-		vi.advanceTimersByTime(timing.holdRepeatDelayMs + timing.holdRepeatIntervalMs * 5)
+		vi.advanceTimersByTime(TIMING.holdRepeatDelayMs + TIMING.holdRepeatIntervalMs * 5)
 
 		expect(queue.entryFor(0)?.delta).toBe(10)
 
 		queue.endHold()
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 		expect(send).toHaveBeenCalledWith(new Map([[0, 360]]), 0)
 	})
 
@@ -280,7 +286,7 @@ describe('useJogQueue', () => {
 		const { send, queue } = createSubject()
 
 		queue.tap(0, 5, from(360, -360, 360))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).not.toHaveBeenCalled()
 		expect(queue.entryFor(0)).toBeUndefined()
@@ -290,7 +296,7 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject(vi.fn().mockRejectedValue(new Error('arm offline')))
 
 		queue.tap(0, 5, from(0))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 
 		expect(queue.entryFor(0)?.status).toBe('failed')
 	})
@@ -299,8 +305,8 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject(vi.fn().mockRejectedValue(new Error('arm offline')))
 
 		queue.tap(0, 5, from(0))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
-		await vi.advanceTimersByTimeAsync(timing.resultDisplayMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.resultDisplayMs)
 
 		expect(queue.entryFor(0)).toBeUndefined()
 	})
@@ -311,9 +317,9 @@ describe('useJogQueue', () => {
 		)
 
 		queue.tap(0, 5, from(10))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 		queue.tap(1, 5, from(20))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 
 		expect(send).toHaveBeenLastCalledWith(new Map([[1, 25]]), 1)
 	})
@@ -323,7 +329,7 @@ describe('useJogQueue', () => {
 
 		queue.tap(0, 5, from(358, -360, 360))
 		queue.tap(0, -5, from(358, -360, 360))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).toHaveBeenCalledWith(new Map([[0, 355]]), 0)
 	})
@@ -333,7 +339,7 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject(send)
 
 		queue.tap(0, 5, from(0))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 		expect(queue.entryFor(0)?.status).toBe('sending')
 
 		queue.tap(0, 5, from(0))
@@ -345,7 +351,7 @@ describe('useJogQueue', () => {
 
 		queue.tap(0, 5, from(0))
 		queue.tap(0, -5, from(0))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).not.toHaveBeenCalled()
 		expect(queue.entryFor(0)).toBeUndefined()
@@ -357,7 +363,7 @@ describe('useJogQueue', () => {
 		queue.tap(0, 5, from(0))
 		queue.tap(1, 5, from(0))
 		queue.dispose()
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).not.toHaveBeenCalled()
 	})
@@ -367,7 +373,7 @@ describe('useJogQueue', () => {
 
 		queue.beginHold(0, 5, from(0))
 		queue.dispose()
-		vi.advanceTimersByTime(timing.holdRepeatDelayMs + timing.holdRepeatIntervalMs * 3)
+		vi.advanceTimersByTime(TIMING.holdRepeatDelayMs + TIMING.holdRepeatIntervalMs * 3)
 
 		expect(queue.entryFor(0)?.delta).toBe(5)
 	})
@@ -376,9 +382,9 @@ describe('useJogQueue', () => {
 		const { queue } = createSubject()
 
 		queue.tap(0, 5, from(0))
-		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 		queue.dispose()
-		await vi.advanceTimersByTimeAsync(timing.resultDisplayMs)
+		await vi.advanceTimersByTimeAsync(TIMING.resultDisplayMs)
 
 		expect(queue.entryFor(0)?.status).toBe('sent')
 	})
@@ -388,7 +394,7 @@ describe('useJogQueue', () => {
 		queue.tap(0, 5, from(10))
 
 		queue.cancel()
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect([queue.entryFor(0), send.mock.calls.length]).toEqual([undefined, 0])
 	})
@@ -398,9 +404,9 @@ describe('useJogQueue', () => {
 		queue.beginHold(0, 5, from(10))
 
 		queue.cancel()
-		vi.advanceTimersByTime(timing.holdRepeatDelayMs + timing.holdRepeatIntervalMs)
+		vi.advanceTimersByTime(TIMING.holdRepeatDelayMs + TIMING.holdRepeatIntervalMs)
 		queue.endHold()
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect([queue.entryFor(0), send.mock.calls.length]).toEqual([undefined, 0])
 	})
@@ -409,7 +415,7 @@ describe('useJogQueue', () => {
 		const { send } = pendingSend()
 		const { queue } = createSubject(send)
 		queue.tap(0, 5, from(10))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		queue.cancel()
 
@@ -446,7 +452,7 @@ describe('useJogQueue', () => {
 		const { queue, send } = createSubject()
 
 		queue.seek(0, 40, from(10))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).not.toHaveBeenCalled()
 	})
@@ -456,7 +462,7 @@ describe('useJogQueue', () => {
 		queue.seek(0, 40, from(10))
 
 		queue.endSeek(0)
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		expect(send).toHaveBeenCalledWith(new Map([[0, 40]]), 0)
 	})
@@ -465,7 +471,7 @@ describe('useJogQueue', () => {
 		const { send } = pendingSend()
 		const { queue } = createSubject(send)
 		queue.tap(0, 5, from(10))
-		vi.advanceTimersByTime(timing.sendDebounceMs)
+		vi.advanceTimersByTime(TIMING.sendDebounceMs)
 
 		queue.seek(0, 40, from(10))
 

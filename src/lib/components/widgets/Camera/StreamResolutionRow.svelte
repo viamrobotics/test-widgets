@@ -1,3 +1,14 @@
+<script
+	module
+	lang="ts"
+>
+	const BUSY_REASON = 'Wait for the resolution change in flight to finish.'
+	const NO_OPTIONS_REASON = 'The camera returned no resolution options.'
+	// The hint is always there. A Select that gains or loses its hint redraws its trigger and loses its popover anchor.
+	const RESOLUTION_HINT =
+		'Execute sets the stream to the picked size. Reset returns it to the default.'
+</script>
+
 <script lang="ts">
 	import { createMutation, createQuery } from '@tanstack/svelte-query'
 	import { Select } from '@viamrobotics/prime-controls'
@@ -5,9 +16,9 @@
 	import { useRobotClient } from '@viamrobotics/svelte-sdk'
 	import { assertExists } from '#lib/assert.js'
 	import HeldBack from '#lib/components/HeldBack.svelte'
-	import { useReportedError } from '#lib/components/MediaFrame/use-reported-error.svelte.js'
+	import { useReportedError } from '#lib/components/MediaFrame/useReportedError.svelte.js'
 
-	type ResolutionChange = { kind: 'set'; resolution: streamApi.Resolution } | { kind: 'reset' }
+	import type { ResolutionChange } from './stream-resolution-row'
 
 	interface Props {
 		partID: string
@@ -16,39 +27,7 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const robotClient = useRobotClient(() => partID)
-	const streamClient = $derived(
-		robotClient.current ? new StreamClient(robotClient.current) : undefined
-	)
-
-	// getOptions answers an empty list when the camera has no options, so it does not reject.
-	const optionsQuery = createQuery(() => ({
-		queryKey: [partID, resourceName, 'getOptions'],
-		queryFn: () => {
-			assertExists(streamClient, 'Expected stream client')
-			return streamClient.getOptions(resourceName)
-		},
-		enabled: streamClient !== undefined,
-		refetchOnWindowFocus: false,
-	}))
-
-	const resolutionKey = ({ width, height }: streamApi.Resolution) => `${width} x ${height}`
-
-	const resolutionOptions = $derived(optionsQuery.data ?? [])
-
-	const resolutionItems = $derived(
-		resolutionOptions.map((resolution) => ({
-			value: resolutionKey(resolution),
-			label: resolutionKey(resolution),
-		}))
-	)
-
-	// The first option until the person picks one.
-	let pickedResolutionKey = $state<string>()
-	const selectedResolution = $derived(
-		resolutionOptions.find((resolution) => resolutionKey(resolution) === pickedResolutionKey) ??
-			resolutionOptions[0]
-	)
+	const noOptionsReasonId = $props.id()
 
 	const resolutionMutation = createMutation(() => ({
 		mutationKey: [partID, resourceName, 'setOptions'],
@@ -61,11 +40,50 @@
 					change.resolution.height
 				)
 			}
+
 			return streamClient.resetOptions(resourceName)
 		},
 	}))
 
+	const robotClient = useRobotClient(() => partID)
+
 	useReportedError(() => resolutionMutation.error)
+
+	// The first option until the person picks one.
+	let pickedResolutionKey = $state<string>()
+
+	const streamClient = $derived(
+		robotClient.current ? new StreamClient(robotClient.current) : undefined
+	)
+
+	// getOptions answers an empty list when the camera has no options, so it does not reject.
+	const optionsQuery = createQuery(() => ({
+		queryKey: [partID, resourceName, 'getOptions'],
+		enabled: streamClient !== undefined,
+		refetchOnWindowFocus: false,
+		queryFn: () => {
+			assertExists(streamClient, 'Expected stream client')
+			return streamClient.getOptions(resourceName)
+		},
+	}))
+
+	function resolutionKey({ width, height }: streamApi.Resolution) {
+		return `${width} x ${height}`
+	}
+
+	const resolutionOptions = $derived(optionsQuery.data ?? [])
+
+	const resolutionItems = $derived(
+		resolutionOptions.map((resolution) => ({
+			value: resolutionKey(resolution),
+			label: resolutionKey(resolution),
+		}))
+	)
+
+	const selectedResolution = $derived(
+		resolutionOptions.find((resolution) => resolutionKey(resolution) === pickedResolutionKey) ??
+			resolutionOptions[0]
+	)
 
 	// Reset and Execute each set the stream's size, so one in flight holds both rather than racing them.
 	const isSettingResolution = $derived(resolutionMutation.isPending)
@@ -73,19 +91,12 @@
 	const isResettingResolution = $derived(
 		isSettingResolution && resolutionMutation.variables?.kind === 'reset'
 	)
+
 	const isExecutingResolution = $derived(
 		isSettingResolution && resolutionMutation.variables?.kind === 'set'
 	)
 
-	const BUSY_REASON = 'Wait for the resolution change in flight to finish.'
-	const NO_OPTIONS_REASON = 'The camera returned no resolution options.'
-	// The hint is always there. A Select that gains or loses its hint redraws its trigger and loses its popover anchor.
-	const RESOLUTION_HINT =
-		'Execute sets the stream to the picked size. Reset returns it to the default.'
-
-	const getSelectedResolutionKey = () =>
-		selectedResolution ? resolutionKey(selectedResolution) : undefined
-	const selectResolution = (next: string | undefined) => {
+	function selectResolution(next: string | undefined) {
 		pickedResolutionKey = next
 	}
 
@@ -96,17 +107,15 @@
 	})
 
 	// The buttons stay focusable while a call is in flight, so a press then is dropped here.
-	const resetResolution = () => {
+	function resetResolution() {
 		if (isSettingResolution) return
 		resolutionMutation.mutate({ kind: 'reset' })
 	}
 
-	const executeResolution = () => {
+	function executeResolution() {
 		if (isSettingResolution || !selectedResolution) return
 		resolutionMutation.mutate({ kind: 'set', resolution: selectedResolution })
 	}
-
-	const noOptionsReasonId = $props.id()
 </script>
 
 <div class="flex flex-wrap items-center gap-2">
@@ -116,19 +125,24 @@
 		</span>
 		<div class="max-w-50 min-w-0 flex-1">
 			<Select
+				bind:value={
+					() => (selectedResolution ? resolutionKey(selectedResolution) : undefined),
+					selectResolution
+				}
+				aria-label="Resolution (width x height)"
 				items={resolutionItems}
-				bind:value={getSelectedResolutionKey, selectResolution}
 				placeholder="Camera did not return resolution options"
 				hint={RESOLUTION_HINT}
-				aria-label="Resolution (width x height)"
 				aria-disabled={hasOptions ? undefined : true}
 				aria-describedby={hasOptions ? undefined : noOptionsReasonId}
 			/>
 			{#if !hasOptions}
 				<span
 					id={noOptionsReasonId}
-					class="sr-only">{NO_OPTIONS_REASON}</span
+					class="sr-only"
 				>
+					{NO_OPTIONS_REASON}
+				</span>
 			{/if}
 		</div>
 	</div>
@@ -136,8 +150,8 @@
 		<HeldBack reason={resetBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-xs button-dark"
+					type="button"
 					{...heldBack}
 					onclick={resetResolution}
 				>
@@ -154,8 +168,8 @@
 		<HeldBack reason={executeBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					type="button"
 					class="button button-xs button-dark"
+					type="button"
 					{...heldBack}
 					onclick={executeResolution}
 				>

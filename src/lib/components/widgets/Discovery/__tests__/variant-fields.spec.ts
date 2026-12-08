@@ -1,20 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DiscoveredResource } from '../group-discoveries'
-
 import { variantFields } from '../variant-fields'
-import { makeConfig, webcamModes } from './__fixtures__/discoveries-config'
+import { makeConfig, webcamModes } from './fixtures/discoveries-config'
+import { resourceOf } from './fixtures/resource-of'
 
-const resourceOf = (...variants: DiscoveredResource['variants']): DiscoveredResource => ({
-	name: 'x',
-	api: 'a',
-	model: 'm',
-	variants,
-})
+const webcam = resourceOf(...webcamModes)
 
 describe('variantFields', () => {
-	const webcam = resourceOf(...webcamModes)
-
 	it('lists every value of every control in first-seen order', () => {
 		const fields = variantFields(webcam)
 		const byKey = Object.fromEntries(fields.map((field) => [field.key, field]))
@@ -57,6 +49,7 @@ describe('variantFields', () => {
 			hasAbsent: true,
 			isControl: true,
 		})
+
 		expect(fields.find((field) => field.key === 'width_px')).toMatchObject({
 			hasAbsent: false,
 			isControl: false,

@@ -1,30 +1,33 @@
 import type { KinematicsData } from '@viamrobotics/sdk'
+import type { NumberRange } from '#lib/number-range.js'
 
 import { describe, expect, it } from 'vitest'
 
 import {
-	getJointPositionLimits,
-	getOutOfBoundsSide,
+	collectJointPositionLimits,
+	findOutOfBoundsSide,
 	isOutsideJointLimit,
 	kinematicsOf,
 } from '../joint-position-limits'
 
-const kinematics = (
+function kinematics(
 	type: KinematicsData['kinematic_param_type'],
-	joints: { min: number; max: number }[]
-): KinematicsData => ({
-	name: 'test-arm',
-	kinematic_param_type: type,
-	joints: joints.map(({ min, max }, index) => ({
-		id: `joint-${index}`,
-		type: 'revolute',
-		parent: 'world',
-		axis: { x: 0, y: 0, z: 1 },
-		min,
-		max,
-	})),
-	links: [],
-})
+	joints: NumberRange[]
+): KinematicsData {
+	return {
+		name: 'test-arm',
+		kinematic_param_type: type,
+		joints: joints.map(({ min, max }, index) => ({
+			id: `joint-${index}`,
+			type: 'revolute',
+			parent: 'world',
+			axis: { x: 0, y: 0, z: 1 },
+			min,
+			max,
+		})),
+		links: [],
+	}
+}
 
 describe('isOutsideJointLimit', () => {
 	it.each([
@@ -47,17 +50,17 @@ describe('isOutsideJointLimit', () => {
 	})
 })
 
-describe('getOutOfBoundsSide', () => {
+describe('findOutOfBoundsSide', () => {
 	it('returns below-min when value is under the minimum', () => {
-		expect(getOutOfBoundsSide(-91, -90, 90)).toBe('below-min')
+		expect(findOutOfBoundsSide(-91, -90, 90)).toBe('below-min')
 	})
 
 	it('returns above-max when value is over the maximum', () => {
-		expect(getOutOfBoundsSide(91, -90, 90)).toBe('above-max')
+		expect(findOutOfBoundsSide(91, -90, 90)).toBe('above-max')
 	})
 
 	it('returns null when value is in range', () => {
-		expect(getOutOfBoundsSide(0, -90, 90)).toBeNull()
+		expect(findOutOfBoundsSide(0, -90, 90)).toBeNull()
 	})
 
 	it.each([-90, 90])(
@@ -65,7 +68,7 @@ describe('getOutOfBoundsSide', () => {
 		(value) => {
 			expect(
 				{
-					side: getOutOfBoundsSide(value, -90, 90),
+					side: findOutOfBoundsSide(value, -90, 90),
 					outside: isOutsideJointLimit(value, -90, 90),
 				},
 				`bound ${value}`
@@ -88,9 +91,9 @@ describe('kinematicsOf', () => {
 	})
 })
 
-describe('getJointPositionLimits', () => {
+describe('collectJointPositionLimits', () => {
 	it('reads the limits of an SVA arm', () => {
-		const limits = getJointPositionLimits(
+		const limits = collectJointPositionLimits(
 			kinematics('SVA', [
 				{ min: -90, max: 90 },
 				{ min: -45, max: 135 },
@@ -104,15 +107,15 @@ describe('getJointPositionLimits', () => {
 	})
 
 	it('reads no limits from a kinematics type it does not parse', () => {
-		expect(getJointPositionLimits(kinematics('URDF', [{ min: -90, max: 90 }]))).toEqual([])
+		expect(collectJointPositionLimits(kinematics('URDF', [{ min: -90, max: 90 }]))).toEqual([])
 	})
 
 	it('reads no limits from an SVA result with no joints', () => {
-		expect(getJointPositionLimits(kinematics('SVA', []))).toEqual([])
+		expect(collectJointPositionLimits(kinematics('SVA', []))).toEqual([])
 	})
 
 	it('passes a min greater than max through as it is', () => {
-		expect(getJointPositionLimits(kinematics('SVA', [{ min: 90, max: -90 }]))).toEqual([
+		expect(collectJointPositionLimits(kinematics('SVA', [{ min: 90, max: -90 }]))).toEqual([
 			{ minDegrees: 90, maxDegrees: -90 },
 		])
 	})

@@ -1,31 +1,26 @@
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render } from '@testing-library/svelte'
 import { GripperClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { executeButton, stopButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
-	mutationCalls,
+	mutationMethods,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import GoToInputsWidget from '../GoToInputsWidget.svelte'
 import GrabWidget from '../GrabWidget.svelte'
 import OpenWidget from '../OpenWidget.svelte'
 import StopWidget from '../StopWidget.svelte'
+import { grab, open } from './fixtures/gripper-buttons'
+
+const props = { partID: 'test-part', resourceName: 'test-gripper' }
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const PROPS = { partID: 'test-part', resourceName: 'test-gripper' }
-
-const open = () => screen.getByRole('button', { name: 'Open' })
-const grab = () => screen.getByRole('button', { name: 'Grab' })
-const stop = () => screen.getByRole('button', { name: /^stop$/iu })
-const execute = () => screen.getByRole('button', { name: 'Execute' })
-
-const sentMethods = () => mutationCalls().map((call) => call.method)
 
 describe('Gripper widgets sharing one WidgetsProvider', () => {
 	beforeEach(() => {
@@ -34,8 +29,9 @@ describe('Gripper widgets sharing one WidgetsProvider', () => {
 
 	it('holds Open and Grab back while Open is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [OpenWidget, GrabWidget, StopWidget], props: PROPS },
+			props: { component: [OpenWidget, GrabWidget, StopWidget], props },
 		})
+
 		expect(grab()).toBeEnabled()
 
 		await fireEvent.click(open())
@@ -46,18 +42,19 @@ describe('Gripper widgets sharing one WidgetsProvider', () => {
 
 	it('sends Stop while Open is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [OpenWidget, GrabWidget, StopWidget], props: PROPS },
+			props: { component: [OpenWidget, GrabWidget, StopWidget], props },
 		})
+
 		await fireEvent.click(open())
-		expect(stop()).toBeEnabled()
+		expect(stopButton()).toBeEnabled()
 
-		await fireEvent.click(stop())
+		await fireEvent.click(stopButton())
 
-		expect(sentMethods()).toEqual(['open', 'stop'])
+		expect(mutationMethods()).toEqual(['open', 'stop'])
 	})
 
 	it('enables Grab again once Open settles', async () => {
-		render(InWidgetsProvider, { props: { component: [OpenWidget, GrabWidget], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [OpenWidget, GrabWidget], props } })
 		await fireEvent.click(open())
 		expect(grab()).toBeDisabled()
 
@@ -68,10 +65,10 @@ describe('Gripper widgets sharing one WidgetsProvider', () => {
 
 	it('holds Open and Grab back while GoToInputs is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [OpenWidget, GrabWidget, GoToInputsWidget], props: PROPS },
+			props: { component: [OpenWidget, GrabWidget, GoToInputsWidget], props },
 		})
 
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
 
 		expect(open()).toBeDisabled()
 		expect(grab()).toBeDisabled()
@@ -80,25 +77,26 @@ describe('Gripper widgets sharing one WidgetsProvider', () => {
 
 	it('holds Open and Execute back while Grab is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [OpenWidget, GrabWidget, GoToInputsWidget], props: PROPS },
+			props: { component: [OpenWidget, GrabWidget, GoToInputsWidget], props },
 		})
 
 		await fireEvent.click(grab())
 
 		expect(open()).toBeDisabled()
-		expect(execute()).toBeDisabled()
+		expect(executeButton()).toBeDisabled()
 	})
 
 	it('sends nothing from Execute while Open is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [OpenWidget, GoToInputsWidget], props: PROPS },
+			props: { component: [OpenWidget, GoToInputsWidget], props },
 		})
+
 		await fireEvent.click(open())
-		expect(execute()).toBeDisabled()
+		expect(executeButton()).toBeDisabled()
 
-		await fireEvent.click(execute())
+		await fireEvent.click(executeButton())
 
-		expect(sentMethods()).toEqual(['open'])
+		expect(mutationMethods()).toEqual(['open'])
 	})
 
 	it.each([
@@ -108,10 +106,10 @@ describe('Gripper widgets sharing one WidgetsProvider', () => {
 		render(InWidgetsProvider, {
 			props: {
 				component: [
-					{ component: GrabWidget, props: PROPS },
+					{ component: GrabWidget, props },
 					{ component: OpenWidget, props: { partID, resourceName } },
 				],
-				props: PROPS,
+				props,
 			},
 		})
 

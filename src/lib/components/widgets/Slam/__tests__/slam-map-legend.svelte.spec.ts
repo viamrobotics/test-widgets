@@ -5,10 +5,13 @@ import userEvent from '@testing-library/user-event'
 import SlamMap2D from '#lib/components/Slam/map2d/index.svelte'
 import { describe, expect, it } from 'vitest'
 
-const renderMap = (props: { legendOpen?: boolean; helpers?: boolean } = {}) =>
-	render(SlamMap2D, { props: { onClick: () => {}, ...props } })
+function renderMap(props: { legendOpen?: boolean; helpers?: boolean } = {}) {
+	return render(SlamMap2D, { props: { onclick: () => {}, ...props } })
+}
 
-const legendButton = () => screen.getByRole('button', { name: 'Legend' })
+function legendButton() {
+	return screen.getByRole('button', { name: 'Legend' })
+}
 
 describe('SlamMap2D legend', () => {
 	it.each([

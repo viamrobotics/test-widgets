@@ -5,7 +5,7 @@ the control back on the live value. It keeps its box while the control is unedit
 so the row never changes width. A `NumberField` or `Point` takes its reset as `action` instead.
 
 ```svelte
-<JointPositionSlider label="Joint 0" value={target} {onValueChange} />
+<JointPositionSlider label="Joint 0" bind:value={target} />
 <ResetToCurrentButton label="joint 0" current="12.5°" {isEdited} onreset={reset} />
 ```
 -->
@@ -30,10 +30,10 @@ so the row never changes width. A `NumberField` or `Point` takes its reset as `a
 <Tooltip disabled={!isEdited}>
 	<Tooltip.Trigger class="flex shrink-0">
 		<button
-			type="button"
+			aria-label="Reset {label} to {current}"
 			class="input-button -my-1"
 			style:visibility={isEdited ? undefined : 'hidden'}
-			aria-label="Reset {label} to {current}"
+			type="button"
 			onclick={onreset}
 		>
 			<Icon

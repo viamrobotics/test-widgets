@@ -26,7 +26,7 @@ const readBasePath = (): '' | `/${string}` => {
 const WEBGL_SPECS = [
 	'src/lib/__tests__/resource-widgets-class-floor.svelte.spec.ts',
 	'src/lib/components/Slam/map2d/__tests__/MotionPath.svelte.spec.ts',
-	'src/lib/components/Slam/map2d/hooks/use-raycast-click/__tests__/use-raycast-click.svelte.spec.ts',
+	'src/lib/components/Slam/map2d/hooks/__tests__/useRaycastClick.svelte.spec.ts',
 	'src/lib/components/widgets/Camera/__tests__/CameraControls.svelte.spec.ts',
 	'src/lib/components/widgets/Camera/__tests__/GetPointCloudWidget.svelte.spec.ts',
 	'src/lib/components/widgets/Camera/__tests__/LiveThreeSixtyCameraView.svelte.spec.ts',
@@ -96,6 +96,7 @@ export default defineConfig({
 					},
 					include: ['src/**/*.svelte.spec.ts', 'src/**/*.spec.ts'],
 					exclude: WEBGL_SPECS,
+					setupFiles: ['src/test/public-sans-setup.ts'],
 				},
 			},
 			{
@@ -109,6 +110,7 @@ export default defineConfig({
 					},
 					include: WEBGL_SPECS,
 					fileParallelism: false,
+					setupFiles: ['src/test/public-sans-setup.ts'],
 				},
 			},
 		],

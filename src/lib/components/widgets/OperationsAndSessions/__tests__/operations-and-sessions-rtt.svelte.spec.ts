@@ -7,17 +7,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Subject from '../OperationsAndSessions.svelte'
 import WithQueryClientFixture, {
 	type WithQueryClientProps,
-} from './__fixtures__/WithQueryClient.svelte'
+} from './fixtures/WithQueryClient.svelte'
 
 const WithQueryClient: Component<WithQueryClientProps<ComponentProps<typeof Subject>>> =
 	WithQueryClientFixture
 
-const PART_ID = 'part-id'
-const OTHER_PART_ID = 'other-part-id'
-const HEALTHY_MS = 30
-const OTHER_HEALTHY_MS = 40
-const PAST_WARNING_MS = 700
-const IDLE_MS = 600
+const partId = 'part-id'
+
+const otherPartId = 'other-part-id'
+
+const healthyMs = 30
+
+const otherHealthyMs = 40
+
+const pastWarningMs = 700
+
+const idleMs = 600
 
 const state = vi.hoisted(
 	(): {
@@ -33,66 +38,70 @@ const state = vi.hoisted(
 	})
 )
 
+let activeQueryClient: QueryClient
+
+const operationsKey = keyFor(partId, 'getOperations')
+
+function keyFor(partID: string, method: string) {
+	return ['viam-svelte-sdk', 'partID', partID, 'robotClient', method]
+}
+
+function mountWidget(queryClient: QueryClient, partID = partId) {
+	return render(WithQueryClient, {
+		props: { widget: Subject, widgetProps: { partID }, client: queryClient },
+	})
+}
+
+async function fetchedOnce(queryClient: QueryClient, partID = partId) {
+	return waitFor(() => {
+		expect(queryClient.getQueryState(keyFor(partID, 'getOperations'))?.status).toBe('success')
+	})
+}
+
+function unmeasuredPill() {
+	return screen.getByText('RTT -')
+}
+
 vi.mock('@viamrobotics/svelte-sdk', async () => {
 	const { createQuery } = await import('@tanstack/svelte-query')
-	const respondAfter = async (delayMs: number) => {
+	async function respondAfter(delayMs: number) {
 		if (delayMs > 0) {
 			vi.advanceTimersByTime(delayMs)
 		}
+
 		return []
 	}
-	const respondToOperations = async () => {
+
+	async function respondToOperations() {
 		await respondAfter(state.operationsDelayMs)
 		if (state.operationsFail) {
 			throw new Error('operations unavailable')
 		}
+
 		return []
 	}
+
 	return {
-		...(await import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')),
+		...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
 		createRobotQuery: (client: { partID: string }, method: string) =>
 			createQuery(() => ({
 				queryKey: ['viam-svelte-sdk', 'partID', client.partID, 'robotClient', method],
+				retry: false,
 				queryFn: async () =>
 					method === 'getOperations' ? respondToOperations() : respondAfter(state.sessionsDelayMs),
 				enabled: () => state.isConnected,
-				retry: false,
 			})),
 	}
 })
 
-const keyFor = (partID: string, method: string) => [
-	'viam-svelte-sdk',
-	'partID',
-	partID,
-	'robotClient',
-	method,
-]
-
-const operationsKey = keyFor(PART_ID, 'getOperations')
-
-const mountWidget = (queryClient: QueryClient, partID = PART_ID) =>
-	render(WithQueryClient, {
-		props: { widget: Subject, widgetProps: { partID }, client: queryClient },
-	})
-
-const fetchedOnce = async (queryClient: QueryClient, partID = PART_ID) =>
-	waitFor(() => {
-		expect(queryClient.getQueryState(keyFor(partID, 'getOperations'))?.status).toBe('success')
-	})
-
-const unmeasuredPill = () => screen.getByText('RTT -')
-
 describe('OperationsAndSessions round trip time', () => {
-	let queryClient: QueryClient
-
 	beforeEach(() => {
 		vi.useFakeTimers({ toFake: ['performance'] })
 		state.operationsDelayMs = 0
 		state.sessionsDelayMs = 0
 		state.isConnected = true
 		state.operationsFail = false
-		queryClient = new QueryClient()
+		activeQueryClient = new QueryClient()
 	})
 
 	afterEach(() => {
@@ -101,7 +110,7 @@ describe('OperationsAndSessions round trip time', () => {
 
 	it('reads RTT - before any round trip completes', () => {
 		state.isConnected = false
-		mountWidget(queryClient)
+		mountWidget(activeQueryClient)
 
 		expect(unmeasuredPill()).toHaveClass('badge', 'badge-neutral')
 		expect(screen.queryByText(/healthy/u)).not.toBeInTheDocument()
@@ -109,23 +118,24 @@ describe('OperationsAndSessions round trip time', () => {
 
 	it('reads RTT - while every poll fails', async () => {
 		state.operationsFail = true
-		mountWidget(queryClient)
+		mountWidget(activeQueryClient)
 
 		await waitFor(() => {
-			expect(queryClient.getQueryState(operationsKey)?.status).toBe('error')
+			expect(activeQueryClient.getQueryState(operationsKey)?.status).toBe('error')
 		})
+
 		expect(unmeasuredPill()).toHaveClass('badge', 'badge-neutral')
 		expect(screen.queryByText(/healthy/u)).not.toBeInTheDocument()
 	})
 
 	it('drops the pill back to RTT - when a read fails after a good one', async () => {
-		state.operationsDelayMs = HEALTHY_MS
-		mountWidget(queryClient)
-		await fetchedOnce(queryClient)
-		await screen.findByText(`RTT ${HEALTHY_MS} ms, healthy`)
+		state.operationsDelayMs = healthyMs
+		mountWidget(activeQueryClient)
+		await fetchedOnce(activeQueryClient)
+		await screen.findByText(`RTT ${healthyMs} ms, healthy`)
 		state.operationsFail = true
 
-		await queryClient.refetchQueries({ queryKey: operationsKey })
+		await activeQueryClient.refetchQueries({ queryKey: operationsKey })
 
 		expect(await screen.findByText('RTT -')).toHaveClass('badge', 'badge-neutral')
 		expect(screen.queryByText(/healthy/u)).not.toBeInTheDocument()
@@ -133,81 +143,81 @@ describe('OperationsAndSessions round trip time', () => {
 
 	it('times a first fetch from its own start, not from mount', async () => {
 		state.isConnected = false
-		state.operationsDelayMs = HEALTHY_MS
-		mountWidget(queryClient)
-		vi.advanceTimersByTime(IDLE_MS)
+		state.operationsDelayMs = healthyMs
+		mountWidget(activeQueryClient)
+		vi.advanceTimersByTime(idleMs)
 		state.isConnected = true
 
-		await queryClient.refetchQueries({ queryKey: operationsKey })
+		await activeQueryClient.refetchQueries({ queryKey: operationsKey })
 
-		expect(await screen.findByText(`RTT ${HEALTHY_MS} ms, healthy`)).toHaveClass('badge-success')
+		expect(await screen.findByText(`RTT ${healthyMs} ms, healthy`)).toHaveClass('badge-success')
 	})
 
 	it('reads a refetch delayed past the warning threshold as failing', async () => {
-		state.operationsDelayMs = HEALTHY_MS
-		mountWidget(queryClient)
-		await fetchedOnce(queryClient)
-		state.operationsDelayMs = PAST_WARNING_MS
+		state.operationsDelayMs = healthyMs
+		mountWidget(activeQueryClient)
+		await fetchedOnce(activeQueryClient)
+		state.operationsDelayMs = pastWarningMs
 
-		await queryClient.refetchQueries({ queryKey: operationsKey })
+		await activeQueryClient.refetchQueries({ queryKey: operationsKey })
 
-		expect(await screen.findByText(`RTT ${PAST_WARNING_MS} ms, failing`)).toHaveClass(
-			'badge-danger'
-		)
+		expect(await screen.findByText(`RTT ${pastWarningMs} ms, failing`)).toHaveClass('badge-danger')
 	})
 
 	it('does not set the time from a manual write to the operations query', async () => {
 		state.isConnected = false
-		mountWidget(queryClient)
+		mountWidget(activeQueryClient)
 
-		queryClient.setQueryData(operationsKey, [])
+		activeQueryClient.setQueryData(operationsKey, [])
 
 		await waitFor(() => {
-			expect(queryClient.getQueryState(operationsKey)?.status).toBe('success')
+			expect(activeQueryClient.getQueryState(operationsKey)?.status).toBe('success')
 		})
+
 		expect(unmeasuredPill()).toBeInTheDocument()
 	})
 
 	it('ignores a round trip of another part', async () => {
-		state.operationsDelayMs = HEALTHY_MS
-		mountWidget(queryClient)
-		await screen.findByText(`RTT ${HEALTHY_MS} ms, healthy`)
+		state.operationsDelayMs = healthyMs
+		mountWidget(activeQueryClient)
+		await screen.findByText(`RTT ${healthyMs} ms, healthy`)
 
-		await queryClient.fetchQuery({
-			queryKey: keyFor(OTHER_PART_ID, 'getOperations'),
+		await activeQueryClient.fetchQuery({
+			queryKey: keyFor(otherPartId, 'getOperations'),
 			queryFn: () => {
-				vi.advanceTimersByTime(PAST_WARNING_MS)
+				vi.advanceTimersByTime(pastWarningMs)
 				return []
 			},
 		})
 
-		expect(screen.getByText(`RTT ${HEALTHY_MS} ms, healthy`)).toBeInTheDocument()
+		expect(screen.getByText(`RTT ${healthyMs} ms, healthy`)).toBeInTheDocument()
 	})
 
 	it('ignores a round trip of another method', async () => {
-		state.operationsDelayMs = HEALTHY_MS
-		mountWidget(queryClient)
-		await screen.findByText(`RTT ${HEALTHY_MS} ms, healthy`)
-		state.sessionsDelayMs = PAST_WARNING_MS
+		state.operationsDelayMs = healthyMs
+		mountWidget(activeQueryClient)
+		await screen.findByText(`RTT ${healthyMs} ms, healthy`)
+		state.sessionsDelayMs = pastWarningMs
 
-		await queryClient.refetchQueries({ queryKey: keyFor(PART_ID, 'getSessions') })
+		await activeQueryClient.refetchQueries({ queryKey: keyFor(partId, 'getSessions') })
 
-		expect(screen.getByText(`RTT ${HEALTHY_MS} ms, healthy`)).toBeInTheDocument()
+		expect(screen.getByText(`RTT ${healthyMs} ms, healthy`)).toBeInTheDocument()
 	})
 
 	it('times the operations of the new part when partID changes', async () => {
-		state.operationsDelayMs = HEALTHY_MS
-		const { rerender } = mountWidget(queryClient)
-		await screen.findByText(`RTT ${HEALTHY_MS} ms, healthy`)
-		state.operationsDelayMs = OTHER_HEALTHY_MS
+		state.operationsDelayMs = healthyMs
+		const { rerender } = mountWidget(activeQueryClient)
+		await screen.findByText(`RTT ${healthyMs} ms, healthy`)
+		state.operationsDelayMs = otherHealthyMs
 
 		await rerender({
 			widget: Subject,
-			widgetProps: { partID: OTHER_PART_ID },
-			client: queryClient,
+			widgetProps: { partID: otherPartId },
+			client: activeQueryClient,
 		})
-		await fetchedOnce(queryClient, OTHER_PART_ID)
 
-		expect(await screen.findByText(`RTT ${OTHER_HEALTHY_MS} ms, healthy`)).toBeInTheDocument()
+		await fetchedOnce(activeQueryClient, otherPartId)
+
+		expect(await screen.findByText(`RTT ${otherHealthyMs} ms, healthy`)).toBeInTheDocument()
 	})
 })

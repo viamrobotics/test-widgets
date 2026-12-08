@@ -1,59 +1,67 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioOutClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
-import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { statusLine, stopButton } from '#lib/components/__tests__/fixtures/locators.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	stageQuery,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 
 import Subject from '../PlayStreamWidget.svelte'
-import { chooseFile } from './__fixtures__/choose-file.ts'
-import { createOscillatorMicrophones } from './__fixtures__/create-oscillator-microphones.ts'
+import { channelsField, sampleRateField, startButton } from './fixtures/audio-output-locators.ts'
+import { chooseFile } from './fixtures/choose-file.ts'
+import { createOscillatorMicrophones } from './fixtures/create-oscillator-microphones.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const audioBytes = new Uint8Array([1, 2, 3, 4])
+
+const threeKbBytes = new Uint8Array(3000).fill(7)
+
+const CHUNK_BYTES = 8192
+
+const INT16_HALF_SCALE = 16_384
+
+const COUNT_HINT = 'Enter a whole number of at least 1.'
+
+const MICROPHONE_FORMAT_MESSAGE = 'The microphone streams pcm16 with 1 channel'
+
+let playStream: Mock<AudioOutClient['playStream']>
+
+let calls: StreamCall[]
+
+let streamReadChunkPastHalfScale = Promise.withResolvers<void>()
+
+const microphones = createOscillatorMicrophones()
 
 interface StreamCall {
 	received: Uint8Array[]
 	isEnded: boolean
 }
 
-const BYTES = new Uint8Array([1, 2, 3, 4])
-const THREE_KB_BYTES = new Uint8Array(3000).fill(7)
-const CHUNK_BYTES = 8192
-const INT16_HALF_SCALE = 16_384
-const COUNT_HINT = 'Enter a whole number of at least 1.'
-const MICROPHONE_FORMAT_MESSAGE = 'The microphone streams pcm16 with 1 channel'
-
-let playStream: Mock<AudioOutClient['playStream']>
-let calls: StreamCall[]
-// Resolves once playStream has read a chunk past half scale.
-let streamHeard = Promise.withResolvers<void>()
-
-const collectChunks: AudioOutClient['playStream'] = async (_info, chunks) => {
+async function collectChunks(
+	_info: Parameters<AudioOutClient['playStream']>[0],
+	chunks: AsyncIterable<Uint8Array>
+) {
 	const call: StreamCall = { received: [], isEnded: false }
 	calls.push(call)
 	for await (const chunk of chunks) {
 		call.received.push(chunk)
-		if (peakOf([chunk]) > INT16_HALF_SCALE) streamHeard.resolve()
+		if (peakOf([chunk]) > INT16_HALF_SCALE) streamReadChunkPastHalfScale.resolve()
 	}
+
 	call.isEnded = true
 }
 
-const holdMicrophoneOpen = () =>
-	vi
-		.spyOn(navigator.mediaDevices, 'getUserMedia')
-		.mockReturnValue(new Promise<MediaStream>(() => undefined))
+function holdMicrophoneOpen() {
+	vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockReturnValue(
+		new Promise<MediaStream>(() => undefined)
+	)
+}
 
-const microphones = createOscillatorMicrophones()
-
-const peakOf = (chunks: Uint8Array[]) => {
+function peakOf(chunks: Uint8Array[]) {
 	let peak = 0
 	for (const chunk of chunks) {
 		const view = new DataView(chunk.buffer, chunk.byteOffset, chunk.byteLength)
@@ -61,53 +69,58 @@ const peakOf = (chunks: Uint8Array[]) => {
 			peak = Math.max(peak, Math.abs(view.getInt16(offset, true)))
 		}
 	}
+
 	return peak
 }
 
-const flushMacrotask = () =>
-	new Promise<void>((resolve) => {
+function flushMacrotask() {
+	return new Promise<void>((resolve) => {
 		setTimeout(resolve)
 	})
+}
 
-const renderSubject = () =>
-	render(InWidgetsProvider, {
+function renderSubject() {
+	return render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-audio' } },
 	})
+}
 
-const chooseStreamFile = async (file: File) => {
+async function chooseStreamFile(file: File) {
 	await userEvent.click(screen.getByRole('radio', { name: 'File' }))
 	await chooseFile(file)
 }
 
-const wavFile = (bytes = BYTES) => new File([bytes], 'clip.wav', { type: 'audio/wav' })
+function wavFile(bytes = audioBytes) {
+	return new File([bytes], 'clip.wav', { type: 'audio/wav' })
+}
 
-const startButton = () => screen.getByRole('button', { name: 'Start stream' })
-const stopButton = () => screen.getByRole('button', { name: 'Stop' })
-const sampleRateField = () => screen.getByRole('spinbutton', { name: /Sample rate/u })
-const channelsField = () => screen.getByRole('spinbutton', { name: /Channels/u })
-const statusLine = () => screen.getByTestId('status-line')
-
-const startMicrophoneStream = async () => {
+async function startMicrophoneStream() {
 	await userEvent.click(startButton())
 	await waitFor(() => {
 		expect(stopButton()).not.toBeDisabled()
 	})
 }
 
-const expectHeldBack = (button: HTMLElement, reason: string) => {
+function expectHeldBack(button: HTMLElement, reason: string) {
 	expect(button, 'the held-back button').toBeDisabled()
 	expect(button, 'a native disabled attribute').not.toHaveAttribute('disabled')
 	expect(button, 'a busy mark').not.toHaveAttribute('aria-busy')
 	expect(button, 'the reason').toHaveAccessibleDescription(expect.stringContaining(reason))
 }
 
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
 describe('AudioOutput PlayStream widget', () => {
 	beforeEach(() => {
 		stageQuery(AudioOutClient, 'getProperties', {
 			data: { supportedCodecs: [], sampleRateHz: 0, numChannels: 0 },
 		})
+
 		calls = []
-		streamHeard = Promise.withResolvers<void>()
+		streamReadChunkPastHalfScale = Promise.withResolvers<void>()
 		playStream = vi.fn<AudioOutClient['playStream']>(collectChunks)
 		stubClient(AudioOutClient, { playStream })
 	})
@@ -143,6 +156,7 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(playStream).toHaveBeenCalledTimes(1)
 		})
+
 		expect(playStream.mock.calls[0]?.[0]).toMatchObject({
 			codec: 'wav',
 			sampleRateHz: 48_000,
@@ -159,7 +173,8 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(calls[0]?.isEnded).toBe(true)
 		})
-		expect(calls[0]?.received).toEqual([BYTES])
+
+		expect(calls[0]?.received).toEqual([audioBytes])
 	})
 
 	it('cuts a file larger than 8192 bytes into chunks of at most 8192 bytes', async () => {
@@ -171,6 +186,7 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(calls[0]?.isEnded).toBe(true)
 		})
+
 		expect(
 			calls[0]?.received.map((chunk) => chunk.byteLength),
 			'the chunk size of the file feed'
@@ -180,7 +196,7 @@ describe('AudioOutput PlayStream widget', () => {
 	it('reads the bytes sent in kilobytes', async () => {
 		renderSubject()
 
-		await chooseStreamFile(wavFile(THREE_KB_BYTES))
+		await chooseStreamFile(wavFile(threeKbBytes))
 		await userEvent.click(startButton())
 
 		await waitFor(() => {
@@ -195,7 +211,7 @@ describe('AudioOutput PlayStream widget', () => {
 
 		await userEvent.click(startButton())
 
-		await streamHeard.promise
+		await streamReadChunkPastHalfScale.promise
 		expect(
 			peakOf(calls[0]?.received ?? []),
 			'the full scale oscillator reaches past half scale'
@@ -206,6 +222,7 @@ describe('AudioOutput PlayStream widget', () => {
 		vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValue(
 			new DOMException('Permission denied', 'NotAllowedError')
 		)
+
 		renderSubject()
 
 		await userEvent.click(startButton())
@@ -213,6 +230,7 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Stream failed')
 		})
+
 		await waitFor(() => {
 			expect(calls[0]?.isEnded, 'the stream the microphone was to feed').toBe(true)
 		})
@@ -229,6 +247,7 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(calls[0]?.isEnded).toBe(true)
 		})
+
 		expect(startButton()).not.toBeDisabled()
 		expect(stopButton()).toBeDisabled()
 	})
@@ -264,14 +283,16 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(calls[0]?.isEnded).toBe(true)
 		})
+
 		await chooseStreamFile(wavFile())
 		await userEvent.click(startButton())
 
 		await waitFor(() => {
 			expect(calls[1]?.isEnded).toBe(true)
 		})
+
 		expect(calls[0]?.received).toEqual([])
-		expect(calls[1]?.received).toEqual([BYTES])
+		expect(calls[1]?.received).toEqual([audioBytes])
 	})
 
 	it('drops the chunks the call has not read on Stop', async () => {
@@ -280,12 +301,14 @@ describe('AudioOutput PlayStream widget', () => {
 			await reading.promise
 			await collectChunks(info, chunks)
 		})
+
 		renderSubject()
 		await chooseStreamFile(wavFile())
 		await userEvent.click(startButton())
 		await waitFor(() => {
 			expect(stopButton()).not.toBeDisabled()
 		})
+
 		await userEvent.click(stopButton())
 
 		reading.resolve(undefined)
@@ -293,6 +316,7 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(calls[0]?.isEnded).toBe(true)
 		})
+
 		expect(calls[0]?.received).toEqual([])
 	})
 
@@ -312,6 +336,7 @@ describe('AudioOutput PlayStream widget', () => {
 			screen.queryByRole('button', { name: /PlayStream: 1 error/u }),
 			'the error indicator'
 		).not.toBeInTheDocument()
+
 		expect(startButton()).not.toBeDisabled()
 	})
 
@@ -324,7 +349,7 @@ describe('AudioOutput PlayStream widget', () => {
 		await userEvent.click(startButton())
 
 		unmount()
-		read.resolve(BYTES.buffer)
+		read.resolve(audioBytes.buffer)
 		await flushMacrotask()
 
 		expect(playStream).not.toHaveBeenCalled()
@@ -333,7 +358,7 @@ describe('AudioOutput PlayStream widget', () => {
 	it('shows the unsupported file message once', async () => {
 		renderSubject()
 
-		await chooseStreamFile(new File([BYTES], 'notes.txt', { type: 'text/plain' }))
+		await chooseStreamFile(new File([audioBytes], 'notes.txt', { type: 'text/plain' }))
 
 		expect(screen.getAllByText('Unsupported audio format')).toHaveLength(1)
 		expect(screen.getByLabelText('Audio file')).toHaveAccessibleDescription(
@@ -362,7 +387,7 @@ describe('AudioOutput PlayStream widget', () => {
 	it('holds Start stream back with the message for an unsupported file', async () => {
 		renderSubject()
 
-		await chooseStreamFile(new File([BYTES], 'notes.txt', { type: 'text/plain' }))
+		await chooseStreamFile(new File([audioBytes], 'notes.txt', { type: 'text/plain' }))
 
 		expectHeldBack(startButton(), 'Unsupported audio format')
 		expect(screen.getByLabelText('Audio file')).toBeInvalid()
@@ -391,6 +416,7 @@ describe('AudioOutput PlayStream widget', () => {
 		stageQuery(AudioOutClient, 'getProperties', {
 			data: { supportedCodecs: ['pcm16', 'wav'], sampleRateHz: 48_000, numChannels: 1 },
 		})
+
 		renderSubject()
 
 		await userEvent.click(screen.getByRole('combobox', { name: 'Codec' }))
@@ -409,6 +435,7 @@ describe('AudioOutput PlayStream widget', () => {
 		const indicator = await screen.findByRole('button', {
 			name: 'PlayStream: 1 error, copy to clipboard',
 		})
+
 		await fireEvent.focusIn(indicator)
 		expect(screen.getAllByText(/no sink/iu)).toHaveLength(1)
 	})
@@ -436,6 +463,7 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Stream failed')
 		})
+
 		expect(playStream).not.toHaveBeenCalled()
 	})
 
@@ -451,6 +479,7 @@ describe('AudioOutput PlayStream widget', () => {
 				'the readouts of a stream'
 			).toBeVisible()
 		})
+
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 	})
 })

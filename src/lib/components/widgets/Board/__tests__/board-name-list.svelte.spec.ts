@@ -5,9 +5,9 @@ import { useBoardNameList } from '../board-name-list.svelte'
 
 const PINS_KEY = 'board-controls/test-part/test-board/pins'
 
-const mountList = (
+function mountList(
 	options: { partID?: string; resourceName?: string; seed?: string[] } = {}
-): ReturnType<typeof useBoardNameList> => {
+): ReturnType<typeof useBoardNameList> {
 	const { partID = 'test-part', resourceName = 'test-board', seed } = options
 	const created: ReturnType<typeof useBoardNameList>[] = []
 	const destroy = $effect.root(() => {
@@ -20,6 +20,7 @@ const mountList = (
 			)
 		)
 	})
+
 	onTestFinished(destroy)
 	flushSync()
 	const [list] = created
@@ -27,7 +28,9 @@ const mountList = (
 	return list
 }
 
-const storedNames = (key: string) => JSON.parse(localStorage.getItem(key) ?? '[]')
+function storedNames(key: string) {
+	return JSON.parse(localStorage.getItem(key) ?? '[]')
+}
 
 describe('useBoardNameList', () => {
 	beforeEach(() => {

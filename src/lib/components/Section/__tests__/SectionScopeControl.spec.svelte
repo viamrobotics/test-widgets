@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { SectionQuery } from '../use-section-errors.svelte'
+	import type { SectionQuery } from '../useSectionErrors.svelte'
 
 	import { Section, useSectionErrors } from '..'
 	import ControlSection from '../../ControlSection.svelte'

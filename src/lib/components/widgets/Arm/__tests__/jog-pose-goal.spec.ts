@@ -7,6 +7,7 @@ const DIGITS = 5
 const upright: JogPose = { x: 100, y: 200, z: 300, oX: 0, oY: 0, oZ: 1, theta: 0 }
 const pointingDown: JogPose = { x: 100, y: 200, z: 300, oX: 0, oY: 0, oZ: -1, theta: 0 }
 const pointingAlongX: JogPose = { x: 0, y: 0, z: 0, oX: 1, oY: 0, oZ: 0, theta: 0 }
+const turnedAboutZ: JogPose = { x: 0, y: 0, z: 0, oX: 0, oY: 0, oZ: 1, theta: 90 }
 
 describe('composeJogGoal translate', () => {
 	it('adds a world Z step to z', () => {
@@ -20,6 +21,7 @@ describe('composeJogGoal translate', () => {
 			{ kind: 'translate', axis: 'z', millimeters: 10 },
 			'end-effector'
 		)
+
 		expect(goal.z).toBeCloseTo(290, DIGITS)
 		expect(goal.x).toBeCloseTo(100, DIGITS)
 		expect(goal.y).toBeCloseTo(200, DIGITS)
@@ -31,6 +33,7 @@ describe('composeJogGoal translate', () => {
 			{ kind: 'translate', axis: 'x', millimeters: 5 },
 			'world'
 		)
+
 		expect(goal.oZ).toBe(-1)
 		expect(goal.theta).toBe(0)
 	})
@@ -43,14 +46,13 @@ describe('composeJogGoal translate', () => {
 })
 
 describe('composeJogGoal end-effector translate on a rotated pose', () => {
-	const turnedAboutZ: JogPose = { x: 0, y: 0, z: 0, oX: 0, oY: 0, oZ: 1, theta: 90 }
-
 	it('moves along +Y in world for an end-effector X step after a 90 degree twist', () => {
 		const goal = composeJogGoal(
 			turnedAboutZ,
 			{ kind: 'translate', axis: 'x', millimeters: 10 },
 			'end-effector'
 		)
+
 		expect([goal.x, goal.y, goal.z]).toEqual([
 			expect.closeTo(0, DIGITS),
 			expect.closeTo(10, DIGITS),
@@ -64,6 +66,7 @@ describe('composeJogGoal end-effector translate on a rotated pose', () => {
 			{ kind: 'translate', axis: 'y', millimeters: 10 },
 			'end-effector'
 		)
+
 		expect([goal.x, goal.y, goal.z]).toEqual([
 			expect.closeTo(-10, DIGITS),
 			expect.closeTo(0, DIGITS),
@@ -87,6 +90,7 @@ describe('composeJogGoal rotate', () => {
 			{ kind: 'rotate', axis: 'y', degrees: 90 },
 			'end-effector'
 		)
+
 		expect(goal.oX).toBeCloseTo(0, DIGITS)
 		expect(goal.oY).toBeCloseTo(0, DIGITS)
 		expect(goal.oZ).toBeCloseTo(-1, DIGITS)
@@ -100,6 +104,7 @@ describe('composeJogGoal rotate', () => {
 			{ kind: 'rotate', axis: 'x', degrees: 90 },
 			'end-effector'
 		)
+
 		expect(
 			[world, endEffector].map(({ oX, oY, oZ }) => [oX, oY, oZ]),
 			'world rotate, then end-effector rotate'
@@ -115,6 +120,7 @@ describe('composeJogGoal rotate', () => {
 			{ kind: 'rotate', axis: 'z', degrees: 90 },
 			'end-effector'
 		)
+
 		expect([goal.oX, goal.oY, goal.oZ, goal.theta]).toEqual([
 			expect.closeTo(1, DIGITS),
 			expect.closeTo(0, DIGITS),
@@ -129,6 +135,7 @@ describe('composeJogGoal rotate', () => {
 			{ kind: 'rotate', axis: 'z', degrees: -90 },
 			'world'
 		)
+
 		expect([goal.oX, goal.oY, goal.oZ, goal.theta]).toEqual([
 			expect.closeTo(0, DIGITS),
 			expect.closeTo(-1, DIGITS),
@@ -143,6 +150,7 @@ describe('composeJogGoal rotate', () => {
 			{ kind: 'rotate', axis: 'y', degrees: -90 },
 			'end-effector'
 		)
+
 		expect([goal.oX, goal.oY, goal.oZ, goal.theta]).toEqual([
 			expect.closeTo(0, DIGITS),
 			expect.closeTo(0, DIGITS),

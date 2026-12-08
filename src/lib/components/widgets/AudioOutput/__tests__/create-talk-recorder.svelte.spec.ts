@@ -2,28 +2,41 @@ import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 
-import { createTalkRecorder } from '../create-talk-recorder.svelte.ts'
-import { createOscillatorMicrophones } from './__fixtures__/create-oscillator-microphones.ts'
-import { listenForHeardQuanta } from './__fixtures__/listen-for-heard-quanta.ts'
-
-type Clip = Parameters<Parameters<typeof createTalkRecorder>[0]>[0]
+import { createTalkRecorder } from '../create-talk-recorder.ts'
+import { clipPeak } from './fixtures/clip-peak.ts'
+import { createOscillatorMicrophones } from './fixtures/create-oscillator-microphones.ts'
+import { listenForHeardQuanta } from './fixtures/listen-for-heard-quanta.ts'
 
 const DEVICE_SAMPLE_RATE_HZ = 16_000
 
 const RealAudioContext = globalThis.AudioContext
-const contexts: AudioContext[] = []
-const microphones = createOscillatorMicrophones()
 
-class RecordedAudioContext extends RealAudioContext {
-	constructor(options?: AudioContextOptions) {
-		super(options)
-		contexts.push(this)
-	}
-}
+const contexts: AudioContext[] = []
+
+const microphones = createOscillatorMicrophones()
 
 let quanta: ReturnType<typeof listenForHeardQuanta>
 
 let getUserMedia: Mock<MediaDevices['getUserMedia']>
+
+type Clip = Parameters<Parameters<typeof createTalkRecorder>[0]>[0]
+
+function makeRecorder() {
+	const onClip = vi.fn<(clip: Clip) => void>()
+	let recorder: ReturnType<typeof createTalkRecorder> | undefined
+	const cleanup = $effect.root(() => {
+		recorder = createTalkRecorder(onClip)
+	})
+
+	if (recorder === undefined) throw new Error('The recorder was not created')
+	return { recorder, cleanup, onClip }
+}
+
+function heardByTheCapture() {
+	const context = contexts[0]
+	if (context === undefined) throw new Error('No AudioContext was created')
+	return quanta.heardIn(context)
+}
 
 beforeEach(async () => {
 	await userEvent.click(document.body)
@@ -41,30 +54,11 @@ afterEach(async () => {
 	await microphones.close()
 })
 
-const makeRecorder = () => {
-	const onClip = vi.fn<(clip: Clip) => void>()
-	let recorder: ReturnType<typeof createTalkRecorder> | undefined
-	const cleanup = $effect.root(() => {
-		recorder = createTalkRecorder(onClip)
-	})
-	if (recorder === undefined) throw new Error('The recorder was not created')
-	return { recorder, cleanup, onClip }
-}
-
-/** Resolves once the press's capture worklet has handed the recorder a quantum with the tone. */
-const heardByTheCapture = () => {
-	const context = contexts[0]
-	if (context === undefined) throw new Error('No AudioContext was created')
-	return quanta.heardIn(context)
-}
-
-const clipPeak = (bytes: Uint8Array) => {
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-	let peak = 0
-	for (let offset = 0; offset < bytes.byteLength; offset += 2) {
-		peak = Math.max(peak, Math.abs(view.getInt16(offset, true)))
+class RecordedAudioContext extends RealAudioContext {
+	constructor(options?: AudioContextOptions) {
+		super(options)
+		contexts.push(this)
 	}
-	return peak
 }
 
 describe('createTalkRecorder', () => {

@@ -82,6 +82,7 @@ describe('createBoardStatusReports', () => {
 				})
 			})
 		)
+
 		flushSync()
 
 		reports.report('d1', 'Reading d1')

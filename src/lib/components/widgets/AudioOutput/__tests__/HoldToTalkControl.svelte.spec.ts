@@ -1,109 +1,207 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioOutClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
-import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	stageQuery,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 
+import type { StreamCall } from './fixtures/stream-call.ts'
+
 import Subject from '../HoldToTalkControl.svelte'
 import Play from '../PlayWidget.svelte'
-import { chooseFile } from './__fixtures__/choose-file.ts'
-import { createOscillatorMicrophones } from './__fixtures__/create-oscillator-microphones.ts'
-import { listenForHeardQuanta } from './__fixtures__/listen-for-heard-quanta.ts'
+import { playButton } from './fixtures/audio-output-locators.ts'
+import { chooseFile } from './fixtures/choose-file.ts'
+import { clipPeak } from './fixtures/clip-peak.ts'
+import { createOscillatorMicrophones } from './fixtures/create-oscillator-microphones.ts'
+import { listenForHeardQuanta } from './fixtures/listen-for-heard-quanta.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-audio-out' }
 
-interface StreamCall {
-	info: Parameters<AudioOutClient['playStream']>[0]
-	received: Uint8Array[]
-	isEnded: boolean
-}
-
-const PROPS = { partID: 'test-part', resourceName: 'test-audio-out' }
 const DEVICE_SAMPLE_RATE_HZ = 16_000
+
 const INT16_HALF_SCALE = 16_384
+
 const HEARD_PEAK = 0.9
-const FETCH_TRANSPORT_ERROR = '[unknown] The fetch API does not support streaming request bodies'
+
+const fetchTransportError = '[unknown] The fetch API does not support streaming request bodies'
 
 const RealAudioContext = globalThis.AudioContext
+
 const contexts: AudioContext[] = []
+
 const microphones = createOscillatorMicrophones()
 
-class RecordedAudioContext extends RealAudioContext {
-	constructor(options?: AudioContextOptions) {
-		super(options)
-		contexts.push(this)
-	}
+let streamReadChunkPastHalfScale = Promise.withResolvers<void>()
+
+let play: Mock<AudioOutClient['play']>
+
+let playStream: Mock<AudioOutClient['playStream']>
+
+let streamCalls: StreamCall[]
+
+let quanta: ReturnType<typeof listenForHeardQuanta>
+
+let getUserMedia: Mock<MediaDevices['getUserMedia']>
+
+let user: ReturnType<typeof userEvent.setup>
+
+const wavBytes = new Uint8Array([1, 2, 3, 4])
+
+async function collectStream(info: StreamCall['info'], chunks: AsyncIterable<Uint8Array>) {
+	await receiveStream(info, chunks)
 }
 
-// Resolves once PlayStream has read a chunk of the microphone past half scale.
-let streamHeard = Promise.withResolvers<void>()
-
-const receiveStream = async (
+async function receiveStream(
 	info: StreamCall['info'],
 	chunks: AsyncIterable<Uint8Array>
-): Promise<StreamCall> => {
+): Promise<StreamCall> {
 	const call: StreamCall = { info, received: [], isEnded: false }
 	streamCalls.push(call)
 	for await (const chunk of chunks) {
 		call.received.push(chunk)
-		if (clipPeak(chunk) > INT16_HALF_SCALE) streamHeard.resolve()
+		if (clipPeak(chunk) > INT16_HALF_SCALE) streamReadChunkPastHalfScale.resolve()
 	}
+
 	call.isEnded = true
 	return call
 }
 
-const collectStream: AudioOutClient['playStream'] = async (info, chunks) => {
-	await receiveStream(info, chunks)
+function deferred<TValue>() {
+	return Promise.withResolvers<TValue>()
 }
 
-const deferred = <TValue>() => Promise.withResolvers<TValue>()
-
-let play: Mock<AudioOutClient['play']>
-let playStream: Mock<AudioOutClient['playStream']>
-let streamCalls: StreamCall[]
-let quanta: ReturnType<typeof listenForHeardQuanta>
-let getUserMedia: Mock<MediaDevices['getUserMedia']>
-let user: ReturnType<typeof userEvent.setup>
-
-const holdStreamOpenAfterReading = () => {
+function holdStreamOpenAfterReading() {
 	const settle = deferred<undefined>()
 	playStream.mockImplementation(async (info, chunks) => {
 		await receiveStream(info, chunks)
 		await settle.promise
 	})
+
 	return settle
 }
 
-const gateStreamReading = () => {
+function gateStreamReading() {
 	const reading = deferred<undefined>()
 	playStream.mockImplementation(async (info, chunks) => {
 		await reading.promise
 		await receiveStream(info, chunks)
 	})
+
 	return reading
 }
 
-const useTransportWithoutClientStreams = () => {
-	playStream.mockRejectedValue(new Error(FETCH_TRANSPORT_ERROR))
+function useTransportWithoutClientStreams() {
+	playStream.mockRejectedValue(new Error(fetchTransportError))
 }
 
-const stageProperties = (sampleRateHz: number, numChannels: number) => {
+function stageProperties(sampleRateHz: number, numChannels: number) {
 	stageQuery(AudioOutClient, 'getProperties', {
 		data: { supportedCodecs: ['pcm16', 'wav'], sampleRateHz, numChannels },
 	})
 }
 
-const grantUserActivation = async () => {
+async function grantUserActivation() {
 	await browserUserEvent.click(document.body)
+}
+
+function renderSubject() {
+	return render(InWidgetsProvider, { props: { component: Subject, props } })
+}
+
+function renderWithPlay() {
+	render(InWidgetsProvider, { props: { component: [Subject, Play], props } })
+}
+
+function talkButton() {
+	return screen.getByRole('button', { name: 'Hold to talk' })
+}
+
+function statusLine() {
+	const [line] = screen.getAllByTestId('status-line')
+	if (line === undefined) throw new Error('Hold to talk drew no status line')
+	return line
+}
+
+function untilFailedStreamHandsBackMicrophone() {
+	return microphones.opened()
+}
+
+async function waitPastSilentFirstQuanta() {
+	const context = contexts.at(-1)
+	if (context === undefined) throw new Error('No AudioContext was created')
+	await quanta.heardIn(context)
+	expect(quanta.peakIn(context), 'what the capture of the newest press heard').toBeGreaterThan(
+		HEARD_PEAK
+	)
+}
+
+async function pressTalk() {
+	await fireEvent.pointerDown(talkButton(), { button: 0 })
+	await vi.waitFor(() => expect(microphones.streams).toHaveLength(1))
+}
+
+async function holdUntilHeard() {
+	await pressTalk()
+	await waitPastSilentFirstQuanta()
+}
+
+function streamCall() {
+	const [call] = streamCalls
+	if (call === undefined) throw new Error('PlayStream was not called')
+	return call
+}
+
+function streamedBytes(call: StreamCall) {
+	const total = call.received.reduce((sum, chunk) => sum + chunk.byteLength, 0)
+	const bytes = new Uint8Array(total)
+	let offset = 0
+	for (const chunk of call.received) {
+		bytes.set(chunk, offset)
+		offset += chunk.byteLength
+	}
+
+	return bytes
+}
+
+async function pressTalkAfterFallback() {
+	await fireEvent.pointerDown(talkButton(), { button: 0 })
+	await vi.waitFor(() =>
+		expect(microphones.streams, 'the stream microphone, then the recording one').toHaveLength(2)
+	)
+}
+
+async function holdUntilHeardAfterFallback() {
+	await pressTalkAfterFallback()
+	await waitPastSilentFirstQuanta()
+}
+
+async function talkOnceWithoutClientStreams() {
+	useTransportWithoutClientStreams()
+	await holdUntilHeardAfterFallback()
+	await fireEvent.pointerUp(talkButton())
+	await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1))
+	microphones.forget()
+}
+
+function sentClip() {
+	const [call] = play.mock.calls
+	if (call === undefined) throw new Error('Play was not called')
+	const [audioData, info] = call
+	return { audioData, info }
+}
+
+function waitForSending() {
+	return vi.waitFor(() => expect(statusLine()).toHaveTextContent('Sending.'))
+}
+
+function wavFile() {
+	return new File([wavBytes], 'greeting.wav', { type: 'audio/wav' })
 }
 
 beforeEach(async () => {
@@ -114,12 +212,13 @@ beforeEach(async () => {
 	playStream = vi.fn<AudioOutClient['playStream']>(collectStream)
 	stubClient(AudioOutClient, { play, playStream })
 	contexts.length = 0
-	streamHeard = Promise.withResolvers<void>()
+	streamReadChunkPastHalfScale = Promise.withResolvers<void>()
 	vi.stubGlobal('AudioContext', RecordedAudioContext)
 	quanta = listenForHeardQuanta(HEARD_PEAK)
 	getUserMedia = vi
 		.spyOn(navigator.mediaDevices, 'getUserMedia')
 		.mockImplementation(microphones.open)
+
 	user = userEvent.setup()
 })
 
@@ -127,108 +226,21 @@ afterEach(async () => {
 	for (const stream of microphones.streams) {
 		for (const track of stream.getTracks()) track.stop()
 	}
+
 	await microphones.close()
 })
 
-const renderSubject = () =>
-	render(InWidgetsProvider, { props: { component: Subject, props: PROPS } })
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
-const renderWithPlay = () =>
-	render(InWidgetsProvider, { props: { component: [Subject, Play], props: PROPS } })
-
-const talkButton = () => screen.getByRole('button', { name: 'Hold to talk' })
-const playButton = () => screen.getByRole('button', { name: 'Play' })
-const statusLine = () => {
-	const [line] = screen.getAllByTestId('status-line')
-	if (line === undefined) throw new Error('Hold to talk drew no status line')
-	return line
-}
-
-// The worklet's first quanta can be silence while the microphone's track fills, so a hold waits
-// for the newest press's worklet to post a quantum near full scale.
-const waitUntilHeard = async () => {
-	const context = contexts.at(-1)
-	if (context === undefined) throw new Error('No AudioContext was created')
-	await quanta.heardIn(context)
-	expect(quanta.peakIn(context), 'what the capture of the newest press heard').toBeGreaterThan(
-		HEARD_PEAK
-	)
-}
-
-const pressTalk = async () => {
-	await fireEvent.pointerDown(talkButton(), { button: 0 })
-	await vi.waitFor(() => expect(microphones.streams).toHaveLength(1))
-}
-
-const holdUntilHeard = async () => {
-	await pressTalk()
-	await waitUntilHeard()
-}
-
-const streamCall = () => {
-	const [call] = streamCalls
-	if (call === undefined) throw new Error('PlayStream was not called')
-	return call
-}
-
-const streamedBytes = (call: StreamCall) => {
-	const total = call.received.reduce((sum, chunk) => sum + chunk.byteLength, 0)
-	const bytes = new Uint8Array(total)
-	let offset = 0
-	for (const chunk of call.received) {
-		bytes.set(chunk, offset)
-		offset += chunk.byteLength
+class RecordedAudioContext extends RealAudioContext {
+	constructor(options?: AudioContextOptions) {
+		super(options)
+		contexts.push(this)
 	}
-	return bytes
 }
-
-const pressTalkAfterFallback = async () => {
-	await fireEvent.pointerDown(talkButton(), { button: 0 })
-	await vi.waitFor(() =>
-		expect(microphones.streams, 'the stream microphone, then the recording one').toHaveLength(2)
-	)
-}
-
-const holdUntilHeardAfterFallback = async () => {
-	await pressTalkAfterFallback()
-	await waitUntilHeard()
-}
-
-const talkOnceWithoutClientStreams = async () => {
-	useTransportWithoutClientStreams()
-	await holdUntilHeardAfterFallback()
-	await fireEvent.pointerUp(talkButton())
-	await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1))
-	microphones.forget()
-}
-
-const clipPeak = (bytes: Uint8Array) => {
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-	let peak = 0
-	for (let offset = 0; offset < bytes.byteLength; offset += 2) {
-		peak = Math.max(peak, Math.abs(view.getInt16(offset, true)))
-	}
-	return peak
-}
-
-const sentClip = () => {
-	const [call] = play.mock.calls
-	if (call === undefined) throw new Error('Play was not called')
-	const [audioData, info] = call
-	return { audioData, info }
-}
-
-const waitForSending = () => vi.waitFor(() => expect(statusLine()).toHaveTextContent('Sending.'))
-
-const expectHeldBack = (button: HTMLElement, reason: string) => {
-	expect(button, 'the held-back button').toBeDisabled()
-	expect(button, 'a native disabled attribute').not.toHaveAttribute('disabled')
-	expect(button, 'a busy mark').not.toHaveAttribute('aria-busy')
-	expect(button, 'the reason').toHaveAccessibleDescription(reason)
-}
-
-const WAV_BYTES = new Uint8Array([1, 2, 3, 4])
-const wavFile = () => new File([WAV_BYTES], 'greeting.wav', { type: 'audio/wav' })
 
 describe('AudioOutput.HoldToTalk', () => {
 	it('asks for no microphone and creates no AudioContext before a press', () => {
@@ -286,7 +298,7 @@ describe('AudioOutput.HoldToTalk', () => {
 
 		await holdUntilHeard()
 
-		await streamHeard.promise
+		await streamReadChunkPastHalfScale.promise
 		expect(
 			clipPeak(streamedBytes(streamCall())),
 			'the full scale oscillator reaches past half scale'
@@ -361,7 +373,7 @@ describe('AudioOutput.HoldToTalk', () => {
 			await user.keyboard(`[${keyName}>]`)
 			await vi.waitFor(() => expect(microphones.streams).toHaveLength(1))
 			expect(talkButton(), 'held while the key is down').toHaveAttribute('aria-pressed', 'true')
-			await waitUntilHeard()
+			await waitPastSilentFirstQuanta()
 
 			await user.keyboard(`[/${keyName}]`)
 
@@ -464,6 +476,7 @@ describe('AudioOutput.HoldToTalk', () => {
 		const indicator = await screen.findByRole('button', {
 			name: 'Hold to talk: 1 error, copy to clipboard',
 		})
+
 		await fireEvent.focusIn(indicator)
 		expect(screen.getByText(/speaker unplugged/iu)).toBeInTheDocument()
 	})
@@ -537,8 +550,7 @@ describe('AudioOutput.HoldToTalk', () => {
 			renderSubject()
 
 			await pressTalkAfterFallback()
-			// The failed stream stops its microphone once that microphone is handed back.
-			await microphones.opened()
+			await untilFailedStreamHandsBackMicrophone()
 
 			expect(talkButton()).toHaveAttribute('aria-pressed', 'true')
 			expect(microphones.trackStates()).toEqual(['ended', 'live'])
@@ -560,6 +572,7 @@ describe('AudioOutput.HoldToTalk', () => {
 					numChannels: 1,
 				})
 			)
+
 			expect(audioData.byteLength % 2, 'whole int16 samples').toBe(0)
 			expect(
 				clipPeak(audioData),
@@ -610,6 +623,7 @@ describe('AudioOutput.HoldToTalk', () => {
 			await vi.waitFor(() =>
 				expect(microphones.trackStates(), 'the late microphone is stopped').toEqual(['ended'])
 			)
+
 			expect(play, 'only the first press sent a clip').toHaveBeenCalledTimes(1)
 		})
 

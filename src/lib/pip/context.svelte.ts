@@ -15,29 +15,21 @@ export interface PipCamera {
 	resourceName: string
 }
 
-/** The pip key of a camera's feed, unique across parts. */
-export const cameraPipKey = ({ partID, resourceName }: PipCamera): string =>
-	JSON.stringify(['camera', partID, resourceName])
-
 interface PipContext {
-	/**
-	 * Starts or stops PiP for `key`. It plays the stream registered under `key`. With none, it
-	 * opens `camera`'s own feed.
-	 */
-	toggle(key: string, camera?: PipCamera): Promise<void>
-
-	setRate(rate: 'live' | number | false): void
-
-	/** Registers a stream PiP plays for `key`. `null` removes it. */
-	setStream(key: string, stream: MediaStream | null): void
-
 	error: Error | undefined
 
-	/** Whether the PictureInPicture is active */
 	readyState: 'inactive' | 'loading' | 'active'
 
-	/** The key PiP is loading or playing. */
 	key: string | undefined
+
+	// Starts or stops PiP for `key`. It plays the stream registered under `key`. With none, it opens
+	// `camera`'s own feed.
+	toggle: (key: string, camera?: PipCamera) => Promise<void>
+
+	setRate: (rate: 'live' | number | false) => void
+
+	// Registers a stream PiP plays for `key`. `null` removes it.
+	setStream: (key: string, stream: MediaStream | null) => void
 }
 
 interface PipMedia {
@@ -47,18 +39,9 @@ interface PipMedia {
 	img: HTMLImageElement
 }
 
-const createPipMedia = (): PipMedia => {
-	const video = document.createElement('video')
-	video.muted = true
-	video.autoplay = true
-	video.controls = false
-	video.playsInline = true
-	video.ariaHidden = 'true'
-	video.style = 'position:fixed; right: 0; bottom: 0; height: 1px; width: 1px; opacity: 0.01;'
-
-	const canvas = document.createElement('canvas')
-
-	return { video, canvas, canvasStream: canvas.captureStream(), img: document.createElement('img') }
+/** The pip key of a camera's feed, unique across parts. */
+export function cameraPipKey({ partID, resourceName }: PipCamera): string {
+	return JSON.stringify(['camera', partID, resourceName])
 }
 
 /**
@@ -92,6 +75,7 @@ export function providePip(): PipContext {
 				)
 			: undefined
 	)
+
 	const streamClient = $derived(
 		needsOwnedStream
 			? createStreamClient(
@@ -100,6 +84,7 @@ export function providePip(): PipContext {
 				)
 			: undefined
 	)
+
 	const imageQuery = $derived(
 		cameraClient?.current
 			? createResourceQuery(cameraClient, 'getImages', () => ({
@@ -118,18 +103,19 @@ export function providePip(): PipContext {
 
 	const playbackStream = $derived(externalStream ?? ownedMediaStream)
 
-	const clearActive = () => {
+	function clearActive() {
 		readyState = 'inactive'
 		activeKey = undefined
 		activeCamera = undefined
 	}
 
-	const setStream = (key: string, stream: MediaStream | null) => {
+	function setStream(key: string, stream: MediaStream | null) {
 		if (stream) {
 			externalStreams.set(key, stream)
 		} else {
 			externalStreams.delete(key)
 		}
+
 		externalStreamVersion++
 	}
 
@@ -138,15 +124,15 @@ export function providePip(): PipContext {
 		document.body.append(next.video)
 		media = next
 
-		const handleLeave = () => {
+		function onleavepictureinpicture() {
 			clearActive()
 			error = undefined
 		}
 
-		next.video.addEventListener('leavepictureinpicture', handleLeave)
+		next.video.addEventListener('leavepictureinpicture', onleavepictureinpicture)
 
 		return () => {
-			next.video.removeEventListener('leavepictureinpicture', handleLeave)
+			next.video.removeEventListener('leavepictureinpicture', onleavepictureinpicture)
 			next.video.remove()
 			media = undefined
 		}
@@ -181,7 +167,7 @@ export function providePip(): PipContext {
 			})
 		)
 
-		const drawImage = () => {
+		function drawImage() {
 			canvas.width = img.naturalWidth
 			canvas.height = img.naturalHeight
 			canvas.getContext('2d')?.drawImage(img, 0, 0)
@@ -195,7 +181,7 @@ export function providePip(): PipContext {
 		}
 	})
 
-	const toggle = async (key: string, camera?: PipCamera) => {
+	async function toggle(key: string, camera?: PipCamera) {
 		if (!media) return
 		const { video } = media
 
@@ -207,6 +193,7 @@ export function providePip(): PipContext {
 			} catch (nextError) {
 				error = toError(nextError)
 			}
+
 			return
 		}
 
@@ -235,23 +222,23 @@ export function providePip(): PipContext {
 	}
 
 	const context: PipContext = {
-		toggle,
-		setStream,
-
-		setRate(newRate) {
-			rate = newRate
-		},
-
 		get error() {
 			return error
 		},
-
 		get readyState() {
 			return readyState
 		},
 
 		get key() {
 			return activeKey
+		},
+
+		toggle,
+
+		setStream,
+
+		setRate(newRate) {
+			rate = newRate
 		},
 	}
 
@@ -261,9 +248,31 @@ export function providePip(): PipContext {
 }
 
 /**
- * The page's picture-in-picture player, or `undefined` with no `WidgetsProvider` above the caller.
- * Call it during component setup.
+ * The page's picture-in-picture player. Call it during component setup.
+ *
+ * @throws When no `WidgetsProvider` sits above the caller.
  */
-export function usePip(): PipContext | undefined {
-	return getContext<PipContext | undefined>(PIP_KEY)
+export function usePip(): PipContext {
+	const context = getContext<PipContext | undefined>(PIP_KEY)
+	if (!context) {
+		throw new Error(
+			'Picture-in-picture needs a <WidgetsProvider> above it. Wrap the page once in <WidgetsProvider>, imported from @viamrobotics/test-widgets.'
+		)
+	}
+
+	return context
+}
+
+function createPipMedia(): PipMedia {
+	const video = document.createElement('video')
+	video.muted = true
+	video.autoplay = true
+	video.controls = false
+	video.playsInline = true
+	video.ariaHidden = 'true'
+	video.style = 'position:fixed; right: 0; bottom: 0; height: 1px; width: 1px; opacity: 0.01;'
+
+	const canvas = document.createElement('canvas')
+
+	return { video, canvas, canvasStream: canvas.captureStream(), img: document.createElement('img') }
 }

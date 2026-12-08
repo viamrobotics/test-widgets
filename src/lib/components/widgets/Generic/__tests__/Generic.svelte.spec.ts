@@ -1,21 +1,22 @@
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { mutationCall } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Generic from '../Generic.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const renderGeneric = (isComponent: boolean) =>
-	renderInPane<{ isComponent: boolean }>(Generic, {
+function renderGeneric(isComponent: boolean) {
+	return renderInPane<{ isComponent: boolean }>(Generic, {
 		resourceName: 'my-generic',
 		props: { isComponent },
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Generic widget', () => {
 	it.each([

@@ -5,31 +5,38 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createAudioStream } from '../create-audio-stream.svelte.ts'
 
-type StreamClient = Parameters<typeof createAudioStream>[0]
-type PlayStream = AudioOutClient['playStream']
-type StreamSource = Parameters<ReturnType<typeof createAudioStream>['start']>[1]
+const format = { codec: 'pcm16', sampleRateHz: 48_000, numChannels: 1 }
 
-const FORMAT = { codec: 'pcm16', sampleRateHz: 48_000, numChannels: 1 }
 const CHUNK_BYTES = 8192
-const FILE_BYTES = new Uint8Array(20_000).fill(5)
-const FILE: StreamSource = { kind: 'file', audioData: FILE_BYTES }
-const MICROPHONE: StreamSource = { kind: 'microphone' }
+
+const fileBytes = new Uint8Array(20_000).fill(5)
+
+const file: StreamSource = { kind: 'file', audioData: fileBytes }
+
+const microphone: StreamSource = { kind: 'microphone' }
+
+type StreamClient = Parameters<typeof createAudioStream>[0]
+
+type PlayStream = AudioOutClient['playStream']
+
+type StreamSource = Parameters<ReturnType<typeof createAudioStream>['start']>[1]
 
 interface Received {
 	chunks: Uint8Array[]
 	isEnded: boolean
 }
 
-const makeStream = (client: StreamClient) => {
+function makeStream(client: StreamClient) {
 	let stream: ReturnType<typeof createAudioStream> | undefined
 	const cleanup = $effect.root(() => {
 		stream = createAudioStream(client)
 	})
+
 	if (stream === undefined) throw new Error('The stream was not created')
 	return { stream, cleanup }
 }
 
-const recordingSink = () => {
+function recordingSink() {
 	const received: Received[] = []
 	const playStream = vi.fn<PlayStream>(async (_info, chunks) => {
 		const call: Received = { chunks: [], isEnded: false }
@@ -37,6 +44,7 @@ const recordingSink = () => {
 		for await (const chunk of chunks) call.chunks.push(chunk)
 		call.isEnded = true
 	})
+
 	return { playStream, received }
 }
 
@@ -50,9 +58,9 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			await stream.start(FORMAT, FILE)
+			await stream.start(format, file)
 
-			expect(playStream.mock.calls[0]?.[0]).toMatchObject(FORMAT)
+			expect(playStream.mock.calls[0]?.[0]).toMatchObject(format)
 		} finally {
 			cleanup()
 		}
@@ -63,13 +71,14 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			await stream.start(FORMAT, FILE)
+			await stream.start(format, file)
 
 			expect(received[0]?.chunks.map((chunk) => chunk.byteLength)).toEqual([
 				CHUNK_BYTES,
 				CHUNK_BYTES,
-				FILE_BYTES.byteLength - 2 * CHUNK_BYTES,
+				fileBytes.byteLength - 2 * CHUNK_BYTES,
 			])
+
 			expect(received[0]?.isEnded).toBe(true)
 		} finally {
 			cleanup()
@@ -81,9 +90,9 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			await stream.start(FORMAT, FILE)
+			await stream.start(format, file)
 
-			expect(stream.sentBytes).toBe(FILE_BYTES.byteLength)
+			expect(stream.sentBytes).toBe(fileBytes.byteLength)
 			expect(stream.status).toBe('done')
 			expect(stream.error).toBeNull()
 		} finally {
@@ -97,7 +106,7 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			const ended = stream.start(FORMAT, FILE)
+			const ended = stream.start(format, file)
 			expect(stream.status, 'while the call is in flight').toBe('streaming')
 
 			call.resolve(undefined)
@@ -114,7 +123,7 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			await stream.start(FORMAT, FILE)
+			await stream.start(format, file)
 
 			expect(stream.status).toBe('error')
 			expect(stream.error?.message).toBe('no sink')
@@ -127,7 +136,7 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: undefined })
 
 		try {
-			await stream.start(FORMAT, FILE)
+			await stream.start(format, file)
 
 			expect(stream.status).toBe('idle')
 		} finally {
@@ -141,8 +150,8 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			void stream.start(FORMAT, FILE)
-			await stream.start(FORMAT, FILE)
+			void stream.start(format, file)
+			await stream.start(format, file)
 
 			expect(playStream).toHaveBeenCalledTimes(1)
 		} finally {
@@ -161,10 +170,11 @@ describe('createAudioStream', () => {
 			for await (const chunk of chunks) call.chunks.push(chunk)
 			call.isEnded = true
 		})
+
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			const ended = stream.start(FORMAT, FILE)
+			const ended = stream.start(format, file)
 
 			stream.stop()
 			reading.resolve(undefined)
@@ -184,7 +194,7 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			const ended = stream.start(FORMAT, FILE)
+			const ended = stream.start(format, file)
 			stream.stop()
 			await ended
 
@@ -219,7 +229,7 @@ describe('createAudioStream', () => {
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			void stream.start(FORMAT, FILE)
+			void stream.start(format, file)
 
 			await vi.advanceTimersByTimeAsync(3000)
 
@@ -234,16 +244,18 @@ describe('createAudioStream', () => {
 		vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValue(
 			new DOMException('Permission denied', 'NotAllowedError')
 		)
+
 		const { playStream, received } = recordingSink()
 		const { stream, cleanup } = makeStream({ current: { playStream } })
 
 		try {
-			void stream.start(FORMAT, MICROPHONE)
+			void stream.start(format, microphone)
 
 			await vi.waitFor(() => {
 				flushSync()
 				expect(stream.status).toBe('error')
 			})
+
 			expect(stream.error?.name).toBe('NotAllowedError')
 			await vi.waitFor(() => expect(received[0]?.isEnded).toBe(true))
 		} finally {

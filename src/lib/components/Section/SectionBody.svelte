@@ -5,13 +5,13 @@
 	import SectionLoadingBar from './SectionLoadingBar.svelte'
 
 	interface Props {
-		children: Snippet
 		isLoading?: boolean
 		/**
 		 * @deprecated Exists only for the migration. Once every section passes it, skeleton becomes
 		 * the only behavior and this prop and the body's own loading bar are removed.
 		 */
 		skeleton?: boolean
+		children: Snippet
 	}
 
 	const { isLoading = false, skeleton = false, children }: Props = $props()

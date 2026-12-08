@@ -1,3 +1,10 @@
+<script
+	lang="ts"
+	module
+>
+	const KILL_PENDING_REASON = 'Wait for this kill to finish.'
+</script>
+
 <script lang="ts">
 	import { Tooltip } from '@viamrobotics/prime-ui'
 	import { robotApi } from '@viamrobotics/sdk'
@@ -7,20 +14,19 @@
 
 	interface Props {
 		operations: robotApi.Operation[]
-		cancelOperation: (id: string) => void
 		/** The operation whose cancellation is in flight, if any. */
 		pendingOperationId?: string | undefined
+		cancelOperation: (id: string) => void
 	}
 
 	const { operations, cancelOperation, pendingOperationId }: Props = $props()
 
-	const KILL_PENDING_REASON = 'Wait for this kill to finish.'
-
-	const getElapsedTimeMs = (startedAt: { seconds: bigint; nanos: number } | undefined): number => {
+	function computeElapsedTimeMs(startedAt: robotApi.Operation['started']): number {
 		const now = new Date()
 		const started = startedAt
 			? new Date(Number(startedAt.seconds) * 1000 + startedAt.nanos / 1_000_000)
 			: new Date()
+
 		return now.getTime() - started.getTime()
 	}
 
@@ -30,7 +36,7 @@
 		operations
 			.map((operation) => ({
 				...operation,
-				elapsedTime: getElapsedTimeMs(operation.started),
+				elapsedTime: computeElapsedTimeMs(operation.started),
 			}))
 			.toSorted((a, b) => b.elapsedTime - a.elapsedTime)
 	)
@@ -44,9 +50,9 @@
 			<HeldBack reason={isPending ? KILL_PENDING_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
-						class="button button-dark button-compact"
 						aria-label="Kill {operation.method}"
+						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={() => {
 							if (isPending) return
@@ -75,9 +81,9 @@
 {:else}
 	<div class="@container min-w-0">
 		<ul
+			aria-label="Operations"
 			class="divide-light flex flex-col divide-y @2xl:hidden"
 			role="list"
-			aria-label="Operations"
 		>
 			{#each formattedOperations as operation (operation.id)}
 				<li class="flex min-w-0 flex-col gap-1 py-2">
@@ -91,14 +97,14 @@
 						suffix="ms"
 					/>
 					<span
-						class="text-subtle-2 truncate text-xs"
 						title={operation.sessionId}
+						class="text-subtle-2 truncate text-xs"
 					>
 						Session {operation.sessionId}
 					</span>
 					<span
-						class="text-subtle-2 truncate text-xs"
 						title={operation.id}
+						class="text-subtle-2 truncate text-xs"
 					>
 						Operation {operation.id}
 					</span>
@@ -121,19 +127,22 @@
 				{#each formattedOperations as operation (operation.id)}
 					<tr class="border-light border-b text-left">
 						<td
-							class="truncate p-2"
 							title={operation.id}
-							>{operation.id}
-						</td>
-						<td
 							class="truncate p-2"
-							title={operation.sessionId}
-							>{operation.sessionId}
+						>
+							{operation.id}
 						</td>
 						<td
-							class="font-roboto-mono truncate p-2"
+							title={operation.sessionId}
+							class="truncate p-2"
+						>
+							{operation.sessionId}
+						</td>
+						<td
 							title={operation.method}
-							>{operation.method}
+							class="font-roboto-mono truncate p-2"
+						>
+							{operation.method}
 						</td>
 						<td class="truncate p-2">{@render elapsedCell(operation.elapsedTime)}</td>
 						<td class="p-2">{@render kill(operation)}</td>

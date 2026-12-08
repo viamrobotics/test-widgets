@@ -4,30 +4,11 @@ import { cameraApi, CameraClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPropertiesWidget.svelte'
-import Host from './__fixtures__/GetWidgetHost.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-type PropertiesInit = ConstructorParameters<typeof cameraApi.GetPropertiesResponse>[0]
-
-const stageProperties = (init: PropertiesInit) => {
-	stageQuery(CameraClient, 'getProperties', {
-		data: new cameraApi.GetPropertiesResponse(init),
-	})
-}
-
-const stageFailure = () => {
-	stageQuery(CameraClient, 'getProperties', { error: new Error('no camera') })
-}
-
-const group = (name: string) => within(screen.getByRole('group', { name }))
+import Host from './fixtures/GetWidgetHost.svelte'
 
 const fullResponse: PropertiesInit = {
 	supportsPcd: true,
@@ -43,6 +24,27 @@ const fullResponse: PropertiesInit = {
 	},
 	distortionParameters: { model: 'brown_conrady', parameters: [-0.281, 0.074] },
 }
+
+type PropertiesInit = ConstructorParameters<typeof cameraApi.GetPropertiesResponse>[0]
+
+function stageProperties(init: PropertiesInit) {
+	stageQuery(CameraClient, 'getProperties', {
+		data: new cameraApi.GetPropertiesResponse(init),
+	})
+}
+
+function stageFailure() {
+	stageQuery(CameraClient, 'getProperties', { error: new Error('no camera') })
+}
+
+function group(name: string) {
+	return within(screen.getByRole('group', { name }))
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Camera GetProperties widget', () => {
 	beforeEach(() => {

@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const BUSY_REASON = 'Wait for the point cloud map in flight to finish.'
+</script>
+
 <script lang="ts">
 	import { Checkbox } from '@viamrobotics/prime-controls'
 	import { SlamClient } from '@viamrobotics/sdk'
@@ -16,15 +23,14 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const BUSY_REASON = 'Wait for the point cloud map in flight to finish.'
-
-	let shouldReturnEditedMap = $state(false)
-
 	const client = createResourceClient(
 		SlamClient,
 		() => partID,
 		() => resourceName
 	)
+
+	let shouldReturnEditedMap = $state(false)
+	let hasLastFetchFailed = $state(false)
 
 	// Disabled so nothing is fetched until the button is pressed.
 	const pointCloudMapQuery = createResourceQuery(
@@ -37,10 +43,8 @@
 		})
 	)
 
-	let hasLastFetchFailed = $state(false)
-
 	// The button stays focusable while a fetch is in flight, so a press then is dropped here.
-	const getPointCloudMap = async () => {
+	async function fetchPointCloudMap() {
 		if (pointCloudMapQuery.isFetching) return
 		hasLastFetchFailed = false
 		const { error } = await pointCloudMapQuery.refetch()
@@ -54,14 +58,14 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-3"
 	method="GetPointCloudMap"
 	api={ResourceTriplets.Slam}
 	queries={[pointCloudMapQuery]}
-	class="grow flex-col gap-3"
 >
 	<Checkbox
-		label="Return edited map"
 		bind:checked={shouldReturnEditedMap}
+		label="Return edited map"
 	/>
 
 	<div class="flex flex-col gap-2">
@@ -69,10 +73,10 @@
 			<HeldBack reason={pointCloudMapQuery.isFetching ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
-						onclick={getPointCloudMap}
+						onclick={fetchPointCloudMap}
 					>
 						Get point cloud map
 					</button>
@@ -84,8 +88,8 @@
 
 	{#if pointCloudMapQuery.data !== undefined}
 		<PcdWidget
-			data={pointCloudMapQuery.data}
 			label={resourceName}
+			data={pointCloudMapQuery.data}
 		/>
 	{/if}
 </ApiSection>

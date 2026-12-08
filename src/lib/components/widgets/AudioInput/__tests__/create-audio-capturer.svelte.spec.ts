@@ -1,18 +1,10 @@
-import type { AudioChunk, AudioInClient } from '@viamrobotics/sdk'
+import type { AudioInClient } from '@viamrobotics/sdk'
 
 import { commonApi } from '@viamrobotics/sdk'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createAudioCapturer } from '../create-audio-capturer.svelte.ts'
-
-const makeChunk = (audioData: Uint8Array, overrides: Partial<AudioChunk> = {}): AudioChunk => ({
-	audioData,
-	startTimeNs: 0n,
-	endTimeNs: 0n,
-	sequence: 0,
-	requestID: '',
-	...overrides,
-})
+import { makeChunk } from './fixtures/make-chunk.ts'
 
 async function* makeChunkStream(chunks: Uint8Array[]) {
 	for (const [index, chunk] of chunks.entries()) {
@@ -38,28 +30,30 @@ async function* makeAbortableStream(signal: AbortSignal | undefined) {
 	})
 }
 
-const makeCapturer = (getAudio: AudioInClient['getAudio'] | undefined) => {
+function makeCapturer(getAudio: AudioInClient['getAudio'] | undefined) {
 	let capturer: ReturnType<typeof createAudioCapturer> | undefined
 	const cleanup = $effect.root(() => {
 		capturer = createAudioCapturer({
 			current: getAudio === undefined ? undefined : { callOptions: {}, getAudio },
 		})
 	})
+
 	if (capturer === undefined) throw new Error('The capturer was not created')
 	return { capturer, cleanup }
 }
 
-const readDownload = async (url: string | undefined) => {
+async function readDownload(url: string | undefined) {
 	if (url === undefined) throw new Error('The capture has no download')
 	const response = await fetch(url)
 	const blob = await response.blob()
 	return { bytes: [...new Uint8Array(await blob.arrayBuffer())], type: blob.type }
 }
 
-const abortableGetAudio = () =>
-	vi.fn<AudioInClient['getAudio']>((_codec, _duration, _timestamp, _extra, options) =>
+function abortableGetAudio() {
+	return vi.fn<AudioInClient['getAudio']>((_codec, _duration, _timestamp, _extra, options) =>
 		makeAbortableStream(options?.signal)
 	)
+}
 
 describe('createAudioCapturer', () => {
 	it('sets status to done with the total bytes and no error after a capture', async () => {
@@ -159,6 +153,7 @@ describe('createAudioCapturer', () => {
 		const getAudio = vi
 			.fn<AudioInClient['getAudio']>()
 			.mockReturnValue(makeChunkStream([new Uint8Array([1])]))
+
 		const { capturer, cleanup } = makeCapturer(getAudio)
 
 		try {
@@ -174,6 +169,7 @@ describe('createAudioCapturer', () => {
 		const getAudio = vi
 			.fn<AudioInClient['getAudio']>()
 			.mockReturnValue(makeChunkStream([new Uint8Array([1])]))
+
 		const { capturer, cleanup } = makeCapturer(getAudio)
 
 		try {
@@ -262,6 +258,7 @@ describe('createAudioCapturer', () => {
 			.mockImplementationOnce((_codec, _duration, _timestamp, _extra, options) =>
 				makeAbortableStream(options?.signal)
 			)
+
 		const { capturer, cleanup } = makeCapturer(getAudio)
 
 		try {

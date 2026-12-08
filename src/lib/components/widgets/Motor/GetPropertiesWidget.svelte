@@ -3,6 +3,7 @@
 	import { MotorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
@@ -14,7 +15,6 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const MISSING_VALUE = '-'
 	const labelId = $props.id()
 
 	const client = createResourceClient(
@@ -42,10 +42,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-1"
 	method="GetProperties"
 	api={ResourceTriplets.Motor}
 	queries={[propertiesQuery]}
-	class="grow flex-col gap-1"
 >
 	<div class="field-row min-w-0">
 		<span
@@ -55,14 +55,14 @@
 			Position reporting
 		</span>
 		<span
-			role="group"
 			aria-labelledby={labelId}
 			class="readout font-roboto-mono inline-flex items-center gap-2"
+			role="group"
 		>
 			{#if positionReporting !== undefined}
 				<StatusDot
-					state={positionReporting ? 'success' : 'disabled'}
 					label={positionReporting ? 'Reporting' : 'Not reporting'}
+					state={positionReporting ? 'success' : 'disabled'}
 					aria-hidden="true"
 				/>
 			{/if}

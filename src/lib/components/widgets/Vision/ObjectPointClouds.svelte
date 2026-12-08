@@ -4,6 +4,13 @@ Draws the objects a vision service segmented in one scene: every object's point 
 geometries over it, on the camera's whole cloud when the host has it. The View select shows one
 object alone, and All objects brings the rest back. The objects' values are listed below the scene.
 -->
+<script
+	module
+	lang="ts"
+>
+	const ALL_OBJECTS = 'all'
+</script>
+
 <script lang="ts">
 	import type { PointCloudObject } from '@viamrobotics/sdk'
 	import type { MediaFrameCapture } from '#lib/components/MediaFrame/media-frame-capture.js'
@@ -20,22 +27,22 @@ object alone, and All objects brings the rest back. The objects' values are list
 	interface Props {
 		/** `undefined` before the first response, which draws `placeholder` in the frame. */
 		objects: PointCloudObject[] | undefined
-		/** The bytes of the PCD the objects were cut from, drawn dimmed behind them. */
-		backdrop?: Uint8Array
 		/** Names the frame, such as the host section's heading. */
 		label: string
+		/** The bytes of the PCD the objects were cut from, drawn dimmed behind them. */
+		backdrop?: Uint8Array
+		/** Bind it to show the frame's `Start feed automatically` checkbox. */
+		startAutomatically?: boolean
+		/** With `onstart` set, `false` shows the frame's splash and draws no scene. */
+		running?: boolean
+		startLabel?: string
 		/** Picks the camera. Drawn first under the media. */
 		source?: Snippet
 		/** Host controls placed in the frame's controls, after the View select. */
 		children?: Snippet
-		/** Bind it to show the frame's `Start feed automatically` checkbox. */
-		startAutomatically?: boolean
-		/** With `onStart` set, `false` shows the frame's splash and draws no scene. */
-		running?: boolean
-		onStart?: () => void
-		startLabel?: string
 		/** Drawn in place of the scene until the first response, such as a progress bar. */
 		placeholder?: Snippet
+		onstart?: () => void
 	}
 
 	let {
@@ -46,20 +53,24 @@ object alone, and All objects brings the rest back. The objects' values are list
 		children,
 		startAutomatically = $bindable(),
 		running = true,
-		onStart,
+		onstart,
 		startLabel,
 		placeholder,
 	}: Props = $props()
 
-	const ALL_OBJECTS = 'all'
+	const id = $props.id()
 
-	const objectName = (index: number) => `Object ${String(index + 1)}`
+	function objectName(index: number) {
+		return `Object ${String(index + 1)}`
+	}
 
 	// Kept here, so the choices outlast the scene, which unmounts while the frame shows its splash.
 	let up: Vector3Tuple = $state([...DEFAULT_UP_AXIS])
 	let pointSize = $state(DEFAULT_POINT_SIZE_M)
 
 	let pickedIndex = $state<number>()
+	let captureScene = $state<() => Promise<MediaFrameCapture>>()
+
 	// A refetch can return fewer objects than the one in focus.
 	const focusedIndex = $derived(
 		pickedIndex !== undefined && pickedIndex < (objects?.length ?? 0) ? pickedIndex : undefined
@@ -70,17 +81,18 @@ object alone, and All objects brings the rest back. The objects' values are list
 		...(objects ?? []).map((_, index) => ({ value: String(index), label: objectName(index) })),
 	])
 
-	const getView = () => (focusedIndex === undefined ? ALL_OBJECTS : String(focusedIndex))
-	const setView = (next: string | undefined) => {
+	function resolveView() {
+		return focusedIndex === undefined ? ALL_OBJECTS : String(focusedIndex)
+	}
+
+	function setView(next: string | undefined) {
 		if (next === undefined) return
 		pickedIndex = next === ALL_OBJECTS ? undefined : Number(next)
 	}
 
-	let capture = $state<() => Promise<MediaFrameCapture>>()
-
-	const screenshot = async () => {
-		if (!capture) throw new Error('The object point clouds have no canvas to capture')
-		return capture()
+	async function captureFrame() {
+		if (!captureScene) throw new Error('The object point clouds have no canvas to capture')
+		return captureScene()
 	}
 
 	const hasObjects = $derived(objects !== undefined && objects.length > 0)
@@ -91,20 +103,18 @@ object alone, and All objects brings the rest back. The objects' values are list
 			(objects ?? []).flatMap(({ geometries }) => (geometries ? [geometries.referenceFrame] : []))
 		).size > 1
 	)
-
-	const id = $props.id()
 </script>
 
 {#snippet media()}
 	<div class="absolute inset-0">
 		{#if objects !== undefined && objects.length > 0 && running}
 			<ObjectScene
+				bind:pointSize
+				bind:up
+				bind:captureScene
 				{objects}
 				{focusedIndex}
 				{backdrop}
-				bind:pointSize
-				bind:up
-				bind:capture
 			/>
 		{:else if objects === undefined}
 			{@render placeholder?.()}
@@ -122,12 +132,12 @@ object alone, and All objects brings the rest back. The objects' values are list
 		{media}
 		aspectRatio="1 / 1"
 		{running}
-		{onStart}
 		{startLabel}
 		{source}
+		{onstart}
 	>
 		<MediaFrame.Actions>
-			<MediaFrame.Screenshot {screenshot} />
+			<MediaFrame.Screenshot {captureFrame} />
 		</MediaFrame.Actions>
 		{#if startAutomatically !== undefined}
 			<MediaFrame.Options>
@@ -150,9 +160,9 @@ object alone, and All objects brings the rest back. The objects' values are list
 					View
 				</span>
 				<Select
-					items={viewItems}
+					bind:value={resolveView, setView}
 					aria-labelledby="{id}-view"
-					bind:value={getView, setView}
+					items={viewItems}
 				/>
 			</div>
 		{/if}

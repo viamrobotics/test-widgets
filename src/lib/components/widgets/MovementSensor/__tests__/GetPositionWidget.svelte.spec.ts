@@ -4,25 +4,26 @@ import { MovementSensorClient, MovementSensorPosition } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPositionWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
 	})
+}
 
-const stagePosition = (init: ConstructorParameters<typeof MovementSensorPosition>[0]) => {
+function stagePosition(init: ConstructorParameters<typeof MovementSensorPosition>[0]) {
 	stageQuery(MovementSensorClient, 'getPosition', { data: new MovementSensorPosition(init) })
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('MovementSensor GetPosition widget', () => {
 	beforeEach(() => {
@@ -83,6 +84,7 @@ describe('MovementSensor GetPosition widget in a 320 px pane', () => {
 			coordinate: { latitude: -88.888_888_8, longitude: -179.123_456_7 },
 			altitudeM: -12_345.5,
 		})
+
 		const { pane, root } = await renderInPane(Subject)
 
 		expect(screen.getByRole('group', { name: 'Longitude' })).toHaveTextContent('-179.123457 °')

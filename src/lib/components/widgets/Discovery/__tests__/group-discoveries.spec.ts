@@ -9,9 +9,9 @@ import {
 	onvifStreams,
 	upnpEndpoints,
 	webcamModes,
-} from './__fixtures__/discoveries-config'
+} from './fixtures/discoveries-config'
 
-const CAMERA = 'rdk:component:camera'
+const camera = 'rdk:component:camera'
 
 describe('groupDiscoveries', () => {
 	it('groups webcam IntegratedCamera-0 to -5 into one resource', () => {
@@ -83,8 +83,8 @@ describe('groupDiscoveries', () => {
 
 	it('does not group indexes with leading zeros', () => {
 		const result = groupDiscoveries([
-			makeConfig('cam-00', CAMERA, 'a:b:c'),
-			makeConfig('cam-01', CAMERA, 'a:b:c'),
+			makeConfig('cam-00', camera, 'a:b:c'),
+			makeConfig('cam-01', camera, 'a:b:c'),
 		])
 
 		expect(result.map((resource) => resource.name)).toEqual(['cam-00', 'cam-01'])
@@ -92,8 +92,8 @@ describe('groupDiscoveries', () => {
 
 	it('does not group indexes with a gap', () => {
 		const result = groupDiscoveries([
-			makeConfig('cam-0', CAMERA, 'a:b:c'),
-			makeConfig('cam-2', CAMERA, 'a:b:c'),
+			makeConfig('cam-0', camera, 'a:b:c'),
+			makeConfig('cam-2', camera, 'a:b:c'),
 		])
 
 		expect(result.map((resource) => resource.name)).toEqual(['cam-0', 'cam-2'])
@@ -101,9 +101,9 @@ describe('groupDiscoveries', () => {
 
 	it('does not group a duplicate index', () => {
 		const result = groupDiscoveries([
-			makeConfig('cam-0', CAMERA, 'a:b:c'),
-			makeConfig('cam-0', CAMERA, 'a:b:c'),
-			makeConfig('cam-1', CAMERA, 'a:b:c'),
+			makeConfig('cam-0', camera, 'a:b:c'),
+			makeConfig('cam-0', camera, 'a:b:c'),
+			makeConfig('cam-1', camera, 'a:b:c'),
 		])
 
 		expect(result.map((resource) => resource.name)).toEqual(['cam-0', 'cam-0', 'cam-1'])
@@ -115,15 +115,15 @@ describe('groupDiscoveries', () => {
 		{ stem: 'a dash and url', names: ['cam-url0', 'cam-url1'] },
 		{ stem: 'an underscore and url', names: ['cam_url0', 'cam_url1'] },
 	])('trims $stem from the stem of a group', (row) => {
-		const result = groupDiscoveries(row.names.map((name) => makeConfig(name, CAMERA, 'a:b:c')))
+		const result = groupDiscoveries(row.names.map((name) => makeConfig(name, camera, 'a:b:c')))
 
 		expect(result.map((resource) => resource.name)).toEqual(['cam'])
 	})
 
 	it('keeps all-digit names apart', () => {
 		const result = groupDiscoveries([
-			makeConfig('0', CAMERA, 'a:b:c'),
-			makeConfig('1', CAMERA, 'a:b:c'),
+			makeConfig('0', camera, 'a:b:c'),
+			makeConfig('1', camera, 'a:b:c'),
 		])
 
 		expect(result.map((resource) => resource.name)).toEqual(['0', '1'])
@@ -135,7 +135,7 @@ describe('groupDiscoveries', () => {
 
 	it('sorts resources by name', () => {
 		const result = groupDiscoveries(
-			['gamma', 'alpha', 'beta'].map((name) => makeConfig(name, CAMERA, 'a:b:c'))
+			['gamma', 'alpha', 'beta'].map((name) => makeConfig(name, camera, 'a:b:c'))
 		)
 
 		expect(result.map((resource) => resource.name)).toEqual(['alpha', 'beta', 'gamma'])

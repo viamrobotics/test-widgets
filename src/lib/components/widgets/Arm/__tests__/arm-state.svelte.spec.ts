@@ -8,38 +8,38 @@ import {
 	type KinematicsData,
 	MotionClient,
 } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { MoveLog } from './fixtures/move-log'
 
 import Jog from '../ArmJogControl.svelte'
 import Joints from '../ArmJointsControl.svelte'
 import StopWidget from '../StopWidget.svelte'
-import ArmStateProbe from './__fixtures__/ArmStateProbe.svelte'
-import { stageFrameSystem, stageWorldPose } from './__fixtures__/stage-robot-frames'
+import ArmStateProbe from './fixtures/ArmStateProbe.svelte'
+import { stepper } from './fixtures/jog-locators'
+import { stageFrameSystem, stageWorldPose } from './fixtures/stage-robot-frames'
 
-const state = vi.hoisted((): { moves: unknown[][] } => ({ moves: [] }))
+const state = vi.hoisted((): MoveLog => ({ moves: [] }))
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+let user: ReturnType<typeof userEvent.setup>
 
-const START_POSE = { x: 300, y: 150, z: 420, oX: 0, oY: 0, oZ: 1, theta: 0 }
+const startPose = { x: 300, y: 150, z: 420, oX: 0, oY: 0, oZ: 1, theta: 0 }
 
-const JOINT_DEGREES = [10, 20, 30, 40, 0, 0]
+const jointDegrees = [10, 20, 30, 40, 0, 0]
 
 const kinematics: KinematicsData = {
 	name: 'test-arm',
 	kinematic_param_type: 'SVA',
-	joints: JOINT_DEGREES.map((_degrees, index) => ({
+	joints: jointDegrees.map((_degrees, index) => ({
 		id: `joint-${index}`,
 		type: 'revolute',
 		parent: 'world',
@@ -50,26 +50,32 @@ const kinematics: KinematicsData = {
 	links: [],
 }
 
-const untilAborted = (signal: AbortSignal | undefined) =>
-	new Promise<never>((_resolve, reject) => {
+const armProps = { partID: 'test-part', resourceName: 'test-arm' }
+
+function untilAborted(signal: AbortSignal | undefined) {
+	return new Promise<never>((_resolve, reject) => {
 		signal?.addEventListener('abort', () => {
 			reject(new Error('aborted'))
 		})
 	})
+}
 
-const stageArm = () => {
+function stageArm() {
 	stageFrameSystem(['test-arm'])
-	stageWorldPose(START_POSE)
+	stageWorldPose(startPose)
 	stageQuery(ArmClient, 'getJointPositions', {
-		data: new ArmJointPositions({ values: JOINT_DEGREES }),
+		data: new ArmJointPositions({ values: jointDegrees }),
 	})
+
 	stageQuery(ArmClient, 'getKinematics', { data: kinematics })
 	stageQuery(ArmClient, 'getProperties', {
 		data: new armApi.GetPropertiesResponse({ supportManualMode: false }),
 	})
+
 	stageResourceStatuses([
 		resourceStatus({ name: 'builtin', namespace: 'rdk', type: 'service', subtype: 'motion' }),
 	])
+
 	stubClient(MotionClient, {
 		move: (destination, componentName, worldState, constraints, extra, callOptions) => {
 			state.moves.push([destination, componentName, worldState, constraints, extra, callOptions])
@@ -78,32 +84,33 @@ const stageArm = () => {
 	})
 }
 
-const button = (name: string) => screen.getByRole('button', { name })
-
-const armProps = { partID: 'test-part', resourceName: 'test-arm' }
-
-const renderUnderOneProvider = () =>
+function renderUnderOneProvider() {
 	render(InWidgetsProvider, {
 		props: { component: [Jog, Joints, ArmStateProbe, StopWidget], props: armProps },
 	})
+}
 
-const probeOf = (resourceName: string) =>
-	within(screen.getByRole('group', { name: `Arm state of ${resourceName}` }))
+function probeOf(resourceName: string) {
+	return within(screen.getByRole('group', { name: `Arm state of ${resourceName}` }))
+}
+
+async function sendJog(name: string) {
+	await user.click(stepper(name))
+	await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
+}
+
+async function startJointsMove() {
+	renderUnderOneProvider()
+	await sendJog('+5°, Joint 0')
+	expect(state.moves, 'the joint move is in flight').toHaveLength(1)
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm Jog and Joints under one WidgetsProvider', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
-	const sendJog = async (name: string) => {
-		await user.click(button(name))
-		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
-	}
-
-	const startJointsMove = async () => {
-		renderUnderOneProvider()
-		await sendJog('+5°, Joint 0')
-		expect(state.moves, 'the joint move is in flight').toHaveLength(1)
-	}
-
 	beforeEach(() => {
 		localStorage.clear()
 		vi.useFakeTimers()
@@ -119,7 +126,7 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 	it('holds the Jog buttons back while a Joints move runs', async () => {
 		await startJointsMove()
 
-		expect(button('+10 mm, Z')).toHaveAttribute('aria-disabled', 'true')
+		expect(stepper('+10 mm, Z')).toHaveAttribute('aria-disabled', 'true')
 	})
 
 	it('sends nothing on a Jog press while a Joints move runs', async () => {
@@ -135,8 +142,8 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 
 		await sendJog('+10 mm, Z')
 
-		expect(button('+5°, Joint 0')).toHaveAttribute('aria-disabled', 'true')
-		expect(button('Zero')).toHaveAttribute('aria-disabled', 'true')
+		expect(stepper('+5°, Joint 0')).toHaveAttribute('aria-disabled', 'true')
+		expect(stepper('Zero')).toHaveAttribute('aria-disabled', 'true')
 	})
 
 	it('shows a Joint step edited in one Joints in another Joints for the same arm', async () => {
@@ -144,9 +151,11 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 		const [edited, other] = screen
 			.getAllByRole('heading', { name: 'Joints' })
 			.map((heading) => heading.closest('section'))
+
 		if (!(edited instanceof HTMLElement) || !(other instanceof HTMLElement)) {
 			throw new TypeError('Two Joints sections were not drawn')
 		}
+
 		await user.click(within(edited).getByRole('button', { name: /^Steps/u }))
 
 		await user.tripleClick(within(edited).getByRole('spinbutton', { name: 'Joint step' }))
@@ -158,17 +167,17 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 	it('steps Jog by a position step written to the shared state', async () => {
 		renderUnderOneProvider()
 
-		await user.click(button('Set shared position step'))
+		await user.click(stepper('Set shared position step'))
 
-		expect(button('+20 mm, Z')).toBeInTheDocument()
+		expect(stepper('+20 mm, Z')).toBeInTheDocument()
 	})
 
 	it('drops the queued Jog and Joints jogs when Stop is pressed', async () => {
 		renderUnderOneProvider()
-		await user.click(button('+5°, Joint 0'))
-		await user.click(button('+10 mm, Z'))
+		await user.click(stepper('+5°, Joint 0'))
+		await user.click(stepper('+10 mm, Z'))
 
-		await user.click(button('Stop'))
+		await user.click(stepper('Stop'))
 		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
 
 		expect(state.moves).toEqual([])
@@ -177,7 +186,7 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 	it('raises the hold cancel when Stop is pressed', async () => {
 		renderUnderOneProvider()
 
-		await user.click(button('Stop'))
+		await user.click(stepper('Stop'))
 
 		expect(screen.getByRole('status', { name: 'Hold cancels raised' })).toHaveTextContent('1')
 	})
@@ -185,7 +194,7 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 	it('sends stop while the motion group is busy', async () => {
 		await startJointsMove()
 
-		await user.click(button('Stop'))
+		await user.click(stepper('Stop'))
 
 		expect(mutationCall('stop').args).toEqual([])
 	})
@@ -193,11 +202,12 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 	it('does not lock manual mode while a motion call runs', async () => {
 		renderUnderOneProvider()
 
-		await user.click(button('Hold shared motion'))
+		await user.click(stepper('Hold shared motion'))
 
 		expect(probeOf('test-arm').getByRole('status', { name: 'Motion busy' })).toHaveTextContent(
 			'true'
 		)
+
 		expect(probeOf('test-arm').getByRole('status', { name: 'Manual mode busy' })).toHaveTextContent(
 			'false'
 		)
@@ -206,11 +216,12 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 	it('does not lock motion while a manual-mode call runs', async () => {
 		renderUnderOneProvider()
 
-		await user.click(button('Hold shared manual mode'))
+		await user.click(stepper('Hold shared manual mode'))
 
 		expect(probeOf('test-arm').getByRole('status', { name: 'Manual mode busy' })).toHaveTextContent(
 			'true'
 		)
+
 		expect(probeOf('test-arm').getByRole('status', { name: 'Motion busy' })).toHaveTextContent(
 			'false'
 		)

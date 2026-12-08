@@ -2,20 +2,20 @@
 	import { NumberField } from '@viamrobotics/prime-controls'
 	import { Hint } from '@viamrobotics/prime-ui'
 
-	import { useRangeField } from './use-range-field.svelte'
+	import { useRangeField } from './useRangeField.svelte'
 
 	interface Props {
 		label: string
 		suffix: string
 		min: number
 		max: number
-		/** The step size in use. It is always inside the range. */
+		/** The step size in use, set to each typed or stepped size clamped into the range. */
 		value: number
-		/** Called with each typed or stepped size, clamped into the range. */
-		onChange: (next: number) => void
 	}
 
-	const { label, suffix, min, max, value, onChange }: Props = $props()
+	let { label, suffix, min, max, value = $bindable() }: Props = $props()
+
+	const hintId = $props.id()
 
 	const field = useRangeField({
 		get min() {
@@ -26,11 +26,9 @@
 		},
 		read: () => value,
 		write: (next) => {
-			onChange(next)
+			value = next
 		},
 	})
-
-	const hintId = $props.id()
 </script>
 
 <div class="flex flex-col gap-1">

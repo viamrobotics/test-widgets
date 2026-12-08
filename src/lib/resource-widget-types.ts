@@ -15,15 +15,14 @@ export interface ResourceWidgetProps {
 export type ResourceWidget<TProps extends ResourceWidgetProps = ResourceWidgetProps> =
 	Component<TProps>
 
-/** The `doCommand` widget's props. It can start from saved input and report edits for a host to save. */
+/** The `doCommand` widget's props. A host binds `input` to start from saved text and to save each edit. */
 export interface DoCommandWidgetProps extends ResourceWidgetProps {
 	/**
-	 * The input text to start from, such as one a host saved. Read once, at mount. Unset, the widget
-	 * starts from the input it last kept for this resource in local storage.
+	 * The input text, bindable with `bind:input`. A host sets it to start from text it saved and reads
+	 * it to save each edit. Unbound or unset, the widget uses the input it last kept for this resource
+	 * in local storage.
 	 */
-	initialInput?: string
-	/** Called with the input text on every edit, so a host can save it. */
-	onInputChange?: (input: string) => void
+	input?: string
 }
 
 /**

@@ -3,6 +3,7 @@
 	import { slamApi, SlamClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
@@ -15,7 +16,20 @@
 
 	const { partID, resourceName }: Props = $props()
 
-	const MISSING_VALUE = '-'
+	const id = $props.id()
+
+	const mappingModeLabels: Record<slamApi.MappingMode, string> = {
+		[slamApi.MappingMode.UNSPECIFIED]: MISSING_VALUE,
+		[slamApi.MappingMode.CREATE_NEW_MAP]: 'Create new map',
+		[slamApi.MappingMode.LOCALIZE_ONLY]: 'Localize only',
+		[slamApi.MappingMode.UPDATE_EXISTING_MAP]: 'Update existing map',
+	}
+
+	const sensorTypeLabels: Record<slamApi.SensorType, string> = {
+		[slamApi.SensorType.UNSPECIFIED]: MISSING_VALUE,
+		[slamApi.SensorType.CAMERA]: 'Camera',
+		[slamApi.SensorType.MOVEMENT_SENSOR]: 'Movement sensor',
+	}
 
 	const client = createResourceClient(
 		SlamClient,
@@ -35,19 +49,6 @@
 
 	const properties = $derived(propertiesQuery.data)
 
-	const mappingModeLabels: Record<slamApi.MappingMode, string> = {
-		[slamApi.MappingMode.UNSPECIFIED]: MISSING_VALUE,
-		[slamApi.MappingMode.CREATE_NEW_MAP]: 'Create new map',
-		[slamApi.MappingMode.LOCALIZE_ONLY]: 'Localize only',
-		[slamApi.MappingMode.UPDATE_EXISTING_MAP]: 'Update existing map',
-	}
-
-	const sensorTypeLabels: Record<slamApi.SensorType, string> = {
-		[slamApi.SensorType.UNSPECIFIED]: MISSING_VALUE,
-		[slamApi.SensorType.CAMERA]: 'Camera',
-		[slamApi.SensorType.MOVEMENT_SENSOR]: 'Movement sensor',
-	}
-
 	const cloudSlamText = $derived.by(() => {
 		if (properties === undefined) return MISSING_VALUE
 		return properties.cloudSlam ? 'Yes' : 'No'
@@ -62,20 +63,18 @@
 	)
 
 	const sensors = $derived(properties?.sensorInfo ?? [])
-
-	const id = $props.id()
 </script>
 
 <ApiSection
+	class="grow flex-col gap-1"
 	method="GetProperties"
 	api={ResourceTriplets.Slam}
 	queries={[propertiesQuery]}
-	class="grow flex-col gap-1"
 >
 	<div
-		role="group"
 		aria-label="Properties"
 		class="field-grid gap-y-1"
+		role="group"
 	>
 		<div class="field-row min-w-0">
 			<span
@@ -85,15 +84,15 @@
 				Cloud SLAM
 			</span>
 			<span
-				role="group"
 				aria-labelledby="{id}-cloud-slam"
 				class="readout font-roboto-mono min-w-0"
+				role="group"
 			>
 				<span class="readout-value inline-flex items-center gap-2">
 					{#if properties !== undefined}
 						<StatusDot
-							state={properties.cloudSlam ? 'success' : 'disabled'}
 							label={properties.cloudSlam ? 'Cloud SLAM on' : 'Cloud SLAM off'}
+							state={properties.cloudSlam ? 'success' : 'disabled'}
 							aria-hidden="true"
 						/>
 					{/if}
@@ -119,9 +118,9 @@
 	</p>
 	{#if sensors.length === 0}
 		<p
-			role="group"
 			aria-labelledby="{id}-sensors"
 			class="readout font-roboto-mono"
+			role="group"
 		>
 			<span class="readout-value">{MISSING_VALUE}</span>
 		</p>

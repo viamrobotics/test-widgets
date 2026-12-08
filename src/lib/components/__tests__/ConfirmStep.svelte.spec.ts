@@ -7,11 +7,11 @@ import { afterEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 import type { InFlightOutcome } from '../in-flight-guard.svelte'
 
-import Host from './__fixtures__/ConfirmStepHost.svelte'
+import Host from './fixtures/ConfirmStepHost.svelte'
 
-const LABEL = 'Reset to zero'
-const CONFIRM_LABEL = 'Confirm reset'
-const BLOCKED_REASON = 'Wait for the other call to finish.'
+const label = 'Reset to zero'
+const confirmLabel = 'Confirm reset'
+const blockedMessage = 'Wait for the other call to finish.'
 const DONE_MS = 500
 const ONE_HOUR_MS = 3_600_000
 
@@ -20,37 +20,54 @@ interface Deferred {
 	settle: (outcome: InFlightOutcome) => void
 }
 
-const deferred = (): Deferred => {
+function deferred(): Deferred {
 	let settle: (outcome: InFlightOutcome) => void = () => {}
 	const promise = new Promise<InFlightOutcome>((resolve) => {
 		settle = resolve
 	})
+
 	return { promise, settle }
 }
 
-const renderHost = (
+function renderHost(
 	onconfirm: Mock<() => Promise<InFlightOutcome> | undefined>,
 	isConfirmRequired = true,
 	blockedReason?: string
-) =>
-	render(Host, {
+) {
+	return render(Host, {
 		props: {
-			label: LABEL,
-			confirmLabel: CONFIRM_LABEL,
+			label,
+			confirmLabel,
 			isConfirmRequired,
 			onconfirm,
 			blockedReason,
 		},
 	})
+}
 
-const sendButton = () => screen.getByRole('button', { name: LABEL })
-const confirmButton = () => screen.getByRole('button', { name: CONFIRM_LABEL })
-const cancelButton = () => screen.getByRole('button', { name: 'Cancel' })
-const queryConfirmButton = () => screen.queryByRole('button', { name: CONFIRM_LABEL })
+function sendButton() {
+	return screen.getByRole('button', { name: label })
+}
 
-const succeeding = () => vi.fn(() => Promise.resolve<InFlightOutcome>('succeeded'))
+function confirmButton() {
+	return screen.getByRole('button', { name: confirmLabel })
+}
 
-const announcement = (container: HTMLElement) => container.querySelector('[aria-live="polite"]')
+function cancelButton() {
+	return screen.getByRole('button', { name: 'Cancel' })
+}
+
+function queryConfirmButton() {
+	return screen.queryByRole('button', { name: confirmLabel })
+}
+
+function succeeding() {
+	return vi.fn(() => Promise.resolve<InFlightOutcome>('succeeded'))
+}
+
+function announcement(container: HTMLElement) {
+	return container.querySelector('[aria-live="polite"]')
+}
 
 describe('ConfirmStep', () => {
 	afterEach(() => {
@@ -213,12 +230,14 @@ describe('ConfirmStep', () => {
 			.fn<() => Promise<InFlightOutcome>>()
 			.mockResolvedValueOnce('failed')
 			.mockResolvedValueOnce('succeeded')
+
 		const { container } = renderHost(onconfirm, false)
 
 		await fireEvent.click(sendButton())
 		await vi.waitFor(() => {
 			expect(announcement(container)).toHaveTextContent('Reset to zero failed')
 		})
+
 		await fireEvent.click(sendButton())
 
 		await vi.waitFor(() => {
@@ -306,7 +325,7 @@ describe('ConfirmStep', () => {
 
 	it('holds the idle send button back with the blocked reason', async () => {
 		const onconfirm = succeeding()
-		renderHost(onconfirm, true, BLOCKED_REASON)
+		renderHost(onconfirm, true, blockedMessage)
 
 		await userEvent.click(sendButton())
 
@@ -314,7 +333,7 @@ describe('ConfirmStep', () => {
 		expect(send).toBeDisabled()
 		expect(send).not.toHaveAttribute('disabled')
 		expect(send).not.toHaveAttribute('aria-busy', 'true')
-		expect(send).toHaveAccessibleDescription(BLOCKED_REASON)
+		expect(send).toHaveAccessibleDescription(blockedMessage)
 		expect(queryConfirmButton()).toBeNull()
 		expect(onconfirm).not.toHaveBeenCalled()
 	})
@@ -324,13 +343,13 @@ describe('ConfirmStep', () => {
 		const { rerender } = renderHost(onconfirm)
 		await userEvent.click(sendButton())
 
-		await rerender({ blockedReason: BLOCKED_REASON })
+		await rerender({ blockedReason: blockedMessage })
 		await userEvent.click(confirmButton())
 
 		const confirm = confirmButton()
 		expect(confirm).toBeDisabled()
 		expect(confirm).not.toHaveAttribute('disabled')
-		expect(confirm).toHaveAccessibleDescription(BLOCKED_REASON)
+		expect(confirm).toHaveAccessibleDescription(blockedMessage)
 		expect(onconfirm).not.toHaveBeenCalled()
 	})
 
@@ -340,12 +359,12 @@ describe('ConfirmStep', () => {
 		const { rerender } = renderHost(onconfirm, false)
 		await userEvent.click(sendButton())
 
-		await rerender({ blockedReason: BLOCKED_REASON })
+		await rerender({ blockedReason: blockedMessage })
 
 		const send = sendButton()
 		expect(send).toHaveAttribute('aria-busy', 'true')
 		expect(send).not.toBeDisabled()
-		expect(send).not.toHaveAccessibleDescription(BLOCKED_REASON)
+		expect(send).not.toHaveAccessibleDescription(blockedMessage)
 	})
 
 	it('leaves no timer when it unmounts with a call in flight', async () => {

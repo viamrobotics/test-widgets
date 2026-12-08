@@ -4,23 +4,24 @@ import { MotorClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPositionWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
 
 const UNSUPPORTED_MESSAGE = 'This motor does not report its position.'
 
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-motor' },
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Motor GetPosition widget', () => {
 	beforeEach(() => {
@@ -55,6 +56,7 @@ describe('Motor GetPosition widget', () => {
 			'aria-busy',
 			'true'
 		)
+
 		expect(screen.getByRole('group', { name: 'Position' })).toHaveTextContent('-')
 	})
 
@@ -78,6 +80,7 @@ describe('Motor GetPosition widget', () => {
 		expect(screen.getByRole('group', { name: 'Position' })).toHaveAccessibleDescription(
 			UNSUPPORTED_MESSAGE
 		)
+
 		expect(screen.getByText(UNSUPPORTED_MESSAGE)).toBeVisible()
 	})
 
@@ -165,6 +168,7 @@ describe('Motor GetPosition widget in a 320 px pane', () => {
 		expect(
 			within(screen.getByRole('group', { name: 'Position' })).getByText('-12345.6789')
 		).toBeInTheDocument()
+
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})

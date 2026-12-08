@@ -6,25 +6,14 @@ import { AudioInClient, commonApi } from '@viamrobotics/sdk'
 import {
 	stageQuery,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetAudioWidget.svelte'
+import { makeChunk } from './fixtures/make-chunk.ts'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const makeChunk = (audioData: Uint8Array, overrides: Partial<AudioChunk> = {}): AudioChunk => ({
-	audioData,
-	startTimeNs: 0n,
-	endTimeNs: 0n,
-	sequence: 0,
-	requestID: '',
-	...overrides,
-})
+let getAudio: ReturnType<typeof stubGetAudio>
 
 async function* twoChunks() {
 	const audioInfo = new commonApi.AudioInfo({
@@ -32,56 +21,71 @@ async function* twoChunks() {
 		sampleRateHz: 48_000,
 		numChannels: 2,
 	})
+
 	yield makeChunk(new Uint8Array(1024), { audioInfo, endTimeNs: 111n })
 	yield makeChunk(new Uint8Array(1024), { audioInfo, endTimeNs: 222n })
 }
 
-const holdsUntilAborted = (signal: AbortSignal | undefined) =>
-	new Promise<never>((_, reject) => {
+function holdsUntilAborted(signal: AbortSignal | undefined) {
+	return new Promise<never>((_, reject) => {
 		signal?.addEventListener('abort', () => {
 			reject(signal.reason)
 		})
 	})
+}
 
-const stubGetAudio = (getAudio: AudioInClient['getAudio']) => {
+function stubGetAudio(getAudio: AudioInClient['getAudio']) {
 	const spy = vi.fn(getAudio)
 	stubClient(AudioInClient, { getAudio: spy })
 	return spy
 }
 
-const stageProperties = (supportedCodecs: string[]) => {
+function stageProperties(supportedCodecs: string[]) {
 	stageQuery(AudioInClient, 'getProperties', {
 		data: { supportedCodecs, sampleRateHz: 48_000, numChannels: 2 },
 	})
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, { props: { partID: 'test-part', resourceName: 'test-audio' } })
+}
 
-const startButton = () => screen.getByRole('button', { name: 'Start capture' })
-const timestampField = () => screen.getByRole('textbox', { name: /Previous timestamp/u })
-const durationField = () => screen.getByRole('spinbutton', { name: /Duration/u })
+function startButton() {
+	return screen.getByRole('button', { name: 'Start capture' })
+}
 
-const readout = (section: string, label: string) =>
-	within(screen.getByRole('group', { name: section }))
+function timestampField() {
+	return screen.getByRole('textbox', { name: /Previous timestamp/u })
+}
+
+function durationField() {
+	return screen.getByRole('spinbutton', { name: /Duration/u })
+}
+
+function readout(section: string, label: string) {
+	return within(screen.getByRole('group', { name: section }))
 		.getByRole('group', { name: label })
 		.textContent.replaceAll(/\s+/gu, ' ')
 		.trim()
+}
 
-const pickCodec = async (codec: string) => {
+async function pickCodec(codec: string) {
 	await userEvent.click(screen.getByRole('combobox', { name: 'Codec' }))
 	await userEvent.click(await screen.findByRole('option', { name: codec }))
 }
 
-const readDownload = async (link: HTMLElement) => {
+async function readDownload(link: HTMLElement) {
 	const response = await fetch(link.getAttribute('href') ?? '')
 	const blob = await response.blob()
 	return { bytes: [...new Uint8Array(await blob.arrayBuffer())], type: blob.type }
 }
 
-describe('Audio input GetAudio widget', () => {
-	let getAudio: ReturnType<typeof stubGetAudio>
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
+describe('Audio input GetAudio widget', () => {
 	beforeEach(() => {
 		getAudio = stubGetAudio(() => twoChunks())
 		stageProperties([])
@@ -177,6 +181,7 @@ describe('Audio input GetAudio widget', () => {
 		expect(durationField()).not.toHaveAccessibleDescription(
 			expect.stringContaining('Enter a duration')
 		)
+
 		expect(screen.queryByText('Enter a duration of 0 or more.')).not.toBeInTheDocument()
 	})
 
@@ -217,6 +222,7 @@ describe('Audio input GetAudio widget', () => {
 				})
 			})()
 		)
+
 		renderSubject()
 
 		await userEvent.click(startButton())
@@ -238,10 +244,12 @@ describe('Audio input GetAudio widget', () => {
 					startTimeNs: 100n,
 					endTimeNs: 200n,
 				})
+
 				yield makeChunk(new Uint8Array(256), { sequence: 2, startTimeNs: 200n, endTimeNs: 300n })
 				yield makeChunk(new Uint8Array(128), { sequence: 3, startTimeNs: 300n, endTimeNs: 400n })
 			})()
 		)
+
 		renderSubject()
 
 		await userEvent.click(startButton())
@@ -271,6 +279,7 @@ describe('Audio input GetAudio widget', () => {
 				yield await Promise.reject<AudioChunk>(new Error('device unplugged'))
 			})()
 		)
+
 		renderSubject()
 
 		await userEvent.click(startButton())
@@ -320,6 +329,7 @@ describe('Audio input GetAudio widget', () => {
 			channels: '2',
 			endTimestamp: '222 ns',
 		})
+
 		expect(
 			within(screen.getByRole('group', { name: 'Last chunk' })).getByRole('button', {
 				name: 'Copy end timestamp',
@@ -346,6 +356,7 @@ describe('Audio input GetAudio widget', () => {
 				yield makeChunk(new Uint8Array([4, 5]))
 			})()
 		)
+
 		renderSubject()
 		await pickCodec('wav')
 
@@ -368,6 +379,7 @@ describe('Audio input GetAudio widget', () => {
 					await holdsUntilAborted(options?.signal)
 				})()
 			)
+
 			renderSubject()
 			await userEvent.click(startButton())
 			await screen.findByRole('button', { name: 'Stop' })
@@ -379,6 +391,7 @@ describe('Audio input GetAudio widget', () => {
 			expect(field()).toHaveAccessibleDescription(
 				expect.stringContaining('A capture is already running.')
 			)
+
 			expect(field()).toHaveValue(unchanged)
 		}
 	)
@@ -390,6 +403,7 @@ describe('Audio input GetAudio widget', () => {
 				await holdsUntilAborted(options?.signal)
 			})()
 		)
+
 		renderSubject()
 		await userEvent.click(startButton())
 		await screen.findByRole('button', { name: 'Stop' })
@@ -402,6 +416,7 @@ describe('Audio input GetAudio widget', () => {
 		expect(codec).toHaveAccessibleDescription(
 			expect.stringContaining('A capture is already running.')
 		)
+
 		expect(codec).toHaveAttribute('aria-expanded', 'false')
 		expect(screen.queryByRole('option')).not.toBeInTheDocument()
 	})
@@ -413,6 +428,7 @@ describe('Audio input GetAudio widget', () => {
 				await holdsUntilAborted(options?.signal)
 			})()
 		)
+
 		renderSubject()
 
 		await userEvent.click(startButton())
@@ -428,6 +444,7 @@ describe('Audio input GetAudio widget', () => {
 				await holdsUntilAborted(options?.signal)
 			})()
 		)
+
 		renderSubject()
 
 		await userEvent.click(startButton())
@@ -445,6 +462,7 @@ describe('Audio input GetAudio widget', () => {
 				await holdsUntilAborted(options?.signal)
 			})()
 		)
+
 		renderSubject()
 		await userEvent.click(startButton())
 		await screen.findByRole('list', { name: 'Returned chunks' })
@@ -467,6 +485,7 @@ describe('Audio input GetAudio widget', () => {
 			const cell = control.closest('.field-row')?.lastElementChild
 			if (!cell)
 				throw new Error(`${control.getAttribute('aria-label') ?? 'control'} sits in no field row`)
+
 			return Math.round(cell.getBoundingClientRect().left)
 		})
 
@@ -483,6 +502,7 @@ describe('Audio input GetAudio widget', () => {
 					sampleRateHz: 48_000,
 					numChannels: 2,
 				})
+
 				for (let sequence = 1; sequence <= 3; sequence++) {
 					yield makeChunk(new Uint8Array(1_048_576), {
 						audioInfo,
@@ -494,6 +514,7 @@ describe('Audio input GetAudio widget', () => {
 				}
 			})()
 		)
+
 		const { pane, root } = await renderInPane(Subject)
 
 		await userEvent.click(startButton())

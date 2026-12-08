@@ -1,6 +1,7 @@
+import { MISSING_VALUE } from '#lib/components/missing-value.js'
 import { describe, expect, it } from 'vitest'
 
-import { formatPositionReadout, formatPowerReadout, MISSING_VALUE } from '../motor-readout-format'
+import { formatPositionReadout, formatPowerReadout } from '../motor-readout-format'
 
 describe('formatPowerReadout', () => {
 	it.each([
@@ -27,11 +28,5 @@ describe('formatPositionReadout', () => {
 		{ revolutions: -12345.6789, text: '-12345.6789' },
 	])('reads $text for $revolutions revolutions', ({ revolutions, text }) => {
 		expect(formatPositionReadout(revolutions)).toBe(text)
-	})
-})
-
-describe('MISSING_VALUE', () => {
-	it('is a dash', () => {
-		expect(MISSING_VALUE).toBe('-')
 	})
 })

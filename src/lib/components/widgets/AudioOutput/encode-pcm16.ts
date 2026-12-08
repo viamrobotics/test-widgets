@@ -8,7 +8,7 @@ const LITTLE_ENDIAN = true
  * Joins mono sample chunks, each sample from -1 to 1, into one clip of raw little-endian `pcm16`
  * bytes. Samples are scaled by 32768 and clamped to the int16 range, so a sample past 1 saturates.
  */
-export const encodePcm16 = (chunks: readonly Float32Array[]): Uint8Array<ArrayBuffer> => {
+export function encodePcm16(chunks: readonly Float32Array[]): Uint8Array<ArrayBuffer> {
 	const sampleCount = chunks.reduce((total, chunk) => total + chunk.length, 0)
 	const bytes = new Uint8Array(sampleCount * BYTES_PER_SAMPLE)
 	const view = new DataView(bytes.buffer)
@@ -21,5 +21,6 @@ export const encodePcm16 = (chunks: readonly Float32Array[]): Uint8Array<ArrayBu
 			offset += BYTES_PER_SAMPLE
 		}
 	}
+
 	return bytes
 }

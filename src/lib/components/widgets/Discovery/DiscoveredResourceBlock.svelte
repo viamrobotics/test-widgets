@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const JSON_INDENT = 2
+</script>
+
 <script lang="ts">
 	import type { appRobotApi, JsonValue } from '@viamrobotics/sdk'
 	import type { Snippet } from 'svelte'
@@ -17,70 +24,69 @@
 
 	interface Props {
 		resource: DiscoveredResource
-		/** Index into `resource.variants` of the variant the controls select. */
+		/** Index into `resource.variants` of the variant the controls select. Bind it to follow the picks. */
 		selectedIndex: number
-		onSelect: (index: number) => void
 		/** Writes text to the clipboard. The control reports a failure to its indicator. */
-		onCopy: (text: string) => void
-		/** A handler for adding a component to the robot. Without it the block offers only the copies. */
-		onAddComponent?: ((component: appRobotApi.ComponentConfig) => void) | undefined
+		oncopy: (text: string) => void
 		/** The host's preview of the selected variant, under the API and model. */
 		preview?: Snippet<[appRobotApi.ComponentConfig]> | undefined
+		/** A handler for adding a component to the robot. Without it the block offers only the copies. */
+		onaddcomponent?: ((component: appRobotApi.ComponentConfig) => void) | undefined
 	}
 
-	const { resource, selectedIndex, onSelect, onCopy, onAddComponent, preview }: Props = $props()
+	let { resource, selectedIndex = $bindable(), oncopy, onaddcomponent, preview }: Props = $props()
 
-	const JSON_INDENT = 2
+	const titleId = $props.id()
 
 	const variant = $derived(resource.variants[selectedIndex] ?? resource.variants[0])
 	const selectedAttributes = $derived<Record<string, JsonValue>>(
 		variant === undefined ? {} : variantAttributes(variant)
 	)
+
 	const hasVariants = $derived(resource.variants.length > 1)
 
 	const sortedFields = $derived(
 		variantFields(resource).toSorted((first, second) => first.key.localeCompare(second.key))
 	)
+
 	const controlFields = $derived(sortedFields.filter((field) => field.isControl))
 	const fixedFields = $derived(sortedFields.filter((field) => !field.isControl))
 
-	const pick = (key: string, value: JsonValue | undefined) => {
-		onSelect(pickVariant(resource, selectedIndex, key, value))
+	function pick(key: string, value: JsonValue | undefined) {
+		selectedIndex = pickVariant(resource, selectedIndex, key, value)
 	}
 
-	const addToConfig = () => {
+	function addToConfig() {
 		if (variant === undefined) return
-		onAddComponent?.(transformComponentConfig(variant))
+		onaddcomponent?.(transformComponentConfig(variant))
 	}
 
-	const copyResource = () => {
+	function copyResource() {
 		if (variant === undefined) return
-		onCopy(JSON.stringify(transformComponentConfig(variant).toJson(), null, JSON_INDENT))
+		oncopy(JSON.stringify(transformComponentConfig(variant).toJson(), null, JSON_INDENT))
 	}
 
-	const copyAttributes = () => {
-		onCopy(JSON.stringify(variant?.attributes?.toJson() ?? {}, null, JSON_INDENT))
+	function copyAttributes() {
+		oncopy(JSON.stringify(variant?.attributes?.toJson() ?? {}, null, JSON_INDENT))
 	}
-
-	const titleId = $props.id()
 </script>
 
 {#snippet readout(label: string, text: string)}
 	<div
-		role="group"
 		aria-label={label}
 		class="field-row min-w-0"
+		role="group"
 	>
 		<span
-			class="control-label min-w-0 shrink-0 truncate"
 			title={label}
+			class="control-label min-w-0 shrink-0 truncate"
 		>
 			{label}
 		</span>
 		<span class="readout font-roboto-mono min-w-0 flex-1">
 			<span
-				class="readout-value truncate"
 				title={text}
+				class="readout-value truncate"
 			>
 				{text}
 			</span>
@@ -95,8 +101,8 @@
 	<div class="flex min-w-0 items-center gap-2">
 		<h4
 			id={titleId}
-			class="min-w-0 flex-1 truncate text-xs font-semibold"
 			title={resource.name}
+			class="min-w-0 flex-1 truncate text-xs font-semibold"
 		>
 			{resource.name}
 		</h4>
@@ -117,10 +123,12 @@
 	{#each controlFields as field (field.key)}
 		<VariantFieldSelect
 			{field}
-			value={selectedAttributes[field.key]}
-			onPick={(value) => {
-				pick(field.key, value)
-			}}
+			bind:value={
+				() => selectedAttributes[field.key],
+				(value) => {
+					pick(field.key, value)
+				}
+			}
 		/>
 	{/each}
 
@@ -133,10 +141,10 @@
 	{/each}
 
 	<div class="mt-1 flex flex-col items-start gap-2">
-		{#if onAddComponent}
+		{#if onaddcomponent}
 			<button
-				type="button"
 				class="button button-dark button-compact"
+				type="button"
 				onclick={addToConfig}
 			>
 				<Icon icon={mdiPlus} />
@@ -145,16 +153,16 @@
 		{/if}
 		<div class="flex flex-wrap gap-2">
 			<button
-				type="button"
 				class="button button-compact"
+				type="button"
 				onclick={copyResource}
 			>
 				<Icon icon={mdiContentCopy} />
 				Copy resource
 			</button>
 			<button
-				type="button"
 				class="button button-compact"
+				type="button"
 				onclick={copyAttributes}
 			>
 				<Icon icon={mdiContentCopy} />

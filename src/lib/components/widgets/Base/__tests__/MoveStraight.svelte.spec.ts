@@ -6,20 +6,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveStraight.svelte'
 
-describe('Base MoveStraight', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let moveStraight: (distanceMm: number, mmPerSec: number) => void
+let user: ReturnType<typeof userEvent.setup>
+let moveStraight: (distanceMm: number, mmPerSec: number) => void
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	render(Subject, {
+		moveStraight,
+		...props,
+	})
+}
+
+describe('Base MoveStraight', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		moveStraight = vi.fn()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			moveStraight,
-			...props,
-		})
 
 	it('calls moveStraight with the correct default values', async () => {
 		renderSubject({})
@@ -36,6 +37,7 @@ describe('Base MoveStraight', () => {
 		const distanceInput = screen.getByRole('spinbutton', {
 			name: /^distance/iu,
 		})
+
 		await user.clear(distanceInput)
 		await user.type(distanceInput, '151')
 
@@ -59,6 +61,7 @@ describe('Base MoveStraight', () => {
 		expect(executeButton).toHaveAccessibleDescription(
 			'Wait for the base to finish its current move.'
 		)
+
 		expect(moveStraight).not.toHaveBeenCalled()
 	})
 

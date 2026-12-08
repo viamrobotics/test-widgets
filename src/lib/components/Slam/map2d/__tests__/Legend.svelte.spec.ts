@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import Subject from '../Legend.svelte'
 import { MAP_COLOR_TOKENS } from '../map-color-tokens'
 
-const dotBeside = (label: string) => {
+function dotBeside(label: string) {
 	const dot = screen.getByText(label).previousElementSibling
 	if (!(dot instanceof HTMLElement)) throw new Error(`No dot beside ${label}`)
 	return dot

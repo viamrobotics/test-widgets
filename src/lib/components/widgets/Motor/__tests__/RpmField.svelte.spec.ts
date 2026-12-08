@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest'
 
 import Subject from '../RpmField.svelte'
 
-const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 	render(Subject, { hint: 'Speed in revolutions per minute.', ...props })
+}
 
 describe('Motor RpmField', () => {
 	it('shows no error for an RPM inside the limit', () => {
@@ -17,6 +18,7 @@ describe('Motor RpmField', () => {
 			'aria-invalid',
 			'true'
 		)
+
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 	})
 
@@ -46,6 +48,7 @@ describe('Motor RpmField', () => {
 		expect(screen.getByRole('alert')).toHaveTextContent(
 			"RPM cannot exceed the motor's limit of 100."
 		)
+
 		expect(field).toHaveValue(150)
 	})
 

@@ -30,10 +30,10 @@
 
 {#if href}
 	<a
+		class="decoration-gray-5 hover:decoration-default font-mono underline underline-offset-3"
 		{href}
 		target="_blank"
 		rel="noopener noreferrer external"
-		class="decoration-gray-5 hover:decoration-default font-mono underline underline-offset-3"
 	>
 		{name}
 	</a>

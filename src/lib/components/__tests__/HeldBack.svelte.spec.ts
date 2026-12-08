@@ -1,116 +1,115 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { tick } from 'svelte'
 import { describe, expect, it } from 'vitest'
 
-import Host from './__fixtures__/HeldBackHost.svelte'
+import Host from './fixtures/HeldBackHost.svelte'
 
-const REASON = 'Enter a pin.'
-
-const button = () => screen.getByRole('button', { name: 'Execute' })
+const reason = 'Enter a pin.'
 
 describe('HeldBack', () => {
 	it('leaves the button enabled and undescribed with no reason', () => {
 		render(Host, { reason: undefined })
 
-		expect(button()).toBeEnabled()
-		expect(button()).not.toHaveAttribute('aria-describedby')
+		expect(executeButton()).toBeEnabled()
+		expect(executeButton()).not.toHaveAttribute('aria-describedby')
 	})
 
 	it('reads the button as disabled without the disabled attribute, so it keeps focus', () => {
-		render(Host, { reason: REASON })
+		render(Host, { reason })
 
-		button().focus()
+		executeButton().focus()
 
-		expect(button()).toHaveAttribute('aria-disabled', 'true')
-		expect(button()).not.toHaveAttribute('disabled')
-		expect(button()).toHaveFocus()
+		expect(executeButton()).toHaveAttribute('aria-disabled', 'true')
+		expect(executeButton()).not.toHaveAttribute('disabled')
+		expect(executeButton()).toHaveFocus()
 	})
 
 	it('describes the button with the reason', () => {
-		render(Host, { reason: REASON })
+		render(Host, { reason })
 
-		expect(button()).toHaveAccessibleDescription(REASON)
+		expect(executeButton()).toHaveAccessibleDescription(reason)
 	})
 
 	it('draws no hidden copy when an element already shows the reason', () => {
-		render(Host, { reason: REASON, reasonId: 'shown-reason' })
+		render(Host, { reason, reasonId: 'shown-reason' })
 
-		expect(screen.getAllByText(REASON)).toHaveLength(1)
-		expect(button()).toHaveAccessibleDescription(REASON)
+		expect(screen.getAllByText(reason)).toHaveLength(1)
+		expect(executeButton()).toHaveAccessibleDescription(reason)
 	})
 
 	it('shows the reason in a tooltip when the button takes focus', async () => {
-		render(Host, { reason: REASON })
+		render(Host, { reason })
 
-		await fireEvent.focusIn(button())
+		await fireEvent.focusIn(executeButton())
 
-		expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON)
+		expect(await screen.findByRole('tooltip')).toHaveTextContent(reason)
 	})
 
 	it('shows the reason in a tooltip when the pointer rests on the button', async () => {
 		const user = userEvent.setup()
-		render(Host, { reason: REASON })
+		render(Host, { reason })
 
-		await user.hover(button())
+		await user.hover(executeButton())
 
-		expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON)
+		expect(await screen.findByRole('tooltip')).toHaveTextContent(reason)
 	})
 
 	it('reads the reason once while the tooltip is open', async () => {
-		render(Host, { reason: REASON })
+		render(Host, { reason })
 
-		await fireEvent.focusIn(button())
+		await fireEvent.focusIn(executeButton())
 		await screen.findByRole('tooltip')
 
-		expect(screen.getAllByText(REASON)).toHaveLength(1)
-		expect(button()).toHaveAccessibleDescription(REASON)
+		expect(screen.getAllByText(reason)).toHaveLength(1)
+		expect(executeButton()).toHaveAccessibleDescription(reason)
 	})
 
 	it('describes the button with the hidden reason again once the tooltip closes', async () => {
-		render(Host, { reason: REASON })
-		await fireEvent.focusIn(button())
+		render(Host, { reason })
+		await fireEvent.focusIn(executeButton())
 		await screen.findByRole('tooltip')
 
-		await fireEvent.focusOut(button())
+		await fireEvent.focusOut(executeButton())
 
-		expect(button()).toHaveAccessibleDescription(REASON)
-		const describedBy = button().getAttribute('aria-describedby') ?? ''
+		expect(executeButton()).toHaveAccessibleDescription(reason)
+		const describedBy = executeButton().getAttribute('aria-describedby') ?? ''
 		expect(document.querySelector(`#${CSS.escape(describedBy)}`)).toHaveClass('sr-only')
 	})
 
 	it('closes the tooltip on Escape', async () => {
 		const user = userEvent.setup()
-		render(Host, { reason: REASON })
-		await fireEvent.focusIn(button())
+		render(Host, { reason })
+		await fireEvent.focusIn(executeButton())
 		await screen.findByRole('tooltip')
 
 		await user.keyboard('{Escape}')
 
-		const describedBy = button().getAttribute('aria-describedby') ?? ''
+		const describedBy = executeButton().getAttribute('aria-describedby') ?? ''
 		expect(document.querySelector(`#${CSS.escape(describedBy)}`)).toHaveClass('sr-only')
 	})
 
 	it('restores the button with no description when the reason clears while the tooltip is open', async () => {
-		const { rerender } = render(Host, { reason: REASON })
-		await fireEvent.focusIn(button())
+		const { rerender } = render(Host, { reason })
+		await fireEvent.focusIn(executeButton())
 		await screen.findByRole('tooltip')
 
 		await rerender({ reason: undefined })
 		await tick()
 
 		expect(screen.queryByRole('tooltip')?.dataset.state ?? 'closed').toBe('closed')
-		expect(button()).toBeEnabled()
-		expect(button()).not.toHaveAttribute('aria-disabled')
-		expect(button()).toHaveAccessibleDescription('')
-		expect(button()).not.toHaveAttribute('aria-describedby')
+		expect(executeButton()).toBeEnabled()
+		expect(executeButton()).not.toHaveAttribute('aria-disabled')
+		expect(executeButton()).toHaveAccessibleDescription('')
+		expect(executeButton()).not.toHaveAttribute('aria-describedby')
 	})
 
 	it('describes the button with the new reason when the reason changes', async () => {
-		const { rerender } = render(Host, { reason: REASON })
+		const { rerender } = render(Host, { reason })
 
 		await rerender({ reason: 'Wait for the move to finish.' })
 
-		expect(button()).toHaveAccessibleDescription('Wait for the move to finish.')
+		expect(executeButton()).toHaveAccessibleDescription('Wait for the move to finish.')
 	})
 })

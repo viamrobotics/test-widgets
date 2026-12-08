@@ -1,17 +1,18 @@
 import { AudioOutClient, commonApi } from '@viamrobotics/sdk'
 import { toError } from '#lib/to-error.js'
 
+import type { AudioFormat } from '../AudioInput/audio-format.ts'
+
 import { type ChunkQueue, createChunkQueue } from './create-chunk-queue.ts'
-import { createMicrophoneStreamer } from './create-microphone-streamer.svelte.ts'
+import { createMicrophoneStreamer } from './create-microphone-streamer.ts'
+
+const FILE_CHUNK_BYTES = 8192
+
+const ELAPSED_TICK_MS = 1000
+
 type StreamStatus = 'idle' | 'streaming' | 'done' | 'error'
 
 type AudioStreamSink = Pick<AudioOutClient, 'playStream'>
-
-interface StreamFormat {
-	codec: string
-	sampleRateHz: number
-	numChannels: number
-}
 
 type StreamSource = { kind: 'file'; audioData: Uint8Array } | { kind: 'microphone' }
 
@@ -19,20 +20,16 @@ interface StreamRun {
 	queue: ChunkQueue
 	isMicrophone: boolean
 	timer: ReturnType<typeof setInterval>
-	/** Settles once the run has ended, however it ended. */
 	ended: Promise<void>
 	markEnded: () => void
 }
-
-const FILE_CHUNK_BYTES = 8192
-const ELAPSED_TICK_MS = 1000
 
 /**
  * One audio stream at a time through `PlayStream`, from a file or the microphone. `stop`, `finish`,
  * and unmount end the running stream. Every stream has its own queue, so a stream started after a
  * stopped one never receives the stopped one's chunks.
  */
-export const createAudioStream = (client: { current: AudioStreamSink | undefined }) => {
+export function createAudioStream(client: { current: AudioStreamSink | undefined }) {
 	let status = $state<StreamStatus>('idle')
 	let streamError = $state<Error | null>(null)
 	let sentBytes = $state(0)
@@ -42,14 +39,14 @@ export const createAudioStream = (client: { current: AudioStreamSink | undefined
 
 	const recorder = createMicrophoneStreamer((chunk) => run?.queue.push(chunk))
 
-	const endRun = (ending: StreamRun) => {
+	function endRun(ending: StreamRun) {
 		clearInterval(ending.timer)
 		ending.markEnded()
 		if (ending.isMicrophone) recorder.release()
 		if (run === ending) run = undefined
 	}
 
-	const stop = () => {
+	function stop() {
 		const ending = run
 		if (ending === undefined) return
 		ending.queue.abort()
@@ -57,7 +54,7 @@ export const createAudioStream = (client: { current: AudioStreamSink | undefined
 		status = 'done'
 	}
 
-	const finish = () => {
+	function finish() {
 		const finishing = run
 		if (finishing === undefined) return
 		if (finishing.isMicrophone) recorder.release()
@@ -73,7 +70,7 @@ export const createAudioStream = (client: { current: AudioStreamSink | undefined
 		streamError = failure
 	})
 
-	const beginRun = (isMicrophone: boolean): StreamRun => {
+	function beginRun(isMicrophone: boolean): StreamRun {
 		sentBytes = 0
 		elapsedSeconds = 0
 		streamError = null
@@ -84,6 +81,7 @@ export const createAudioStream = (client: { current: AudioStreamSink | undefined
 		const ended = new Promise<void>((resolve) => {
 			markEnded = resolve
 		})
+
 		const beginning: StreamRun = {
 			ended,
 			markEnded,
@@ -95,11 +93,12 @@ export const createAudioStream = (client: { current: AudioStreamSink | undefined
 				elapsedSeconds = Math.floor((Date.now() - startedAt) / ELAPSED_TICK_MS)
 			}, ELAPSED_TICK_MS),
 		}
+
 		run = beginning
 		return beginning
 	}
 
-	const watchPlayStream = (watched: StreamRun, call: Promise<void>) => {
+	function watchPlayStream(watched: StreamRun, call: Promise<void>) {
 		call
 			.then(() => {
 				if (run !== watched) return
@@ -114,14 +113,15 @@ export const createAudioStream = (client: { current: AudioStreamSink | undefined
 			})
 	}
 
-	const feedFile = (feeding: StreamRun, audioData: Uint8Array) => {
+	function feedFile(feeding: StreamRun, audioData: Uint8Array) {
 		for (let offset = 0; offset < audioData.byteLength; offset += FILE_CHUNK_BYTES) {
 			feeding.queue.push(audioData.slice(offset, offset + FILE_CHUNK_BYTES))
 		}
+
 		feeding.queue.close()
 	}
 
-	const start = (format: StreamFormat, source: StreamSource): Promise<void> => {
+	function start(format: AudioFormat, source: StreamSource): Promise<void> {
 		const sink = client.current
 		if (sink === undefined || run !== undefined) return Promise.resolve()
 
@@ -133,6 +133,7 @@ export const createAudioStream = (client: { current: AudioStreamSink | undefined
 
 		if (source.kind === 'microphone') recorder.press(format.sampleRateHz)
 		else feedFile(starting, source.audioData)
+
 		return starting.ended
 	}
 
@@ -151,17 +152,11 @@ export const createAudioStream = (client: { current: AudioStreamSink | undefined
 		get elapsedSeconds() {
 			return elapsedSeconds
 		},
-		/**
-		 * Begins a stream, and returns a promise that settles once it ends. Returns an already settled
-		 * promise when no stream began.
-		 */
+		// Returns a promise that settles when the stream ends, or an already settled one when none began.
 		start,
-		/** Ends the running stream now and drops the chunks the call has not read. */
+		// Drops the chunks the call has not read.
 		stop,
-		/**
-		 * Releases the microphone and ends the running stream once the call reads the chunks already
-		 * queued. The status stays `streaming` until the call settles.
-		 */
+		// Ends once the call reads the queued chunks. Status stays streaming until the call settles.
 		finish,
 	}
 }

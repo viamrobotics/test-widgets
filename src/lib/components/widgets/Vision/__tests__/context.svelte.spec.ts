@@ -1,8 +1,10 @@
+import { render } from '@testing-library/svelte'
 import { SvelteMap } from 'svelte/reactivity'
 import { describe, expect, it } from 'vitest'
 
 import { createDetectionContext } from '../context.svelte.ts'
-import { detection } from './__fixtures__/detections.ts'
+import Legend from '../Legend.svelte'
+import { detection } from './fixtures/detections.ts'
 
 describe('createDetectionContext', () => {
 	it('adds a unique id to each detection', () => {
@@ -76,5 +78,15 @@ describe('createDetectionContext', () => {
 			context.current.map((item) => item.id),
 			'ids after the refetch'
 		).not.toContain(selectedId)
+	})
+})
+
+describe('useDetections', () => {
+	it('names the part when no Vision image provides detections', () => {
+		expect(() =>
+			render(Legend, {
+				props: { classificationsSupported: false, detectionsSupported: true },
+			})
+		).toThrow('Legend must be rendered inside a Vision Image.')
 	})
 })

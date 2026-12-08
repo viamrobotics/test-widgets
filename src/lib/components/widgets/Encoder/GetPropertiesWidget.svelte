@@ -33,10 +33,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetProperties"
 	api={ResourceTriplets.Encoder}
 	queries={[propertiesQuery]}
-	class="grow flex-col gap-2"
 >
 	<PropertiesReadout properties={propertiesQuery.data} />
 	<div class="mt-auto">

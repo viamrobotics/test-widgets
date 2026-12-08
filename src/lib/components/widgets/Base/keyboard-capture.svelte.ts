@@ -1,7 +1,3 @@
-interface KeyboardCaptureHolder {
-	release: () => void
-}
-
 // One holder for the whole page, so engaging capture in one base quick move releases any other.
 let currentHolder: KeyboardCaptureHolder | undefined
 
@@ -14,30 +10,37 @@ export interface KeyboardCapture {
 	toggle: () => void
 }
 
+interface KeyboardCaptureHolder {
+	release: () => void
+}
+
 /**
  * Explicit keyboard capture for one control. At most one control on the page holds the keys at a
  * time, and every way capture ends, including another control engaging, goes through `onRelease`.
  */
-export const createKeyboardCapture = (onRelease: () => void): KeyboardCapture => {
+export function createKeyboardCapture(onRelease: () => void): KeyboardCapture {
 	let isCaptured = $state(false)
 
-	const release = () => {
+	function release() {
 		if (currentHolder === holder) {
 			currentHolder = undefined
 		}
+
 		if (!isCaptured) {
 			return
 		}
+
 		isCaptured = false
 		onRelease()
 	}
 
 	const holder: KeyboardCaptureHolder = { release }
 
-	const engage = () => {
+	function engage() {
 		if (currentHolder === holder) {
 			return
 		}
+
 		currentHolder?.release()
 		currentHolder = holder
 		isCaptured = true

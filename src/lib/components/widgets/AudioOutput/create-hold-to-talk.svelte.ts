@@ -3,19 +3,17 @@ import type { InFlightGuard } from '#lib/components/in-flight-guard.svelte.js'
 
 import { createAudioPlayer } from './create-audio-player.svelte.ts'
 import { createAudioStream } from './create-audio-stream.svelte.ts'
-import { createTalkRecorder } from './create-talk-recorder.svelte.ts'
-
-type TalkSink = Pick<AudioOutClient, 'play' | 'playStream'>
+import { createTalkRecorder } from './create-talk-recorder.ts'
 
 const TALK_CODEC = 'pcm16'
+
 const TALK_CHANNELS = 1
 
 // The fetch based transports of `@connectrpc/connect-web` throw this for every call with a request
 // stream, before anything is sent. The WebRTC transport carries request streams.
 const CANNOT_STREAM_MESSAGE = 'The fetch API does not support streaming request bodies'
 
-const isCannotStreamError = (error: unknown) =>
-	error instanceof Error && error.message.includes(CANNOT_STREAM_MESSAGE)
+type TalkSink = Pick<AudioOutClient, 'play' | 'playStream'>
 
 /**
  * Hold to talk for an audio output. While held, the microphone streams through `PlayStream` as
@@ -28,10 +26,10 @@ const isCannotStreamError = (error: unknown) =>
  * @param playback The audio output's playback group. A press holds it from the press until the
  *   press's call settles. A press while the group is busy, or while held or sending, is dropped.
  */
-export const createHoldToTalk = (
+export function createHoldToTalk(
 	client: { current: TalkSink | undefined },
 	playback: InFlightGuard
-) => {
+) {
 	let canStream = true
 	let isStreamCallPending = $state(false)
 	// The sample rate of the press `PlayStream` carries, until its release.
@@ -41,7 +39,7 @@ export const createHoldToTalk = (
 	// Resolves the promise that holds the playback group for the current press.
 	let settlePress: (() => void) | undefined
 
-	const endPress = () => {
+	function endPress() {
 		const settle = settlePress
 		settlePress = undefined
 		settle?.()
@@ -56,7 +54,7 @@ export const createHoldToTalk = (
 		})
 	})
 
-	const fallBackToClips = (error: unknown) => {
+	function fallBackToClips(error: unknown) {
 		if (!isCannotStreamError(error)) return
 		canStream = false
 		const sampleRateHz = heldStreamSampleRateHz
@@ -83,6 +81,7 @@ export const createHoldToTalk = (
 			}
 		},
 	}
+
 	const stream = createAudioStream(streamSink)
 
 	const streamFailure = {
@@ -96,24 +95,26 @@ export const createHoldToTalk = (
 	const isHeld = $derived((isStreamHeld && stream.status === 'streaming') || recorder.isHeld)
 	const isSending = $derived(player.status === 'playing' || (isStreamCallPending && !isStreamHeld))
 
-	const startStreaming = (sampleRateHz: number) => {
+	function startStreaming(sampleRateHz: number) {
 		// With no client no stream starts, so the press ends here and holds nothing.
 		if (client.current === undefined) {
 			endPress()
 			return
 		}
+
 		heldStreamSampleRateHz = sampleRateHz
 		const streamEnded = stream.start(
 			{ codec: TALK_CODEC, sampleRateHz, numChannels: TALK_CHANNELS },
 			{ kind: 'microphone' }
 		)
+
 		void streamEnded.then(() => {
 			// A stream the transport could not carry hands a still held press to the recorder.
 			if (!recorder.isHeld) endPress()
 		})
 	}
 
-	const press = (sampleRateHz: number) => {
+	function press(sampleRateHz: number) {
 		if (isHeld || isSending) return
 		const held = playback.run(
 			() =>
@@ -121,6 +122,7 @@ export const createHoldToTalk = (
 					settlePress = resolve
 				})
 		)
+
 		if (held === undefined) return
 		ownsPlayback = true
 		// Cleared once the group is idle again, so the button is never disabled in between.
@@ -132,7 +134,7 @@ export const createHoldToTalk = (
 		else recorder.press(sampleRateHz)
 	}
 
-	const release = () => {
+	function release() {
 		heldStreamSampleRateHz = undefined
 		recorder.release()
 		stream.finish()
@@ -152,17 +154,21 @@ export const createHoldToTalk = (
 		get isHeld() {
 			return isHeld
 		},
-		/** True after a release while the press's `Play` or `PlayStream` call has not settled. */
+		// True from release until the press's call settles.
 		get isSending() {
 			return isSending
 		},
-		/** True from a press until its call settles, while this control holds the playback group. */
+		// True from a press until its call settles.
 		get ownsPlayback() {
 			return ownsPlayback
 		},
-		/** For the section indicator. A transport that cannot stream is a fallback, not a failure. */
+		// A transport that cannot stream is a fallback, not a failure.
 		errorSources: [recorder, player, streamFailure],
 		press,
 		release,
 	}
+}
+
+function isCannotStreamError(error: unknown) {
+	return error instanceof Error && error.message.includes(CANNOT_STREAM_MESSAGE)
 }

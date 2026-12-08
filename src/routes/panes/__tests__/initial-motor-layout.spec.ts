@@ -5,12 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { initialMotorLayout } from '../initial-motor-layout'
 import { resourcePanes } from '../resource-pane'
 
-vi.mock('#lib/common-widgets.js', () => import('./__fixtures__/no-common-widgets'))
-vi.mock('#lib/resource-widgets.js', async () => {
-	const { stubWidgetsForResource } = await import('./__fixtures__/stub-widgets-for-resource')
-	return { widgetsForResource: stubWidgetsForResource }
-})
-
 const motor: ResourceName = {
 	namespace: 'rdk',
 	type: 'component',
@@ -18,17 +12,24 @@ const motor: ResourceName = {
 	name: 'motor-1',
 }
 
-const motorPane = (key: string) => {
+function motorPane(key: string) {
 	const found = resourcePanes(motor).find(({ data }) => data.key === key)
 	if (!found) throw new Error(`No ${key} pane`)
 	return found
 }
 
-const motorLayout = () => {
+function motorLayout() {
 	const layout = initialMotorLayout(motor)
 	if (layout?.type !== 'float' || layout.base?.type !== 'split') throw new Error('No float layout')
 	return { layout, base: layout.base }
 }
+
+vi.mock('#lib/common-widgets.js', () => import('./fixtures/no-common-widgets'))
+
+vi.mock('#lib/resource-widgets.js', async () => {
+	const { stubWidgetsForResource } = await import('./fixtures/stub-widgets-for-resource')
+	return { widgetsForResource: stubWidgetsForResource }
+})
 
 describe('initialMotorLayout', () => {
 	it('opens the IsMoving window at its pane minimum', () => {

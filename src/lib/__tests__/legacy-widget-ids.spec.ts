@@ -10,8 +10,7 @@ import {
 import { ResourceTriplets } from '../resource-triplet'
 import { resolveResourceWidget } from '../resource-widgets'
 
-// Every API widget id in `src/lib/registry.ts` at the v0.20.0 tag. Triplets with no ids are left out.
-const V0_20_0_IDS: Readonly<Record<string, readonly string[]>> = {
+const registryIdsAtV0200Tag: Readonly<Record<string, readonly string[]>> = {
 	[ResourceTriplets.Arm]: [
 		'move-to-joint-positions',
 		'move-to-position',
@@ -61,21 +60,35 @@ const V0_20_0_IDS: Readonly<Record<string, readonly string[]>> = {
 	[ResourceTriplets.Slam]: ['get-position'],
 }
 
-const V0_20_0_CASES = Object.entries(V0_20_0_IDS).flatMap(([api, ids]) =>
-	ids.map((id) => ({ api, id }))
-)
+const v0200Cases = collectV0200Cases()
 
-const resourceOfApi = (api: string) => {
+function collectV0200Cases() {
+	const cases: { api: string; id: string }[] = []
+	for (const [api, ids] of Object.entries(registryIdsAtV0200Tag)) {
+		for (const id of ids) cases.push({ api, id })
+	}
+	return cases
+}
+
+function collectLegacyIds() {
+	const listed: string[] = []
+	for (const [api, ids] of Object.entries(LEGACY_IDS_BY_TRIPLET)) {
+		for (const id of Object.keys(ids)) listed.push(`${api} ${id}`)
+	}
+	return listed
+}
+
+function resourceOfApi(api: string) {
 	const [namespace, type, subtype] = api.split(':')
 	return new ResourceName({ namespace, type, subtype, name: 'legacy' })
 }
 
 describe('widgetKeyFromLegacyId', () => {
-	it.each(V0_20_0_CASES)('lists $api $id as a key or as removed', ({ api, id }) => {
+	it.each(v0200Cases)('lists $api $id as a key or as removed', ({ api, id }) => {
 		expect(Object.hasOwn(LEGACY_IDS_BY_TRIPLET[api] ?? {}, id)).toBe(true)
 	})
 
-	it.each(V0_20_0_CASES.filter(({ api, id }) => LEGACY_IDS_BY_TRIPLET[api]?.[id] !== null))(
+	it.each(v0200Cases.filter(({ api, id }) => LEGACY_IDS_BY_TRIPLET[api]?.[id] !== null))(
 		'converts $api $id to a key the catalog holds',
 		({ api, id }) => {
 			const key = widgetKeyFromLegacyId(api, id) ?? ''
@@ -85,11 +98,9 @@ describe('widgetKeyFromLegacyId', () => {
 	)
 
 	it('lists no id 0.20.0 did not have', () => {
-		const listed = Object.entries(LEGACY_IDS_BY_TRIPLET).flatMap(([api, ids]) =>
-			Object.keys(ids).map((id) => `${api} ${id}`)
-		)
+		const listed = collectLegacyIds()
 
-		expect(listed).toEqual(V0_20_0_CASES.map(({ api, id }) => `${api} ${id}`))
+		expect(listed).toEqual(v0200Cases.map(({ api, id }) => `${api} ${id}`))
 	})
 
 	it('converts an id that only changes case', () => {

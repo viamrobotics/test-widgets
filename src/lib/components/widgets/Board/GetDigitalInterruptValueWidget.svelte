@@ -1,3 +1,11 @@
+<script
+	module
+	lang="ts"
+>
+	const MISSING_NAME_REASON = 'Enter a digital interrupt name.'
+	const INTERRUPT_PLACEHOLDER = 'd1'
+</script>
+
 <script lang="ts">
 	import { TextField } from '@viamrobotics/prime-controls'
 	import { BoardClient } from '@viamrobotics/sdk'
@@ -7,16 +15,14 @@
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
+	import { MISSING_VALUE } from '../../missing-value'
+
 	interface Props {
 		partID: string
 		resourceName: string
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const MISSING_VALUE = '-'
-	const MISSING_NAME_REASON = 'Enter a digital interrupt name.'
-	const INTERRUPT_PLACEHOLDER = 'd1'
 
 	const client = createResourceClient(
 		BoardClient,
@@ -36,9 +42,10 @@
 	const count = $derived(
 		latestCount?.interrupt === trimmedInterrupt ? latestCount.value : undefined
 	)
+
 	const countText = $derived(count === undefined ? MISSING_VALUE : formatNumeric(count, 0))
 
-	const getValue = async () => {
+	async function fetchValue() {
 		if (trimmedInterrupt === '') return
 		const interruptToRead = trimmedInterrupt
 		try {
@@ -58,19 +65,19 @@
 >
 	<div class="flex flex-wrap items-end gap-2">
 		<TextField
-			class="min-w-40 flex-1"
-			label="Digital interrupt"
-			placeholder={INTERRUPT_PLACEHOLDER}
 			bind:value={interrupt}
+			label="Digital interrupt"
+			class="min-w-40 flex-1"
+			placeholder={INTERRUPT_PLACEHOLDER}
 		/>
 		<div class="ml-auto">
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
-						onclick={getValue}
+						onclick={fetchValue}
 					>
 						Get
 					</button>
@@ -79,9 +86,9 @@
 		</div>
 	</div>
 	<div
-		role="group"
 		aria-label="Value"
 		class="flex items-center gap-2"
+		role="group"
 	>
 		<span class="text-subtle-1 text-xs">Value</span>
 		<output class="readout font-roboto-mono">

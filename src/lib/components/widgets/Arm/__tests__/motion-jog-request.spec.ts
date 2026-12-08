@@ -6,6 +6,8 @@ import { jointGoalMoveArgs, poseGoalMoveArgs } from '../motion-jog-request'
 
 const pose: JogPose = { x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 90 }
 
+const jointRequest = { armName: 'arm-1', currentPose: pose, jointDegrees: [0, 90, -180] }
+
 describe('poseGoalMoveArgs', () => {
 	it('moves the arm to the pose in world with a 5 second planner timeout', () => {
 		const [destination, componentName, worldState, , extra] = poseGoalMoveArgs({
@@ -13,6 +15,7 @@ describe('poseGoalMoveArgs', () => {
 			goal: pose,
 			isStraightLine: false,
 		})
+
 		expect(destination).toEqual({ referenceFrame: 'world', pose })
 		expect(componentName).toBe('arm-1')
 		expect(worldState).toBeUndefined()
@@ -31,6 +34,7 @@ describe('poseGoalMoveArgs', () => {
 			goal: pose,
 			isStraightLine: true,
 		})[3]
+
 		expect(constraints?.linearConstraint).toHaveLength(1)
 	})
 
@@ -40,20 +44,19 @@ describe('poseGoalMoveArgs', () => {
 			goal: pose,
 			isStraightLine: false,
 		})[3]
+
 		expect(constraints).toBeUndefined()
 	})
 })
 
 describe('jointGoalMoveArgs', () => {
-	const request = { armName: 'arm-1', currentPose: pose, jointDegrees: [0, 90, -180] }
-
 	it('sends the current pose as the destination', () => {
-		const [destination, componentName] = jointGoalMoveArgs(request)
+		const [destination, componentName] = jointGoalMoveArgs(jointRequest)
 		expect([destination, componentName]).toEqual([{ referenceFrame: 'world', pose }, 'arm-1'])
 	})
 
 	it('sends the joints as radians in goal_state with a 5 second planner timeout', () => {
-		const extra = jointGoalMoveArgs(request)[4]
+		const extra = jointGoalMoveArgs(jointRequest)[4]
 		expect(extra).toEqual({
 			goal_state: {
 				configuration: {
@@ -69,11 +72,11 @@ describe('jointGoalMoveArgs', () => {
 	})
 
 	it('sends no world state and no constraints', () => {
-		expect(jointGoalMoveArgs(request).slice(2, 4)).toEqual([undefined, undefined])
+		expect(jointGoalMoveArgs(jointRequest).slice(2, 4)).toEqual([undefined, undefined])
 	})
 
 	it('keeps joints at 0 degrees at 0 radians', () => {
-		const extra = jointGoalMoveArgs({ ...request, jointDegrees: [0, 0] })[4]
+		const extra = jointGoalMoveArgs({ ...jointRequest, jointDegrees: [0, 0] })[4]
 		expect(extra).toMatchObject({ goal_state: { configuration: { 'arm-1': [0, 0] } } })
 	})
 })

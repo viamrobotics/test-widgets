@@ -1,25 +1,27 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { SwitchClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPositionWidget.svelte'
 import PositionView from '../PositionView.svelte'
 
+const props = { partID: 'test-part', resourceName: 'test-switch' }
+
+function renderSubject() {
+	return render(Subject, { props })
+}
+
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const PROPS = { partID: 'test-part', resourceName: 'test-switch' }
-
-const renderSubject = () => render(Subject, { props: PROPS })
 
 describe('Switch GetPosition widget', () => {
 	beforeEach(() => {
@@ -71,7 +73,7 @@ describe('Switch GetPosition widget', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		unmount()
 
-		render(InWidgetsProvider, { props: { component: PositionView, props: PROPS } })
+		render(InWidgetsProvider, { props: { component: PositionView, props } })
 
 		expect(screen.getByText('Paused')).toBeInTheDocument()
 	})

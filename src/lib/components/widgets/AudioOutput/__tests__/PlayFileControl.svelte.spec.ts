@@ -1,28 +1,65 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioOutClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import {
 	stageQuery,
 	stubClient,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 import Subject from '../PlayFileControl.svelte'
 import Play from '../PlayWidget.svelte'
-import { chooseFile } from './__fixtures__/choose-file.ts'
+import { playButton } from './fixtures/audio-output-locators.ts'
+import { chooseFile } from './fixtures/choose-file.ts'
+
+const props = { partID: 'test-part', resourceName: 'test-audio-out' }
+
+const DEVICE_SAMPLE_RATE_HZ = 16_000
+
+const wavBytes = new Uint8Array([1, 2, 3, 4])
+
+let play: Mock<AudioOutClient['play']>
+
+let user: ReturnType<typeof userEvent.setup>
+
+function renderSubject() {
+	render(InWidgetsProvider, { props: { component: Subject, props } })
+}
+
+function renderWithPlay() {
+	render(InWidgetsProvider, { props: { component: [Subject, Play], props } })
+}
+
+function wavFile() {
+	return new File([wavBytes], 'greeting.wav', { type: 'audio/wav' })
+}
+
+function textFile() {
+	return new File([wavBytes], 'notes.txt', { type: 'text/plain' })
+}
+
+function playButtonPair() {
+	const [fileButton, playWidgetButton] = screen.getAllByRole('button', { name: 'Play' })
+	if (fileButton === undefined || playWidgetButton === undefined) {
+		throw new Error('Two Play buttons were not drawn')
+	}
+
+	return { fileButton, playWidgetButton }
+}
+
+function sentClip() {
+	const [call] = play.mock.calls
+	if (call === undefined) throw new Error('Play was not called')
+	const [audioData, info] = call
+	return { audioData, info }
+}
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const PROPS = { partID: 'test-part', resourceName: 'test-audio-out' }
-const DEVICE_SAMPLE_RATE_HZ = 16_000
-const WAV_BYTES = new Uint8Array([1, 2, 3, 4])
-
-let play: Mock<AudioOutClient['play']>
-let user: ReturnType<typeof userEvent.setup>
 
 beforeEach(() => {
 	stageQuery(AudioOutClient, 'getProperties', {
@@ -32,43 +69,11 @@ beforeEach(() => {
 			numChannels: 2,
 		},
 	})
+
 	play = vi.fn<AudioOutClient['play']>().mockResolvedValue(undefined)
 	stubClient(AudioOutClient, { play })
 	user = userEvent.setup()
 })
-
-const renderSubject = () =>
-	render(InWidgetsProvider, { props: { component: Subject, props: PROPS } })
-
-const renderWithPlay = () =>
-	render(InWidgetsProvider, { props: { component: [Subject, Play], props: PROPS } })
-
-const playButton = () => screen.getByRole('button', { name: 'Play' })
-
-const wavFile = () => new File([WAV_BYTES], 'greeting.wav', { type: 'audio/wav' })
-const textFile = () => new File([WAV_BYTES], 'notes.txt', { type: 'text/plain' })
-
-const playButtonPair = () => {
-	const [fileButton, playWidgetButton] = screen.getAllByRole('button', { name: 'Play' })
-	if (fileButton === undefined || playWidgetButton === undefined) {
-		throw new Error('Two Play buttons were not drawn')
-	}
-	return { fileButton, playWidgetButton }
-}
-
-const sentClip = () => {
-	const [call] = play.mock.calls
-	if (call === undefined) throw new Error('Play was not called')
-	const [audioData, info] = call
-	return { audioData, info }
-}
-
-const expectHeldBack = (button: HTMLElement, reason: string) => {
-	expect(button, 'the held-back button').toBeDisabled()
-	expect(button, 'a native disabled attribute').not.toHaveAttribute('disabled')
-	expect(button, 'a busy mark').not.toHaveAttribute('aria-busy')
-	expect(button, 'the reason').toHaveAccessibleDescription(reason)
-}
 
 describe('PlayFile', () => {
 	it('plays a chosen file through Play with its codec and GetProperties’ format', async () => {
@@ -79,7 +84,7 @@ describe('PlayFile', () => {
 
 		await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1))
 		const { audioData, info } = sentClip()
-		expect([...audioData]).toEqual([...WAV_BYTES])
+		expect([...audioData]).toEqual([...wavBytes])
 		expect(info).toEqual(
 			expect.objectContaining({
 				codec: 'wav',
@@ -93,6 +98,7 @@ describe('PlayFile', () => {
 		stageQuery(AudioOutClient, 'getProperties', {
 			data: { supportedCodecs: ['pcm16', 'wav'], sampleRateHz: 0, numChannels: 0 },
 		})
+
 		renderSubject()
 		await chooseFile(wavFile())
 
@@ -143,6 +149,7 @@ describe('PlayFile', () => {
 		expect(screen.getByLabelText('Audio file')).toHaveAccessibleDescription(
 			'Unsupported audio format'
 		)
+
 		expect(screen.getByText('Unsupported audio format')).toBeVisible()
 	})
 
@@ -199,6 +206,7 @@ describe('PlayFile', () => {
 		await vi.waitFor(() =>
 			expect(screen.getByTestId('status-line')).toHaveTextContent('Play failed')
 		)
+
 		expect(play).not.toHaveBeenCalled()
 	})
 

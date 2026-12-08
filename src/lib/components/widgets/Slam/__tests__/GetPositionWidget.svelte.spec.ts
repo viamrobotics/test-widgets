@@ -4,28 +4,29 @@ import { SlamClient, SlamPosition } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPositionWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
 const REFETCH_KEY = 'control-card-refresh/test-part/test-slam/slam/getPosition'
 
-const stagePosition = () => {
+function stagePosition() {
 	stageQuery(SlamClient, 'getPosition', {
 		data: new SlamPosition({ pose: { x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 0 } }),
 	})
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-slam' },
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('SLAM GetPosition widget', () => {
 	beforeEach(() => {

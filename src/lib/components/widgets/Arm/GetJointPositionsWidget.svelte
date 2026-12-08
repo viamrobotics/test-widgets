@@ -33,10 +33,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetJointPositions"
 	api={ResourceTriplets.Arm}
 	queries={[query]}
-	class="grow flex-col gap-2"
 >
 	{#if query.data}
 		<GetJointPositions positions={query.data.values} />

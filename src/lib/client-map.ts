@@ -31,7 +31,7 @@ import {
 	WorldStateStoreClient,
 } from '@viamrobotics/sdk'
 
-import { getResourceAPI } from './get-resource-api.ts'
+import { formatResourceAPI } from './format-resource-api.ts'
 import { ResourceTriplets } from './resource-triplet.ts'
 
 export const clientMap = {
@@ -68,17 +68,17 @@ export const clientMap = {
 	[ResourceTriplets.WorldStateStore]: WorldStateStoreClient,
 } as const
 
-export const clientForResource = (resource: ResourceName) => {
-	const resAPI = getResourceAPI(resource)
-	return resAPI in clientMap ? clientMap[resAPI as keyof typeof clientMap] : undefined
-}
-
-/** Whether the UI holds a client for the resource that answers the methods every API shares. */
-const hasCommonMethodClient = (resource: ResourceName): boolean => {
-	const client = clientForResource(resource)
-	return client !== undefined && client !== MLModelClient
-}
-
 export const supportsDoCommand = hasCommonMethodClient
 
 export const supportsGetStatus = hasCommonMethodClient
+
+export function findResourceClient(resource: ResourceName) {
+	const resAPI = formatResourceAPI(resource)
+	return resAPI in clientMap ? clientMap[resAPI as keyof typeof clientMap] : undefined
+}
+
+// Whether the UI holds a client for the resource that answers the methods every API shares.
+function hasCommonMethodClient(resource: ResourceName): boolean {
+	const client = findResourceClient(resource)
+	return client !== undefined && client !== MLModelClient
+}

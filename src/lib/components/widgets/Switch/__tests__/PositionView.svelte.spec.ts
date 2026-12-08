@@ -6,63 +6,61 @@ import {
 	mutationCalls,
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../PositionView.svelte'
+import { nextResizePass } from './fixtures/next-resize-pass'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const numberedTwenty: [numPositions: number, labels: string[]] = [20, []]
 
-const NUMBERED_TWENTY: [number, string[]] = [20, []]
-const LABELED_THIRTEEN: [number, string[]] = [
+const labeledThirteen: [numPositions: number, labels: string[]] = [
 	13,
 	Array.from({ length: 13 }, (_, index) => `Level ${index}`),
 ]
-const LABELED_THREE: [number, string[]] = [3, ['Off', 'On', 'Auto']]
 
-const stagePositions = (positions: [number, string[]], position = 1) => {
+const labeledThree: [numPositions: number, labels: string[]] = [3, ['Off', 'On', 'Auto']]
+
+function stagePositions(positions: [numPositions: number, labels: string[]], position = 1) {
 	stageQuery(SwitchClient, 'getPosition', { data: position })
 	stageQuery(SwitchClient, 'getNumberOfPositions', { data: positions })
 }
 
-const renderSubject = () => renderInPane(Subject, { resourceName: 'test-switch' })
+function renderSubject() {
+	return renderInPane(Subject, { resourceName: 'test-switch' })
+}
 
-const selectControl = () => screen.getByRole('combobox', { name: 'Position' })
+function selectControl() {
+	return screen.getByRole('combobox', { name: 'Position' })
+}
 
-const pick = async (name: string) => {
+async function pick(name: string) {
 	await userEvent.click(await screen.findByRole('combobox', { name: 'Position' }))
 	await userEvent.click(await screen.findByRole('option', { name }))
 }
 
-const nextResizePass = (node: HTMLElement) =>
-	new Promise<void>((resolve) => {
-		const observer = new ResizeObserver(() => {
-			observer.disconnect()
-			resolve()
-		})
-		observer.observe(node)
-	})
-
-const settleLayout = async (root: HTMLElement) => {
+async function settleLayout(root: HTMLElement) {
 	await nextResizePass(root)
 	await tick()
 }
 
-const expectStatus = async (text: string) => {
+async function expectStatus(text: string) {
 	await vi.waitFor(() => {
 		expect(screen.getByTestId('status-line')).toHaveTextContent(text)
 	})
 }
 
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
 describe('Switch position widget', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		stagePositions(NUMBERED_TWENTY)
+		stagePositions(numberedTwenty)
 	})
 
 	it('polls the position every second', async () => {
@@ -150,7 +148,7 @@ describe('Switch position widget', () => {
 	})
 
 	it('reads Sending with the label while a labeled position is in flight', async () => {
-		stagePositions(LABELED_THIRTEEN)
+		stagePositions(labeledThirteen)
 		await renderSubject()
 
 		await pick('Level 12')
@@ -214,6 +212,7 @@ describe('Switch position widget', () => {
 				stageQuery(SwitchClient, 'getNumberOfPositions', {
 					error: new Error('switch unreachable'),
 				})
+
 				await renderSubject()
 			},
 		},
@@ -240,7 +239,7 @@ describe('Switch position widget in a 320 px pane', () => {
 	})
 
 	it('draws 3 labeled positions as the toggle group', async () => {
-		stagePositions(LABELED_THREE)
+		stagePositions(labeledThree)
 
 		const { root } = await renderSubject()
 		await settleLayout(root)
@@ -251,8 +250,8 @@ describe('Switch position widget in a 320 px pane', () => {
 	})
 
 	it.each([
-		{ dataset: '3 labeled positions', positions: LABELED_THREE, role: 'radiogroup' },
-		{ dataset: '20 numbered positions', positions: NUMBERED_TWENTY, role: 'combobox' },
+		{ dataset: '3 labeled positions', positions: labeledThree, role: 'radiogroup' },
+		{ dataset: '20 numbered positions', positions: numberedTwenty, role: 'combobox' },
 	])('does not scroll horizontally with $dataset', async ({ positions, role }) => {
 		stagePositions(positions)
 

@@ -9,15 +9,15 @@ import {
 	objectWithBoxAndSphere,
 	objectWithMissingValues,
 	sceneNames,
-} from './__fixtures__/object-point-clouds.ts'
+} from './fixtures/object-point-clouds.ts'
 
 const SCENE_WIDTH = '160px'
 const SCENE_POLL = { timeout: 8000 }
 
-const LABEL = 'GetObjectPointClouds'
-const OBJECTS = [objectWithBoxAndSphere, objectWithMissingValues]
+const label = 'GetObjectPointClouds'
+const objects = [objectWithBoxAndSphere, objectWithMissingValues]
 
-const ALL_NAMES = [
+const allNames = [
 	'Object 1 ball',
 	'Object 1 crate',
 	'Object 1 point cloud',
@@ -25,11 +25,15 @@ const ALL_NAMES = [
 	'Object 2 point cloud',
 ]
 
-const frame = () => within(screen.getByRole('group', { name: LABEL }))
+function frame() {
+	return within(screen.getByRole('group', { name: label }))
+}
 
-const viewSelect = () => frame().getByRole('combobox', { name: 'View' })
+function viewSelect() {
+	return frame().getByRole('combobox', { name: 'View' })
+}
 
-const pickView = async (name: string) => {
+async function pickView(name: string) {
 	await userEvent.click(viewSelect())
 	await userEvent.click(await screen.findByRole('option', { name }))
 }
@@ -44,7 +48,7 @@ describe('<ObjectPointClouds>', () => {
 	})
 
 	it('lists each object with its point count and geometry folders below the scene', () => {
-		render(Subject, { props: { objects: OBJECTS, label: LABEL, running: false, onStart: vi.fn() } })
+		render(Subject, { props: { objects, label, running: false, onstart: vi.fn() } })
 
 		const list = screen.getByRole('list', { name: 'Objects' })
 		expect(within(list).getByRole('group', { name: 'Object 1' }).textContent).toMatch(/4\s*points/u)
@@ -54,7 +58,7 @@ describe('<ObjectPointClouds>', () => {
 	})
 
 	it('warns when the objects are reported in different frames', () => {
-		render(Subject, { props: { objects: OBJECTS, label: LABEL, running: false, onStart: vi.fn() } })
+		render(Subject, { props: { objects, label, running: false, onstart: vi.fn() } })
 
 		expect(
 			screen.getByText('Objects are in different frames and are drawn at one origin.')
@@ -63,23 +67,23 @@ describe('<ObjectPointClouds>', () => {
 
 	it('does not warn when the objects share one frame', () => {
 		render(Subject, {
-			props: { objects: [objectWithBoxAndSphere], label: LABEL, running: false, onStart: vi.fn() },
+			props: { objects: [objectWithBoxAndSphere], label, running: false, onstart: vi.fn() },
 		})
 
 		expect(screen.queryByText(/different frames/u)).not.toBeInTheDocument()
 	})
 
 	it("draws every object's cloud and geometries in one scene", async () => {
-		const { baseElement } = render(Subject, { props: { objects: OBJECTS, label: LABEL } })
+		const { baseElement } = render(Subject, { props: { objects, label } })
 
-		await vi.waitFor(() => expect(sceneNames()).toEqual(ALL_NAMES), SCENE_POLL)
+		await vi.waitFor(() => expect(sceneNames()).toEqual(allNames), SCENE_POLL)
 		expect(hiddenNames()).toEqual([])
 		expect(baseElement.querySelectorAll('canvas')).toHaveLength(1)
 	})
 
 	it('hides the other objects when one is picked in View', async () => {
-		render(Subject, { props: { objects: OBJECTS, label: LABEL } })
-		await vi.waitFor(() => expect(sceneNames()).toEqual(ALL_NAMES), SCENE_POLL)
+		render(Subject, { props: { objects, label } })
+		await vi.waitFor(() => expect(sceneNames()).toEqual(allNames), SCENE_POLL)
 
 		await pickView('Object 2')
 
@@ -90,22 +94,24 @@ describe('<ObjectPointClouds>', () => {
 
 	it("draws the camera's cloud behind the objects", async () => {
 		render(Subject, {
-			props: { objects: OBJECTS, backdrop: objectWithBoxAndSphere.pointCloud, label: LABEL },
+			props: { objects, backdrop: objectWithBoxAndSphere.pointCloud, label },
 		})
 
 		await vi.waitFor(
-			() => expect(sceneNames()).toEqual(['Camera point cloud', ...ALL_NAMES]),
+			() => expect(sceneNames()).toEqual(['Camera point cloud', ...allNames]),
 			SCENE_POLL
 		)
+
 		expect(hiddenNames()).toEqual([])
 	})
 
 	it("hides the camera's cloud while one object is in focus", async () => {
 		render(Subject, {
-			props: { objects: OBJECTS, backdrop: objectWithBoxAndSphere.pointCloud, label: LABEL },
+			props: { objects, backdrop: objectWithBoxAndSphere.pointCloud, label },
 		})
+
 		await vi.waitFor(
-			() => expect(sceneNames()).toEqual(['Camera point cloud', ...ALL_NAMES]),
+			() => expect(sceneNames()).toEqual(['Camera point cloud', ...allNames]),
 			SCENE_POLL
 		)
 
@@ -117,8 +123,8 @@ describe('<ObjectPointClouds>', () => {
 	})
 
 	it('drops the View back to All objects when a refetch returns fewer objects than the one in focus', async () => {
-		const props = { label: LABEL, running: false, onStart: vi.fn() }
-		const { rerender } = render(Subject, { props: { ...props, objects: OBJECTS } })
+		const props = { label, running: false, onstart: vi.fn() }
+		const { rerender } = render(Subject, { props: { ...props, objects } })
 		await pickView('Object 2')
 		expect(viewSelect()).toHaveTextContent('Object 2')
 
@@ -128,7 +134,7 @@ describe('<ObjectPointClouds>', () => {
 	})
 
 	it('keeps the point size and up axis the user chose across a stop and a restart', async () => {
-		const props = { objects: OBJECTS, label: LABEL, onStart: vi.fn() }
+		const props = { objects, label, onstart: vi.fn() }
 		const { rerender } = render(Subject, { props: { ...props, running: true } })
 		const sizeInput = await screen.findByRole('spinbutton', { name: /point size/iu })
 		await userEvent.clear(sizeInput)
@@ -146,7 +152,7 @@ describe('<ObjectPointClouds>', () => {
 	})
 
 	it('says the service returned no objects, with no scene and no View select', () => {
-		const { baseElement } = render(Subject, { props: { objects: [], label: LABEL } })
+		const { baseElement } = render(Subject, { props: { objects: [], label } })
 
 		expect(screen.getByText('The service returned no objects.')).toBeInTheDocument()
 		expect(screen.queryByRole('combobox', { name: 'View' })).not.toBeInTheDocument()
@@ -154,13 +160,13 @@ describe('<ObjectPointClouds>', () => {
 	})
 
 	it('shows the splash and draws no scene until started', async () => {
-		const onStart = vi.fn()
+		const onstart = vi.fn()
 		const { baseElement } = render(Subject, {
 			props: {
-				objects: OBJECTS,
-				label: LABEL,
+				objects,
+				label,
 				running: false,
-				onStart,
+				onstart,
 				startLabel: 'Start object point clouds',
 			},
 		})
@@ -168,6 +174,6 @@ describe('<ObjectPointClouds>', () => {
 		expect(baseElement.querySelector('canvas')).toBeNull()
 		await userEvent.click(screen.getByRole('button', { name: 'Start object point clouds' }))
 
-		expect(onStart).toHaveBeenCalledOnce()
+		expect(onstart).toHaveBeenCalledOnce()
 	})
 })

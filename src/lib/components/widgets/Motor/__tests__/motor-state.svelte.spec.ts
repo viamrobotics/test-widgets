@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { MotorClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
-	mutationCalls,
+	mutationMethods,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import GoFor from '../GoForView.svelte'
@@ -16,36 +16,9 @@ import ResetZeroPosition from '../ResetZeroPositionWidget.svelte'
 import SetPower from '../SetPowerWidget.svelte'
 import SetRpm from '../SetRpmWidget.svelte'
 import Stop from '../StopWidget.svelte'
-import BesideHolder from './__fixtures__/BesideHolder.svelte'
+import BesideHolder from './fixtures/BesideHolder.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const PROPS = { partID: 'test-part', resourceName: 'test-motor' }
-
-const executeButtons = () =>
-	screen.getAllByRole('button', { name: /^(?:set power|set rpm|go for|go to|reset zero)$/iu })
-
-const heldBackNames = () =>
-	executeButtons()
-		.filter((button) => button.getAttribute('aria-disabled') === 'true')
-		.map((button) => button.textContent.trim())
-
-const firstButton = (name: string) => {
-	const [first] = screen.getAllByRole('button', { name })
-	if (first === undefined) throw new Error(`No button named ${name}`)
-	return first
-}
-
-const clickFirstExecute = async () => {
-	const [first] = executeButtons()
-	if (first === undefined) throw new Error('The widgets drew no execute button')
-	await fireEvent.click(first)
-}
-
-const methodsCalled = () => mutationCalls().map((call) => call.method)
+const props = { partID: 'test-part', resourceName: 'test-motor' }
 
 const resourceChangeRows = [
 	{
@@ -99,6 +72,35 @@ const resourceChangeRows = [
 	},
 ]
 
+function executeButtons() {
+	return screen.getAllByRole('button', {
+		name: /^(?:set power|set rpm|go for|go to|reset zero)$/iu,
+	})
+}
+
+function heldBackNames() {
+	return executeButtons()
+		.filter((button) => button.getAttribute('aria-disabled') === 'true')
+		.map((button) => button.textContent.trim())
+}
+
+function firstButton(name: string) {
+	const [first] = screen.getAllByRole('button', { name })
+	if (first === undefined) throw new Error(`No button named ${name}`)
+	return first
+}
+
+async function clickFirstExecute() {
+	const [first] = executeButtons()
+	if (first === undefined) throw new Error('The widgets drew no execute button')
+	await fireEvent.click(first)
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
 describe('Motor widgets sharing one WidgetsProvider', () => {
 	beforeEach(() => {
 		stageQuery(MotorClient, 'getProperties', { data: { positionReporting: true } })
@@ -106,8 +108,9 @@ describe('Motor widgets sharing one WidgetsProvider', () => {
 
 	it('holds back every other motion widget while one call is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [SetPower, GoFor, ResetZeroPosition, Stop], props: PROPS },
+			props: { component: [SetPower, GoFor, ResetZeroPosition, Stop], props },
 		})
+
 		expect(heldBackNames(), 'nothing is held back before a call').toEqual([])
 
 		await clickFirstExecute()
@@ -117,24 +120,26 @@ describe('Motor widgets sharing one WidgetsProvider', () => {
 
 	it('sends Stop while a motion call is in flight', async () => {
 		render(InWidgetsProvider, {
-			props: { component: [SetPower, GoFor, ResetZeroPosition, Stop], props: PROPS },
+			props: { component: [SetPower, GoFor, ResetZeroPosition, Stop], props },
 		})
+
 		await clickFirstExecute()
 		expect(screen.getByRole('button', { name: /^stop$/iu })).not.toHaveAttribute('aria-disabled')
 
 		await fireEvent.click(screen.getByRole('button', { name: /^stop$/iu }))
 
 		expect(mutationCall('stop').args).toEqual([])
-		expect(methodsCalled()).toEqual(['setPower', 'stop'])
+		expect(mutationMethods()).toEqual(['setPower', 'stop'])
 	})
 
 	it('sends nothing but stop from any other motion widget while one call is in flight', async () => {
 		render(InWidgetsProvider, {
 			props: {
 				component: [SetPower, GoFor, GoTo, SetRpm, Move, QuickMove, ResetZeroPosition],
-				props: PROPS,
+				props,
 			},
 		})
+
 		await clickFirstExecute()
 
 		for (const button of executeButtons()) await fireEvent.click(button)
@@ -144,11 +149,11 @@ describe('Motor widgets sharing one WidgetsProvider', () => {
 			await fireEvent.keyUp(button, { key: ' ' })
 		}
 
-		expect(methodsCalled().filter((method) => method !== 'stop')).toEqual(['setPower'])
+		expect(mutationMethods().filter((method) => method !== 'stop')).toEqual(['setPower'])
 	})
 
 	it('enables the other widgets again once the call settles', async () => {
-		render(InWidgetsProvider, { props: { component: [SetPower, GoFor], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [SetPower, GoFor], props } })
 		await clickFirstExecute()
 		expect(heldBackNames(), 'both widgets are held back mid-call').toEqual(['Set power', 'Go for'])
 
@@ -158,7 +163,7 @@ describe('Motor widgets sharing one WidgetsProvider', () => {
 	})
 
 	it('enables the other widgets again once the call is rejected', async () => {
-		render(InWidgetsProvider, { props: { component: [SetPower, GoFor], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [SetPower, GoFor], props } })
 		await clickFirstExecute()
 
 		await mutationCall('setPower').reject(new Error('motor refused to move'))
@@ -171,9 +176,9 @@ describe('Motor widgets sharing one WidgetsProvider', () => {
 			props: {
 				component: [
 					SetPower,
-					{ component: GoFor, props: { ...PROPS, resourceName: 'other-motor' } },
+					{ component: GoFor, props: { ...props, resourceName: 'other-motor' } },
 				],
-				props: PROPS,
+				props,
 			},
 		})
 
@@ -185,8 +190,8 @@ describe('Motor widgets sharing one WidgetsProvider', () => {
 	it('shares no group across two parts naming the same resource', async () => {
 		render(InWidgetsProvider, {
 			props: {
-				component: [SetPower, { component: GoFor, props: { ...PROPS, partID: 'other-part' } }],
-				props: PROPS,
+				component: [SetPower, { component: GoFor, props: { ...props, partID: 'other-part' } }],
+				props,
 			},
 		})
 
@@ -201,6 +206,7 @@ describe('Motor widgets sharing one WidgetsProvider', () => {
 			const { rerender } = render(BesideHolder, {
 				props: { holder, widget, resourceName: 'motor-a' },
 			})
+
 			await fireEvent.click(firstButton(holderButton))
 			expect(screen.getByRole('button', { name: heldButton })).toBeDisabled()
 

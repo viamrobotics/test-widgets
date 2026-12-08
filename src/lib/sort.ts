@@ -1,8 +1,10 @@
 import isPlainObject from 'lodash-es/isPlainObject'
 
-export const compareAlphaNum = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true })
-
 type SortObject = Record<string, unknown>
+
+export function compareAlphaNum(a: string, b: string) {
+	return a.localeCompare(b, 'en', { numeric: true })
+}
 
 /**
  * Sorts the keys of a given object in alphanumeric order.
@@ -11,7 +13,8 @@ type SortObject = Record<string, unknown>
  * with the same keys sorted in alphanumeric order. If the object contains nested
  * objects or arrays with objects, it recursively sorts their keys as well.
  *
- * Note: The sorting is case-sensitive and treats numbers as part of the strings.
+ * Note: The sorting is case-sensitive. Numbers inside keys sort as numbers, unless `compareFn`
+ * replaces the default.
  *
  * @param {T} unorderedObj - The object with unordered keys to be sorted.
  * @param compareFn - A optional custom compare function for sorting, which will override the default alphanumeric sort function.
@@ -21,10 +24,10 @@ type SortObject = Record<string, unknown>
  *
  * (Originally from ui/src/lib/sort.ts)
  */
-export const sortObjectKeys = <T extends SortObject>(
+export function sortObjectKeys<T extends SortObject>(
 	unorderedObj: T,
 	compareFn?: (a: string, b: string) => number
-): T => {
+): T {
 	const sortedObj: SortObject = {}
 
 	for (const key of Object.keys(unorderedObj).toSorted(compareFn ?? compareAlphaNum)) {
@@ -33,6 +36,7 @@ export const sortObjectKeys = <T extends SortObject>(
 			sortedObj[key] = value.map((element) =>
 				isPlainObject(element) ? sortObjectKeys(element, compareFn) : element
 			)
+
 			continue
 		}
 

@@ -1,30 +1,16 @@
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import {
-	MovementSensorClient,
-	MovementSensorPosition,
-	MovementSensorProperties,
-} from '@viamrobotics/sdk'
-import { stageQuery } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { commonApi, MovementSensorClient, MovementSensorProperties } from '@viamrobotics/sdk'
+import { stageQuery } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { Map as MapLibreMap, NavigationControl } from 'maplibre-gl'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../PositionMap.svelte'
+import { stagePosition } from './fixtures/stage-position'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const stagePosition = (coordinate: { latitude: number; longitude: number }) => {
-	stageQuery(MovementSensorClient, 'getPosition', {
-		data: new MovementSensorPosition({ coordinate, altitudeM: 12 }),
-	})
-}
-
-const renderLoadedMap = async () => {
+async function renderLoadedMap() {
 	const controlAdded = Promise.withResolvers<void>()
 	const addControl = MapLibreMap.prototype.addControl
 	vi.spyOn(MapLibreMap.prototype, 'addControl').mockImplementation(function (
@@ -36,6 +22,7 @@ const renderLoadedMap = async () => {
 		if (control instanceof NavigationControl) controlAdded.resolve()
 		return added
 	})
+
 	const rendered = await renderInPane(Subject)
 	await controlAdded.promise
 	await tick()
@@ -43,7 +30,14 @@ const renderLoadedMap = async () => {
 	return rendered
 }
 
-const marker = (container: HTMLElement) => container.querySelector('.maplibregl-marker')
+function marker(container: HTMLElement) {
+	return container.querySelector('.maplibregl-marker')
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('MovementSensor PositionMap on the real map', () => {
 	beforeEach(() => {
@@ -53,7 +47,8 @@ describe('MovementSensor PositionMap on the real map', () => {
 				compassHeadingSupported: false,
 			}),
 		})
-		stagePosition({ latitude: 40.5, longitude: -73.25 })
+
+		stagePosition(new commonApi.GeoPoint({ latitude: 40.5, longitude: -73.25 }))
 	})
 
 	it('draws the zoom buttons and no compass', async () => {
@@ -75,6 +70,7 @@ describe('MovementSensor PositionMap on the real map', () => {
 		expect(zoomIn.left + zoomIn.width / 2, 'zoom in center x').toBeLessThan(
 			region.left + region.width / 2
 		)
+
 		expect(zoomIn.top + zoomIn.height / 2, 'zoom in center y').toBeLessThan(
 			region.top + region.height / 2
 		)
@@ -98,7 +94,7 @@ describe('MovementSensor PositionMap on the real map', () => {
 		['a latitude of 91', { latitude: 91, longitude: -73.25 }],
 		['an infinite longitude', { latitude: 40.5, longitude: Number.POSITIVE_INFINITY }],
 	])('draws no marker and leaves Follow disabled for %s', async (_name, coordinate) => {
-		stagePosition(coordinate)
+		stagePosition(new commonApi.GeoPoint(coordinate))
 
 		const { container } = await renderLoadedMap()
 
@@ -111,8 +107,8 @@ describe('MovementSensor PositionMap on the real map', () => {
 		async (label) => {
 			await renderLoadedMap()
 			const field = screen.getByLabelText<HTMLInputElement>(label)
-			// Follow recenters the map on the sensor, so wait for the fields to settle there.
-			await expect.poll(() => field.value).toBe(label === 'Lat' ? '40.5' : '-73.25')
+			const valueOnceFollowRecenters = label === 'Lat' ? '40.5' : '-73.25'
+			await expect.poll(() => field.value).toBe(valueOnceFollowRecenters)
 			const before = field.value
 
 			expect(field).not.toHaveAttribute('disabled')

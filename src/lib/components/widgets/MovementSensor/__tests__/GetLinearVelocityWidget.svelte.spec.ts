@@ -4,21 +4,22 @@ import { MovementSensorClient, Vector3 } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetLinearVelocityWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const renderSubject = () =>
+function renderSubject() {
 	render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 beforeEach(() => {
 	localStorage.clear()
@@ -52,6 +53,7 @@ describe('MovementSensor GetLinearVelocity widget', () => {
 		stageQuery(MovementSensorClient, 'getLinearVelocity', {
 			data: new Vector3({ x: 1, y: 2, z: 3 }),
 		})
+
 		renderSubject()
 
 		expect(
@@ -84,6 +86,7 @@ describe('MovementSensor GetLinearVelocity widget', () => {
 		stageQuery(MovementSensorClient, 'getLinearVelocity', {
 			data: new Vector3({ x: -1111.111, y: 2222.222, z: -3333.333 }),
 		})
+
 		const { pane, root } = await renderInPane(Subject)
 
 		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('-3333.33 m/s')

@@ -24,13 +24,16 @@ import {
 	useConnectionStatus,
 	useResourceStatuses,
 	useRobotClient,
-} from './__fixtures__/svelte-sdk-fake.svelte.js'
+} from './fixtures/svelte-sdk-fake.svelte.js'
 
-const mountHooks = <R>(create: () => R): R => {
+const robotClient = { current: undefined, partID: 'part-1' }
+
+function mountHooks<R>(create: () => R): R {
 	const created: R[] = []
 	const destroy = $effect.root(() => {
 		created.push(create())
 	})
+
 	onTestFinished(destroy)
 	flushSync()
 	const [value] = created
@@ -38,18 +41,23 @@ const mountHooks = <R>(create: () => R): R => {
 	return value
 }
 
-const gantry = (name = 'gantry-1') =>
-	createResourceClient(
+function gantry(name = 'gantry-1') {
+	return createResourceClient(
 		GantryClient,
 		() => 'part-1',
 		() => name
 	)
+}
 
-const useFakeTimers = () => {
+function useFakeTimers() {
 	vi.useFakeTimers()
 	onTestFinished(() => {
 		vi.useRealTimers()
 	})
+}
+
+function disabledPosition() {
+	return mountHooks(() => createResourceQuery(gantry(), 'getPosition', () => ({ enabled: false })))
 }
 
 describe('svelte-sdk fake', () => {
@@ -267,9 +275,6 @@ describe('svelte-sdk fake', () => {
 	})
 
 	describe('refetch of a disabled query', () => {
-		const disabledPosition = () =>
-			mountHooks(() => createResourceQuery(gantry(), 'getPosition', () => ({ enabled: false })))
-
 		it('counts a fetch and reads the staged data once it resolves', async () => {
 			stageQuery(GantryClient, 'getPosition', { data: [1, 2] })
 			const query = disabledPosition()
@@ -305,6 +310,7 @@ describe('svelte-sdk fake', () => {
 				isFetching: query.isFetching,
 				isLoading: query.isLoading,
 			}
+
 			await refetchCall('getPosition').resolve()
 			await pending
 
@@ -395,6 +401,7 @@ describe('svelte-sdk fake', () => {
 					() => 'part-1',
 					() => 'board-1'
 				)
+
 				return [
 					createResourceQuery(board, 'getPWM', (): [pin: string] => ['1'], {}),
 					createResourceQuery(board, 'getPWM', (): [pin: string] => ['2'], {}),
@@ -480,8 +487,6 @@ describe('svelte-sdk fake', () => {
 	})
 
 	describe('robot hooks', () => {
-		const robotClient = { current: undefined, partID: 'part-1' }
-
 		it('stages, logs, and exposes the options of a robot query', () => {
 			stageRobotQuery('resourceNames', { data: [] })
 
@@ -518,6 +523,7 @@ describe('svelte-sdk fake', () => {
 				whileHeld: 'pending',
 				settled: 'success',
 			})
+
 			expect(mutationCall('stopAll').partID).toBe('part-1')
 		})
 

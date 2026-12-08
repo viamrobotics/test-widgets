@@ -1,51 +1,77 @@
-import type { GetKinematicsResult, KinematicsData } from '@viamrobotics/sdk'
+import type { GetKinematicsResult } from '@viamrobotics/sdk'
 
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MoveToJointPositionsWidget.svelte'
+import { kinematics } from './fixtures/kinematics-data'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+function jointPositions(values: number[]) {
+	return new armApi.JointPositions({ values })
+}
 
-const kinematics = (joints: { min: number; max: number }[]): KinematicsData => ({
-	name: 'test-arm',
-	kinematic_param_type: 'SVA',
-	joints: joints.map(({ min, max }, index) => ({
-		id: `joint-${index}`,
-		type: 'revolute',
-		parent: 'world',
-		axis: { x: 0, y: 0, z: 1 },
-		min,
-		max,
-	})),
-	links: [],
-})
-
-const jointPositions = (values: number[]) => new armApi.JointPositions({ values })
-
-const stageKinematics = (result: GetKinematicsResult) => {
+function stageKinematics(result: GetKinematicsResult) {
 	stageQuery(ArmClient, 'getKinematics', { data: result })
 }
 
-const renderSubject = () =>
+function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-arm' } },
 	})
+}
 
-const switchToJointPositions = () =>
-	userEvent.click(screen.getByRole('radio', { name: 'Joint Positions' }))
+function switchToJointPositions() {
+	return userEvent.click(screen.getByRole('radio', { name: 'Joint Positions' }))
+}
+
+async function sendMove() {
+	stageQuery(ArmClient, 'getJointPositions', { data: jointPositions([0, 10]) })
+	stageKinematics(
+		kinematics([
+			{ min: -180, max: 180 },
+			{ min: -180, max: 180 },
+		])
+	)
+
+	renderSubject()
+	await switchToJointPositions()
+	await fireEvent.input(screen.getByRole('spinbutton', { name: 'Joint 0' }), {
+		target: { value: '45' },
+	})
+
+	await userEvent.click(screen.getByRole('button', { name: /move arm/iu }))
+}
+
+function stageSixJoints() {
+	stageQuery(ArmClient, 'getJointPositions', {
+		data: jointPositions([0, 60, -179.9, 10, 90, -0.5]),
+	})
+
+	stageKinematics(kinematics(Array.from({ length: 6 }, () => ({ min: -180, max: 180 }))))
+	stageQuery(ArmClient, 'isMoving', { data: false })
+}
+
+function jogButtons() {
+	return screen.getAllByRole('button', { name: /^\+5°, Joint \d/u })
+}
+
+function sliders() {
+	return screen.getAllByRole('slider')
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm move-to-joint-positions widget', () => {
 	it.each([
@@ -97,22 +123,6 @@ describe('Arm move-to-joint-positions widget', () => {
 	})
 
 	describe('Move arm', () => {
-		const sendMove = async () => {
-			stageQuery(ArmClient, 'getJointPositions', { data: jointPositions([0, 10]) })
-			stageKinematics(
-				kinematics([
-					{ min: -180, max: 180 },
-					{ min: -180, max: 180 },
-				])
-			)
-			renderSubject()
-			await switchToJointPositions()
-			await fireEvent.input(screen.getByRole('spinbutton', { name: 'Joint 0' }), {
-				target: { value: '45' },
-			})
-			await userEvent.click(screen.getByRole('button', { name: /move arm/iu }))
-		}
-
 		it('sends the typed positions through the moveToJointPositions mutation', async () => {
 			await sendMove()
 
@@ -173,53 +183,42 @@ describe('Arm move-to-joint-positions widget', () => {
 })
 
 describe('Arm move-to-joint-positions widget in a 320 px pane', () => {
-	const stageSixJoints = () => {
-		stageQuery(ArmClient, 'getJointPositions', {
-			data: jointPositions([0, 60, -179.9, 10, 90, -0.5]),
-		})
-		stageKinematics(kinematics(Array.from({ length: 6 }, () => ({ min: -180, max: 180 }))))
-		stageQuery(ArmClient, 'isMoving', { data: false })
-	}
-
-	const jogButtons = () => screen.getAllByRole('button', { name: /^\+5°, Joint \d/u })
-	const sliders = () => screen.getAllByRole('slider')
-
 	it.each([
 		{
 			mode: 'Jogging',
 			unit: 'degrees',
 			edited: false,
-			arrange: async () => {},
 			drawn: jogButtons,
+			arrange: async () => {},
 		},
 		{
 			mode: 'Jogging',
 			unit: 'radians',
 			edited: false,
+			drawn: jogButtons,
 			arrange: async () => {
 				await userEvent.click(screen.getByRole('radio', { name: 'Radians' }))
 			},
-			drawn: jogButtons,
 		},
 		{
 			mode: 'Joint Positions',
 			unit: 'degrees',
 			edited: false,
+			drawn: sliders,
 			arrange: async () => {
 				await switchToJointPositions()
 			},
-			drawn: sliders,
 		},
 		{
 			mode: 'Joint Positions',
 			unit: 'radians',
 			edited: true,
+			drawn: sliders,
 			arrange: async () => {
 				await switchToJointPositions()
 				await userEvent.click(screen.getByRole('radio', { name: 'Radians' }))
 				await userEvent.click(screen.getByRole('button', { name: 'Set fields to 0' }))
 			},
-			drawn: sliders,
 		},
 	])(
 		'does not scroll horizontally in $mode in $unit, edited: $edited',

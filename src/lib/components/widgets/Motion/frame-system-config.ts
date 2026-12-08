@@ -14,7 +14,7 @@ export interface FrameConfigEntry {
  * @param config - The machine's frame system config, or `undefined` while loading.
  * @returns The non-empty reference frame names, sorted alphabetically.
  */
-export const movableFrameNames = (config: FrameConfigEntry[] | undefined): string[] => {
+export function movableFrameNames(config: FrameConfigEntry[] | undefined): string[] {
 	if (!config) {
 		return []
 	}
@@ -34,7 +34,7 @@ export const movableFrameNames = (config: FrameConfigEntry[] | undefined): strin
  * @param frameName - The frame whose parent to look up.
  * @returns The parent frame name, or `'world'` when there is no configured parent.
  */
-export const parentFrame = (config: FrameConfigEntry[] | undefined, frameName: string): string => {
+export function parentFrame(config: FrameConfigEntry[] | undefined, frameName: string): string {
 	const entry = config?.find((item) => item.frame?.referenceFrame === frameName)
 	return entry?.frame?.poseInObserverFrame?.referenceFrame || 'world'
 }
@@ -47,7 +47,7 @@ export const parentFrame = (config: FrameConfigEntry[] | undefined, frameName: s
  * @param config - The machine's frame system config, or `undefined` while loading.
  * @returns The selectable reference frame names, always led by `'world'`.
  */
-export const referenceFrameNames = (config: FrameConfigEntry[] | undefined): string[] => {
+export function referenceFrameNames(config: FrameConfigEntry[] | undefined): string[] {
 	const frames = movableFrameNames(config).filter((name) => name !== 'world')
 	return ['world', ...frames]
 }

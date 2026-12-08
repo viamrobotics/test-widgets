@@ -5,34 +5,37 @@ import userEvent from '@testing-library/user-event'
 import { SlamPosition } from '@viamrobotics/sdk'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { emptyPosition, position } from '../__fixtures__/position.ts'
 import Subject from '../Position.svelte'
+import { emptyPosition, position } from './fixtures/position.ts'
 
-const poseOf = (pose: Partial<NonNullable<SlamPosition['pose']>>) =>
-	new SlamPosition({ pose: { x: 0, y: 0, z: 0, oX: 0, oY: 0, oZ: 0, theta: 0, ...pose } })
+let user: ReturnType<typeof userEvent.setup>
 
-const readouts = (groupName: string) => {
+function poseOf(pose: Partial<NonNullable<SlamPosition['pose']>>) {
+	return new SlamPosition({ pose: { x: 0, y: 0, z: 0, oX: 0, oY: 0, oZ: 0, theta: 0, ...pose } })
+}
+
+function readouts(groupName: string) {
 	const group = within(screen.getByRole('group', { name: groupName }))
 	const labels = group.getAllByRole('term').map((term) => term.textContent.trim())
 	const values = group
 		.getAllByRole('definition')
 		.map((definition) => definition.textContent.replaceAll(/\s+/gu, ' ').trim())
+
 	return Object.fromEntries(labels.map((label, index) => [label, values[index]]))
 }
 
-describe('Slam position', () => {
-	let user: ReturnType<typeof userEvent.setup>
-
-	beforeEach(() => {
-		user = userEvent.setup()
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	render(Subject, {
+		position,
+		...props,
 	})
+}
 
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			position,
-			...props,
-		})
+beforeEach(() => {
+	user = userEvent.setup()
+})
 
+describe('Slam position', () => {
 	it('reads the position in millimeters, as the method returns it', () => {
 		renderSubject({})
 

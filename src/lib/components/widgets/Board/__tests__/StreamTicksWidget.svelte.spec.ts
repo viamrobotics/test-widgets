@@ -1,17 +1,22 @@
 import { screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { BoardClient } from '@viamrobotics/sdk'
-import { stubClient } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
+import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import { stubClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick as flushUpdates } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../StreamTicksWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const LIST_NAME = 'Last 20 ticks, newest first'
+
+const ERROR_INDICATOR = 'StreamTicks: 1 error, copy to clipboard'
+
+const NANOSECONDS_PER_MILLISECOND = 1_000_000
+
+const streams: StreamCall[] = []
 
 type StreamedTick = Parameters<BoardClient['streamTicks']>[1][number]
 
@@ -23,13 +28,7 @@ interface StreamCall {
 	complete: () => void
 }
 
-const LIST_NAME = 'Last 20 ticks, newest first'
-const ERROR_INDICATOR = 'StreamTicks: 1 error, copy to clipboard'
-const NANOSECONDS_PER_MILLISECOND = 1_000_000
-
-const streams: StreamCall[] = []
-
-const stubStream = () => {
+function stubStream() {
 	streams.length = 0
 	stubClient(BoardClient, {
 		callOptions: {},
@@ -44,51 +43,60 @@ const stubStream = () => {
 	})
 }
 
-const renderSubject = () => {
+function renderSubject() {
 	stubStream()
 	return renderInPane(Subject, { resourceName: 'test-board' })
 }
 
-const latestStream = () => {
+function latestStream() {
 	const call = streams.at(-1)
 	if (call === undefined) throw new Error('No stream was opened')
 	return call
 }
 
-const tick = (pinName: string, high: boolean, time = 1_000_000_000): StreamedTick => ({
-	pinName,
-	high,
-	time,
-})
+function tick(pinName: string, high: boolean, time = 1_000_000_000): StreamedTick {
+	return {
+		pinName,
+		high,
+		time,
+	}
+}
 
-const typeNames = (names: string) =>
-	userEvent.type(screen.getByRole('textbox', { name: 'Digital interrupts' }), names)
+function typeNames(names: string) {
+	return userEvent.type(screen.getByRole('textbox', { name: 'Digital interrupts' }), names)
+}
 
-const pressStart = () => userEvent.click(screen.getByRole('button', { name: 'Start' }))
+function pressStart() {
+	return userEvent.click(screen.getByRole('button', { name: 'Start' }))
+}
 
-const pressStop = () => userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+function pressStop() {
+	return userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+}
 
-const startStream = async (names: string) => {
+async function startStream(names: string) {
 	await typeNames(names)
 	await pressStart()
 }
 
-const rowAt = (rows: HTMLElement[], index: number) => {
+function rowAt(rows: HTMLElement[], index: number) {
 	const row = rows[index]
 	if (row === undefined) throw new Error(`The list has no row ${index}`)
 	return row
 }
 
-const tickList = () => screen.findByRole('list', { name: LIST_NAME })
-
-const statusLine = () => screen.getByTestId('status-line')
-
-const expectHeldBack = (button: HTMLElement, reason: string) => {
-	expect(button).toBeDisabled()
-	expect(button).not.toHaveAttribute('disabled')
-	expect(button).not.toHaveAttribute('aria-busy')
-	expect(button).toHaveAccessibleDescription(reason)
+function tickList() {
+	return screen.findByRole('list', { name: LIST_NAME })
 }
+
+function clickStopDespiteAriaDisabled() {
+	screen.getByRole('button', { name: 'Stop' }).click()
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board StreamTicks widget', () => {
 	it('names the comma format as a hint on the field', async () => {
@@ -203,8 +211,7 @@ describe('Board StreamTicks widget', () => {
 	it('writes no status line for a held-back Stop', async () => {
 		await renderSubject()
 
-		// The pointer refuses an aria-disabled button, so the press is dispatched.
-		screen.getByRole('button', { name: 'Stop' }).click()
+		clickStopDespiteAriaDisabled()
 		await flushUpdates()
 
 		expect(statusLine().textContent?.trim()).toBe('')
@@ -229,6 +236,7 @@ describe('Board StreamTicks widget', () => {
 		expect(field).toHaveAccessibleDescription(
 			expect.stringContaining('A stream is already running.')
 		)
+
 		expect(field).toHaveValue('d1')
 	})
 
@@ -341,6 +349,7 @@ describe('Board StreamTicks widget in a 320 px pane', () => {
 				)
 			)
 		}
+
 		await tickList()
 		latestStream().fail(new Error('connection dropped'))
 		await screen.findByRole('button', { name: ERROR_INDICATOR })

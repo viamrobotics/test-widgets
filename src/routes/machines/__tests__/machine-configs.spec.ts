@@ -3,10 +3,16 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createMachineConfigs } from '../machine-configs.svelte'
 
 const KEY = 'test-widgets:machines'
-const cfg = (partId: string) => ({ host: 'h', partId, signalingAddress: 's' })
+
 const env = { e1: cfg('e1'), e2: cfg('e2') }
 
-const readStorage = () => JSON.parse(localStorage.getItem(KEY) ?? '{}')
+function cfg(partId: string) {
+	return { host: 'h', partId, signalingAddress: 's' }
+}
+
+function readStorage() {
+	return JSON.parse(localStorage.getItem(KEY) ?? '{}')
+}
 
 describe('createMachineConfigs', () => {
 	beforeEach(() => {

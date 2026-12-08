@@ -5,61 +5,66 @@ import type { Component, ComponentProps } from 'svelte'
 import { render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { robotApi } from '@viamrobotics/sdk'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	stageRobotQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../OperationsAndSessions.svelte'
 import WithQueryClientFixture, {
 	type WithQueryClientProps,
-} from './__fixtures__/WithQueryClient.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+} from './fixtures/WithQueryClient.svelte'
 
 const WithQueryClient: Component<WithQueryClientProps<ComponentProps<typeof Subject>>> =
 	WithQueryClientFixture
 
-const PART_ID = 'part-id'
+const partId = 'part-id'
 
-const operations = () => [
-	new robotApi.Operation({
-		id: 'op-1',
-		method: 'method1',
-		sessionId: 'session-1',
-		started: { seconds: 1000n, nanos: 0 },
-	}),
-	new robotApi.Operation({
-		id: 'op-2',
-		method: 'method2',
-		sessionId: 'session-2',
-		started: { seconds: 2000n, nanos: 0 },
-	}),
-]
+function operations() {
+	return [
+		new robotApi.Operation({
+			id: 'op-1',
+			method: 'method1',
+			sessionId: 'session-1',
+			started: { seconds: 1000n, nanos: 0 },
+		}),
+		new robotApi.Operation({
+			id: 'op-2',
+			method: 'method2',
+			sessionId: 'session-2',
+			started: { seconds: 2000n, nanos: 0 },
+		}),
+	]
+}
 
-const statusText = () => screen.getByTestId('status-line').textContent.trim()
+function killButton(method: string) {
+	return screen.findByRole('button', { name: `Kill ${method}` })
+}
 
-const killButton = (method: string) => screen.findByRole('button', { name: `Kill ${method}` })
+function mount() {
+	stageRobotQuery('getOperations', { data: operations() })
+	render(WithQueryClient, {
+		props: { widget: Subject, widgetProps: { partID: partId } },
+	})
+}
+
+async function mountAndKill(method: string) {
+	mount()
+	await userEvent.click(await killButton(method))
+}
+
+function failKill() {
+	return mutationCall('cancelOperation').reject(new Error('cancel refused'))
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('OperationsAndSessions kill failure', () => {
-	const mount = () => {
-		stageRobotQuery('getOperations', { data: operations() })
-		render(WithQueryClient, {
-			props: { widget: Subject, widgetProps: { partID: PART_ID } },
-		})
-	}
-
-	const mountAndKill = async (method: string) => {
-		mount()
-		await userEvent.click(await killButton(method))
-	}
-
-	const failKill = () => mutationCall('cancelOperation').reject(new Error('cancel refused'))
-
 	it('says a kill failed', async () => {
 		await mountAndKill('method1')
 		await failKill()
@@ -113,6 +118,7 @@ describe('OperationsAndSessions kill failure', () => {
 		await waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Kill method1' })).toBeDisabled()
 		})
+
 		expect(screen.getByRole('button', { name: 'Kill method1' })).not.toHaveAttribute('disabled')
 		expect(screen.getByRole('button', { name: 'Kill method1' })).not.toHaveAttribute('aria-busy')
 		expect(screen.getByRole('button', { name: 'Kill method2' })).not.toBeDisabled()

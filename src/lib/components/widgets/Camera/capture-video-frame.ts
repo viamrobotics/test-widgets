@@ -5,7 +5,7 @@ import type { MediaFrameCapture } from '#lib/components/MediaFrame/media-frame-c
  *
  * @throws When the video has no frame yet.
  */
-export const captureVideoFrame = async (video: HTMLVideoElement): Promise<MediaFrameCapture> => {
+export async function captureVideoFrame(video: HTMLVideoElement): Promise<MediaFrameCapture> {
 	const { videoWidth, videoHeight } = video
 	if (videoWidth === 0 || videoHeight === 0) throw new Error('The feed has no frame to capture yet')
 

@@ -1,28 +1,29 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient } from '@viamrobotics/sdk'
-import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPropertiesWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const stageProperties = (supportManualMode: boolean, supportCartesianCommands: boolean) => {
+function stageProperties(supportManualMode: boolean, supportCartesianCommands: boolean) {
 	stageQuery(ArmClient, 'getProperties', {
 		data: new armApi.GetPropertiesResponse({ supportManualMode, supportCartesianCommands }),
 	})
 }
 
-const renderWidget = () =>
-	render(Subject, { props: { partID: 'test-part', resourceName: 'test-arm' } })
+function renderWidget() {
+	return render(Subject, { props: { partID: 'test-part', resourceName: 'test-arm' } })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm GetProperties widget', () => {
 	beforeEach(() => {

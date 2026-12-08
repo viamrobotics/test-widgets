@@ -58,7 +58,7 @@ widgetsForResource(armResourceName)?.widgets.jog
 
 Render a `component` with the `partID` and `resourceName` props every widget takes, inside the same `WidgetsProvider`.
 
-`commonWidgets.widgets.doCommand` also takes `initialInput`, the input text to start from, and `onInputChange`, called with the text on every edit, so a host can save the input with the widget. A resource whose client the UI does not hold, such as an ML model service or an API a module defines, draws a notice that the method is not supported in the UI.
+`commonWidgets.widgets.doCommand` also takes a bindable `input`, the command text, so a host can save the input with the widget. Without a binding it keeps the input in local storage. A resource whose client the UI does not hold, such as an ML model service or an API a module defines, draws a notice that the method is not supported in the UI.
 
 ```svelte
 <script lang="ts">
@@ -67,7 +67,7 @@ Render a `component` with the `partID` and `resourceName` props every widget tak
 	interface Props {
 		partID: string
 		savedInput: string | undefined
-		onsave: (input: string) => void
+		onsave: (input: string | undefined) => void
 	}
 
 	const { partID, savedInput, onsave }: Props = $props()
@@ -78,8 +78,7 @@ Render a `component` with the `partID` and `resourceName` props every widget tak
 <DoCommand
 	{partID}
 	resourceName="generic-1"
-	initialInput={savedInput}
-	onInputChange={onsave}
+	bind:input={() => savedInput, onsave}
 />
 ```
 
@@ -147,7 +146,7 @@ Install these in your app. The ranges come from this package's `peerDependencies
 Mount these once, above any widget:
 
 - `ViamProvider` from `@viamrobotics/svelte-sdk`, with `dialConfigs` for each part a widget talks to. A widget outside it throws.
-- `WidgetsProvider` from `@viamrobotics/test-widgets`, once per page, below `ViamProvider`. A widget with resource state outside it throws. It also runs the page's Picture-in-picture player, and a media widget outside it hides that action.
+- `WidgetsProvider` from `@viamrobotics/test-widgets`, once per page, below `ViamProvider`. It also runs the page's Picture-in-picture player. A widget with resource state or a media frame throws outside it.
 
 Each widget takes the `partID` and `resourceName` of the resource it controls.
 
@@ -234,7 +233,7 @@ A widget renders its body only, so a host can draw the frame. Wrap a pane's head
 {/snippet}
 ```
 
-Keep every field in the body. The whole header is the drag handle, and a press on a control there starts a drag after a 250 ms hold. A control with a gesture of its own, such as a scrubbing number field, takes `dragIgnore` from `@viamrobotics/prime-panes`, as in `<input {@attach dragIgnore} />`. A press inside that element never starts a pane drag. The playground's Panes view is a full example, with split, stacked, and floating panes beside a resource sidebar. `@viamrobotics/prime-panes` is the playground's choice, not a dependency of this package.
+Keep every field in the body. The whole header is the drag handle, and a press on a control there starts a drag after a 250 ms hold. A control with a gesture of its own, such as a scrubbing number field, takes `ignoreDrag` from `@viamrobotics/prime-panes`, as in `<input {@attach ignoreDrag} />`. A press inside that element never starts a pane drag. The playground's Panes view is a full example, with split, stacked, and floating panes beside a resource sidebar. `@viamrobotics/prime-panes` is the playground's choice, not a dependency of this package.
 
 ## Playground
 

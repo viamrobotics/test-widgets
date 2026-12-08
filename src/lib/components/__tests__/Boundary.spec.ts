@@ -5,13 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from './BoundaryError.spec.svelte'
 
-vi.mock('@sentry/svelte')
-
 const keepLineBreaks = getDefaultNormalizer({ collapseWhitespace: false })
 
-describe('<Boundary>', () => {
-	let user: ReturnType<typeof userEvent.setup>
+let user: ReturnType<typeof userEvent.setup>
 
+vi.mock('@sentry/svelte')
+
+describe('<Boundary>', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 	})

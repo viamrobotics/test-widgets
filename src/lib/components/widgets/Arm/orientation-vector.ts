@@ -1,5 +1,18 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
 
+// Within this distance of ±Z, rdk measures theta as if the longitude were zero.
+const POLE_EPSILON = 0.0001
+
+const HALF = 0.5
+
+const FULL_TURN = 2 * Math.PI
+
+const xAxisQuaternion = new Quaternion(-1, 0, 0, 0)
+
+const zAxisQuaternion = new Quaternion(0, 0, 1, 0)
+
+const zAxisVector = new Vector3(0, 0, 1)
+
 /** A Viam orientation vector: a unit axis the end effector points along, and the rotation about it. */
 export interface OrientationVectorDegrees {
 	oX: number
@@ -15,31 +28,6 @@ export interface RollPitchYawDegrees {
 	pitch: number
 	yaw: number
 }
-
-/** Within this distance of ±Z, rdk measures theta as if the longitude were zero. */
-const POLE_EPSILON = 0.0001
-const HALF = 0.5
-const FULL_TURN = 2 * Math.PI
-
-const xAxisQuaternion = new Quaternion(-1, 0, 0, 0)
-const zAxisQuaternion = new Quaternion(0, 0, 1, 0)
-const zAxisVector = new Vector3(0, 0, 1)
-
-/** Scales to unit length. A zero vector reads as unset and becomes +Z, as in rdk. */
-const normalizeAxis = (x: number, y: number, z: number): Vector3 => {
-	const axis = new Vector3(x, y, z)
-	if (axis.lengthSq() === 0) {
-		return axis.set(0, 0, 1)
-	}
-	return axis.normalize()
-}
-
-const isInPoleRadius = (x: number, y: number, z: number): boolean =>
-	1 - Math.abs(z / Math.hypot(x, y, z)) <= POLE_EPSILON
-
-/** Go's `math.Remainder`: the signed remainder whose magnitude is at most half the divisor. */
-const remainder = (dividend: number, divisor: number): number =>
-	dividend - divisor * Math.round(dividend / divisor)
 
 /**
  * Decodes the orientation as Rz(longitude)·Ry(latitude)·Rz(theta) like rdk. An axis parallel to Z has no
@@ -74,54 +62,6 @@ export function orientationVectorToQuaternion(orientation: OrientationVectorDegr
 	)
 }
 
-/** Theta in radians when the encoded axis is within the pole radius of ±Z. */
-const poleTheta = (quaternion: Quaternion, newX: Quaternion, newZ: Quaternion): number => {
-	const poleEstimate = newZ.z < 0 ? -Math.atan2(newX.y, newX.x) : -Math.atan2(newX.y, -newX.x)
-
-	// Exact only on the pole. Off it, solve q = Rz(longitude)·Ry(latitude)·Rz(theta -/+ longitude).
-	const longitude = Math.atan2(newZ.y, newZ.x)
-	const latitude = Math.acos(MathUtils.clamp(newZ.z, -1, 1))
-	const longitudeQuaternion = new Quaternion(
-		0,
-		0,
-		Math.sin(longitude * HALF),
-		Math.cos(longitude * HALF)
-	)
-	const latitudeQuaternion = new Quaternion(
-		0,
-		Math.sin(latitude * HALF),
-		0,
-		Math.cos(latitude * HALF)
-	)
-	const twist = longitudeQuaternion.multiply(latitudeQuaternion).conjugate().multiply(quaternion)
-	const twistTheta = 2 * Math.atan2(twist.z, twist.w) + (newZ.z > 0 ? longitude : -longitude)
-	return poleEstimate + remainder(twistTheta - poleEstimate, FULL_TURN)
-}
-
-/** Theta in radians when the encoded axis is away from ±Z. */
-const offPoleTheta = (newX: Quaternion, newZ: Quaternion): number => {
-	const zImaginary = new Vector3(newZ.x, newZ.y, newZ.z)
-	const xImaginary = new Vector3(newX.x, newX.y, newX.z)
-
-	const xzPlaneNormal = zImaginary.clone().cross(xImaginary)
-	const worldZPlaneNormal = zImaginary.clone().cross(zAxisVector)
-
-	const cosCandidate =
-		xzPlaneNormal.dot(worldZPlaneNormal) / (xzPlaneNormal.length() * worldZPlaneNormal.length())
-	const angle = Math.acos(MathUtils.clamp(cosCandidate, -1, 1))
-	if (angle <= POLE_EPSILON) {
-		return 0
-	}
-
-	const rotation = new Quaternion().setFromAxisAngle(zImaginary.clone().normalize(), -angle)
-	const rotationConjugate = rotation.clone().conjugate()
-	const testZ = rotation.clone().multiply(zAxisQuaternion).multiply(rotationConjugate)
-	const rotatedZPlaneNormal = zImaginary.clone().cross(new Vector3(testZ.x, testZ.y, testZ.z))
-	const cosTest =
-		xzPlaneNormal.dot(rotatedZPlaneNormal) / (xzPlaneNormal.length() * rotatedZPlaneNormal.length())
-	return 1 - cosTest < POLE_EPSILON ** 2 ? -angle : angle
-}
-
 /** Encodes a unit quaternion like rdk, including the pole case where the axis is ±Z. */
 export function quaternionToOrientationVector(quaternion: Quaternion): OrientationVectorDegrees {
 	const conjugate = quaternion.clone().conjugate()
@@ -145,4 +85,75 @@ export function orientationVectorToRollPitchYaw(
 		pitch: MathUtils.radToDeg(euler.y),
 		yaw: MathUtils.radToDeg(euler.z),
 	}
+}
+
+// A zero vector reads as unset and becomes +Z, as in rdk.
+function normalizeAxis(x: number, y: number, z: number): Vector3 {
+	const axis = new Vector3(x, y, z)
+	if (axis.lengthSq() === 0) {
+		return axis.set(0, 0, 1)
+	}
+
+	return axis.normalize()
+}
+
+function isInPoleRadius(x: number, y: number, z: number): boolean {
+	return 1 - Math.abs(z / Math.hypot(x, y, z)) <= POLE_EPSILON
+}
+
+// Go's `math.Remainder`: the signed remainder whose magnitude is at most half the divisor.
+function remainder(dividend: number, divisor: number): number {
+	return dividend - divisor * Math.round(dividend / divisor)
+}
+
+// Theta in radians when the encoded axis is within the pole radius of ±Z.
+function poleTheta(quaternion: Quaternion, newX: Quaternion, newZ: Quaternion): number {
+	const poleEstimate = newZ.z < 0 ? -Math.atan2(newX.y, newX.x) : -Math.atan2(newX.y, -newX.x)
+
+	// Exact only on the pole. Off it, solve q = Rz(longitude)·Ry(latitude)·Rz(theta -/+ longitude).
+	const longitude = Math.atan2(newZ.y, newZ.x)
+	const latitude = Math.acos(MathUtils.clamp(newZ.z, -1, 1))
+	const longitudeQuaternion = new Quaternion(
+		0,
+		0,
+		Math.sin(longitude * HALF),
+		Math.cos(longitude * HALF)
+	)
+
+	const latitudeQuaternion = new Quaternion(
+		0,
+		Math.sin(latitude * HALF),
+		0,
+		Math.cos(latitude * HALF)
+	)
+
+	const twist = longitudeQuaternion.multiply(latitudeQuaternion).conjugate().multiply(quaternion)
+	const twistTheta = 2 * Math.atan2(twist.z, twist.w) + (newZ.z > 0 ? longitude : -longitude)
+	return poleEstimate + remainder(twistTheta - poleEstimate, FULL_TURN)
+}
+
+// Theta in radians when the encoded axis is away from ±Z.
+function offPoleTheta(newX: Quaternion, newZ: Quaternion): number {
+	const zImaginary = new Vector3(newZ.x, newZ.y, newZ.z)
+	const xImaginary = new Vector3(newX.x, newX.y, newX.z)
+
+	const xzPlaneNormal = zImaginary.clone().cross(xImaginary)
+	const worldZPlaneNormal = zImaginary.clone().cross(zAxisVector)
+
+	const cosCandidate =
+		xzPlaneNormal.dot(worldZPlaneNormal) / (xzPlaneNormal.length() * worldZPlaneNormal.length())
+
+	const angle = Math.acos(MathUtils.clamp(cosCandidate, -1, 1))
+	if (angle <= POLE_EPSILON) {
+		return 0
+	}
+
+	const rotation = new Quaternion().setFromAxisAngle(zImaginary.clone().normalize(), -angle)
+	const rotationConjugate = rotation.clone().conjugate()
+	const testZ = rotation.clone().multiply(zAxisQuaternion).multiply(rotationConjugate)
+	const rotatedZPlaneNormal = zImaginary.clone().cross(new Vector3(testZ.x, testZ.y, testZ.z))
+	const cosTest =
+		xzPlaneNormal.dot(rotatedZPlaneNormal) / (xzPlaneNormal.length() * rotatedZPlaneNormal.length())
+
+	return 1 - cosTest < POLE_EPSILON ** 2 ? -angle : angle
 }

@@ -2,13 +2,14 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { retryKeepingFocus } from '../retry-keeping-focus'
 
-const addButton = (label: string) => {
+function addButton(label: string) {
 	const button = document.createElement('button')
 	button.textContent = label
 	document.body.append(button)
 	onTestFinished(() => {
 		button.remove()
 	})
+
 	return button
 }
 
@@ -89,6 +90,7 @@ describe('retryKeepingFocus', () => {
 			() => promise,
 			() => next
 		)
+
 		retry.remove()
 		resolve()
 		await settled

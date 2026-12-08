@@ -8,7 +8,8 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useGripperState } from './gripper-state.svelte'
+	import { GRIPPER_BUSY_REASON, useGripperState } from './gripper-state'
+	import { type GripperAction } from './open-grab-control'
 
 	interface Props {
 		partID: string
@@ -16,10 +17,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	type Action = 'open' | 'grab'
-
-	const BUSY_REASON = 'Wait for the gripper to finish moving.'
 
 	const client = createResourceClient(
 		GripperClient,
@@ -30,36 +27,38 @@
 	const openMutation = createResourceMutation(client, 'open')
 	const grabMutation = createResourceMutation(client, 'grab')
 
+	const { motion } = untrack(() => useGripperState(partID, resourceName))
+
 	const sectionErrors = useSectionErrors(() => ({
 		mutations: [openMutation, grabMutation],
 	}))
 
-	const { motion } = untrack(() => useGripperState(partID, resourceName))
-
-	let activeAction = $state<Action | undefined>()
+	let activeAction = $state<GripperAction | undefined>()
 	let statusText = $state('')
 
 	const isOpenBusy = $derived(motion.isBusy && activeAction === 'open')
 	const isGrabBusy = $derived(motion.isBusy && activeAction === 'grab')
-	const busyReason = $derived(motion.isBusy ? BUSY_REASON : undefined)
+	const busyReason = $derived(motion.isBusy ? GRIPPER_BUSY_REASON : undefined)
 
-	const open = async () => {
+	async function open() {
 		const outcome = await motion.run(() => {
 			activeAction = 'open'
 			statusText = 'Opening'
 			return openMutation.mutateAsync([])
 		})
+
 		if (outcome === undefined) return
 		activeAction = undefined
 		statusText = outcome === 'succeeded' ? 'Opened' : 'Open failed'
 	}
 
-	const grab = async () => {
+	async function grab() {
 		const outcome = await motion.run(() => {
 			activeAction = 'grab'
 			statusText = 'Grabbing'
 			return grabMutation.mutateAsync([])
 		})
+
 		if (outcome === undefined) return
 		activeAction = undefined
 		// The SDK's Grab resolves with no value, so whether it closed on something is the Holding badge's to say.
@@ -71,15 +70,15 @@
 	<Section.Body>
 		<div class="flex w-full min-w-0 flex-col gap-1">
 			<div
-				role="group"
 				aria-label="Open and Grab"
 				class="flex flex-wrap items-center gap-x-2 gap-y-1"
+				role="group"
 			>
 				<HeldBack reason={busyReason}>
 					{#snippet children(heldBack)}
 						<button
-							type="button"
 							class="button button-dark button-xs"
+							type="button"
 							{...heldBack}
 							onclick={open}
 						>
@@ -96,8 +95,8 @@
 				<HeldBack reason={busyReason}>
 					{#snippet children(heldBack)}
 						<button
-							type="button"
 							class="button button-dark button-xs"
+							type="button"
 							{...heldBack}
 							onclick={grab}
 						>
@@ -119,8 +118,8 @@
 
 <ControlSection
 	title="Open / Grab"
-	{sectionErrors}
 	class="flex-col gap-3"
+	{sectionErrors}
 >
 	{#snippet heading()}
 		<Section.Method

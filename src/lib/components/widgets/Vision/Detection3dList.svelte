@@ -10,6 +10,7 @@ the frame it is posed in, and a transform that carries a physical object lists i
 	import { GeometriesInFrame } from '@viamrobotics/sdk'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 
+	import { MISSING_VALUE } from '../../missing-value'
 	import GeometryDetails from './GeometryDetails.svelte'
 
 	interface Props {
@@ -17,8 +18,6 @@ the frame it is posed in, and a transform that carries a physical object lists i
 	}
 
 	const { detections }: Props = $props()
-
-	const MISSING_LABEL = '-'
 </script>
 
 {#if detections.length === 0}
@@ -39,7 +38,7 @@ the frame it is posed in, and a transform that carries a physical object lists i
 							{@const parentFrame = transform.poseInObserverFrame?.referenceFrame}
 							<li class="flex min-w-0 flex-col gap-1">
 								<ReadoutRow
-									label={transform.referenceFrame || MISSING_LABEL}
+									label={transform.referenceFrame || MISSING_VALUE}
 									value={parentFrame || undefined}
 								/>
 								{#if transform.physicalObject}

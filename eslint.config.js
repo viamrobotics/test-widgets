@@ -71,7 +71,9 @@ export default defineConfig(
 	{
 		name: 'viam/base',
 		rules: {
+			'no-nested-ternary': 'error',
 			'no-useless-assignment': 'off',
+			'@typescript-eslint/method-signature-style': ['error', 'property'],
 		},
 	},
 

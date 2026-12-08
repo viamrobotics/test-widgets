@@ -5,6 +5,7 @@
 	import { Banner, Icon, Tooltip } from '@viamrobotics/prime-ui'
 	import { untrack } from 'svelte'
 
+	import { RESULT_MS } from '../clipboard-result'
 	import { useSectionErrorReporter } from './section-error-reporter'
 
 	interface Props {
@@ -19,8 +20,14 @@
 
 	const { error, id = `error_${defaultId}`, class: className }: Props = $props()
 
-	const getReporter = useSectionErrorReporter()
-	const reporter = $derived(getReporter?.())
+	let copySuccessTimeoutId: ReturnType<typeof setTimeout> | undefined
+
+	const readReporter = useSectionErrorReporter()
+
+	let isShowingCopySuccess = $state(false)
+
+	const reporter = $derived(readReporter?.())
+	const errorText = $derived(error?.name && error.message ? `${error.name}: ${error.message}` : '')
 
 	$effect(() => {
 		const current = reporter
@@ -28,21 +35,14 @@
 		return untrack(() => current?.report(() => error ?? null))
 	})
 
-	const COPY_CONFIRMATION_MS = 750
-
-	const errorText = $derived(error?.name && error.message ? `${error.name}: ${error.message}` : '')
-
-	let isShowingCopySuccess = $state(false)
-	let copySuccessTimeoutId: ReturnType<typeof setTimeout> | undefined
-
-	const copyErrorToClipboard = async () => {
+	async function copyErrorToClipboard() {
 		try {
 			await globalThis.navigator.clipboard.writeText(errorText)
 			isShowingCopySuccess = true
 			clearTimeout(copySuccessTimeoutId)
 			copySuccessTimeoutId = setTimeout(() => {
 				isShowingCopySuccess = false
-			}, COPY_CONFIRMATION_MS)
+			}, RESULT_MS)
 		} catch (copyError) {
 			console.error('Failed to copy error to clipboard', copyError)
 		}
@@ -67,9 +67,9 @@
 			<Tooltip>
 				<Tooltip.Trigger>
 					<button
-						type="button"
-						class="icon-button"
 						aria-label="Copy error"
+						class="icon-button"
+						type="button"
 						onclick={copyErrorToClipboard}
 					>
 						<Icon icon={isShowingCopySuccess ? mdiCheck : mdiContentCopy} />

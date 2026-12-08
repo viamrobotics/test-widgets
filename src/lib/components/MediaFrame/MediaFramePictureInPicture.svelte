@@ -8,8 +8,8 @@
 	import type { MediaFramePictureInPicture } from './media-frame-capture'
 
 	import HeldBack from '../HeldBack.svelte'
-	import { useMediaFrame } from './media-frame-context.svelte'
-	import { useReportedError } from './use-reported-error.svelte'
+	import { useMediaFrame } from './media-frame-context'
+	import { useReportedError } from './useReportedError.svelte'
 
 	interface Props {
 		pictureInPicture: MediaFramePictureInPicture
@@ -19,19 +19,22 @@
 
 	const frame = useMediaFrame('PictureInPicture')
 
-	// With no `WidgetsProvider` above the frame, picture-in-picture hides instead of throwing.
 	const pip = usePip()
 
 	// Firefox plays any video in picture-in-picture natively, so it gets no button of its own.
 	// `navigator` is read after mount, so the part still renders where there is none.
 	let isFirefox = $state<boolean>()
+	let pictureInPictureError = $state<Error | null>(null)
+
+	const isLoading = $derived(pip.readyState === 'loading' && pip.key === pictureInPicture.key)
+	const blockedReason = $derived(
+		frame.notStartedReason ??
+			(isLoading ? 'Wait for picture-in-picture to finish loading.' : undefined)
+	)
+
 	onMount(() => {
 		isFirefox = navigator.userAgent.toLowerCase().includes('firefox')
 	})
-
-	const isLoading = $derived(pip?.readyState === 'loading' && pip.key === pictureInPicture.key)
-
-	let pictureInPictureError = $state<Error | null>(null)
 
 	useReportedError(() => pictureInPictureError)
 
@@ -39,13 +42,8 @@
 		if (isLoading) frame.setStatus('Loading picture-in-picture')
 	})
 
-	const blockedReason = $derived(
-		frame.notStartedReason ??
-			(isLoading ? 'Wait for picture-in-picture to finish loading.' : undefined)
-	)
-
-	const togglePictureInPicture = async () => {
-		if (!pip || blockedReason !== undefined) return
+	async function togglePictureInPicture() {
+		if (blockedReason !== undefined) return
 		const { key, camera, stream } = pictureInPicture
 		try {
 			if (stream) pip.setStream(key, stream() ?? null)
@@ -54,17 +52,18 @@
 		} catch (error) {
 			pictureInPictureError = toError(error)
 		}
+
 		if (pictureInPictureError) frame.setStatus('Picture-in-picture failed')
 		else frame.setStatus('')
 	}
 </script>
 
-{#if pip && isFirefox === false}
+{#if isFirefox === false}
 	<HeldBack reason={blockedReason}>
 		{#snippet children(heldBack)}
 			<button
-				type="button"
 				class="button button-xs"
+				type="button"
 				{...heldBack}
 				onclick={togglePictureInPicture}
 			>

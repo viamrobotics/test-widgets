@@ -7,11 +7,13 @@
 	import { Grid } from '@threlte/extras'
 	import { themeColor } from '@viamrobotics/tailwind-config/theme-color'
 
+	import type { AxesColors } from '../../Three/axes-colors'
+
 	import { AxesHelper } from '../../Three'
 	import { MAP_COLOR_TOKENS } from './map-color-tokens'
-	import { renderOrder } from './render-order'
+	import { RENDER_ORDER } from './render-order'
 
-	const axesColors: [x: string, y: string, z: string] = [
+	const axesColors: AxesColors = [
 		themeColor(MAP_COLOR_TOKENS.xAxis) ?? '',
 		themeColor(MAP_COLOR_TOKENS.yAxis) ?? '',
 		themeColor(MAP_COLOR_TOKENS.zAxis) ?? '',
@@ -21,7 +23,7 @@
 <Grid
 	infiniteGrid
 	fadeDistance={150}
-	renderOrder={renderOrder.grid}
+	renderOrder={RENDER_ORDER.grid}
 	rotation.x={Math.PI / 2}
 	cellColor={themeColor(MAP_COLOR_TOKENS.gridCell)}
 	sectionColor={themeColor(MAP_COLOR_TOKENS.gridSection)}

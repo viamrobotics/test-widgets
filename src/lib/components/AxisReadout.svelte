@@ -9,6 +9,8 @@ at the right edge, as a prime-controls `Point` field with an inset label draws i
 ```
 -->
 <script lang="ts">
+	import { MISSING_VALUE } from './missing-value.ts'
+
 	interface Props {
 		label: string
 		/** `undefined` while there is no value to show. */
@@ -18,8 +20,6 @@ at the right edge, as a prime-controls `Point` field with an inset label draws i
 	}
 
 	const { label, value, suffix }: Props = $props()
-
-	const MISSING_VALUE = '-'
 
 	const labelId = $props.id()
 </script>
@@ -34,9 +34,9 @@ at the right edge, as a prime-controls `Point` field with an inset label draws i
 			{label}
 		</span>
 		<span
-			role="group"
 			aria-labelledby={labelId}
 			class="flex min-w-0 flex-1 items-baseline gap-1"
+			role="group"
 		>
 			<span class="readout-value">{value ?? MISSING_VALUE}</span>
 			{#if suffix !== undefined && value !== undefined}

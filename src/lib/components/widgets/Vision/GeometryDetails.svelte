@@ -3,41 +3,32 @@
 
 	import { Folder } from '@viamrobotics/prime-controls'
 
+	import { MISSING_VALUE } from '../../missing-value'
+	import { type Group } from './geometry-details.ts'
+
 	interface Props {
 		geometries: GeometriesInFrame
-	}
-
-	interface Cell {
-		tag: string
-		value: string
-	}
-
-	interface Group {
-		label: string
-		unit: string
-		cells: Cell[]
 	}
 
 	const { geometries }: Props = $props()
 
 	const id = $props.id()
 
-	const MISSING_VALUE = '-'
-
-	const formatNumber = (value: number | undefined): string => {
+	function formatNumber(value: number | undefined): string {
 		if (value === undefined) return MISSING_VALUE
 		return value.toFixed(3)
 	}
 
-	const getGeometryLabel = (geometry: Geometry, index: number): string => {
+	function formatGeometryLabel(geometry: Geometry, index: number): string {
 		const typeCase = geometry.geometryType.case ?? 'unknown'
 		if (geometry.label) {
 			return `${geometry.label} (${typeCase})`
 		}
+
 		return `${typeCase} ${index}`
 	}
 
-	const getShapeGroups = (geometry: Geometry): Group[] => {
+	function buildShapeGroups(geometry: Geometry): Group[] {
 		const { geometryType } = geometry
 
 		switch (geometryType.case) {
@@ -83,9 +74,9 @@
 		}
 	}
 
-	const getGroups = (geometry: Geometry): Group[] => {
+	function buildGroups(geometry: Geometry): Group[] {
 		const { center } = geometry
-		const groups = getShapeGroups(geometry)
+		const groups = buildShapeGroups(geometry)
 		if (!center) return groups
 		return [
 			...groups,
@@ -110,15 +101,15 @@
 <div class="flex flex-col gap-2">
 	{#each geometries.geometries as geometry, index (`${index}:${geometry.label}`)}
 		<Folder
-			title={getGeometryLabel(geometry, index)}
+			title={formatGeometryLabel(geometry, index)}
 			open={index === 0}
 		>
 			<div class="flex flex-col gap-2">
-				{#each getGroups(geometry) as group (group.label)}
+				{#each buildGroups(geometry) as group (group.label)}
 					<div
-						role="group"
 						aria-label={group.label}
 						class="flex flex-col gap-1"
+						role="group"
 					>
 						<span class="control-label">{group.label}</span>
 						<div class="grid min-w-0 grid-cols-3 gap-1">
@@ -126,12 +117,14 @@
 								<div class="flex min-w-0 flex-col gap-1">
 									<span
 										id="{id}-{index}-{group.label}-{cell.tag}"
-										class="control-label truncate">{cell.tag}</span
+										class="control-label truncate"
 									>
+										{cell.tag}
+									</span>
 									<span
-										role="group"
 										aria-labelledby="{id}-{index}-{group.label}-{cell.tag}"
 										class="readout font-roboto-mono"
+										role="group"
 									>
 										<span class="readout-value">{cell.value}</span>
 										<span class="readout-suffix">{group.unit}</span>

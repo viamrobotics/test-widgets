@@ -4,32 +4,33 @@ import { baseApi, BaseClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPropertiesWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const LOADED = new baseApi.GetPropertiesResponse({
+const loaded = new baseApi.GetPropertiesResponse({
 	widthMeters: 0.4,
 	turningRadiusMeters: 1.25,
 	wheelCircumferenceMeters: 0.31,
 })
 
-const renderSubject = () =>
-	render(Subject, {
+function renderSubject() {
+	return render(Subject, {
 		props: { partID: 'test-part', resourceName: 'test-base' },
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Base GetProperties widget', () => {
 	beforeEach(() => {
 		localStorage.clear()
-		stageQuery(BaseClient, 'getProperties', { data: LOADED })
+		stageQuery(BaseClient, 'getProperties', { data: loaded })
 	})
 
 	it('names each readout by its visible label, with its value and the m suffix', () => {

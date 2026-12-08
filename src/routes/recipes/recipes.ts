@@ -43,27 +43,8 @@ import SwitchTestCard from './switch/test-card.svelte'
 import VisionControlInterface from './vision/control-interface.svelte'
 import VisionTestCard from './vision/test-card.svelte'
 
-export interface RecipeProps {
-	partID: string
-	resourceName: string
-}
-
-/** One recipe on a resource's docs page, such as its test card. */
-export interface Recipe {
-	/** The file name under the resource's folder, without `.svelte`, such as `test-card`. */
-	id: string
-	label: string
-	component: Component<RecipeProps>
-}
-
-export interface ResourceRecipes {
-	/** The folder under `src/routes/recipes/` and the docs page under `/recipes/`. */
-	slug: string
-	recipes: Recipe[]
-}
-
 /** The recipes the docs print, by resource API triplet, in the order the docs page shows them. */
-export const RECIPES: ReadonlyMap<string, ResourceRecipes> = new Map([
+export const recipes: ReadonlyMap<string, ResourceRecipes> = new Map([
 	[
 		ResourceTriplets.Arm,
 		{
@@ -289,3 +270,22 @@ export const RECIPES: ReadonlyMap<string, ResourceRecipes> = new Map([
 		},
 	],
 ])
+
+export interface RecipeProps {
+	partID: string
+	resourceName: string
+}
+
+/** One recipe on a resource's docs page, such as its test card. */
+export interface Recipe {
+	/** The file name under the resource's folder, without `.svelte`, such as `test-card`. */
+	id: string
+	label: string
+	component: Component<RecipeProps>
+}
+
+export interface ResourceRecipes {
+	/** The folder under `src/routes/recipes/` and the docs page under `/recipes/`. */
+	slug: string
+	recipes: Recipe[]
+}

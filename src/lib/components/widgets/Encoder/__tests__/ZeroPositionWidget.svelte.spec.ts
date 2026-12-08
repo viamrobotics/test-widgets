@@ -1,65 +1,76 @@
 import { fireEvent, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { EncoderClient, EncoderPositionType, EncoderProperties } from '@viamrobotics/sdk'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
 	queryRequests,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
-import Subject from '../ZeroPositionWidget.svelte'
+import type { EncoderPositionReading } from '../encoder-position-type'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
+import Subject from '../ZeroPositionWidget.svelte'
+import { resetButton } from './fixtures/encoder-buttons'
+import { supports } from './fixtures/encoder-properties'
+
+const CONTAINER_FLOOR_PX = 672
+const SAME_ROW_TOLERANCE_PX = 4
 
 interface ReadoutRow {
 	name: string
 	properties: EncoderProperties
-	position: [number, EncoderPositionType]
-	readouts: [string, string][]
+	position: EncoderPositionReading
+	readouts: [label: string, value: string][]
 	requested: EncoderPositionType[][]
 }
 
-const supports = (angleDegreesSupported: boolean, ticksCountSupported: boolean) =>
-	new EncoderProperties({ angleDegreesSupported, ticksCountSupported })
-
-const stageBothSupported = () => {
+function stageBothSupported() {
 	stageQuery(EncoderClient, 'getProperties', { data: supports(true, true) })
 	stageQuery(EncoderClient, 'getPosition', {
 		data: [128.43, EncoderPositionType.ANGLE_DEGREES],
 	})
 }
 
-const readoutText = (label: string) =>
-	screen.getByRole('group', { name: label }).textContent.replaceAll(/\s+/gu, ' ').trim()
+function readoutText(label: string) {
+	return screen.getByRole('group', { name: label }).textContent.replaceAll(/\s+/gu, ' ').trim()
+}
 
-const resetButton = () => screen.getByRole('button', { name: 'Reset to zero' })
+function confirmButton() {
+	return screen.getByRole('button', { name: 'Confirm reset' })
+}
 
-const confirmButton = () => screen.getByRole('button', { name: 'Confirm reset' })
+function positionRequests() {
+	return queryRequests().filter(({ method }) => method === 'getPosition')
+}
 
-const statusText = () => screen.getByTestId('status-line').textContent.trim()
+function centerOf(element: Element) {
+	const rect = element.getBoundingClientRect()
+	return rect.top + rect.height / 2
+}
 
-const positionRequests = () => queryRequests().filter(({ method }) => method === 'getPosition')
-
-const arm = async () => {
+async function arm() {
 	await renderInPane(Subject)
 	await fireEvent.click(resetButton())
 }
 
-const startReset = async () => {
+async function startReset() {
 	await arm()
 	await fireEvent.click(confirmButton())
 }
 
-const failReset = async () => {
+async function failReset() {
 	await startReset()
 	await mutationCall('resetPosition').reject(new Error('encoder is not running'))
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Encoder ZeroPosition widget', () => {
 	beforeEach(() => {
@@ -195,6 +206,7 @@ describe('Encoder ZeroPosition widget', () => {
 		onTestFinished(() => {
 			vi.useRealTimers()
 		})
+
 		await renderInPane(Subject)
 
 		vi.advanceTimersByTime(3000)
@@ -216,10 +228,14 @@ describe('Encoder ZeroPosition widget', () => {
 		stageQuery(EncoderClient, 'getProperties', { data: supports(false, true) })
 		await renderInPane(Subject)
 		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const fetchesOf = () => [
-			queryRequests().find(({ method }) => method === 'getProperties')?.fetches,
-			positionRequests().find(({ args }) => args?.[0] === EncoderPositionType.TICKS_COUNT)?.fetches,
-		]
+		function fetchesOf() {
+			return [
+				queryRequests().find(({ method }) => method === 'getProperties')?.fetches,
+				positionRequests().find(({ args }) => args?.[0] === EncoderPositionType.TICKS_COUNT)
+					?.fetches,
+			]
+		}
+
 		const fetchesBefore = fetchesOf()
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
@@ -271,14 +287,6 @@ describe('Encoder ZeroPosition widget', () => {
 })
 
 describe('Encoder ZeroPosition widget in an 800 px pane', () => {
-	const CONTAINER_FLOOR_PX = 672
-	const SAME_ROW_TOLERANCE_PX = 4
-
-	const centerOf = (element: Element) => {
-		const rect = element.getBoundingClientRect()
-		return rect.top + rect.height / 2
-	}
-
 	beforeEach(() => {
 		stageBothSupported()
 		localStorage.clear()

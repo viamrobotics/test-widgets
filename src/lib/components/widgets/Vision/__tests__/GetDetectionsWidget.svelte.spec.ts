@@ -1,29 +1,25 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Detection } from '@viamrobotics/sdk'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetDetectionsWidget.svelte'
 import {
 	chooseFile,
 	createImageFile,
 	IMAGE_HEIGHT,
 	IMAGE_WIDTH,
-} from './__fixtures__/choose-image-file'
+} from './fixtures/choose-image-file'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-vision' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-vision' }
-
-const PERSON = new Detection({
+const person = new Detection({
 	xMin: 100n,
 	yMin: 60n,
 	xMax: 300n,
@@ -32,23 +28,26 @@ const PERSON = new Detection({
 	className: 'person',
 })
 
-const executeButton = () => screen.getByRole('button', { name: 'Execute' })
-
-const chooseImage = async (container: HTMLElement) => {
+async function chooseImage(container: HTMLElement) {
 	const file = await createImageFile()
 	await chooseFile(container, file)
 	await waitFor(() => expect(executeButton()).toBeEnabled())
 	return file
 }
 
-const execute = async (container: HTMLElement) => {
+async function execute(container: HTMLElement) {
 	await chooseImage(container)
 	await userEvent.click(executeButton())
 }
 
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
 describe('GetDetections widget', () => {
 	it("sends the file's bytes, natural width and height, and mime type on Execute", async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		const file = await chooseImage(container)
 
 		await userEvent.click(executeButton())
@@ -63,7 +62,7 @@ describe('GetDetections widget', () => {
 	})
 
 	it('holds Execute back while the detections are in flight, and drops a press', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await execute(container)
 
 		await userEvent.click(executeButton())
@@ -74,14 +73,15 @@ describe('GetDetections widget', () => {
 		expect(executeButton()).toHaveAccessibleDescription(
 			'Wait for the detections in flight to finish.'
 		)
+
 		expect(mutationCalls()).toHaveLength(1)
 	})
 
 	it('draws a row for each detection in the response', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await execute(container)
 
-		await mutationCall('getDetections').resolve([PERSON])
+		await mutationCall('getDetections').resolve([person])
 
 		expect(
 			within(screen.getByRole('list', { name: 'Detections' })).getByRole('listitem')
@@ -89,7 +89,7 @@ describe('GetDetections widget', () => {
 	})
 
 	it('says Getting detections while a fetch is pending', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 
 		await execute(container)
 
@@ -97,7 +97,7 @@ describe('GetDetections widget', () => {
 	})
 
 	it('says a failed fetch failed', async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await execute(container)
 
 		await mutationCall('getDetections').reject(new Error('model failed to load'))
@@ -106,19 +106,19 @@ describe('GetDetections widget', () => {
 	})
 
 	it('reads - before Execute', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('group', { name: 'Detections' })).toHaveTextContent('-')
 	})
 
 	it('draws no image before Execute', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.queryByRole('img')).not.toBeInTheDocument()
 	})
 
 	it("shows the GetDetections error in the section's error indicator", async () => {
-		const { container } = render(Subject, { props: PROPS })
+		const { container } = render(Subject, { props })
 		await execute(container)
 		await mutationCall('getDetections').reject(new Error('model failed to load'))
 
@@ -134,7 +134,7 @@ describe('GetDetections widget in a 320 px pane', () => {
 	it('scales a box from the natural image size to the displayed size', async () => {
 		const { container } = await renderInPane(Subject, { resourceName: 'test-vision' })
 		await execute(container)
-		await mutationCall('getDetections').resolve([PERSON])
+		await mutationCall('getDetections').resolve([person])
 
 		const image = screen.getByRole('img', { name: 'Chosen image scene.png' })
 		if (!(image instanceof HTMLImageElement)) throw new Error('The chosen image is not an img')

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { acceptForCodecs, codecFromFile } from '../codec.ts'
 
-const BYTES = new Uint8Array([1, 2, 3, 4])
+const bytes = new Uint8Array([1, 2, 3, 4])
 
 describe('codecFromFile', () => {
 	it.each([
@@ -11,7 +11,7 @@ describe('codecFromFile', () => {
 		{ name: 'clip.bin', type: 'audio/ogg', codec: 'opus' },
 		{ name: 'clip.bin', type: 'audio/x-flac', codec: 'flac' },
 	])('reads $type as $codec', ({ name, type, codec }) => {
-		expect(codecFromFile(new File([BYTES], name, { type }))).toBe(codec)
+		expect(codecFromFile(new File([bytes], name, { type }))).toBe(codec)
 	})
 
 	it.each([
@@ -19,7 +19,7 @@ describe('codecFromFile', () => {
 		{ name: 'clip.ogg', codec: 'opus' },
 		{ name: 'CLIP.WAV', codec: 'wav' },
 	])('reads the audio type of the extension of $name as $codec', ({ name, codec }) => {
-		expect(codecFromFile(new File([BYTES], name))).toBe(codec)
+		expect(codecFromFile(new File([bytes], name))).toBe(codec)
 	})
 
 	it.each([
@@ -27,11 +27,11 @@ describe('codecFromFile', () => {
 		{ name: 'clip.pcm32', codec: 'pcm32' },
 		{ name: 'clip.pcm32_float', codec: 'pcm32_float' },
 	])('reads the raw pcm extension of $name as $codec', ({ name, codec }) => {
-		expect(codecFromFile(new File([BYTES], name))).toBe(codec)
+		expect(codecFromFile(new File([bytes], name))).toBe(codec)
 	})
 
 	it('prefers the MIME type over the extension', () => {
-		const file = new File([BYTES], 'clip.wav', { type: 'audio/mpeg' })
+		const file = new File([bytes], 'clip.wav', { type: 'audio/mpeg' })
 
 		expect(codecFromFile(file)).toBe('mp3')
 	})
@@ -39,12 +39,12 @@ describe('codecFromFile', () => {
 	it.each(['clip.constructor', 'clip.toString', 'clip.__proto__', 'notes.txt'])(
 		'finds no codec in %s',
 		(name) => {
-			expect(codecFromFile(new File([BYTES], name))).toBeUndefined()
+			expect(codecFromFile(new File([bytes], name))).toBeUndefined()
 		}
 	)
 
 	it('finds no codec in a MIME type that is an object key', () => {
-		const file = new File([BYTES], 'clip.bin', { type: 'constructor' })
+		const file = new File([bytes], 'clip.bin', { type: 'constructor' })
 
 		expect(codecFromFile(file)).toBeUndefined()
 	})

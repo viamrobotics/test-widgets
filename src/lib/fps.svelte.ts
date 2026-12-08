@@ -1,9 +1,9 @@
-export const useMeasureFps = (alpha = 0.04) => {
+export function useMeasureFps(alpha = 0.04) {
 	let smoothedFps = $state(0)
 
 	let then: number | undefined
 
-	const measure = (now = performance.now()) => {
+	function measure(now = performance.now()) {
 		if (then !== undefined) {
 			const delta = now - then
 

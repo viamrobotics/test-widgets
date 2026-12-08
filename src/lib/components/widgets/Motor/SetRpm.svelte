@@ -1,3 +1,10 @@
+<script
+	module
+	lang="ts"
+>
+	const RPM_ERROR = 'Enter a speed in RPM.'
+</script>
+
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
@@ -7,14 +14,12 @@
 	import { MOTION_BUSY_REASON } from './motion-busy-reason'
 
 	interface Props {
-		setRPM: (_: number) => void
 		/** True while another motion call is in flight, which holds back Set RPM. @default false */
 		isBusy?: boolean
+		setRPM: (_: number) => void
 	}
 
 	const { setRPM, isBusy = false }: Props = $props()
-
-	const RPM_ERROR = 'Enter a speed in RPM.'
 
 	const rpmErrorId = $props.id()
 
@@ -30,10 +35,11 @@
 		if (validRpm === undefined) return RPM_ERROR
 		return undefined
 	})
+
 	// The error under the field already shows the blocked sentence, so the button points at it.
 	const heldBackReasonId = $derived(isBusy || validRpm !== undefined ? undefined : rpmErrorId)
 
-	const execute = () => {
+	function execute() {
 		if (heldBackReason !== undefined || validRpm === undefined) return
 		setRPM(validRpm)
 	}
@@ -42,13 +48,13 @@
 <div class="flex w-full flex-col gap-1">
 	<div class="flex w-full flex-wrap items-end gap-2">
 		<NumberField
+			bind:value={rpm}
 			label="RPM"
+			class="min-w-40 flex-1"
 			hint="Speed in revolutions per minute."
 			state={validRpm === undefined ? 'error' : undefined}
-			aria-describedby={validRpm === undefined ? rpmErrorId : undefined}
-			class="min-w-40 flex-1"
 			clearable
-			bind:value={rpm}
+			aria-describedby={validRpm === undefined ? rpmErrorId : undefined}
 		/>
 		<div class="ml-auto">
 			<HeldBack
@@ -57,8 +63,8 @@
 			>
 				{#snippet children(heldBack)}
 					<button
-						type="button"
 						class="button button-dark button-compact"
+						type="button"
 						{...heldBack}
 						onclick={execute}
 					>

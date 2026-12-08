@@ -1,31 +1,25 @@
 <script lang="ts">
 	import { ToggleButtons } from '@viamrobotics/prime-controls'
 
+	import { ANGLE_UNIT_ITEMS, type AngleUnit } from './angle-unit-toggle.ts'
+
 	interface Props {
 		useRadians: boolean
-		onToggle: () => void
 	}
 
-	const { useRadians, onToggle }: Props = $props()
-
-	type AngleUnit = 'degrees' | 'radians'
-
-	const ITEMS = [
-		{ value: 'degrees', label: 'Degrees' },
-		{ value: 'radians', label: 'Radians' },
-	]
+	let { useRadians = $bindable() }: Props = $props()
 
 	const unit = $derived<AngleUnit>(useRadians ? 'radians' : 'degrees')
 
-	const selectUnit = (next: string | undefined) => {
+	function selectUnit(next: string | undefined) {
 		if (next !== undefined && next !== '' && next !== unit) {
-			onToggle()
+			useRadians = !useRadians
 		}
 	}
 </script>
 
 <ToggleButtons
-	aria-label="Angle unit"
-	items={ITEMS}
 	bind:value={() => unit, selectUnit}
+	aria-label="Angle unit"
+	items={ANGLE_UNIT_ITEMS}
 />

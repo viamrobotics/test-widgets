@@ -2,28 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createInFlightGuard, type InFlightGuard } from '../in-flight-guard.svelte'
 
-interface Deferred {
-	promise: Promise<void>
-	resolve: () => void
-	reject: (reason: unknown) => void
-}
-
-const deferred = (): Deferred => {
-	let resolve = () => {}
-	let reject: (reason: unknown) => void = () => {}
-	const promise = new Promise<void>((onResolve, onReject) => {
-		resolve = () => onResolve()
-		reject = onReject
-	})
-	return { promise, resolve, reject }
-}
-
-const startHeldCall = (guard: InFlightGuard) => {
-	const call = deferred()
-	const outcome = guard.run(() => call.promise)
-	return { call, outcome }
-}
-
 const settlePaths = [
 	{
 		path: 'resolves',
@@ -52,6 +30,29 @@ const settlePaths = [
 			}),
 	},
 ]
+
+interface Deferred {
+	promise: Promise<void>
+	resolve: () => void
+	reject: (reason: unknown) => void
+}
+
+function deferred(): Deferred {
+	let resolve = () => {}
+	let reject: (reason: unknown) => void = () => {}
+	const promise = new Promise<void>((onResolve, onReject) => {
+		resolve = () => onResolve()
+		reject = onReject
+	})
+
+	return { promise, resolve, reject }
+}
+
+function startHeldCall(guard: InFlightGuard) {
+	const call = deferred()
+	const outcome = guard.run(() => call.promise)
+	return { call, outcome }
+}
 
 describe('createInFlightGuard', () => {
 	it('is busy while a call is in flight', () => {

@@ -7,10 +7,8 @@ export const scrollIntoView: Action<HTMLElement, ScrollIntoViewOptions | undefin
 	let id: number | undefined
 
 	if (globalThis.location.hash === `#${node.id}`) {
-		/**
-		 * Set timeout enqueues the scroll action behind all other queued events.
-		 * This allows us to wait for other animation transitions to complete before scrolling into view.
-		 */
+		// Set timeout enqueues the scroll action behind all other queued events. This allows us to wait
+		// for other animation transitions to complete before scrolling into view.
 		id = window.setTimeout(() => {
 			node.scrollIntoView(scrollIntoViewOptions)
 		}, 0)

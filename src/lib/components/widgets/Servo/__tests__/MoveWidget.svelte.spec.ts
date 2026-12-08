@@ -1,45 +1,45 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { ServoClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MoveWidget.svelte'
 import QuickMoveWidget from '../QuickMoveWidget.svelte'
+import { angleField } from './fixtures/servo-fields'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const servoProps = { partID: 'test-part', resourceName: 'test-servo' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-servo' }
-
-const renderSubject = (props: { minDegrees?: number; maxDegrees?: number } = {}) =>
+function renderSubject(props: { minDegrees?: number; maxDegrees?: number } = {}) {
 	render(InWidgetsProvider, {
 		props: {
 			component: Subject,
-			props: { ...PROPS, ...props },
+			props: { ...servoProps, ...props },
 		},
 	})
+}
 
-const angleField = () => screen.getByRole('spinbutton', { name: /desired angle/iu })
-const executeButton = () => screen.getByRole('button', { name: /execute/iu })
-
-const typeAngle = async (angle: string) => {
+async function typeAngle(angle: string) {
 	await userEvent.clear(angleField())
 	await userEvent.type(angleField(), `${angle}{Tab}`)
 }
 
-const executeAt = async (angle: string) => {
+async function executeAt(angle: string) {
 	await typeAngle(angle)
 	await userEvent.click(executeButton())
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Servo Move widget', () => {
 	beforeEach(() => {
@@ -103,12 +103,15 @@ describe('Servo Move widget', () => {
 	})
 
 	it("starts the next QuickMove step from the read position after Move's Execute fails", async () => {
-		render(InWidgetsProvider, { props: { component: [Subject, QuickMoveWidget], props: PROPS } })
+		render(InWidgetsProvider, {
+			props: { component: [Subject, QuickMoveWidget], props: servoProps },
+		})
 		await executeAt('90')
 		await mutationCall('move').resolve()
 		await expect
 			.poll(() => executeButton().getAttribute('aria-disabled'), { message: 'idle Execute' })
 			.toBeNull()
+
 		await userEvent.clear(angleField())
 		await userEvent.type(angleField(), '70{Tab}')
 		await userEvent.click(executeButton())

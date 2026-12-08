@@ -43,6 +43,7 @@ describe('parseMachineConfigs', () => {
 			apiKeyValue: 'v',
 			disableSessions: true,
 		}
+
 		expect(parseMachineConfigs(JSON.stringify({ m: full }))).toEqual([{ ...full, name: 'm' }])
 	})
 

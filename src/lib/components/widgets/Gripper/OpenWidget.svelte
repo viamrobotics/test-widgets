@@ -6,7 +6,7 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { useGripperState } from './gripper-state.svelte'
+	import { useGripperState } from './gripper-state'
 	import Open from './Open.svelte'
 
 	interface Props {
@@ -27,26 +27,27 @@
 
 	let statusText = $state('')
 
-	const open = async () => {
+	async function open() {
 		const outcome = await motion.run(() => {
 			statusText = 'Opening'
 			return openMutation.mutateAsync([])
 		})
+
 		if (outcome === undefined) return
 		statusText = outcome === 'succeeded' ? 'Opened' : 'Open failed'
 	}
 </script>
 
 <ApiSection
+	class="grow-0 flex-col gap-1"
 	method="Open"
 	api={ResourceTriplets.Gripper}
 	mutations={[openMutation]}
-	class="grow-0 flex-col gap-1"
 >
 	<div class="flex">
 		<Open
-			onOpen={open}
 			isBusy={motion.isBusy}
+			onopen={open}
 		/>
 	</div>
 	<StatusLine text={statusText} />

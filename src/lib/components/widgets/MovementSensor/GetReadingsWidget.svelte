@@ -36,10 +36,10 @@
 </script>
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetReadings"
 	api={ResourceTriplets.MovementSensor}
 	queries={[readingsQuery]}
-	class="grow flex-col gap-2"
 >
 	{#if readings === undefined}
 		<ReadoutRow

@@ -1,28 +1,33 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { ArmClient, ArmJointPositions } from '@viamrobotics/sdk'
-import { renderInPane } from '#lib/components/__tests__/__fixtures__/render-in-pane.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetJointPositionsWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const JOINT_LABELS = ['Joint 0', 'Joint 1', 'Joint 2', 'Joint 3', 'Joint 4', 'Joint 5', 'Joint 6']
 
-const stageValues = (values: number[]) => {
+function stageValues(values: number[]) {
 	stageQuery(ArmClient, 'getJointPositions', { data: new ArmJointPositions({ values }) })
 }
 
-const renderWidget = () =>
-	render(Subject, { props: { partID: 'test-part', resourceName: 'test-arm' } })
+function renderWidget() {
+	return render(Subject, { props: { partID: 'test-part', resourceName: 'test-arm' } })
+}
 
-const positionsGroup = () => within(screen.getByRole('group', { name: 'Current Positions' }))
+function positionsGroup() {
+	return within(screen.getByRole('group', { name: 'Current Positions' }))
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm GetJointPositions widget', () => {
 	beforeEach(() => {
@@ -155,8 +160,6 @@ describe('Arm GetJointPositions widget', () => {
 })
 
 describe('Arm GetJointPositions widget in a pane', () => {
-	const JOINT_LABELS = ['Joint 0', 'Joint 1', 'Joint 2', 'Joint 3', 'Joint 4', 'Joint 5', 'Joint 6']
-
 	beforeEach(() => {
 		localStorage.clear()
 		stageValues([-1234.56, -179.99, -360, 359.99, -90, 0, 1234.56])

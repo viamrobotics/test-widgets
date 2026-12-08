@@ -6,32 +6,35 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../QuickMove.svelte'
 
-describe('Motor QuickMove', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let setPower: (power: number) => void
-	let onRelease: () => void
+let user: ReturnType<typeof userEvent.setup>
+let setPower: (power: number) => void
+let onrelease: () => void
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
+	return render(Subject, {
+		setPower,
+		onrelease,
+		...props,
+	})
+}
+
+function power() {
+	return screen.getByRole('slider', { name: /power/iu })
+}
+
+async function holdForward() {
+	await user.pointer({
+		target: screen.getByRole('button', { name: /forward/iu }),
+		keys: '[MouseLeft>]',
+	})
+}
+
+describe('Motor QuickMove', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
 		setPower = vi.fn()
-		onRelease = vi.fn()
+		onrelease = vi.fn()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>> = {}) =>
-		render(Subject, {
-			setPower,
-			onRelease,
-			...props,
-		})
-
-	const power = () => screen.getByRole('slider', { name: /power/iu })
-
-	const holdForward = async () => {
-		await user.pointer({
-			target: screen.getByRole('button', { name: /forward/iu }),
-			keys: '[MouseLeft>]',
-		})
-	}
 
 	it('calls setPower with positive value on forward button mousedown', async () => {
 		renderSubject()
@@ -39,7 +42,7 @@ describe('Motor QuickMove', () => {
 		await holdForward()
 
 		expect(setPower).toHaveBeenCalledWith(0.5)
-		expect(onRelease).not.toHaveBeenCalled()
+		expect(onrelease).not.toHaveBeenCalled()
 	})
 
 	it('calls setPower with negative value on backward button mousedown', async () => {
@@ -58,7 +61,7 @@ describe('Motor QuickMove', () => {
 		await user.pointer({ keys: '[/MouseLeft]' })
 
 		expect(vi.mocked(setPower).mock.calls).toEqual([[0.5]])
-		expect(onRelease).toHaveBeenCalledTimes(1)
+		expect(onrelease).toHaveBeenCalledTimes(1)
 	})
 
 	it('sends the power the slider was moved to', async () => {

@@ -4,28 +4,26 @@ import { Vector3 } from '@viamrobotics/sdk'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import Subject from '../Vector3.svelte'
-
-const without = <T extends object>(value: T, key: keyof T): T => {
-	const copy = { ...value }
-	Reflect.deleteProperty(copy, key)
-	return copy
-}
+import { without } from './fixtures/without-key'
 
 const ROW_FROM_PX = 380
 
-const WIDEST = { data: new Vector3({ x: -1234.56, y: -1234.56, z: -1234.56 }), unit: 'm/s²' }
+const widest = { data: new Vector3({ x: -1234.56, y: -1234.56, z: -1234.56 }), unit: 'm/s²' }
 
-const renderAtWidth = (width: number) => {
+function renderAtWidth(width: number) {
 	const target = document.createElement('div')
 	document.body.append(target)
 	onTestFinished(() => {
 		target.remove()
 	})
+
 	target.style.width = `${width}px`
-	render(Subject, { props: WIDEST, target })
+	render(Subject, { props: widest, target })
 }
 
-const axisBoxes = () => ['X', 'Y', 'Z'].map((axis) => screen.getByRole('group', { name: axis }))
+function axisBoxes() {
+	return ['X', 'Y', 'Z'].map((axis) => screen.getByRole('group', { name: axis }))
+}
 
 describe('MovementSensor Vector3', () => {
 	it('puts the unit on every component it shows', () => {
@@ -59,10 +57,12 @@ describe('MovementSensor Vector3', () => {
 		const cutValues = boxes
 			.map((box) => within(box).getByText('-1234.56'))
 			.filter((value) => value.scrollWidth > value.clientWidth)
+
 		expect(
 			boxes.map((box) => box.getBoundingClientRect().top),
 			'one row at the 23.75rem cutoff'
 		).toEqual([0, 0, 0].map(() => boxes[0].getBoundingClientRect().top))
+
 		expect(cutValues, 'values cut short at the 23.75rem cutoff').toEqual([])
 	})
 

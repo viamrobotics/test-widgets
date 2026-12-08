@@ -1,38 +1,41 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { GantryClient } from '@viamrobotics/sdk'
-import InWidgetsProvider from '#lib/__tests__/__fixtures__/InWidgetsProvider.svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
 	mutationCalls,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../Home.svelte'
 import MoveToPosition from '../MoveToPositionWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const props = { partID: 'test-part', resourceName: 'test-gantry' }
 
-const PROPS = { partID: 'test-part', resourceName: 'test-gantry' }
+function renderSubject() {
+	render(InWidgetsProvider, { props: { component: Subject, props } })
+}
 
-const renderSubject = () =>
-	render(InWidgetsProvider, { props: { component: Subject, props: PROPS } })
+function homeButton() {
+	return screen.getByRole('button', { name: 'Home' })
+}
 
-const homeButton = () => screen.getByRole('button', { name: 'Home' })
-
-const pressHome = async () => {
+async function pressHome() {
 	await fireEvent.click(homeButton())
 }
 
-const waitForHomeToSettle = async () => {
+async function waitForHomeToSettle() {
 	await waitFor(() => {
 		expect(homeButton()).not.toBeDisabled()
 	})
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Gantry Home widget', () => {
 	it('runs Home with no arguments when Home is pressed', async () => {
@@ -67,7 +70,7 @@ describe('Gantry Home widget', () => {
 
 	it('describes Home with the reason while a move from another widget is in flight', async () => {
 		stageQuery(GantryClient, 'getPosition', { data: [11, 22] })
-		render(InWidgetsProvider, { props: { component: [Subject, MoveToPosition], props: PROPS } })
+		render(InWidgetsProvider, { props: { component: [Subject, MoveToPosition], props } })
 
 		await fireEvent.click(screen.getByRole('button', { name: /execute/iu }))
 
@@ -100,6 +103,7 @@ describe('Gantry Home widget', () => {
 		await waitFor(() => {
 			expect(screen.getByTestId('status-line')).toHaveTextContent('Home failed')
 		})
+
 		expect(screen.getByRole('group', { name: 'Homed' })).toHaveTextContent('Yes')
 	})
 

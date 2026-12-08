@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte'
 
-	import { useMediaFrame } from './media-frame-context.svelte'
+	import { useMediaFrame } from './media-frame-context'
 
 	interface Props {
 		/** `MediaFrame.StartAutomatically`, `MediaFrame.CursorPosition`, and the host's own checkboxes. */

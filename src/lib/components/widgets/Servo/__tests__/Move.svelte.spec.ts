@@ -2,39 +2,42 @@ import type { ComponentProps } from 'svelte'
 
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../Move.svelte'
+import { angleField } from './fixtures/servo-fields'
 
 const BUSY_REASON = 'Wait for the move in flight to finish.'
 
-describe('Servo Move', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let moveTo: ReturnType<typeof vi.fn<(angle: number) => void>>
+let user: ReturnType<typeof userEvent.setup>
+let move: ReturnType<typeof vi.fn<(angle: number) => void>>
 
+function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
+	return render(Subject, {
+		currentPosition: 0,
+		min: 0,
+		max: 180,
+		move,
+		isBusy: false,
+		...props,
+	})
+}
+
+function restoreButton() {
+	return screen.getByRole('button', { name: /reset desired angle/iu })
+}
+
+async function typeAngle(typed: string) {
+	await user.clear(angleField())
+	await user.type(angleField(), typed)
+}
+
+describe('Servo Move', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
-		moveTo = vi.fn<(angle: number) => void>()
+		move = vi.fn<(angle: number) => void>()
 	})
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>>) =>
-		render(Subject, {
-			currentPosition: 0,
-			min: 0,
-			max: 180,
-			moveTo,
-			isBusy: false,
-			...props,
-		})
-
-	const angleField = () => screen.getByRole('spinbutton', { name: /desired angle/iu })
-	const restoreButton = () => screen.getByRole('button', { name: /reset desired angle/iu })
-	const executeButton = () => screen.getByRole('button', { name: /execute/iu })
-
-	const typeAngle = async (typed: string) => {
-		await user.clear(angleField())
-		await user.type(angleField(), typed)
-	}
 
 	it('starts the field at the current position, with the restore button disabled', () => {
 		renderSubject({ currentPosition: 45 })
@@ -64,13 +67,13 @@ describe('Servo Move', () => {
 		expect(restoreButton()).toHaveAttribute('aria-disabled', 'true')
 	})
 
-	it('calls moveTo with the desired angle when the Execute button is clicked', async () => {
+	it('calls move with the desired angle when the Execute button is clicked', async () => {
 		renderSubject({})
 
 		await typeAngle('90')
 		await user.click(executeButton())
 
-		expect(moveTo).toHaveBeenCalledWith(90)
+		expect(move).toHaveBeenCalledWith(90)
 	})
 
 	it.each([
@@ -103,7 +106,7 @@ describe('Servo Move', () => {
 			await user.click(executeButton())
 
 			expect(angleField(), 'the field').toHaveValue(expected)
-			expect(moveTo, 'the sent angle').toHaveBeenCalledWith(expected)
+			expect(move, 'the sent angle').toHaveBeenCalledWith(expected)
 		}
 	)
 
@@ -128,7 +131,7 @@ describe('Servo Move', () => {
 		await user.type(angleField(), '90{Tab}')
 		await user.click(executeButton())
 
-		expect(moveTo).toHaveBeenCalledWith(90)
+		expect(move).toHaveBeenCalledWith(90)
 	})
 
 	it('disables the reset button while there is no read to reset to', async () => {
@@ -173,7 +176,7 @@ describe('Servo Move', () => {
 
 		await user.click(executeButton())
 
-		expect(moveTo).not.toHaveBeenCalled()
+		expect(move).not.toHaveBeenCalled()
 	})
 
 	it('gives Execute no description for a valid angle', () => {
@@ -201,6 +204,6 @@ describe('Servo Move', () => {
 
 		await user.click(executeButton())
 
-		expect(moveTo).not.toHaveBeenCalled()
+		expect(move).not.toHaveBeenCalled()
 	})
 })

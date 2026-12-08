@@ -4,17 +4,12 @@ import {
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MoveToPositionWidget.svelte'
-import { stageFrameSystem, stageWorldPose } from './__fixtures__/stage-robot-frames'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { stageFrameSystem, stageWorldPose } from './fixtures/stage-robot-frames'
 
 const widestPose = new commonApi.Pose({
 	x: -1234.56,
@@ -26,17 +21,23 @@ const widestPose = new commonApi.Pose({
 	theta: -179.99,
 })
 
-const stageEveryControl = () => {
+function stageEveryControl() {
 	stageResourceStatuses(
 		['builtin', 'custom-motion'].map((name) =>
 			resourceStatus({ name, subtype: 'motion', type: 'service' })
 		)
 	)
+
 	stageFrameSystem(['test-arm'])
 	stageWorldPose(widestPose)
 	stageQuery(ArmClient, 'getEndPosition', { data: widestPose })
 	stageQuery(ArmClient, 'isMoving', { data: false })
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Arm MoveToPosition widget in a 320 px pane', () => {
 	it('does not scroll horizontally with the widest pose values and every control drawn', async () => {
@@ -49,6 +50,7 @@ describe('Arm MoveToPosition widget in a 320 px pane', () => {
 			screen.getAllByRole('combobox').length,
 			spinbuttons.length,
 		]).toEqual([2, 1, 7])
+
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})

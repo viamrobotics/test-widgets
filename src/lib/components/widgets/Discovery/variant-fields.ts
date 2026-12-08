@@ -15,17 +15,14 @@ export interface VariantField {
 	isControl: boolean
 }
 
-const isJsonObject = (value: JsonValue | undefined): value is JsonObject =>
-	typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /** The flattened attributes of one variant. */
-export const variantAttributes = (variant: DiscoveredResource['variants'][number]) => {
+export function variantAttributes(variant: DiscoveredResource['variants'][number]) {
 	const attributes = variant.attributes?.toJson()
 	return flattenAttributes(isJsonObject(attributes) ? attributes : {})
 }
 
 /** One field per flattened attribute key, with its distinct values in first-seen order. */
-export const variantFields = (resource: DiscoveredResource): VariantField[] => {
+export function variantFields(resource: DiscoveredResource): VariantField[] {
 	const fields = new Map<string, JsonValue[]>()
 	const flattened = resource.variants.map((variant) => variantAttributes(variant))
 
@@ -37,8 +34,17 @@ export const variantFields = (resource: DiscoveredResource): VariantField[] => {
 		}
 	}
 
-	return [...fields].map(([key, values]) => {
-		const hasAbsent = flattened.some((attributes) => !Object.hasOwn(attributes, key))
-		return { key, values, hasAbsent, isControl: values.length > 1 || hasAbsent }
-	})
+	const result: VariantField[] = []
+	for (const [key, values] of fields) {
+		let hasAbsent = false
+		for (const attributes of flattened) {
+			if (!Object.hasOwn(attributes, key)) hasAbsent = true
+		}
+		result.push({ key, values, hasAbsent, isControl: values.length > 1 || hasAbsent })
+	}
+	return result
+}
+
+function isJsonObject(value: JsonValue | undefined): value is JsonObject {
+	return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

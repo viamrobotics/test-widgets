@@ -11,15 +11,17 @@ export const TENSOR_DATA_TYPES = [
 	'float64',
 ] as const
 
-export type TensorDataType = (typeof TENSOR_DATA_TYPES)[number]
-
 export const DEFAULT_TENSOR_DATA_TYPE: TensorDataType = 'float32'
 
 // A `ReadonlySet<string>` takes any string, where the tuple's `includes` and the lint fixer's rewrite of `some` both reject one.
-const TENSOR_DATA_TYPE_NAMES: ReadonlySet<string> = new Set(TENSOR_DATA_TYPES)
+const tensorDataTypeNames: ReadonlySet<string> = new Set(TENSOR_DATA_TYPES)
 
-export const isTensorDataType = (value: string): value is TensorDataType =>
-	TENSOR_DATA_TYPE_NAMES.has(value)
+export type TensorDataType = (typeof TENSOR_DATA_TYPES)[number]
 
-export const isIntegerDataType = (dataType: TensorDataType): boolean =>
-	dataType !== 'float32' && dataType !== 'float64'
+export function isTensorDataType(value: string): value is TensorDataType {
+	return tensorDataTypeNames.has(value)
+}
+
+export function isIntegerDataType(dataType: TensorDataType): boolean {
+	return dataType !== 'float32' && dataType !== 'float64'
+}

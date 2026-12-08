@@ -1,39 +1,22 @@
 import { render, screen, within } from '@testing-library/svelte'
 import { createHost } from '@viamrobotics/post-message-sdk/host'
 import { ResourceName, RobotClient, Struct } from '@viamrobotics/sdk'
-import { stubRobotClient } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { stubRobotClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { createRawSnippet } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import type { ControlFailure } from '../control-failure'
+
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../CustomControl.svelte'
-import WithSibling from './__fixtures__/WithSibling.svelte'
+import WithSibling from './fixtures/WithSibling.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+const idleGuest = '<p>Waiting</p>'
 
-vi.mock('@viamrobotics/post-message-sdk/host', async (importOriginal) => {
-	const original = await importOriginal<typeof import('@viamrobotics/post-message-sdk/host')>()
-	return { ...original, createHost: vi.fn(original.createHost) }
-})
-
-const IDLE_GUEST = '<p>Waiting</p>'
-
-const READY = { protocol: 'viam-post-message', version: 1, type: 'ready' }
+const ready = { protocol: 'viam-post-message', version: 1, type: 'ready' }
 
 const guestSayingReady = `<script type="module">
-	parent.postMessage(${JSON.stringify(READY)}, '*')
-</script>`
-
-const guestReportingHeight = (height: number) => `<script type="module">
-	window.addEventListener('message', (event) => {
-		if (event.data?.type === 'connect') {
-			event.ports[0].postMessage({ type: 'size', width: 320, height: ${height} })
-		}
-	})
-	parent.postMessage(${JSON.stringify(READY)}, '*')
+	parent.postMessage(${JSON.stringify(ready)}, '*')
 </script>`
 
 const guestSizedByReadings = `<script type="module">
@@ -53,25 +36,41 @@ const guestSizedByReadings = `<script type="module">
 			args: [],
 		})
 	})
-	parent.postMessage(${JSON.stringify(READY)}, '*')
+	parent.postMessage(${JSON.stringify(ready)}, '*')
 </script>`
 
-const guestStatingLayout = (layout: {
-	minWidth?: number
-	minHeight?: number
-}) => `<script type="module">
+const sensors = ['my-sensor', 'other-sensor']
+
+function guestReportingHeight(height: number) {
+	return `<script type="module">
+	window.addEventListener('message', (event) => {
+		if (event.data?.type === 'connect') {
+			event.ports[0].postMessage({ type: 'size', width: 320, height: ${height} })
+		}
+	})
+	parent.postMessage(${JSON.stringify(ready)}, '*')
+</script>`
+}
+
+function failToStart() {
+	vi.mocked(createHost).mockImplementation(() => {
+		throw new Error('no contentWindow')
+	})
+}
+
+function guestStatingLayout(layout: { minWidth?: number; minHeight?: number }) {
+	return `<script type="module">
 	window.addEventListener('message', (event) => {
 		if (event.data?.type === 'connect') {
 			event.ports[0].postMessage({ type: 'layout', ...${JSON.stringify(layout)} })
 		}
 	})
-	parent.postMessage(${JSON.stringify(READY)}, '*')
+	parent.postMessage(${JSON.stringify(ready)}, '*')
 </script>`
+}
 
-const SENSORS = ['my-sensor', 'other-sensor']
-
-const createRobot = (heights: Record<string, number> = {}) =>
-	Object.assign(new RobotClient(), {
+function createRobot(heights: Record<string, number> = {}) {
+	return Object.assign(new RobotClient(), {
 		createServiceClient: () => ({
 			getReadings: ({ name }: { name: string }) => ({
 				readings: Struct.fromJson({ height: heights[name] ?? 0 }).fields,
@@ -79,28 +78,50 @@ const createRobot = (heights: Record<string, number> = {}) =>
 		}),
 		resourceNames: () =>
 			Promise.resolve(
-				SENSORS.map(
+				sensors.map(
 					(name) =>
 						new ResourceName({ namespace: 'rdk', type: 'component', subtype: 'sensor', name })
 				)
 			),
 	})
+}
 
-const setRobot = (partID: string, robot: RobotClient | undefined) => {
+function setRobot(partID: string, robot: RobotClient | undefined) {
 	stubRobotClient(robot, { partID })
 }
 
-const renderSubject = (props: Partial<Parameters<typeof render<typeof Subject>>[1]> = {}) =>
-	render(Subject, { partID: 'part-id', resourceName: 'my-sensor', html: IDLE_GUEST, ...props })
-
-const getFrame = () => screen.getByTitle(/custom control for/iu)
-
-const frameLoaded = () =>
-	new Promise<void>((resolve) => {
-		getFrame().addEventListener('load', () => resolve(), { once: true })
+function renderSubject(props: Partial<Parameters<typeof render<typeof Subject>>[1]> = {}) {
+	return render(Subject, {
+		partID: 'part-id',
+		resourceName: 'my-sensor',
+		html: idleGuest,
+		...props,
 	})
+}
 
-const loadingBar = () => screen.queryByRole('progressbar', { name: 'Loading' })
+function queryFrame() {
+	return screen.getByTitle(/custom control for/iu)
+}
+
+function frameLoaded() {
+	return new Promise<void>((resolve) => {
+		queryFrame().addEventListener('load', () => resolve(), { once: true })
+	})
+}
+
+function loadingBar() {
+	return screen.queryByRole('progressbar', { name: 'Loading' })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
+
+vi.mock('@viamrobotics/post-message-sdk/host', async (importOriginal) => {
+	const original = await importOriginal<typeof import('@viamrobotics/post-message-sdk/host')>()
+	return { ...original, createHost: vi.fn(original.createHost) }
+})
 
 beforeEach(() => {
 	setRobot('part-id', createRobot())
@@ -110,7 +131,7 @@ describe('CustomControl', () => {
 	it('sandboxes the iframe with allow-scripts and nothing else', () => {
 		renderSubject()
 
-		expect(getFrame().getAttribute('sandbox')).toBe('allow-scripts')
+		expect(queryFrame().getAttribute('sandbox')).toBe('allow-scripts')
 	})
 
 	it('shows Loading progress before the guest reports a size', () => {
@@ -122,13 +143,13 @@ describe('CustomControl', () => {
 	it.each([300, 5000])('sizes the iframe to a reported height of %d px', async (height) => {
 		renderSubject({ html: guestReportingHeight(height) })
 
-		await expect.poll(() => getComputedStyle(getFrame()).height).toBe(`${height}px`)
-		expect(getFrame().style.height).toBe(`${height}px`)
+		await expect.poll(() => getComputedStyle(queryFrame()).height).toBe(`${height}px`)
+		expect(queryFrame().style.height).toBe(`${height}px`)
 		expect(loadingBar()).not.toBeInTheDocument()
 	})
 
 	it.each([
-		{ name: 'an idle guest', html: IDLE_GUEST, heard: false },
+		{ name: 'an idle guest', html: idleGuest, heard: false },
 		{ name: 'a guest that only says ready', html: guestSayingReady, heard: true },
 		{
 			name: 'a guest that only states a layout',
@@ -141,10 +162,11 @@ describe('CustomControl', () => {
 
 		await expect.poll(() => loadingBar() === null, { message: 'loading ended' }).toBe(heard)
 		expect(
-			getComputedStyle(getFrame()).height,
+			getComputedStyle(queryFrame()).height,
 			'the 160 px default height the widget documents for a guest that never reports a size'
 		).toBe('160px')
-		expect(getFrame().style.height).toBe('')
+
+		expect(queryFrame().style.height).toBe('')
 	})
 
 	it('ends loading on the first message from a guest that reports no height', async () => {
@@ -155,24 +177,25 @@ describe('CustomControl', () => {
 	})
 
 	it('keeps loading while the guest says nothing', async () => {
-		renderSubject({ html: IDLE_GUEST })
+		renderSubject({ html: idleGuest })
 		await frameLoaded()
 
 		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
 	})
 
 	it('keeps loading when a message arrives from another window', async () => {
-		renderSubject({ html: IDLE_GUEST })
+		renderSubject({ html: idleGuest })
 		const markerSeen = new Promise<void>((resolve) => {
-			const onMessage = (event: MessageEvent) => {
+			function onMessage(event: MessageEvent) {
 				if (event.data !== 'marker') return
 				window.removeEventListener('message', onMessage)
 				resolve()
 			}
+
 			window.addEventListener('message', onMessage)
 		})
 
-		window.postMessage(READY, '*')
+		window.postMessage(ready, '*')
 		window.postMessage('marker', '*')
 		await markerSeen
 
@@ -182,17 +205,17 @@ describe('CustomControl', () => {
 	it("applies the guest's stated minimums as the iframe's min sizes", async () => {
 		renderSubject({ html: guestStatingLayout({ minWidth: 240, minHeight: 144 }) })
 
-		await expect.poll(() => getFrame().style.minWidth).toBe('240px')
-		expect(getFrame().style.minHeight).toBe('144px')
+		await expect.poll(() => queryFrame().style.minWidth).toBe('240px')
+		expect(queryFrame().style.minHeight).toBe('144px')
 	})
 
-	it("passes the guest's stated layout to onLayout", async () => {
-		const onLayout = vi.fn()
+	it("passes the guest's stated layout to onlayout", async () => {
+		const onlayout = vi.fn()
 
-		renderSubject({ html: guestStatingLayout({ minWidth: 240, minHeight: 144 }), onLayout })
+		renderSubject({ html: guestStatingLayout({ minWidth: 240, minHeight: 144 }), onlayout })
 
 		await vi.waitFor(() =>
-			expect(onLayout).toHaveBeenCalledExactlyOnceWith({ minWidth: 240, minHeight: 144 })
+			expect(onlayout).toHaveBeenCalledExactlyOnceWith({ minWidth: 240, minHeight: 144 })
 		)
 	})
 
@@ -204,16 +227,17 @@ describe('CustomControl', () => {
 		})
 
 		await expect
-			.poll(() => getFrame().style.minWidth, {
+			.poll(() => queryFrame().style.minWidth, {
 				message:
 					'the 320 px cap on a stated minWidth, MAX_STATED_MIN_WIDTH in bound-guest-layout.ts',
 			})
 			.toBe('320px')
 
 		expect(
-			getFrame().getBoundingClientRect().width,
+			queryFrame().getBoundingClientRect().width,
 			'frame width against the pane'
 		).toBeLessThanOrEqual(root.clientWidth)
+
 		expect(root.scrollWidth, 'widget root scroll width').toBeLessThanOrEqual(root.clientWidth)
 	})
 
@@ -228,11 +252,11 @@ describe('CustomControl', () => {
 
 	it('starts over with the new artifact when the html changes', async () => {
 		const { rerender } = renderSubject({ html: guestReportingHeight(300) })
-		await expect.poll(() => getComputedStyle(getFrame()).height).toBe('300px')
+		await expect.poll(() => getComputedStyle(queryFrame()).height).toBe('300px')
 
-		await rerender({ html: IDLE_GUEST })
+		await rerender({ html: idleGuest })
 
-		expect(getFrame().style.height).toBe('')
+		expect(queryFrame().style.height).toBe('')
 		expect(screen.getByRole('progressbar')).toBeInTheDocument()
 	})
 
@@ -241,32 +265,32 @@ describe('CustomControl', () => {
 			setRobot('part-id', undefined)
 			renderSubject({ html: guestSizedByReadings })
 			await frameLoaded()
-			expect(getFrame().style.height, 'inline height before a robot exists').toBe('')
+			expect(queryFrame().style.height, 'inline height before a robot exists').toBe('')
 
 			setRobot('part-id', createRobot({ 'my-sensor': 120 }))
 
-			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('120px')
+			await expect.poll(() => getComputedStyle(queryFrame()).height).toBe('120px')
 		})
 
 		it('restarts the host when the resource name changes', async () => {
 			setRobot('part-id', createRobot({ 'my-sensor': 120, 'other-sensor': 240 }))
 			const { rerender } = renderSubject({ html: guestSizedByReadings })
-			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('120px')
+			await expect.poll(() => getComputedStyle(queryFrame()).height).toBe('120px')
 
 			await rerender({ resourceName: 'other-sensor' })
 
-			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('240px')
+			await expect.poll(() => getComputedStyle(queryFrame()).height).toBe('240px')
 		})
 
 		it('restarts the host when the part changes', async () => {
 			setRobot('part-id', createRobot({ 'my-sensor': 120 }))
 			setRobot('other-part', createRobot({ 'my-sensor': 240 }))
 			const { rerender } = renderSubject({ html: guestSizedByReadings })
-			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('120px')
+			await expect.poll(() => getComputedStyle(queryFrame()).height).toBe('120px')
 
 			await rerender({ partID: 'other-part' })
 
-			await expect.poll(() => getComputedStyle(getFrame()).height).toBe('240px')
+			await expect.poll(() => getComputedStyle(queryFrame()).height).toBe('240px')
 		})
 	})
 
@@ -275,7 +299,7 @@ describe('CustomControl', () => {
 			render(WithSibling, {
 				partID: 'part-id',
 				resourceName: 'my-sensor',
-				html: IDLE_GUEST,
+				html: idleGuest,
 				inHostScope: true,
 			})
 
@@ -284,14 +308,9 @@ describe('CustomControl', () => {
 	})
 
 	describe('when the host cannot start', () => {
-		const failToStart = () =>
-			vi.mocked(createHost).mockImplementation(() => {
-				throw new Error('no contentWindow')
-			})
-
 		it('renders the error snippet', () => {
 			failToStart()
-			const error = createRawSnippet<[{ failure: Error; reset: () => void }]>((props) => ({
+			const error = createRawSnippet<[ControlFailure]>((props) => ({
 				render: () => `<p>Custom failure: ${props().failure.message}</p>`,
 			}))
 
@@ -305,12 +324,14 @@ describe('CustomControl', () => {
 			vi.mocked(createHost).mockImplementationOnce(() => {
 				throw new Error('no contentWindow')
 			})
-			const error = createRawSnippet<[{ failure: Error; reset: () => void }]>((props) => ({
+
+			const error = createRawSnippet<[ControlFailure]>((props) => ({
 				render: () => '<button>Try again</button>',
 				setup: (button) => {
 					button.addEventListener('click', props().reset)
 				},
 			}))
+
 			renderSubject({ error })
 
 			screen.getByRole('button', { name: 'Try again' }).click()
@@ -318,13 +339,14 @@ describe('CustomControl', () => {
 			await expect
 				.poll(() => screen.queryByTitle(/custom control for my-sensor/iu))
 				.toBeInTheDocument()
+
 			expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 		})
 
 		it('leaves the rest of the page rendered', () => {
 			failToStart()
 
-			render(WithSibling, { partID: 'part-id', resourceName: 'my-sensor', html: IDLE_GUEST })
+			render(WithSibling, { partID: 'part-id', resourceName: 'my-sensor', html: idleGuest })
 
 			expect(screen.getByRole('alert')).toBeInTheDocument()
 			expect(screen.getByTestId('sibling')).toBeInTheDocument()
@@ -344,7 +366,7 @@ describe('CustomControl', () => {
 			render(WithSibling, {
 				partID: 'part-id',
 				resourceName: 'my-sensor',
-				html: IDLE_GUEST,
+				html: idleGuest,
 				inHostScope: true,
 			})
 
@@ -361,7 +383,7 @@ describe('CustomControl', () => {
 
 		it('does not report to the indicator when the error snippet renders', () => {
 			failToStart()
-			const error = createRawSnippet<[{ failure: Error; reset: () => void }]>(() => ({
+			const error = createRawSnippet<[ControlFailure]>(() => ({
 				render: () => '<p>Host failure</p>',
 			}))
 

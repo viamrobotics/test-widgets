@@ -3,34 +3,37 @@ import type { ResourceName } from '@viamrobotics/sdk'
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Struct } from '@viamrobotics/sdk'
+import { executeButton, statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import { outputEditor } from '#lib/components/__tests__/fixtures/output-editor.js'
 import {
 	mutationCall,
 	mutationCalls,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { createRawSnippet } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
-import Subject from '../DoCommand.svelte'
+import type { DoCommandHeaderState } from '../do-command-header'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
+import Subject from '../DoCommand.svelte'
+import { inputEditor } from './fixtures/do-command-input-editor'
 
 const arm = { namespace: 'rdk', type: 'component', subtype: 'arm', name: 'my-arm' }
 
 const ONE_ERROR = 'DoCommand: 1 error, copy to clipboard'
-const NO_ERRORS = 'DoCommand: No errors'
-const HEADER_INPUT = '{"from": "header"}'
 
-const header = createRawSnippet<[{ input: string; setInput: (value: string) => void }]>((args) => ({
+const NO_ERRORS = 'DoCommand: No errors'
+
+const headerInput = '{"from": "header"}'
+
+const header = createRawSnippet<[DoCommandHeaderState]>((args) => ({
 	render: () => `<button type="button">Header input ${args().input}</button>`,
 	setup: (element) => {
-		const setFromHeader = () => {
-			args().setInput(HEADER_INPUT)
+		function setFromHeader() {
+			args().setInput(headerInput)
 		}
+
 		element.addEventListener('click', setFromHeader)
 		return () => {
 			element.removeEventListener('click', setFromHeader)
@@ -38,25 +41,29 @@ const header = createRawSnippet<[{ input: string; setInput: (value: string) => v
 	},
 }))
 
-const execute = () => screen.getByRole('button', { name: 'Execute' })
-const inputEditor = () => screen.getByRole('textbox', { name: 'Input' })
-const outputEditor = () => screen.getByRole('textbox', { name: 'Output' })
-const headerButton = () => screen.getByRole('button', { name: /^Header input/u })
-const statusLine = () => screen.getByTestId('status-line').textContent.trim()
+function headerButton() {
+	return screen.getByRole('button', { name: /^Header input/u })
+}
 
-const renderDoCommand = (props: { input?: string } = {}) =>
-	render(Subject, { partID: 'part-id', resource: arm, ...props })
+function renderDoCommand(props: { input?: string } = {}) {
+	return render(Subject, { partID: 'part-id', resource: arm, ...props })
+}
 
-const failExecute = async () => {
-	await userEvent.click(execute())
+async function failExecute() {
+	await userEvent.click(executeButton())
 	await mutationCall('doCommand').reject(new Error('command refused'))
 }
 
-const saveInputFromHeader = async () => {
+async function saveInputFromHeader() {
 	const { unmount } = render(Subject, { partID: 'part-id', resource: arm, header })
 	await userEvent.click(headerButton())
 	unmount()
 }
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('DoCommand', () => {
 	beforeEach(() => {
@@ -77,13 +84,13 @@ describe('DoCommand', () => {
 
 		await failExecute()
 
-		await expect.poll(statusLine).toBe('Execute failed')
+		await expect.poll(statusText).toBe('Execute failed')
 	})
 
 	it('sends the parsed input when Execute is pressed', async () => {
 		renderDoCommand({ input: '{"a": 1}' })
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 
 		expect(mutationCall('doCommand').args).toEqual([Struct.fromJsonString('{"a": 1}')])
 	})
@@ -91,7 +98,7 @@ describe('DoCommand', () => {
 	it('writes a successful result to Output as pretty-printed JSON', async () => {
 		renderDoCommand()
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 		await mutationCall('doCommand').resolve({ answer: 'forty-two' })
 
 		await expect.poll(() => outputEditor().textContent).toBe('{  "answer": "forty-two"}')
@@ -100,19 +107,19 @@ describe('DoCommand', () => {
 	it('holds Execute back with the reason while a command is in flight', async () => {
 		renderDoCommand()
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 
-		expect(execute()).toBeDisabled()
-		expect(execute()).not.toHaveAttribute('disabled')
-		expect(execute()).not.toHaveAttribute('aria-busy')
-		expect(execute()).toHaveAccessibleDescription('Wait for the command in flight to finish.')
+		expect(executeButton()).toBeDisabled()
+		expect(executeButton()).not.toHaveAttribute('disabled')
+		expect(executeButton()).not.toHaveAttribute('aria-busy')
+		expect(executeButton()).toHaveAccessibleDescription('Wait for the command in flight to finish.')
 	})
 
 	it('sends nothing while a command is in flight', async () => {
 		renderDoCommand()
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 
 		expect(mutationCalls()).toHaveLength(1)
 	})
@@ -121,7 +128,7 @@ describe('DoCommand', () => {
 		renderDoCommand()
 		expect(screen.queryByRole('progressbar', { name: 'Running command' })).not.toBeInTheDocument()
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 		expect(screen.getByRole('progressbar', { name: 'Running command' })).toBeInTheDocument()
 
 		await mutationCall('doCommand').resolve({})
@@ -133,7 +140,7 @@ describe('DoCommand', () => {
 		await failExecute()
 		await screen.findByRole('button', { name: ONE_ERROR })
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 		await mutationCall('doCommand').resolve({})
 
 		expect(await screen.findByRole('button', { name: NO_ERRORS })).toBeInTheDocument()
@@ -141,7 +148,7 @@ describe('DoCommand', () => {
 
 	it('keeps the last output when a later command fails', async () => {
 		renderDoCommand()
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 		await mutationCall('doCommand').resolve({ answer: 'forty-two' })
 		await expect.poll(() => outputEditor().textContent).toContain('forty-two')
 
@@ -160,11 +167,11 @@ describe('DoCommand', () => {
 	it('does not send an invalid command and reports it on Execute', async () => {
 		renderDoCommand({ input: '{ not json' })
 
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 
 		expect(await screen.findByRole('button', { name: ONE_ERROR })).toBeInTheDocument()
 		expect(mutationCalls()).toHaveLength(0)
-		await expect.poll(statusLine).toBe('Execute failed')
+		await expect.poll(statusText).toBe('Execute failed')
 	})
 
 	it('leaves valid JSON input unmarked', () => {
@@ -186,20 +193,20 @@ describe('DoCommand', () => {
 
 	it('clears the JSON error and the failed press once the input is fixed', async () => {
 		const { rerender } = renderDoCommand({ input: '{ not json' })
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 		await screen.findByRole('button', { name: ONE_ERROR })
 
 		await rerender({ partID: 'part-id', resource: arm, input: '{"a": 1}' })
 
 		expect(await screen.findByRole('button', { name: NO_ERRORS })).toBeInTheDocument()
 		expect(screen.queryByText(/Input is not valid JSON/u)).not.toBeInTheDocument()
-		expect(statusLine()).toBe('')
+		expect(statusText()).toBe('')
 		expect(inputEditor()).not.toHaveAttribute('aria-invalid')
 	})
 
 	it('does not bring back a fixed JSON failure when the input breaks again', async () => {
 		renderDoCommand({ input: '{"a": 1' })
-		await userEvent.click(execute())
+		await userEvent.click(executeButton())
 		await screen.findByRole('button', { name: ONE_ERROR })
 		await browserUserEvent.click(inputEditor())
 		await browserUserEvent.keyboard('{End}}')
@@ -209,7 +216,7 @@ describe('DoCommand', () => {
 
 		expect(await screen.findByText(/Input is not valid JSON/u)).toBeVisible()
 		expect(screen.getByRole('button', { name: NO_ERRORS })).toBeInTheDocument()
-		expect(statusLine()).toBe('')
+		expect(statusText()).toBe('')
 	})
 
 	it('explains that an unsupported resource has no DoCommand in the UI', () => {
@@ -227,7 +234,7 @@ describe('DoCommand', () => {
 
 		await userEvent.click(headerButton())
 
-		await expect.poll(() => inputEditor().textContent).toBe(HEADER_INPUT)
+		await expect.poll(() => inputEditor().textContent).toBe(headerInput)
 	})
 
 	it('restores the input saved for the same part and resource', async () => {
@@ -235,7 +242,7 @@ describe('DoCommand', () => {
 
 		renderDoCommand()
 
-		expect(inputEditor()).toHaveTextContent(HEADER_INPUT)
+		expect(inputEditor()).toHaveTextContent(headerInput)
 	})
 
 	it.each([
@@ -246,7 +253,7 @@ describe('DoCommand', () => {
 
 		render(Subject, { partID, resource })
 
-		expect(inputEditor()).not.toHaveTextContent(HEADER_INPUT)
+		expect(inputEditor()).not.toHaveTextContent(headerInput)
 	})
 
 	it('shows a bound input in place of the saved one', async () => {
@@ -262,6 +269,7 @@ describe('DoCommand', () => {
 		const { pane, root } = await renderInPane<{ resource: ResourceName; input: string }>(Subject, {
 			props: { resource: arm, input: longInput },
 		})
+
 		await screen.findByRole('textbox', { name: 'Input' })
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)

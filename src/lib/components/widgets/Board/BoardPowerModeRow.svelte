@@ -15,7 +15,20 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { untrack } from 'svelte'
 
-	import { useBoardState } from './board-state.svelte'
+	import {
+		BUSY_REASON,
+		DURATION_HINT,
+		NORMAL_ITEM,
+		OFFLINE_DEEP_ITEM,
+		OFFLINE_DEEP_WARNING,
+	} from './board-power-mode'
+	import {
+		ARMED_MODE_REASON,
+		MODE_ITEMS,
+		NORMAL_LABEL,
+		OFFLINE_DEEP_LABEL,
+	} from './board-power-mode-row'
+	import { useBoardState } from './board-state'
 
 	interface Props {
 		partID: string
@@ -24,27 +37,27 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 
 	const { partID, resourceName }: Props = $props()
 
-	const NORMAL_ITEM = 'normal'
-	const OFFLINE_DEEP_ITEM = 'offline-deep'
-	const NORMAL_LABEL = 'Normal'
-	const OFFLINE_DEEP_LABEL = 'Offline deep'
-	const MODE_ITEMS = [
-		{ value: NORMAL_ITEM, label: NORMAL_LABEL },
-		{ value: OFFLINE_DEEP_ITEM, label: OFFLINE_DEEP_LABEL },
-	]
-	const OFFLINE_DEEP_WARNING = 'The board may stop answering until it wakes.'
-	const DURATION_HINT = 'Enter a duration of 0 seconds or more.'
-
 	const id = $props.id()
 	const durationHintId = `${id}-duration`
 	const modeReasonId = `${id}-mode-reason`
 
-	const ARMED_MODE_REASON = 'Cancel the Offline deep confirmation to change the mode.'
-	const BUSY_REASON = 'Wait for the power mode call in flight to finish.'
+	const client = createResourceClient(
+		BoardClient,
+		() => partID,
+		() => resourceName
+	)
+
+	const setPowerModeMutation = createResourceMutation(client, 'setPowerMode')
+
+	const { powerMode: guard } = untrack(() => useBoardState(partID, resourceName))
+
+	const sectionErrors = useSectionErrors(() => ({ mutations: [setPowerModeMutation] }))
 
 	let mode = $state(NORMAL_ITEM)
 	let durationSeconds = $state<number | undefined>()
 	let isArmed = $state(false)
+	// Whether the last send failed, until the next press.
+	let isLastSendFailed = $state(false)
 
 	const isOfflineDeep = $derived(mode === OFFLINE_DEEP_ITEM)
 	const modeLabel = $derived(isOfflineDeep ? OFFLINE_DEEP_LABEL : NORMAL_LABEL)
@@ -52,19 +65,10 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 	const isDurationValid = $derived(
 		durationSeconds === undefined || (Number.isFinite(durationSeconds) && durationSeconds >= 0)
 	)
+
 	const isDurationHintShown = $derived(isOfflineDeep && !isDurationValid)
 	const canExecute = $derived(!isOfflineDeep || isDurationValid)
 
-	const client = createResourceClient(
-		BoardClient,
-		() => partID,
-		() => resourceName
-	)
-	const setPowerModeMutation = createResourceMutation(client, 'setPowerMode')
-
-	const sectionErrors = useSectionErrors(() => ({ mutations: [setPowerModeMutation] }))
-
-	const { powerMode: guard } = untrack(() => useBoardState(partID, resourceName))
 	const blockedReason = $derived.by(() => {
 		if (!canExecute) return DURATION_HINT
 		return guard.isBusy ? BUSY_REASON : undefined
@@ -75,16 +79,15 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 		durationSeconds === undefined ? undefined : Math.floor(durationSeconds)
 	)
 
-	const buildArguments = (): Parameters<BoardClient['setPowerMode']> => {
+	const statusText = $derived(statusFor())
+
+	function buildArguments(): Parameters<BoardClient['setPowerMode']> {
 		if (!isOfflineDeep) return [PowerMode.NORMAL]
 		if (wholeSeconds === undefined) return [PowerMode.OFFLINE_DEEP]
 		return [PowerMode.OFFLINE_DEEP, new Duration({ seconds: BigInt(wholeSeconds) })]
 	}
 
-	// Whether the last send failed, until the next press.
-	let isLastSendFailed = $state(false)
-
-	const send = () => {
+	function send() {
 		isLastSendFailed = false
 		const outcome = guard.run(() => setPowerModeMutation.mutateAsync(buildArguments()))
 		return outcome?.then((result) => {
@@ -93,44 +96,44 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 		})
 	}
 
-	const setMode = (next: string | undefined) => {
+	function setMode(next: string | undefined) {
 		if (next !== undefined) mode = next
 	}
 
-	const armedStatus = () => {
+	function armedStatus() {
 		if (wholeSeconds === undefined) return 'Confirm to send Offline deep'
 		return `Confirm to send Offline deep for ${wholeSeconds} s`
 	}
 
-	const statusFor = () => {
+	function statusFor() {
 		if (guard.isBusy) return `Sending ${modeLabel}.`
 		if (isArmed) return armedStatus()
 		if (isLastSendFailed) return 'Set power mode failed'
 		return ''
 	}
-
-	const statusText = $derived(statusFor())
 </script>
 
 <ControlSection
 	title="Power mode"
-	{sectionErrors}
 	class="grow flex-col gap-3"
+	{sectionErrors}
 >
 	<Section.Body>
 		<div class="flex min-w-0 flex-col gap-2">
 			<Select
+				bind:value={() => mode, setMode}
+				label="Mode"
 				items={MODE_ITEMS}
 				aria-disabled={isArmed ? true : undefined}
 				aria-describedby={isArmed ? modeReasonId : undefined}
-				bind:value={() => mode, setMode}
-				label="Mode"
 			/>
 			{#if isArmed}
 				<span
 					id={modeReasonId}
-					class="sr-only">{ARMED_MODE_REASON}</span
+					class="sr-only"
 				>
+					{ARMED_MODE_REASON}
+				</span>
 			{/if}
 			{#if isOfflineDeep}
 				<p class="text-warning-dark flex items-start gap-1 text-xs">
@@ -141,30 +144,32 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 					{OFFLINE_DEEP_WARNING}
 				</p>
 				<NumberField
+					bind:value={durationSeconds}
 					label="Duration"
 					suffix="s"
 					min={0}
 					step={1}
 					readonly={isArmed}
 					state={isDurationValid ? undefined : 'error'}
-					aria-describedby={isDurationHintShown ? durationHintId : undefined}
 					clearable
-					bind:value={durationSeconds}
+					aria-describedby={isDurationHintShown ? durationHintId : undefined}
 				/>
 				{#if isDurationHintShown}
 					<span
 						id={durationHintId}
-						class="text-subtle-1 text-xs">{DURATION_HINT}</span
+						class="text-subtle-1 text-xs"
 					>
+						{DURATION_HINT}
+					</span>
 				{/if}
 			{/if}
 			<ConfirmStep
+				bind:isArmed
 				label="Execute"
 				confirmLabel="Confirm Offline deep"
 				isConfirmRequired={isOfflineDeep}
 				{blockedReason}
 				onconfirm={send}
-				bind:isArmed
 			/>
 			<StatusLine text={statusText} />
 		</div>

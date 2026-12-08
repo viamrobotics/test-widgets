@@ -1,25 +1,23 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { slamApi, SlamClient } from '@viamrobotics/sdk'
+import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	holdRefetches,
 	queryRequest,
 	refetchCall,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetInternalStateWidget.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
 
 const BYTES_PER_KB = 1024
 
-const stageFileType = (internalStateFileType: string) => {
+const clickedLinks: HTMLAnchorElement[] = []
+
+function stageFileType(internalStateFileType: string) {
 	stageQuery(SlamClient, 'getProperties', {
 		data: new slamApi.GetPropertiesResponse({
 			cloudSlam: false,
@@ -30,22 +28,37 @@ const stageFileType = (internalStateFileType: string) => {
 	})
 }
 
-const stageInternalState = (kilobytes: number) => {
+function stageInternalState(kilobytes: number) {
 	stageQuery(SlamClient, 'getInternalState', { data: new Uint8Array(kilobytes * BYTES_PER_KB) })
 }
 
-const renderSubject = () =>
+async function downloadThenFail() {
+	renderSubject()
+	await userEvent.click(downloadButton())
+	await screen.findByText('KB')
+	stageQuery(SlamClient, 'getInternalState', { error: new Error('slam unreachable') })
+	await userEvent.click(downloadButton())
+	await expect.poll(() => statusLine().textContent.trim()).toBe('Download internal state failed')
+}
+
+function renderSubject() {
 	render(Subject, { props: { partID: 'test-part', resourceName: 'test-slam' } })
+}
 
-const downloadButton = () => screen.getByRole('button', { name: 'Download internal state' })
+function downloadButton() {
+	return screen.getByRole('button', { name: 'Download internal state' })
+}
 
-const lastDownload = () => screen.getByRole('group', { name: 'Last download' })
+function lastDownload() {
+	return screen.getByRole('group', { name: 'Last download' })
+}
 
-const statusLine = () => screen.getByTestId('status-line')
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('SLAM GetInternalState widget', () => {
-	const clickedLinks: HTMLAnchorElement[] = []
-
 	beforeEach(() => {
 		stageFileType('pbstream')
 		stageInternalState(2)
@@ -128,6 +141,7 @@ describe('SLAM GetInternalState widget', () => {
 		expect(downloadButton()).toHaveAccessibleDescription(
 			'Wait for the download in flight to finish.'
 		)
+
 		expect(queryRequest('getInternalState').fetches).toBe(2)
 		expect(statusLine().textContent.trim()).toBe('Downloading internal state.')
 	})
@@ -158,17 +172,6 @@ describe('SLAM GetInternalState widget', () => {
 	})
 
 	describe('after a failed refetch that follows a download', () => {
-		const downloadThenFail = async () => {
-			renderSubject()
-			await userEvent.click(downloadButton())
-			await screen.findByText('KB')
-			stageQuery(SlamClient, 'getInternalState', { error: new Error('slam unreachable') })
-			await userEvent.click(downloadButton())
-			await expect
-				.poll(() => statusLine().textContent.trim())
-				.toBe('Download internal state failed')
-		}
-
 		it('saves nothing more', async () => {
 			await downloadThenFail()
 

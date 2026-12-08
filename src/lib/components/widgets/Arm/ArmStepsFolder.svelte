@@ -11,6 +11,7 @@
 
 	import type { ArmJogSteps } from './arm-jog-steps.svelte'
 
+	import { STEP_SIZE_FIELDS } from './arm-steps-folder'
 	import ArmStepSizeField from './ArmStepSizeField.svelte'
 
 	interface Props {
@@ -21,44 +22,6 @@
 	}
 
 	const { steps, fields }: Props = $props()
-
-	type StepSizeKey = 'positionMillimeters' | 'orientationDegrees' | 'jointDegrees'
-
-	interface StepSizeField {
-		label: string
-		suffix: string
-		min: number
-		max: number
-		key: StepSizeKey
-	}
-
-	const MIN_STEP = 1
-	const MAX_POSITION_STEP_MILLIMETERS = 100
-	const MAX_ANGLE_STEP_DEGREES = 45
-
-	const STEP_SIZE_FIELDS: Record<Exclude<ArmStepField, 'straight-line'>, StepSizeField> = {
-		position: {
-			label: 'Position step',
-			suffix: 'mm',
-			min: MIN_STEP,
-			max: MAX_POSITION_STEP_MILLIMETERS,
-			key: 'positionMillimeters',
-		},
-		orientation: {
-			label: 'Orientation step',
-			suffix: '°',
-			min: MIN_STEP,
-			max: MAX_ANGLE_STEP_DEGREES,
-			key: 'orientationDegrees',
-		},
-		joint: {
-			label: 'Joint step',
-			suffix: '°',
-			min: MIN_STEP,
-			max: MAX_ANGLE_STEP_DEGREES,
-			key: 'jointDegrees',
-		},
-	}
 </script>
 
 <Folder
@@ -69,13 +32,13 @@
 		{#each fields as field (field)}
 			{#if field === 'straight-line'}
 				<Checkbox
-					label="Move in a straight line"
 					bind:checked={
 						() => steps.isStraightLine,
 						(checked) => {
 							steps.isStraightLine = checked
 						}
 					}
+					label="Move in a straight line"
 				/>
 			{:else}
 				{@const stepSize = STEP_SIZE_FIELDS[field]}
@@ -84,10 +47,7 @@
 					suffix={stepSize.suffix}
 					min={stepSize.min}
 					max={stepSize.max}
-					value={steps[stepSize.key]}
-					onChange={(next) => {
-						steps[stepSize.key] = next
-					}}
+					bind:value={steps[stepSize.key]}
 				/>
 			{/if}
 		{/each}

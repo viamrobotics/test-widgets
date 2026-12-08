@@ -6,11 +6,13 @@
 	<Banner>
 		<Banner.Description>
 			This resource is using Cloud SLAM. <a
+				class="text-link"
 				href="https://docs.viam.com/operate/reference/services/slam/cloudslam/"
 				target="_blank"
 				rel="noopener noreferrer external"
-				class="text-link">Learn more (opens in a new tab)</a
-			>.
+			>
+				Learn more (opens in a new tab)
+			</a>
 		</Banner.Description>
 	</Banner>
 </div>

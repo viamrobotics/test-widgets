@@ -3,24 +3,19 @@ import userEvent from '@testing-library/user-event'
 import { Detection, VisionClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
-	resourceStatus,
 	stageQuery,
-	stageResourceStatuses,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetDetectionsFromCameraWidget.svelte'
+import { stageCameras } from './fixtures/stage-cameras.ts'
+
+const props = { partID: 'test-part', resourceName: 'test-vision' }
 
 vi.mock(
 	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
-
-const PROPS = { partID: 'test-part', resourceName: 'test-vision' }
-
-const stageCameras = (...names: string[]) => {
-	stageResourceStatuses(names.map((name) => resourceStatus({ name, subtype: 'camera' })))
-}
 
 describe('GetDetectionsFromCamera widget', () => {
 	beforeEach(() => {
@@ -29,7 +24,7 @@ describe('GetDetectionsFromCamera widget', () => {
 	})
 
 	it('polls once a second, and stops polling when Pause is pressed', async () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 		expect(queryRequest('getDetectionsFromCamera').options, 'before Pause').toMatchObject({
 			refetchInterval: 1000,
 		})
@@ -42,18 +37,18 @@ describe('GetDetectionsFromCamera widget', () => {
 	})
 
 	it("sends the Camera row's camera", () => {
-		stageCameras('cam-1')
+		stageCameras(['cam-1'])
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('combobox', { name: 'Camera' })).toHaveTextContent('cam-1')
 		expect(queryRequest('getDetectionsFromCamera').args).toEqual(['cam-1'])
 	})
 
 	it('hides the Camera row and sends the cameraName it is given', () => {
-		stageCameras('cam-1')
+		stageCameras(['cam-1'])
 
-		render(Subject, { props: { ...PROPS, cameraName: 'cam-2' } })
+		render(Subject, { props: { ...props, cameraName: 'cam-2' } })
 
 		expect(screen.queryByRole('combobox', { name: 'Camera' })).not.toBeInTheDocument()
 		expect(queryRequest('getDetectionsFromCamera').args).toEqual(['cam-2'])
@@ -73,7 +68,7 @@ describe('GetDetectionsFromCamera widget', () => {
 			],
 		})
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(
 			within(screen.getByRole('list', { name: 'Detections' })).getByRole('listitem')
@@ -81,7 +76,7 @@ describe('GetDetectionsFromCamera widget', () => {
 	})
 
 	it('reads - when the read returns no detections', () => {
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('group', { name: 'Detections' })).toHaveTextContent('-')
 	})
@@ -89,7 +84,7 @@ describe('GetDetectionsFromCamera widget', () => {
 	it('names the failed read in the GetDetectionsFromCamera error indicator', () => {
 		stageQuery(VisionClient, 'getDetectionsFromCamera', { error: new Error('vision unreachable') })
 
-		render(Subject, { props: PROPS })
+		render(Subject, { props })
 
 		expect(screen.getByRole('button', { name: /^GetDetectionsFromCamera: / })).toHaveAccessibleName(
 			'GetDetectionsFromCamera: 1 error, copy to clipboard'

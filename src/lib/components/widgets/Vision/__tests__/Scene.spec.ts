@@ -5,27 +5,17 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createDetectionContext, DETECTIONS_CONTEXT_KEY } from '../context.svelte.ts'
 import Subject from '../Scene.svelte'
-import { detection } from './__fixtures__/detections.ts'
+import { detection } from './fixtures/detections.ts'
+import { isUikitObject, type UikitObject } from './fixtures/uikit-object.ts'
 
-interface UikitObject extends Object3D {
-	properties: { value: Record<string, unknown> }
-}
-
-const isUikitObject = (object: Object3D): object is UikitObject =>
-	'properties' in object &&
-	typeof object.properties === 'object' &&
-	object.properties !== null &&
-	'value' in object.properties &&
-	typeof object.properties.value === 'object' &&
-	object.properties.value !== null
-
-const drawnBoxes = (scene: Object3D) => {
+function drawnBoxes(scene: Object3D) {
 	const boxes: UikitObject[] = []
 	scene.traverse((object) => {
 		if (isUikitObject(object) && object.properties.value.positionLeft !== undefined) {
 			boxes.push(object)
 		}
 	})
+
 	return boxes
 }
 

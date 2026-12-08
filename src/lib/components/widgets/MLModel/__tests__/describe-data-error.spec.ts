@@ -4,14 +4,14 @@ import type { TensorDataType } from '../tensor-data-type'
 
 import { describeDataError } from '../describe-data-error'
 
+const DATA_HINT = 'Enter Data as a JSON list of numbers, whole numbers for an integer type.'
+
 interface Row {
 	dataType: TensorDataType
 	text: string
 	shape: string
 	message: string | undefined
 }
-
-const DATA_HINT = 'Enter Data as a JSON list of numbers, whole numbers for an integer type.'
 
 describe('describeDataError', () => {
 	it.each<Row>([

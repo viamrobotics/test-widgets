@@ -12,7 +12,7 @@ const KEY = 'control-card-refresh/test-part/test-resource/test-scope'
 
 const cleanups: (() => void)[] = []
 
-const openStore = (defaultInterval?: RefetchInterval): RefetchIntervalStore => {
+function openStore(defaultInterval?: RefetchInterval): RefetchIntervalStore {
 	let store: RefetchIntervalStore | undefined
 	const cleanup = $effect.root(() => {
 		store = createRefetchIntervalStore(
@@ -22,6 +22,7 @@ const openStore = (defaultInterval?: RefetchInterval): RefetchIntervalStore => {
 			defaultInterval
 		)
 	})
+
 	cleanups.push(cleanup)
 	flushSync()
 	if (store === undefined) throw new Error('The store was not created')

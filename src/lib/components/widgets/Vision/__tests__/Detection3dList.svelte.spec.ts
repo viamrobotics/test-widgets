@@ -30,7 +30,9 @@ const mug = new Detection3D({
 
 const bare = new Detection3D({ transforms: [new Transform()] })
 
-const detectionList = () => screen.getByRole('list', { name: '3D detections' })
+function detectionList() {
+	return screen.getByRole('list', { name: '3D detections' })
+}
 
 describe('<Detection3dList>', () => {
 	it('reads 3D detections as a dash when there are none', () => {
@@ -46,6 +48,7 @@ describe('<Detection3dList>', () => {
 		expect(
 			within(detectionList()).getByRole('button', { name: '3D detection 1' })
 		).toBeInTheDocument()
+
 		expect(
 			within(detectionList()).getByRole('button', { name: '3D detection 2' })
 		).toBeInTheDocument()

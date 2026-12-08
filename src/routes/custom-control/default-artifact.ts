@@ -3,7 +3,7 @@
  * since a sandboxed srcdoc frame cannot load the SDK's guest build, prints the resource's
  * readings, and reports its height so the widget can size the frame.
  */
-export const createDefaultArtifact = (resourceName: string) => {
+export function createDefaultArtifact(resourceName: string) {
 	// Escape "<" so a resource name from the URL cannot close the inline script.
 	const resource = JSON.stringify(resourceName).replaceAll('<', String.raw`\u003c`)
 

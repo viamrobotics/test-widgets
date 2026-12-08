@@ -5,15 +5,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../card-view.svelte'
 
-// Configuring resources draw their card without mounting a recipe's widgets.
-const resourceStatus = (name: string, subtype: string, type = 'component') => ({
-	name: { name, namespace: 'rdk', type, subtype },
-	state: robotApi.ResourceStatus_State.CONFIGURING,
-	revision: '1',
-	error: '',
-})
-
 const sdk = vi.hoisted(() => ({ connection: 'connected' }))
+
+function configuringResourceStatus(name: string, subtype: string, type = 'component') {
+	return {
+		name: { name, namespace: 'rdk', type, subtype },
+		state: robotApi.ResourceStatus_State.CONFIGURING,
+		revision: '1',
+		error: '',
+	}
+}
+
+function sidebar() {
+	return within(screen.getByRole('navigation', { name: 'Resources' }))
+}
+
+function cardTitle() {
+	return screen.getByRole('heading', { level: 1 })
+}
 
 vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@viamrobotics/svelte-sdk')>()),
@@ -26,18 +35,15 @@ vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => ({
 		query: { isPending: false, error: undefined },
 		current: {
 			resources: [
-				resourceStatus('motor-1', 'motor'),
-				resourceStatus('arm-1', 'arm'),
-				resourceStatus('builtin', 'motion', 'service'),
-				resourceStatus('data', 'data_manager', 'service'),
-				resourceStatus('sensor-1', 'sensor'),
+				configuringResourceStatus('motor-1', 'motor'),
+				configuringResourceStatus('arm-1', 'arm'),
+				configuringResourceStatus('builtin', 'motion', 'service'),
+				configuringResourceStatus('data', 'data_manager', 'service'),
+				configuringResourceStatus('sensor-1', 'sensor'),
 			],
 		},
 	}),
 }))
-
-const sidebar = () => within(screen.getByRole('navigation', { name: 'Resources' }))
-const cardTitle = () => screen.getByRole('heading', { level: 1 })
 
 afterEach(() => {
 	sdk.connection = 'connected'

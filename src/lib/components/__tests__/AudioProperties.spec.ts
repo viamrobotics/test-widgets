@@ -8,45 +8,47 @@ import { AudioInClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { ResourceTriplets } from '#lib/resource-triplet.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../AudioProperties.svelte'
-import { renderInPane } from './__fixtures__/render-in-pane'
+import { renderInPane } from './fixtures/render-in-pane'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-type Extra = Pick<ComponentProps<typeof Subject>, 'client' | 'api'>
-
-const SIX_CODECS = ['pcm16', 'pcm32', 'opus', 'flac', 'mp3', 'aac']
+const sixCodecs = ['pcm16', 'pcm32', 'opus', 'flac', 'mp3', 'aac']
 
 const inputClient: ResourceClientContext<AudioInClient> = {
 	current: undefined,
 	partID: 'test-part',
 	name: 'test-audio',
 }
+
 const outputClient: ResourceClientContext<AudioOutClient> = {
 	current: undefined,
 	partID: 'test-part',
 	name: 'test-audio',
 }
 
-const stageProperties = (properties: AudioProperties) => {
+type Extra = Pick<ComponentProps<typeof Subject>, 'client' | 'api'>
+
+function stageProperties(properties: AudioProperties) {
 	stageQuery(AudioInClient, 'getProperties', { data: properties })
 }
 
-const renderSubject = (api: Extra['api'] = ResourceTriplets.AudioInput) =>
-	renderInPane<Extra>(Subject, {
+function renderSubject(api: Extra['api'] = ResourceTriplets.AudioInput) {
+	return renderInPane<Extra>(Subject, {
 		props: {
 			client: api === ResourceTriplets.AudioInput ? inputClient : outputClient,
 			api,
 		},
 		resourceName: 'test-audio',
 	})
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('AudioProperties', () => {
 	beforeEach(() => {
@@ -101,12 +103,12 @@ describe('AudioProperties', () => {
 	)
 
 	it('cuts six codecs short inside a 320 px pane instead of overflowing it', async () => {
-		stageProperties({ supportedCodecs: SIX_CODECS, sampleRateHz: 44_100, numChannels: 2 })
+		stageProperties({ supportedCodecs: sixCodecs, sampleRateHz: 44_100, numChannels: 2 })
 
 		const { pane, root } = await renderSubject()
 
 		const codecs = screen.getByRole('group', { name: 'Supported codecs' })
-		expect(codecs.textContent.trim()).toBe(SIX_CODECS.join(', '))
+		expect(codecs.textContent.trim()).toBe(sixCodecs.join(', '))
 		expect(codecs.scrollWidth, 'the readout is cut short').toBeGreaterThan(codecs.clientWidth)
 		expect(root.scrollWidth, 'the widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'the pane').toBeLessThanOrEqual(pane.clientWidth)

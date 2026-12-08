@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest'
 
 import Subject from '../ClassificationList.svelte'
 
-const TABBY = new Classification({ className: 'tabby cat', confidence: 0.912 })
-const TIGER = new Classification({ className: 'tiger cat', confidence: 0.054 })
+const tabby = new Classification({ className: 'tabby cat', confidence: 0.912 })
+const tiger = new Classification({ className: 'tiger cat', confidence: 0.054 })
 
 describe('ClassificationList', () => {
 	it('draws one row per classification with its confidence as a percentage', () => {
-		render(Subject, { props: { classifications: [TABBY, TIGER] } })
+		render(Subject, { props: { classifications: [tabby, tiger] } })
 
 		const rows = within(screen.getByRole('list', { name: 'Classifications' })).getAllByRole(
 			'listitem'

@@ -7,21 +7,46 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 import Subject from '../QuickMove.svelte'
+import { toggle } from './fixtures/quick-move-locators.js'
 
-const ZERO = { x: 0, y: 0, z: 0 }
+const zero = { x: 0, y: 0, z: 0 }
 
 const SECOND_ZERO_DELAY_MS = 50
 
-const isZeroPower = (linear: { y: number }, angular: { z: number }) =>
-	linear.y === 0 && angular.z === 0
+let user: ReturnType<typeof userEvent.setup>
+let setPower: ComponentProps<typeof Subject>['setPower']
+let stop: () => void
+let sibling: Mock<(event: KeyboardEvent) => void>
+const attached: HTMLElement[] = []
+
+function isZeroPower(linear: { y: number }, angular: { z: number }) {
+	return linear.y === 0 && angular.z === 0
+}
+
+function attach<TElement extends HTMLElement>(element: TElement) {
+	document.body.append(element)
+	attached.push(element)
+	return element
+}
+
+function useFakeClock() {
+	vi.useFakeTimers()
+	user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+}
+
+function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
+	return render(Subject, { setPower, stop, ...props })
+}
+
+async function engage() {
+	await user.click(toggle())
+}
+
+function powerField() {
+	return screen.getByRole('spinbutton', { name: 'Power' })
+}
 
 describe('Base QuickMove', () => {
-	let user: ReturnType<typeof userEvent.setup>
-	let setPower: ComponentProps<typeof Subject>['setPower']
-	let stop: () => void
-	let sibling: Mock<(event: KeyboardEvent) => void>
-	const attached: HTMLElement[] = []
-
 	beforeEach(() => {
 		user = userEvent.setup()
 		setPower = vi.fn(() => Promise.resolve())
@@ -38,26 +63,6 @@ describe('Base QuickMove', () => {
 		}
 	})
 
-	const attach = <T extends HTMLElement>(element: T) => {
-		document.body.append(element)
-		attached.push(element)
-		return element
-	}
-
-	const useFakeClock = () => {
-		vi.useFakeTimers()
-		user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
-	}
-
-	const renderSubject = (props: Partial<ComponentProps<typeof Subject>> = {}) =>
-		render(Subject, { setPower, stop, ...props })
-
-	const toggle = () => screen.getByRole('button', { name: 'Keyboard control' })
-
-	const engage = async () => {
-		await user.click(toggle())
-	}
-
 	describe('drive buttons', () => {
 		it('draws the WASD cross in source order Forward, Left, Backward, Right', () => {
 			renderSubject()
@@ -66,6 +71,7 @@ describe('Base QuickMove', () => {
 				.getAllByRole('button')
 				.map((button) => button.getAttribute('aria-label'))
 				.filter((name) => name !== null)
+
 			expect(names).toEqual(['Forward (W)', 'Left (A)', 'Backward (S)', 'Right (D)'])
 		})
 
@@ -83,10 +89,10 @@ describe('Base QuickMove', () => {
 		})
 
 		it.each([
-			['Forward (W)', { x: 0, y: 0.5, z: 0 }, ZERO],
-			['Backward (S)', { x: 0, y: -0.5, z: 0 }, ZERO],
-			['Left (A)', ZERO, { x: 0, y: 0, z: 0.5 }],
-			['Right (D)', ZERO, { x: 0, y: 0, z: -0.5 }],
+			['Forward (W)', { x: 0, y: 0.5, z: 0 }, zero],
+			['Backward (S)', { x: 0, y: -0.5, z: 0 }, zero],
+			['Left (A)', zero, { x: 0, y: 0, z: 0.5 }],
+			['Right (D)', zero, { x: 0, y: 0, z: -0.5 }],
 		])('sends setPower on a %s press', async (name, linear, angular) => {
 			renderSubject()
 
@@ -103,7 +109,7 @@ describe('Base QuickMove', () => {
 
 			await user.click(screen.getByRole('button', { name: 'Forward (W)' }))
 
-			expect(setPower).toHaveBeenLastCalledWith(ZERO, ZERO)
+			expect(setPower).toHaveBeenLastCalledWith(zero, zero)
 		})
 
 		it('drives at the power the slider sets', async () => {
@@ -117,12 +123,10 @@ describe('Base QuickMove', () => {
 				keys: '[MouseLeft>]',
 			})
 
-			expect(setPower).toHaveBeenLastCalledWith({ x: 0, y: 0.75, z: 0 }, ZERO)
+			expect(setPower).toHaveBeenLastCalledWith({ x: 0, y: 0.75, z: 0 }, zero)
 		})
 
 		describe('typing a power', () => {
-			const powerField = () => screen.getByRole('spinbutton', { name: 'Power' })
-
 			it('limits the readout to 0 to 1', () => {
 				renderSubject()
 
@@ -140,7 +144,7 @@ describe('Base QuickMove', () => {
 					keys: '[MouseLeft>]',
 				})
 
-				expect(setPower).toHaveBeenLastCalledWith({ x: 0, y: 1, z: 0 }, ZERO)
+				expect(setPower).toHaveBeenLastCalledWith({ x: 0, y: 1, z: 0 }, zero)
 			})
 
 			it('drives at 0 when a negative power is typed', async () => {
@@ -153,7 +157,7 @@ describe('Base QuickMove', () => {
 					keys: '[MouseLeft>]',
 				})
 
-				expect(setPower).toHaveBeenLastCalledWith(ZERO, ZERO)
+				expect(setPower).toHaveBeenLastCalledWith(zero, zero)
 			})
 
 			it('marks the readout invalid and shows the range while the power is out of range', async () => {
@@ -208,7 +212,7 @@ describe('Base QuickMove', () => {
 
 			await user.keyboard(key)
 
-			expect(setPower).toHaveBeenLastCalledWith({ x: 0, y: 0.5, z: 0 }, ZERO)
+			expect(setPower).toHaveBeenLastCalledWith({ x: 0, y: 0.5, z: 0 }, zero)
 		})
 
 		it('sends zero power when the pointer is cancelled', async () => {
@@ -218,7 +222,7 @@ describe('Base QuickMove', () => {
 
 			await fireEvent.pointerCancel(forward)
 
-			expect(setPower).toHaveBeenLastCalledWith(ZERO, ZERO)
+			expect(setPower).toHaveBeenLastCalledWith(zero, zero)
 		})
 
 		it('keeps its release when another control starts moving the base mid-hold', async () => {
@@ -229,7 +233,7 @@ describe('Base QuickMove', () => {
 
 			await user.pointer({ keys: '[/MouseLeft]' })
 
-			expect(setPower).toHaveBeenLastCalledWith(ZERO, ZERO)
+			expect(setPower).toHaveBeenLastCalledWith(zero, zero)
 		})
 
 		it('reads as disabled and starts no hold while disconnected, and says why', async () => {
@@ -273,6 +277,7 @@ describe('Base QuickMove', () => {
 			setPower = vi.fn((linear, angular) =>
 				isZeroPower(linear, angular) ? Promise.reject(new Error('base offline')) : Promise.resolve()
 			)
+
 			renderSubject()
 
 			await user.click(screen.getByRole('button', { name: 'Forward (W)' }))
@@ -282,6 +287,7 @@ describe('Base QuickMove', () => {
 				vi.mocked(setPower).mock.calls.filter(([linear, angular]) => isZeroPower(linear, angular)),
 				'the zero and its repeat were both sent'
 			).toHaveLength(2)
+
 			expect(stop).toHaveBeenCalledOnce()
 		})
 
@@ -377,7 +383,7 @@ describe('Base QuickMove', () => {
 			await engage()
 
 			await user.keyboard('{w>}')
-			expect(setPower, 'W held').toHaveBeenLastCalledWith({ x: 0, y: 0.5, z: 0 }, ZERO)
+			expect(setPower, 'W held').toHaveBeenLastCalledWith({ x: 0, y: 0.5, z: 0 }, zero)
 
 			await user.keyboard('{a>}')
 			expect(setPower, 'W and A held').toHaveBeenLastCalledWith(
@@ -386,13 +392,13 @@ describe('Base QuickMove', () => {
 			)
 
 			await user.keyboard('{s>}')
-			expect(setPower, 'W, A, and S held').toHaveBeenLastCalledWith(ZERO, { x: 0, y: 0, z: 0.5 })
+			expect(setPower, 'W, A, and S held').toHaveBeenLastCalledWith(zero, { x: 0, y: 0, z: 0.5 })
 
 			await user.keyboard('{d>}')
-			expect(setPower, 'all four held').toHaveBeenLastCalledWith(ZERO, ZERO)
+			expect(setPower, 'all four held').toHaveBeenLastCalledWith(zero, zero)
 
 			await user.keyboard('{/w}')
-			expect(setPower, 'W released').toHaveBeenLastCalledWith({ x: 0, y: -0.5, z: 0 }, ZERO)
+			expect(setPower, 'W released').toHaveBeenLastCalledWith({ x: 0, y: -0.5, z: 0 }, zero)
 
 			await user.keyboard('{/a}')
 			expect(setPower, 'A released').toHaveBeenLastCalledWith(
@@ -401,21 +407,21 @@ describe('Base QuickMove', () => {
 			)
 
 			await user.keyboard('{/s}')
-			expect(setPower, 'S released').toHaveBeenLastCalledWith(ZERO, { x: 0, y: 0, z: -0.5 })
+			expect(setPower, 'S released').toHaveBeenLastCalledWith(zero, { x: 0, y: 0, z: -0.5 })
 
 			await user.keyboard('{/d}')
-			expect(setPower, 'D released').toHaveBeenLastCalledWith(ZERO, ZERO)
+			expect(setPower, 'D released').toHaveBeenLastCalledWith(zero, zero)
 		})
 
 		it.each([
-			['{w>}', { x: 0, y: 0.5, z: 0 }, ZERO],
-			['{ArrowUp>}', { x: 0, y: 0.5, z: 0 }, ZERO],
-			['{s>}', { x: 0, y: -0.5, z: 0 }, ZERO],
-			['{ArrowDown>}', { x: 0, y: -0.5, z: 0 }, ZERO],
-			['{a>}', ZERO, { x: 0, y: 0, z: 0.5 }],
-			['{ArrowLeft>}', ZERO, { x: 0, y: 0, z: 0.5 }],
-			['{d>}', ZERO, { x: 0, y: 0, z: -0.5 }],
-			['{ArrowRight>}', ZERO, { x: 0, y: 0, z: -0.5 }],
+			['{w>}', { x: 0, y: 0.5, z: 0 }, zero],
+			['{ArrowUp>}', { x: 0, y: 0.5, z: 0 }, zero],
+			['{s>}', { x: 0, y: -0.5, z: 0 }, zero],
+			['{ArrowDown>}', { x: 0, y: -0.5, z: 0 }, zero],
+			['{a>}', zero, { x: 0, y: 0, z: 0.5 }],
+			['{ArrowLeft>}', zero, { x: 0, y: 0, z: 0.5 }],
+			['{d>}', zero, { x: 0, y: 0, z: -0.5 }],
+			['{ArrowRight>}', zero, { x: 0, y: 0, z: -0.5 }],
 		])('drives %s and keeps it from sibling window listeners', async (key, linear, angular) => {
 			renderSubject()
 			await engage()
@@ -472,7 +478,7 @@ describe('Base QuickMove', () => {
 
 			await fireEvent.keyDown(screen.getByRole('slider', { name: 'Power' }), { key: 'w' })
 
-			expect(setPower).toHaveBeenLastCalledWith({ x: 0, y: 0.5, z: 0 }, ZERO)
+			expect(setPower).toHaveBeenLastCalledWith({ x: 0, y: 0.5, z: 0 }, zero)
 		})
 
 		it('releases an arrow key that comes up after focus moved to the Power slider', async () => {
@@ -482,7 +488,7 @@ describe('Base QuickMove', () => {
 
 			await fireEvent.keyUp(screen.getByRole('slider', { name: 'Power' }), { key: 'ArrowUp' })
 
-			expect(setPower).toHaveBeenLastCalledWith(ZERO, ZERO)
+			expect(setPower).toHaveBeenLastCalledWith(zero, zero)
 		})
 
 		it.each(['ctrlKey', 'metaKey', 'altKey'])(
@@ -494,7 +500,7 @@ describe('Base QuickMove', () => {
 
 				await fireEvent.keyUp(window, { key: 'w', [modifier]: true })
 
-				expect(setPower).toHaveBeenLastCalledWith(ZERO, ZERO)
+				expect(setPower).toHaveBeenLastCalledWith(zero, zero)
 			}
 		)
 
@@ -673,7 +679,7 @@ describe('Base QuickMove', () => {
 
 			await fireEvent.blur(window)
 
-			expect(setPower).toHaveBeenLastCalledWith(ZERO, ZERO)
+			expect(setPower).toHaveBeenLastCalledWith(zero, zero)
 		})
 
 		it('keeps driving from a pad a pointer still holds, and sends no Stop', async () => {
@@ -688,7 +694,7 @@ describe('Base QuickMove', () => {
 			await user.keyboard('{Escape}')
 
 			expect(stop, 'no Stop').not.toHaveBeenCalled()
-			expect(setPower, 'forward alone').toHaveBeenLastCalledWith({ x: 0, y: 0.5, z: 0 }, ZERO)
+			expect(setPower, 'forward alone').toHaveBeenLastCalledWith({ x: 0, y: 0.5, z: 0 }, zero)
 		})
 
 		it('sends no Stop when no drive key is held', async () => {

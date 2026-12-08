@@ -9,7 +9,7 @@
 
 	const { isLoading, skeleton, throws = false }: Props = $props()
 
-	const throwError = (): string => {
+	function throwError(): string {
 		throw new Error('bad news bears')
 	}
 </script>

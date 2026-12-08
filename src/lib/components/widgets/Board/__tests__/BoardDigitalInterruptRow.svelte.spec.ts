@@ -1,79 +1,80 @@
 import { screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { BoardClient } from '@viamrobotics/sdk'
+import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	queryRequests,
 	stageQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { flushSync, tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../BoardDigitalInterruptRow.svelte'
-
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
+import { rowHeadings } from './fixtures/row-headings'
+import { valueReadout } from './fixtures/value-readout'
 
 const METHOD = 'getDigitalInterruptValue'
+
 const POLL_MS = 1000
+
 const STORAGE_KEY = 'board-controls/test-part/test-board/digital-interrupts'
 
-const stageCount = (count: number) => {
+function stageCount(count: number) {
 	stageQuery(BoardClient, METHOD, { data: count })
 }
 
-const stageFailedRead = () => {
+function stageFailedRead() {
 	stageQuery(BoardClient, METHOD, { error: new Error('no such name') })
 	flushSync()
 }
 
-const requestFor = (name: string) => {
+function requestFor(name: string) {
 	const request = queryRequests().findLast(
 		(entry) => entry.method === METHOD && entry.args?.[0] === name
 	)
+
 	if (request === undefined) throw new Error(`No ${METHOD} query was created for ${name}`)
 	return request
 }
 
-const pollIntervals = (names: string[]) =>
-	names.map((name) => requestFor(name).options.refetchInterval)
+function pollIntervals(names: string[]) {
+	return names.map((name) => requestFor(name).options.refetchInterval)
+}
 
-const fetchCounts = (names: string[]) => names.map((name) => requestFor(name).fetches)
+function fetchCounts(names: string[]) {
+	return names.map((name) => requestFor(name).fetches)
+}
 
-const renderEmpty = () => renderInPane(Subject, { resourceName: 'test-board' })
+function renderEmpty() {
+	return renderInPane(Subject, { resourceName: 'test-board' })
+}
 
-const renderSeeded = (digitalInterrupts: string[]) =>
-	renderInPane<{ digitalInterrupts: string[] }>(Subject, {
+function renderSeeded(digitalInterrupts: string[]) {
+	return renderInPane<{ digitalInterrupts: string[] }>(Subject, {
 		resourceName: 'test-board',
 		props: { digitalInterrupts },
 	})
+}
 
-const addName = async (name: string) => {
+async function addName(name: string) {
 	const field = screen.getByRole('textbox', { name: 'Interrupt' })
 	await userEvent.clear(field)
 	await userEvent.type(field, name)
 	await userEvent.click(screen.getByRole('button', { name: 'Add interrupt' }))
 }
 
-const renderWithNames = async (...names: string[]) => {
+async function renderWithNames(...names: string[]) {
 	const result = await renderEmpty()
 	for (const name of names) await addName(name)
 	return result
 }
 
-const rowHeadings = () =>
-	screen.queryAllByRole('heading', { level: 4 }).map((heading) => heading.textContent?.trim())
+function retryButton() {
+	return screen.getByRole('button', { name: 'Retry value of digital interrupt d1' })
+}
 
-const lastStatus = () => screen.getByTestId('status-line').textContent?.trim()
-
-const valueReadout = () => screen.getByRole('group', { name: 'Value' })
-
-const retryButton = () =>
-	screen.getByRole('button', { name: 'Retry value of digital interrupt d1' })
-
-const pressRetryAfter = async (restage: () => void) => {
+async function pressRetryAfter(restage: () => void) {
 	const retry = retryButton()
 	retry.focus()
 	restage()
@@ -81,8 +82,14 @@ const pressRetryAfter = async (restage: () => void) => {
 	await tick()
 }
 
-const removeButton = (name: string) =>
-	screen.getByRole('button', { name: `Remove digital interrupt ${name}` })
+function removeButton(name: string) {
+	return screen.getByRole('button', { name: `Remove digital interrupt ${name}` })
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('Board DigitalInterrupt', () => {
 	beforeEach(() => {
@@ -106,7 +113,7 @@ describe('Board DigitalInterrupt', () => {
 		it('says nothing on the status line while the read works', async () => {
 			await renderWithNames('d1')
 
-			expect(lastStatus()).toBe('')
+			expect(statusText()).toBe('')
 		})
 
 		it('draws no status role in the row, so a poll announces nothing', async () => {
@@ -127,7 +134,7 @@ describe('Board DigitalInterrupt', () => {
 			expect(requestFor('d1').options.refetchInterval, 'poll interval').toBe(false)
 			expect(valueReadout(), 'value').toHaveTextContent('-')
 			expect(screen.queryByText('no such name'), 'error text').not.toBeInTheDocument()
-			expect(lastStatus(), 'status line').toBe('d1 is not polling')
+			expect(statusText(), 'status line').toBe('d1 is not polling')
 		})
 
 		it('reports the error to the section indicator', async () => {
@@ -152,9 +159,10 @@ describe('Board DigitalInterrupt', () => {
 			await waitFor(() => {
 				expect(requestFor('d1').options.refetchInterval, 'poll interval').toBe(POLL_MS)
 			})
+
 			expect(requestFor('d1').fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(valueReadout(), 'value').toHaveTextContent('1204')
-			expect(lastStatus(), 'status line').toBe('')
+			expect(statusText(), 'status line').toBe('')
 		})
 
 		it('keeps polling stopped when a Retry fails', async () => {
@@ -167,7 +175,7 @@ describe('Board DigitalInterrupt', () => {
 
 			expect(requestFor('d1').fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(requestFor('d1').options.refetchInterval, 'poll interval').toBe(false)
-			expect(lastStatus(), 'status line').toBe('d1 is not polling')
+			expect(statusText(), 'status line').toBe('d1 is not polling')
 		})
 
 		it('moves focus to the value readout when a focused Retry succeeds', async () => {
@@ -192,6 +200,7 @@ describe('Board DigitalInterrupt', () => {
 				screen.getByRole('textbox', { name: 'Interrupt' }),
 				'Interrupt field'
 			).toBeInTheDocument()
+
 			expect(rowHeadings(), 'rows').toEqual([])
 			expect(queryRequests(), 'queries').toEqual([])
 		})
@@ -263,11 +272,11 @@ describe('Board DigitalInterrupt', () => {
 
 			stageFailedRead()
 
-			expect(lastStatus(), 'with both rows stopped').toBe('d2 is not polling')
+			expect(statusText(), 'with both rows stopped').toBe('d2 is not polling')
 
 			await userEvent.click(removeButton('d2'))
 
-			expect(lastStatus(), 'after d2 is removed').toBe('d1 is not polling')
+			expect(statusText(), 'after d2 is removed').toBe('d1 is not polling')
 		})
 	})
 

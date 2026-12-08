@@ -1,43 +1,52 @@
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { PowerSensorClient } from '@viamrobotics/sdk'
-import { stageQuery } from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+import { stageQuery } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { flushSync, tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { renderInPane } from '../../../__tests__/__fixtures__/render-in-pane'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../ReadingHistoryWidget.svelte'
 
-vi.mock(
-	'@viamrobotics/svelte-sdk',
-	() => import('#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js')
-)
-
-const stageReadings = (voltage: number, current: number, power: number) => {
+function stageReadings(voltage: number, current: number, power: number) {
 	stageQuery(PowerSensorClient, 'getVoltage', { data: [voltage, false] })
 	stageQuery(PowerSensorClient, 'getCurrent', { data: [current, false] })
 	stageQuery(PowerSensorClient, 'getPower', { data: power })
 }
 
-const stageReading = (voltage: number) => {
+function stageReading(voltage: number) {
 	stageReadings(voltage, voltage / 10, voltage * 2)
 }
 
-const lines = () => screen.getAllByTestId('history-line-polyline')
+function lines() {
+	return screen.getAllByTestId('history-line-polyline')
+}
 
-const pointsOf = (line: Element | undefined) =>
-	(line?.getAttribute('points') ?? '').split(' ').filter(Boolean)
+function pointsOf(line: Element | undefined) {
+	return (line?.getAttribute('points') ?? '').split(' ').filter(Boolean)
+}
 
-const sampleCounts = () => lines().map((line) => pointsOf(line).length)
+function sampleCounts() {
+	return lines().map((line) => pointsOf(line).length)
+}
 
-const heights = (line: Element | undefined) => pointsOf(line).map((point) => point.split(',')[1])
+function heights(line: Element | undefined) {
+	return pointsOf(line).map((point) => point.split(',')[1])
+}
 
-const publish = (voltage: number) => {
+function publish(voltage: number) {
 	stageReading(voltage)
 	flushSync()
 }
 
-const historyNote = () => screen.getByText(/^Last /).textContent
+function historyNote() {
+	return screen.getByText(/^Last /).textContent
+}
+
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 describe('PowerSensor ReadingHistory widget', () => {
 	beforeEach(() => {
@@ -147,6 +156,7 @@ describe('PowerSensor ReadingHistory widget', () => {
 			voltage.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
 			'the history note follows the Voltage readout'
 		).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
 		expect(
 			note.compareDocumentPosition(pause) & Node.DOCUMENT_POSITION_FOLLOWING,
 			'Pause follows the history note'
@@ -161,6 +171,7 @@ describe('PowerSensor ReadingHistory widget', () => {
 				data: [5, false],
 				error: new Error('read failed'),
 			})
+
 			flushSync()
 		})
 

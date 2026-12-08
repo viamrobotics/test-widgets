@@ -2,21 +2,17 @@ import { BoardClient } from '@viamrobotics/sdk'
 import {
 	createResourceClient,
 	createResourceQuery,
-} from '#lib/components/__tests__/__fixtures__/svelte-sdk-fake.svelte.js'
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { flushSync } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createPolledQueries } from '../board-polled-queries.svelte'
-
-type PinQuery = ReturnType<typeof createResourceQuery<BoardClient, 'getGPIO'>>
+import { createPolledQueries } from '../board-polled-queries'
 
 const stops: (() => void)[] = []
 
-afterEach(() => {
-	for (const stop of stops.splice(0)) stop()
-})
+type PinQuery = ReturnType<typeof createResourceQuery<BoardClient, 'getGPIO'>>
 
-const createQuery = (index: number) => {
+function createQuery(index: number) {
 	const created: PinQuery[] = []
 	stops.push(
 		$effect.root(() => {
@@ -25,13 +21,19 @@ const createQuery = (index: number) => {
 				() => 'test-part',
 				() => 'test-board'
 			)
+
 			created.push(createResourceQuery(client, 'getGPIO', (): [string] => [String(index)]))
 		})
 	)
+
 	const [query] = created
 	if (query === undefined) throw new Error('No query was created')
 	return query
 }
+
+afterEach(() => {
+	for (const stop of stops.splice(0)) stop()
+})
 
 describe('createPolledQueries', () => {
 	it('lists no queries before a row registers', () => {
@@ -91,6 +93,7 @@ describe('createPolledQueries', () => {
 				})
 			})
 		)
+
 		flushSync()
 
 		const drop = polled.register('d1', () => [first])

@@ -2,6 +2,7 @@
 	import { CameraClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
@@ -14,8 +15,6 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const MISSING_VALUE = '-'
 
 	const client = createResourceClient(
 		CameraClient,
@@ -37,8 +36,9 @@
 	const intrinsics = $derived(properties?.intrinsicParameters)
 	const distortion = $derived(properties?.distortionParameters)
 
-	const numberText = (value: number | undefined) =>
-		value === undefined ? MISSING_VALUE : String(value)
+	function numberText(value: number | undefined) {
+		return value === undefined ? MISSING_VALUE : String(value)
+	}
 
 	const mimeTypesText = $derived(
 		properties === undefined || properties.mimeTypes.length === 0
@@ -77,15 +77,15 @@
 {/snippet}
 
 <ApiSection
+	class="grow flex-col gap-2"
 	method="GetProperties"
 	api={ResourceTriplets.Camera}
 	queries={[propertiesQuery]}
-	class="grow flex-col gap-2"
 >
 	<div
-		role="group"
 		aria-label="Properties"
 		class="field-grid gap-y-1"
+		role="group"
 	>
 		<SupportRow
 			label="Point cloud"
@@ -102,9 +102,9 @@
 
 	<h4 class="text-xs font-semibold">Intrinsics</h4>
 	<div
-		role="group"
 		aria-label="Intrinsics"
 		class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-1 gap-y-2"
+		role="group"
 	>
 		{#each intrinsicReadouts as readout (readout.label)}
 			{@render cell(numberText(readout.value), readout.label, 'px')}
@@ -117,9 +117,9 @@
 		value={distortionModel}
 	/>
 	<div
-		role="group"
 		aria-label="Distortion parameters"
 		class="grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-x-1 gap-y-2"
+		role="group"
 	>
 		{#each distortionParameters as parameter, index (index)}
 			{@render cell(numberText(parameter), String(index + 1))}
