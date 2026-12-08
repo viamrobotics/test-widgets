@@ -8,19 +8,17 @@
 	import VisionServiceControls from '../../VisionServiceControls.svelte'
 
 	interface Props {
-		/** Provides picture-in-picture above the widget, as `WidgetsProvider` does. */
-		withPip?: boolean
 		/** Classes on the pane around the widget, such as `w-80` for a 320 px pane. */
 		paneClass?: string
 		/** Provides the legacy dataset context with this handler. */
 		onaddimage?: (imageData: ImageData) => void
 	}
 
-	const { withPip = false, onaddimage, paneClass }: Props = $props()
+	const { onaddimage, paneClass }: Props = $props()
 
-	// Contexts are set once at init, so the props' first values decide them.
+	providePip()
+	// The context is set once at init, so the prop's first value decides it.
 	untrack(() => {
-		if (withPip) providePip()
 		if (onaddimage) createAddImageToDatasetContext(onaddimage)
 	})
 </script>

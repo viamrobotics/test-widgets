@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { cameraApi, CameraClient, Detection, VisionClient } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import { follows } from '#lib/components/__tests__/fixtures/dom-order.js'
 import {
 	queryRequest,
@@ -57,7 +58,7 @@ const BOX_LEFT_EDGE_STRIP = { x: 96, y: 200, width: 12 }
 const BOX_EDGE_MIN_DIFFERENCE = 16
 
 function renderSubject() {
-	return render(Subject, { props })
+	return render(InWidgetsProvider, { props: { component: Subject, props } })
 }
 
 function stageProperties(properties: Partial<typeof visionProperties> = {}) {
@@ -167,8 +168,11 @@ describe('VisionServiceControls', () => {
 	})
 
 	it('draws the confidence line', () => {
-		render(Subject, {
-			props: { ...props, minimumConfidence: 0.5, labelConfidences: { person: 0.8, car: 0.6 } },
+		render(InWidgetsProvider, {
+			props: {
+				component: Subject,
+				props: { ...props, minimumConfidence: 0.5, labelConfidences: { person: 0.8, car: 0.6 } },
+			},
 		})
 
 		expect(screen.getByText('Showing person 0.8, car 0.6, others 0.5 and above')).toBeVisible()
@@ -318,18 +322,8 @@ describe('VisionServiceControls', () => {
 		expect(await largestDifferenceFromGray(bitmap, BOX_LEFT_EDGE_STRIP)).toBe(0)
 	})
 
-	it('renders with no pip provider and shows no Picture-in-picture button', async () => {
-		await provideFrame()
-		renderSubject()
-
-		await waitForFrame(document.body)
-
-		expect(imageGroup()).toBeInTheDocument()
-		expect(screen.queryByRole('button', { name: 'Picture-in-picture' })).not.toBeInTheDocument()
-	})
-
-	it('shows Picture-in-picture under a pip provider', () => {
-		render(HostSubject, { props: { withPip: true } })
+	it('shows Picture-in-picture on the image', () => {
+		render(HostSubject)
 
 		expect(
 			within(imageGroup()).getByRole('button', { name: 'Picture-in-picture' })

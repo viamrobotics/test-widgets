@@ -3,6 +3,7 @@ import { tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import { cameraPipKey, providePip } from '../context.svelte'
+import PipConsumer from './fixtures/PipConsumer.svelte'
 import PipHost from './fixtures/PipHost.svelte'
 
 function openingWindow() {
@@ -59,5 +60,11 @@ describe('providePip', () => {
 
 		expect(pip.key).toBe(cameraPipKey(camera))
 		expect(pip.readyState).toBe('active')
+	})
+})
+
+describe('usePip', () => {
+	it('throws an error naming WidgetsProvider when no provider sits above', () => {
+		expect(() => render(PipConsumer)).toThrow(/WidgetsProvider/)
 	})
 })

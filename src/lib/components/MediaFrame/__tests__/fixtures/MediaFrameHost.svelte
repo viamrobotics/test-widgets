@@ -2,7 +2,6 @@
 	import '../../../../../app.css'
 
 	import { providePip } from '#lib/pip/context.svelte.js'
-	import { untrack } from 'svelte'
 
 	import type { MediaFitState } from '../../media-fit.svelte'
 	import type { DatasetFormProps } from '../../media-frame-capture'
@@ -40,8 +39,6 @@
 		withOverlay?: boolean
 		withChildren?: boolean
 		withSource?: boolean
-		/** `false` leaves `providePip` out, as a frame rendered without a `WidgetsProvider`. */
-		withPip?: boolean
 		reporter?: SectionErrorReporter
 		/** Classes on the pane around the frame, such as `w-80` for a 320 px pane. */
 		paneClass?: string
@@ -65,7 +62,6 @@
 		withOverlay = false,
 		withChildren = false,
 		withSource = false,
-		withPip = true,
 		reporter,
 		paneClass,
 	}: Props = $props()
@@ -79,8 +75,7 @@
 		captureFrame !== undefined || pictureInPicture !== undefined || addToDataset !== undefined
 	)
 
-	// The context is made once at init, so a later change to `withPip` does not apply.
-	if (untrack(() => withPip)) providePip()
+	providePip()
 	provideSectionErrorReporter(() => reporter)
 </script>
 

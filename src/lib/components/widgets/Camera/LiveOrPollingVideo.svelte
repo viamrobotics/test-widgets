@@ -115,7 +115,7 @@
 
 	function setMediaStream(mediaStream: MediaStream | null) {
 		if (mediaStream) {
-			pip?.setStream(cameraPipKey({ partID, resourceName }), mediaStream)
+			pip.setStream(cameraPipKey({ partID, resourceName }), mediaStream)
 		}
 
 		if (videoElement) {
@@ -239,7 +239,7 @@
 		return () =>
 			untrack(() => {
 				disableStream().then(() => {
-					pip?.setStream(cameraPipKey({ partID, resourceName }), null)
+					pip.setStream(cameraPipKey({ partID, resourceName }), null)
 					setMediaStream(null)
 				})
 			})

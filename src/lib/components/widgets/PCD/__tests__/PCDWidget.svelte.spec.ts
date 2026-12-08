@@ -12,8 +12,6 @@ import { CANVAS_FITS } from '../../../MediaFrame/media-fit'
 import Subject from '../PCDWidget.svelte'
 import { pcd } from './fixtures/pcd.ts'
 
-const pipHost = vi.hoisted(() => ({ available: false }))
-
 const SCENE_WIDTH = '160px'
 
 const centeredData = new TextEncoder().encode(
@@ -197,17 +195,14 @@ function renderedDirectionOf(scenes: Scene[], axis: Vector3Tuple) {
 }
 
 vi.mock('#lib/pip/context.svelte.js', () => ({
-	usePip: () =>
-		pipHost.available
-			? {
-					error: undefined,
-					readyState: 'inactive',
-					key: undefined,
-					toggle: async () => {},
-					setStream: () => {},
-					setRate: () => {},
-				}
-			: undefined,
+	usePip: () => ({
+		error: undefined,
+		readyState: 'inactive',
+		key: undefined,
+		toggle: async () => {},
+		setStream: () => {},
+		setRate: () => {},
+	}),
 }))
 
 describe('PCD widget', () => {
@@ -218,7 +213,6 @@ describe('PCD widget', () => {
 	})
 
 	afterEach(() => {
-		pipHost.available = false
 		document.body.style.width = ''
 	})
 
@@ -235,7 +229,6 @@ describe('PCD widget', () => {
 	})
 
 	it('offers the screenshot, picture-in-picture, and raw data downloads', () => {
-		pipHost.available = true
 		render(Subject, { data, label })
 
 		expect(screen.getByRole('button', { name: /screenshot/iu })).toBeInTheDocument()

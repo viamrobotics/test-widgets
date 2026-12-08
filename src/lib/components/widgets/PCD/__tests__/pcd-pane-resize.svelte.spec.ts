@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { MediaFitState } from '../../../MediaFrame/media-fit.svelte'
 
 import { CANVAS_FITS } from '../../../MediaFrame/media-fit'
-import Subject from '../PCDWidget.svelte'
+import Subject from './fixtures/PCDWidgetInProvider.svelte'
 import { pcd } from './fixtures/pcd.ts'
 
 const data = new TextEncoder().encode(pcd)

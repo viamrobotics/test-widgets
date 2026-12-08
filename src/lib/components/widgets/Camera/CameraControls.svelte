@@ -303,7 +303,7 @@
 	)
 
 	$effect(() => {
-		if (pip && pip.key === pictureInPicture.key) {
+		if (pip.key === pictureInPicture.key) {
 			pip.setRate(refetchInterval.current)
 		}
 	})

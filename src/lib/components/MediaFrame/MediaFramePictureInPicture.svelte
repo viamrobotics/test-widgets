@@ -19,7 +19,6 @@
 
 	const frame = useMediaFrame('PictureInPicture')
 
-	// With no `WidgetsProvider` above the frame, picture-in-picture hides instead of throwing.
 	const pip = usePip()
 
 	// Firefox plays any video in picture-in-picture natively, so it gets no button of its own.
@@ -27,7 +26,7 @@
 	let isFirefox = $state<boolean>()
 	let pictureInPictureError = $state<Error | null>(null)
 
-	const isLoading = $derived(pip?.readyState === 'loading' && pip.key === pictureInPicture.key)
+	const isLoading = $derived(pip.readyState === 'loading' && pip.key === pictureInPicture.key)
 	const blockedReason = $derived(
 		frame.notStartedReason ??
 			(isLoading ? 'Wait for picture-in-picture to finish loading.' : undefined)
@@ -44,7 +43,7 @@
 	})
 
 	async function togglePictureInPicture() {
-		if (!pip || blockedReason !== undefined) return
+		if (blockedReason !== undefined) return
 		const { key, camera, stream } = pictureInPicture
 		try {
 			if (stream) pip.setStream(key, stream() ?? null)
@@ -59,7 +58,7 @@
 	}
 </script>
 
-{#if pip && isFirefox === false}
+{#if isFirefox === false}
 	<HeldBack reason={blockedReason}>
 		{#snippet children(heldBack)}
 			<button

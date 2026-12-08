@@ -248,11 +248,19 @@ export function providePip(): PipContext {
 }
 
 /**
- * The page's picture-in-picture player, or `undefined` with no `WidgetsProvider` above the caller.
- * Call it during component setup.
+ * The page's picture-in-picture player. Call it during component setup.
+ *
+ * @throws When no `WidgetsProvider` sits above the caller.
  */
-export function usePip(): PipContext | undefined {
-	return getContext<PipContext | undefined>(PIP_KEY)
+export function usePip(): PipContext {
+	const context = getContext<PipContext | undefined>(PIP_KEY)
+	if (!context) {
+		throw new Error(
+			'Picture-in-picture needs a <WidgetsProvider> above it. Wrap the page once in <WidgetsProvider>, imported from @viamrobotics/test-widgets.'
+		)
+	}
+
+	return context
 }
 
 function createPipMedia(): PipMedia {

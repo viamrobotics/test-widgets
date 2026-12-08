@@ -146,7 +146,7 @@ Install these in your app. The ranges come from this package's `peerDependencies
 Mount these once, above any widget:
 
 - `ViamProvider` from `@viamrobotics/svelte-sdk`, with `dialConfigs` for each part a widget talks to. A widget outside it throws.
-- `WidgetsProvider` from `@viamrobotics/test-widgets`, once per page, below `ViamProvider`. A widget with resource state outside it throws. It also runs the page's Picture-in-picture player, and a media widget outside it hides that action.
+- `WidgetsProvider` from `@viamrobotics/test-widgets`, once per page, below `ViamProvider`. It also runs the page's Picture-in-picture player. A widget with resource state or a media frame throws outside it.
 
 Each widget takes the `partID` and `resourceName` of the resource it controls.
 

@@ -11,7 +11,7 @@ This page shows two ways to lay out the `Camera` widgets on one page: a test car
 
 Both recipes wrap their widgets in one `<WidgetsProvider>`. The widgets for one camera find each other through it by `partID` and `resourceName`, so no prop wires one widget to another. The camera widgets share no conflict group, so every one is always live. `LiveFeed`'s Resolution row drops a press while its own call is in flight.
 
-`WidgetsProvider` also runs the page's one Picture-in-picture player, which serves cameras from every part. Keep it below `ViamProvider`, because the player opens camera clients through it. Without a `WidgetsProvider`, `LiveFeed` and the media frame in other widgets hide their Picture-in-picture action.
+`WidgetsProvider` also runs the page's one Picture-in-picture player, which serves cameras from every part. Keep it below `ViamProvider`, because the player opens camera clients through it. Without a `WidgetsProvider`, `LiveFeed` and every widget with a media frame throw.
 
 `GetPointCloud` needs a camera that reports point cloud support. Read `supportsPcd` from `GetProperties` and leave the widget out when it is `false`.
 
