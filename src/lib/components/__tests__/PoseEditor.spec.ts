@@ -268,14 +268,11 @@ describe('PoseEditor', () => {
 		}
 	)
 
-	it.each(rowCases)(
-		'keeps each axes row on one line $name in two columns',
-		async (rowCase) => {
-			await renderRows(POSE_TWO_COLUMN_PX + MARGIN_FLOOR_PX, rowCase)
+	it.each(rowCases)('keeps each axes row on one line $name in two columns', async (rowCase) => {
+		await renderRows(POSE_TWO_COLUMN_PX + MARGIN_FLOOR_PX, rowCase)
 
-			expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
-		}
-	)
+		expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
+	})
 
 	it.each([{ group: 'Position, mm' }, { group: 'Orientation' }])(
 		'fits the $group row in the row width with the margin floor to spare',
