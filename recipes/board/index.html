@@ -54,7 +54,15 @@
 <p>Each recipe below is a Svelte component. Pass it your machine part’s <code dir="auto">partID</code> and the resource’s <code dir="auto">resourceName</code>.</p>
 <div class="sl-heading-wrapper level-h2"><h2 id="test-card">Test card</h2><a class="sl-anchor-link" href="#test-card"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Test card”</span></a></div>
 <p>Each section is headed by the API method it calls. Each pin widget draws its own Pin field. A host that holds one pin for all seven, such as a shared Pin field of its own, passes it as <code dir="auto">pin</code> to <code dir="auto">SetGpio</code>, <code dir="auto">GetGpio</code>, <code dir="auto">SetPwm</code>, <code dir="auto">Pwm</code>, <code dir="auto">SetPwmFrequency</code>, <code dir="auto">PwmFrequency</code>, and <code dir="auto">WriteAnalog</code>. Each then hides its Pin field, and an empty <code dir="auto">pin</code> disables its button with a hint. The layers take a second column from a 672 px container and a third from 896 px. The hidden cell fills the short mutator row at two columns.</p>
-<div data-nova-code-container="" data-nova-code-title="test-card.svelte" class="not-content relative overflow-hidden [&#x26;_pre]:relative [&#x26;_nova-code-copy-button]:opacity-0 [&#x26;:hover_nova-code-copy-button]:opacity-100 border border-solid border-(--sl-color-gray-5) rounded-md"><div class="hidden border-b border-solid border-b-(--sl-color-gray-5) bg-(--sl-color-bg) px-4 py-2 font-mono text-sm text-(--sl-color-gray-3) [div[data-nova-code-container][data-nova-code-title]_&#x26;]:block">test-card.svelte</div><pre class="astro-code astro-code-themes one-light github-dark-dimmed" style="--shiki-light:#383A42;--shiki-dark:#adbac7;--shiki-light-bg:#FAFAFA;--shiki-dark-bg:#22272e; overflow-x: auto;" tabindex="0" data-language="svelte"><code><span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">script</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF"> lang</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"ts"</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
+<div data-nova-code-container="" data-nova-code-title="test-card.svelte" class="not-content relative overflow-hidden [&#x26;_pre]:relative [&#x26;_nova-code-copy-button]:opacity-0 [&#x26;:hover_nova-code-copy-button]:opacity-100 border border-solid border-(--sl-color-gray-5) rounded-md"><div class="hidden border-b border-solid border-b-(--sl-color-gray-5) bg-(--sl-color-bg) px-4 py-2 font-mono text-sm text-(--sl-color-gray-3) [div[data-nova-code-container][data-nova-code-title]_&#x26;]:block">test-card.svelte</div><pre class="astro-code astro-code-themes one-light github-dark-dimmed" style="--shiki-light:#383A42;--shiki-dark:#adbac7;--shiki-light-bg:#FAFAFA;--shiki-dark-bg:#22272e; overflow-x: auto;" tabindex="0" data-language="svelte"><code><span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">script</span></span>
+<span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">	module</span></span>
+<span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">	lang</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"ts"</span></span>
+<span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
+<span class="line"><span style="--shiki-light:#A626A4;--shiki-dark:#F47067">	const</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF"> LAYER_GRID_CLASS</span><span style="--shiki-light:#0184BC;--shiki-dark:#F47067"> =</span></span>
+<span class="line"><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">		'grid grid-cols-1 border-t border-light *:p-2 @2xl:grid-cols-2 @4xl:grid-cols-3 *:min-w-0 *:*:grow *:border-b *:border-light @2xl:*:border-r @2xl:*:nth-[2n]:border-r-0 @4xl:*:nth-[2n]:border-r @4xl:*:nth-[3n]:border-r-0'</span></span>
+<span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">&#x3C;/</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">script</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
+<span class="line"></span>
+<span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">script</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF"> lang</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"ts"</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#A626A4;--shiki-dark:#F47067">	import</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7"> { </span><span style="--shiki-light:#E45649;--shiki-dark:#ADBAC7">Board</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">, </span><span style="--shiki-light:#E45649;--shiki-dark:#ADBAC7">WidgetsProvider</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7"> } </span><span style="--shiki-light:#A626A4;--shiki-dark:#F47067">from</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF"> '@viamrobotics/test-widgets'</span></span>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#A626A4;--shiki-dark:#F47067">	interface</span><span style="--shiki-light:#C18401;--shiki-dark:#F69D50"> Props</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7"> {</span></span>
@@ -63,17 +71,14 @@
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">	}</span></span>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#A626A4;--shiki-dark:#F47067">	const</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7"> { </span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">partID</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">, </span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">resourceName</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7"> }</span><span style="--shiki-light:#0184BC;--shiki-dark:#F47067">:</span><span style="--shiki-light:#C18401;--shiki-dark:#F69D50"> Props</span><span style="--shiki-light:#0184BC;--shiki-dark:#F47067"> =</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7"> $</span><span style="--shiki-light:#4078F2;--shiki-dark:#DCBDFB">props</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">()</span></span>
-<span class="line"></span>
-<span class="line"><span style="--shiki-light:#A626A4;--shiki-dark:#F47067">	const</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF"> LAYER_GRID_CLASS</span><span style="--shiki-light:#0184BC;--shiki-dark:#F47067"> =</span></span>
-<span class="line"><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">		'grid grid-cols-1 border-t border-light *:p-2 @2xl:grid-cols-2 @4xl:grid-cols-3 *:min-w-0 *:*:grow *:border-b *:border-light @2xl:*:border-r @2xl:*:nth-[2n]:border-r-0 @4xl:*:nth-[2n]:border-r @4xl:*:nth-[3n]:border-r-0'</span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">&#x3C;/</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">script</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">&#x3C;</span><span style="--shiki-light:#C18401;--shiki-dark:#8DDB8C">WidgetsProvider</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">	&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF"> class</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"@container mx-auto w-full max-w-4xl"</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">		&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span></span>
-<span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">			role</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"group"</span></span>
 <span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">			aria-label</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"Mutators"</span></span>
 <span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">			class</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#CA1243;--shiki-dark:#F47067">{</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">LAYER_GRID_CLASS</span><span style="--shiki-light:#CA1243;--shiki-dark:#F47067">}</span></span>
+<span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">			role</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"group"</span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">		></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">			&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF"> class</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"flex flex-col"</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">				&#x3C;</span><span style="--shiki-light:#C18401;--shiki-dark:#8DDB8C">Board</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">.</span><span style="--shiki-light:#C18401;--shiki-dark:#8DDB8C">SetGpio</span></span>
@@ -106,15 +111,15 @@
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">				/></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">			&#x3C;/</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">			&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span></span>
-<span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">				aria-hidden</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"true"</span></span>
 <span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">				class</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"hidden @2xl:block"</span></span>
+<span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">				aria-hidden</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"true"</span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">			>&#x3C;/</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">		&#x3C;/</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">		&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span></span>
-<span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">			role</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"group"</span></span>
 <span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">			aria-label</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"Queries"</span></span>
 <span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">			class</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#CA1243;--shiki-dark:#F47067">{</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">LAYER_GRID_CLASS</span><span style="--shiki-light:#CA1243;--shiki-dark:#F47067">}</span></span>
+<span class="line"><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF">			role</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"group"</span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">		></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">			&#x3C;</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#986801;--shiki-dark:#6CB6FF"> class</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">=</span><span style="--shiki-light:#50A14F;--shiki-dark:#96D0FF">"flex flex-col"</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">				&#x3C;</span><span style="--shiki-light:#C18401;--shiki-dark:#8DDB8C">Board</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">.</span><span style="--shiki-light:#C18401;--shiki-dark:#8DDB8C">GetGpio</span></span>
@@ -154,7 +159,15 @@
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">			&#x3C;/</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">		&#x3C;/</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
 <span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">	&#x3C;/</span><span style="--shiki-light:#E45649;--shiki-dark:#8DDB8C">div</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span>
-<span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">&#x3C;/</span><span style="--shiki-light:#C18401;--shiki-dark:#8DDB8C">WidgetsProvider</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span></code></pre><nova-code-copy-button type="button" data-code="<script lang=&#x22;ts&#x22;>
+<span class="line"><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">&#x3C;/</span><span style="--shiki-light:#C18401;--shiki-dark:#8DDB8C">WidgetsProvider</span><span style="--shiki-light:#383A42;--shiki-dark:#ADBAC7">></span></span></code></pre><nova-code-copy-button type="button" data-code="<script
+	module
+	lang=&#x22;ts&#x22;
+>
+	const LAYER_GRID_CLASS =
+		&#x27;grid grid-cols-1 border-t border-light *:p-2 @2xl:grid-cols-2 @4xl:grid-cols-3 *:min-w-0 *:*:grow *:border-b *:border-light @2xl:*:border-r @2xl:*:nth-[2n]:border-r-0 @4xl:*:nth-[2n]:border-r @4xl:*:nth-[3n]:border-r-0&#x27;
+</script>
+
+<script lang=&#x22;ts&#x22;>
 	import { Board, WidgetsProvider } from &#x27;@viamrobotics/test-widgets&#x27;
 
 	interface Props {
@@ -163,17 +176,14 @@
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const LAYER_GRID_CLASS =
-		&#x27;grid grid-cols-1 border-t border-light *:p-2 @2xl:grid-cols-2 @4xl:grid-cols-3 *:min-w-0 *:*:grow *:border-b *:border-light @2xl:*:border-r @2xl:*:nth-[2n]:border-r-0 @4xl:*:nth-[2n]:border-r @4xl:*:nth-[3n]:border-r-0&#x27;
 </script>
 
 <WidgetsProvider>
 	<div class=&#x22;@container mx-auto w-full max-w-4xl&#x22;>
 		<div
-			role=&#x22;group&#x22;
 			aria-label=&#x22;Mutators&#x22;
 			class={LAYER_GRID_CLASS}
+			role=&#x22;group&#x22;
 		>
 			<div class=&#x22;flex flex-col&#x22;>
 				<Board.SetGpio
@@ -206,15 +216,15 @@
 				/>
 			</div>
 			<div
-				aria-hidden=&#x22;true&#x22;
 				class=&#x22;hidden @2xl:block&#x22;
+				aria-hidden=&#x22;true&#x22;
 			></div>
 		</div>
 
 		<div
-			role=&#x22;group&#x22;
 			aria-label=&#x22;Queries&#x22;
 			class={LAYER_GRID_CLASS}
+			role=&#x22;group&#x22;
 		>
 			<div class=&#x22;flex flex-col&#x22;>
 				<Board.GetGpio
