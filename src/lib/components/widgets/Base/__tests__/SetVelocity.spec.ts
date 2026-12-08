@@ -7,10 +7,15 @@ import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	MARGIN_FLOOR_PX,
+	measureOneLineWidth,
+} from '#lib/components/__tests__/fixtures/margin-floor.js'
 import { WIDTH_CLASS_PX } from '#lib/widget-size.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../SetVelocity.svelte'
+import { VELOCITY_AXES_ROW_PX } from '../velocity-breakpoints.ts'
 
 let user: ReturnType<typeof userEvent.setup>
 let setVelocity: (linear: Vector3, angular: Vector3) => void
@@ -32,6 +37,27 @@ async function setVector(group: RegExp, x: string, y: string, z: string) {
 	await replaceValue(fields.getByRole('spinbutton', { name: /^X/u }), x)
 	await replaceValue(fields.getByRole('spinbutton', { name: /^Y/u }), y)
 	await replaceValue(fields.getByRole('spinbutton', { name: /^Z/u }), z)
+}
+
+async function renderAtWidth(width: number) {
+	renderSubject({})
+	const host = screen.getByRole('group', { name: 'Linear' }).parentElement
+	if (!(host instanceof HTMLElement)) throw new Error('The widget rendered no root element')
+	host.style.width = `${width}px`
+	await document.fonts.ready
+}
+
+function countLines(group: string) {
+	const tops = within(screen.getByRole('group', { name: group }))
+		.getAllByRole('spinbutton')
+		.map((field) => field.getBoundingClientRect().top)
+	return new Set(tops).size
+}
+
+function queryAxesRow(group: string) {
+	const row = screen.getByRole('group', { name: group }).querySelector('[data-point-axes]')
+	if (!(row instanceof HTMLElement)) throw new Error(`${group} rendered no axes row`)
+	return row
 }
 
 describe('Base SetVelocity', () => {
@@ -147,4 +173,41 @@ describe('Base SetVelocity', () => {
 			})
 			.toEqual([])
 	})
+
+	it.each([
+		{ name: 'the xs class floor', width: WIDTH_CLASS_PX.xs, lines: 3 },
+		{
+			name: 'the margin floor below the row width',
+			width: VELOCITY_AXES_ROW_PX - MARGIN_FLOOR_PX,
+			lines: 3,
+		},
+		{
+			name: 'the margin floor above the row width',
+			width: VELOCITY_AXES_ROW_PX + MARGIN_FLOOR_PX,
+			lines: 1,
+		},
+	])('lays each vector out on $lines lines at $name', async ({ width, lines }) => {
+		await renderAtWidth(width)
+
+		expect({ linear: countLines('Linear'), angular: countLines('Angular') }).toEqual({
+			linear: lines,
+			angular: lines,
+		})
+	})
+
+	it.each([{ group: 'Linear' }, { group: 'Angular' }])(
+		'fits the $group row of -1000 in the row width with the margin floor to spare',
+		async ({ group }) => {
+			await renderAtWidth(VELOCITY_AXES_ROW_PX)
+			await setVector(new RegExp(`^${group}`, 'iu'), '-1000', '-1000', '-1000')
+
+			const needed = measureOneLineWidth(queryAxesRow(group))
+			const margin = VELOCITY_AXES_ROW_PX - needed
+
+			expect(
+				margin,
+				`${group} needs ${needed} px of the ${VELOCITY_AXES_ROW_PX} px row width, a ${margin} px margin against the ${MARGIN_FLOOR_PX} px floor`
+			).toBeGreaterThanOrEqual(MARGIN_FLOOR_PX)
+		}
+	)
 })

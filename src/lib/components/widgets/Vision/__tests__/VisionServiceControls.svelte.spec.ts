@@ -612,7 +612,7 @@ describe('VisionServiceControls', () => {
 			target.style.width = `${width.toString()}px`
 			document.body.append(target)
 
-			render(Subject, { props, target })
+			render(InWidgetsProvider, { props: { component: Subject, props }, target })
 			await waitForFrame(target)
 
 			expect(within(target).getByRole('button', { name: 'Legend' })).toHaveAttribute(

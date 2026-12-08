@@ -244,10 +244,10 @@
 		</div>
 	</div>
 
-	<!-- Two columns from the width where each holds Position's three axes and their reset buttons in one row, 22.75rem a column. -->
+	<!-- The widths are POSE_AXES_ROW_PX and POSE_TWO_COLUMN_PX in pose-editor-breakpoints.ts: an axes row on one line from 26.5rem, and two columns of that width from 53.5rem. -->
 	<div
 		aria-labelledby={headingId}
-		class="grid grid-cols-1 items-start gap-2 @min-[46rem]:grid-cols-2 @min-[46rem]:gap-2"
+		class="grid grid-cols-1 items-start gap-2 @min-[53.5rem]:grid-cols-2"
 		role="group"
 	>
 		<Point
@@ -258,6 +258,8 @@
 				}
 			}
 			label="Position, mm"
+			stacking="manual"
+			axesClass="flex-col @min-[26.5rem]:flex-row"
 			step={POSITION_STEP}
 			axes={{
 				x: { state: indicators.x?.state, describedBy: indicators.x && statusId('x') },
@@ -279,6 +281,8 @@
 				}
 			}
 			label="Orientation"
+			stacking="manual"
+			axesClass="flex-col @min-[26.5rem]:flex-row"
 			labels={ORIENTATION_LABELS}
 			step={ORIENTATION_STEP}
 			axes={{

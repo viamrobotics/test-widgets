@@ -96,6 +96,7 @@ export default defineConfig({
 					},
 					include: ['src/**/*.svelte.spec.ts', 'src/**/*.spec.ts'],
 					exclude: WEBGL_SPECS,
+					setupFiles: ['src/test/public-sans-setup.ts'],
 				},
 			},
 			{

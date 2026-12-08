@@ -8,7 +8,9 @@ import { assertExists } from '#lib/assert.js'
 import { type ComponentProps, createRawSnippet } from 'svelte'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { POSE_AXES_ROW_PX, POSE_TWO_COLUMN_PX } from '../pose-editor-breakpoints.ts'
 import Subject, { type PoseFieldStatus } from '../PoseEditor.svelte'
+import { MARGIN_FLOOR_PX, measureOneLineWidth } from './fixtures/margin-floor.ts'
 
 const defaultPose: Pose = { x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 90 }
 
@@ -30,7 +32,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
 	return render(Subject, { ...baseProps(), ...props })
 }
 
-function renderAtWidth(width: number) {
+function renderAtWidth(width: number, props: Partial<ComponentProps<typeof Subject>> = {}) {
 	const target = document.createElement('div')
 	document.body.append(target)
 	onTestFinished(() => {
@@ -38,7 +40,7 @@ function renderAtWidth(width: number) {
 	})
 
 	target.style.width = `${width}px`
-	return render(Subject, { props: baseProps(), target })
+	return render(Subject, { props: { ...baseProps(), ...props }, target })
 }
 
 function statusFor(overrides: Partial<PoseFieldStatus>) {
@@ -49,6 +51,42 @@ function statusFor(overrides: Partial<PoseFieldStatus>) {
 		isMoving: false,
 		...overrides,
 	})
+}
+
+interface RowCase {
+	name: string
+	useRadians: boolean
+	hasResets: boolean
+}
+
+const rowCases: RowCase[] = [
+	{ name: 'in degrees', useRadians: false, hasResets: false },
+	{ name: 'in radians', useRadians: true, hasResets: false },
+	{ name: 'in degrees with reset buttons', useRadians: false, hasResets: true },
+	{ name: 'in radians with reset buttons', useRadians: true, hasResets: true },
+]
+
+async function renderRows(width: number, { useRadians, hasResets }: Omit<RowCase, 'name'>) {
+	renderAtWidth(width, hasResets ? { fieldStatus: statusFor({}), onfieldreset: vi.fn() } : {})
+	if (useRadians) await userEvent.click(screen.getByRole('radio', { name: 'Radians' }))
+	await document.fonts.ready
+}
+
+function countLines(group: string) {
+	const tops = within(screen.getByRole('group', { name: group }))
+		.getAllByRole('spinbutton')
+		.map((field) => field.getBoundingClientRect().top)
+	return new Set(tops).size
+}
+
+function countAxisLines() {
+	return { position: countLines('Position, mm'), orientation: countLines('Orientation') }
+}
+
+function queryAxesRow(group: string) {
+	const row = screen.getByRole('group', { name: group }).querySelector('[data-point-axes]')
+	if (!(row instanceof HTMLElement)) throw new Error(`${group} rendered no axes row`)
+	return row
 }
 
 function renderHoldingEdits() {
@@ -187,74 +225,80 @@ describe('PoseEditor', () => {
 		])
 	})
 
-	it('stacks orientation under position at 735 px', () => {
-		renderAtWidth(735)
+	it.each([
+		{ name: 'under', width: POSE_TWO_COLUMN_PX - MARGIN_FLOOR_PX, columns: 1 },
+		{ name: 'beside', width: POSE_TWO_COLUMN_PX + MARGIN_FLOOR_PX, columns: 2 },
+	])('puts orientation $name position at $width px', ({ width, columns }) => {
+		renderAtWidth(width)
 
-		const position = screen.getByRole('group', { name: 'Position, mm' })
-		const orientation = screen.getByRole('group', { name: 'Orientation' })
+		const lefts = ['Position, mm', 'Orientation'].map(
+			(name) => screen.getByRole('group', { name }).getBoundingClientRect().left
+		)
 
 		expect(
-			orientation.getBoundingClientRect().top,
-			'orientation sits below the position row'
-		).toBeGreaterThan(position.getBoundingClientRect().bottom - 1)
+			new Set(lefts).size,
+			`columns at ${width} px, the margin floor from the ${POSE_TWO_COLUMN_PX} px two-column width`
+		).toBe(columns)
 	})
 
-	it('puts orientation beside position at 738 px', () => {
-		renderAtWidth(738)
+	it.each(rowCases)(
+		'stacks every axis $name at the margin floor below the row width',
+		async (rowCase) => {
+			await renderRows(POSE_AXES_ROW_PX - MARGIN_FLOOR_PX, rowCase)
 
-		const position = screen.getByRole('group', { name: 'Position, mm' })
-		const orientation = screen.getByRole('group', { name: 'Orientation' })
-
-		expect(orientation.getBoundingClientRect().top, 'orientation shares the position row').toBe(
-			position.getBoundingClientRect().top
-		)
-	})
-
-	it('puts θ in one row with the three orientation axes at 389 px', async () => {
-		renderAtWidth(389)
-		await document.fonts.ready
-
-		const rowTops = within(screen.getByRole('group', { name: 'Orientation' }))
-			.getAllByRole('spinbutton')
-			.map((field) => field.getBoundingClientRect().top)
-
-		expect(rowTops, 'the card-width Orientation container from the arm test card').toEqual(
-			Array.from({ length: 4 }, () => rowTops[0])
-		)
-	})
-
-	it('keeps θ in radians in one row with the three orientation axes at 389 px', async () => {
-		renderAtWidth(389)
-		await document.fonts.ready
-
-		await user.click(screen.getByRole('radio', { name: 'Radians' }))
-
-		function rowTops() {
-			return within(screen.getByRole('group', { name: 'Orientation' }))
-				.getAllByRole('spinbutton')
-				.map((field) => field.getBoundingClientRect().top)
+			expect(countAxisLines()).toEqual({ position: 3, orientation: 4 })
 		}
+	)
 
-		await expect
-			.poll(() => new Set(rowTops()).size, {
-				message: 'the card-width Orientation container from the arm test card, θ in radians',
-			})
-			.toBe(1)
-	})
+	it.each(rowCases)(
+		'puts each axes row on one line $name at the margin floor above the row width',
+		async (rowCase) => {
+			await renderRows(POSE_AXES_ROW_PX + MARGIN_FLOOR_PX, rowCase)
 
-	it('keeps the position axes on one row beside orientation at 738 px', () => {
-		renderAtWidth(738)
+			expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
+		}
+	)
 
-		const [first, second] = within(
-			screen.getByRole('group', { name: 'Position, mm' })
-		).getAllByRole('spinbutton')
+	it.each(rowCases)(
+		'keeps each axes row on one line $name at the margin floor below the two-column width',
+		async (rowCase) => {
+			await renderRows(POSE_TWO_COLUMN_PX - MARGIN_FLOOR_PX, rowCase)
 
-		assertExists(first, 'Expected a first position axis')
-		assertExists(second, 'Expected a second position axis')
+			expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
+		}
+	)
 
-		expect(first.getBoundingClientRect().top, 'the first two axes share a row').toBe(
-			second.getBoundingClientRect().top
-		)
+	it.each(rowCases)(
+		'keeps each axes row on one line $name in two columns',
+		async (rowCase) => {
+			await renderRows(POSE_TWO_COLUMN_PX + MARGIN_FLOOR_PX, rowCase)
+
+			expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
+		}
+	)
+
+	it.each([{ group: 'Position, mm' }, { group: 'Orientation' }])(
+		'fits the $group row in the row width with the margin floor to spare',
+		async ({ group }) => {
+			await renderRows(POSE_AXES_ROW_PX, { useRadians: true, hasResets: true })
+
+			const needed = measureOneLineWidth(queryAxesRow(group))
+			const margin = POSE_AXES_ROW_PX - needed
+
+			expect(
+				margin,
+				`${group} needs ${needed} px of the ${POSE_AXES_ROW_PX} px row width, a ${margin} px margin against the ${MARGIN_FLOOR_PX} px floor`
+			).toBeGreaterThanOrEqual(MARGIN_FLOOR_PX)
+		}
+	)
+
+	it('keeps the orientation row on one line for a value wider than its bounds declare', async () => {
+		renderAtWidth(POSE_AXES_ROW_PX + MARGIN_FLOOR_PX, {
+			pose: { ...defaultPose, oX: 123_456.789, theta: 123_456.789 },
+		})
+		await document.fonts.ready
+
+		expect(countLines('Orientation')).toBe(1)
 	})
 
 	it.each([
