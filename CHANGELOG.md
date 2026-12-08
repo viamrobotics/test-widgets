@@ -1,5 +1,129 @@
 # @viamrobotics/test-widgets
 
+## 1.0.0
+
+### Major Changes
+
+- 8069f7d: Motor widgets export as the `Motor` namespace, such as `Motor.SetPower`. `MotorWidget` and the flat `Motor*Widget` exports are removed.
+- 8e0d762: The gripper widgets export under the `Gripper` namespace, such as `Gripper.OpenGrab`. `GripperWidget` and the flat `Gripper*Widget` exports are removed.
+- d34e685: The switch widgets export under the `Switch` namespace: `Switch.SetPosition`. `SwitchWidget` and `SwitchPositionWidget` are removed.
+- 6ba0f05: The base widgets export under the `Base` namespace, such as `Base.QuickMove`. `BaseWidget` and the flat `Base*Widget` exports are removed.
+- 0ebba0f: The audio input widgets export under the `AudioInput` namespace, such as `AudioInput.Listen`. `AudioInputWidget` and `AudioInputGetPropertiesWidget` are removed.
+- 03a7e67: New required peer `@viamrobotics/visualization` 4: import its stylesheet and dedupe `three` in Vite. Peers rise to `three>=0.185`, `@threlte/core>=8.6.1`, `@threlte/extras>=9.22.3`.
+- 5e04c3f: Map Satellite and Follow controls are checkboxes, and `LngLatInput` fields are labeled Lat and Lng.
+- d3145f9: Requires `@viamrobotics/prime-editor` 0.2 as a peer.
+- dd8d89d: `clientForResource` is renamed `findResourceClient`. Import `findResourceClient` instead.
+- dd8d89d: `getResourceAPI` is renamed `formatResourceAPI`. Import `formatResourceAPI` instead.
+- 30057b9: The discovery widgets export as `Discovery.ResourcePreview`, which takes `onaddcomponent` and `componentPreview`, and `Discovery.DiscoverResources`. `DiscoveryWidget` is removed.
+- 5e04c3f: `FollowControls` drops `onChange` for `bind:following`, and `GeoPose` and `Waypoint` are removed.
+- d38c292: The SLAM widgets export under the `Slam` namespace, such as `Slam.Map`. `SlamWidget` and `SlamGetPositionWidget` are removed.
+- ad4dc57: The audio output widgets export under the `AudioOutput` namespace, such as `AudioOutput.PlayStream`. `AudioOutputWidget` and `AudioOutputGetPropertiesWidget` are removed.
+- 4686af5: The input controller widget exports as `InputController.WebGamepad`, which forwards only while "Forward gamepad" is on. `InputControllerWidget` is removed.
+- 5e04c3f: Remove navigation widgets, `NavigationMap`, `NavigationTab`, and every type they exported until SDK 0.78's API is supported.
+- 69e5384: The servo widgets export under the `Servo` namespace, such as `Servo.Move`. `ServoWidget` and the flat `Servo*Widget` exports are removed.
+- af67cf4: The movement sensor widgets export under the `MovementSensor` namespace, such as `MovementSensor.GetPosition`. `MovementSensorWidget` and the flat `MovementSensor*Widget` exports are removed.
+- c7689cc: The board widgets export under the `Board` namespace, such as `Board.GetGpio`. `BoardWidget` and `BoardReadWritePinsWidget` are removed.
+- 2d8cc98: `@viamrobotics/prime-core` is no longer a peer dependency, and `svelte-tweakpane-ui` is no longer a dependency. No widget uses either.
+- a819a8d: Replace `./registry` with `./widgets`: `resourceWidgets` and `widgetsForResource`. Widget ids move from kebab-case to camelCase keys. `ResourceAPIWidget` is removed.
+- eb65431: Requires `@viamrobotics/prime-controls` 0.12, `@viamrobotics/prime-ui` 0.10, and `@viamrobotics/tailwind-config` 1.16, the versions `@viamrobotics/prime-map` 0.3 depends on.
+- 58dba5b: Requires `@viamrobotics/prime-controls` 0.11.1, `@viamrobotics/prime-ui` 0.9, `@viamrobotics/tailwind-config` 1.15, and `@tanstack/svelte-query` 6 as peers.
+- 221c31e: `WidgetsProvider` runs the page's Picture-in-picture player, for cameras on any part. `providePip` and `usePip` are removed. Delete the `providePip` call. A media widget outside a `WidgetsProvider` hides its Picture-in-picture action.
+- 063b3b2: The power sensor widgets export under the `PowerSensor` namespace: `PowerSensor.GetVoltage`, `PowerSensor.GetCurrent`, and `PowerSensor.GetPower`. `PowerSensorWidget`, `PowerSensorGetVoltageWidget`, `PowerSensorGetCurrentWidget`, and `PowerSensorGetPowerWidget` are removed.
+- d3145f9: The motion Move widget exports as `Motion.Move`. `MotionServiceWidget` and `MotionMoveWidget` are removed.
+- 97a8ab7: The encoder widgets export under the `Encoder` namespace: `Encoder.GetPosition`. `EncoderWidget` and `EncoderGetPositionWidget` are removed.
+- 9acef4e: The vision widgets export under the `Vision` namespace, such as `Vision.OverlayFeed`. `VisionServiceWidget`, `labelToColor`, `getImageSize`, and `Size` are removed.
+- b89f023: The ML model widgets export under the `MLModel` namespace: `MLModel.Metadata` and `MLModel.Infer`. `MLModelServiceWidget` and `MLModelServiceMetadataWidget` are removed.
+- dd8d89d: `SlamMap2D` takes `onclick` in place of `onClick`. Component events are lowercase, like DOM events.
+- 5e04c3f: `useMapLibre` and its hooks return plain reactive values instead of stores.
+- 5d0cf20: Arm widgets export as the `Arm` namespace. `ArmWidget`, the flat `Arm*Widget` exports, and the `quick-move` widget are removed.
+- 292c487: The sensor widget exports under the `Sensor` namespace: `Sensor.GetReadings`. `SensorWidget` is removed.
+- 221076a: The gantry widgets export under the `Gantry` namespace, such as `Gantry.Home`. `GantryWidget` and the flat `Gantry*Widget` exports are removed.
+- 5e04c3f: `CenterControls` remembers the map view only when given a `storageKey`.
+- 6aadafd: The button widget exports under the `Button` namespace: `Button.Push`. `ButtonWidget` and `ButtonPushWidget` are removed.
+- 5e04c3f: Root `MapLibre` and the map exports now come from `@viamrobotics/prime-map`. `MapLibre` drops `onCreate`, `onMove`, and `onResize`.
+- 2d8cc98: The deprecated `hasWidget` export is removed. Use `isKnownResource`.
+- f9f21bf: Camera, vision, and point cloud widgets throw when no `WidgetsProvider` sits above them, as the other widgets do. They used to render without picture-in-picture. Wrap the page once in `WidgetsProvider`.
+- 4ed53b4: The camera widgets export under the `Camera` namespace: `Camera.LiveFeed`. `CameraWidget` and `LiveOrPollingVideo` are removed.
+- 58dba5b: Widgets no longer pad themselves. A widget draws flush to its own box, so camera, point cloud, and map media fill the widget's width. The host adds the space around each widget, for example `p-2` on the element that holds it. A widget's `size` still measures its own box, without that padding. Without their own padding, 40 widgets list one height band lower in `resourceWidgets`, such as the arm `Jog` at `md`, every `IsMoving` at `sm`, and the gantry `MoveToPosition` at `lg`.
+
+### Minor Changes
+
+- 221076a: Add `Gantry.GetLengths`, `Gantry.Stop`, and `Gantry.HomingStatus`, registered for the gantry resource as `getLengths`, `stop`, and `homingStatus`.
+- 063b3b2: Add `PowerSensor.GetBatteryPercent`, with the charging state when reported, `PowerSensor.GetReadings`, and `PowerSensor.ReadingHistory`, a line of recent samples.
+- d34e685: Add `Switch.GetPosition` and `Switch.GetNumberOfPositions`.
+- 8069f7d: `RefetchController` becomes a poll control: a Pause/Resume toggle, then the rate picker or Refresh. Adds 500 ms, drops "Manual refresh".
+- 4ed53b4: Add `Camera.GetImages`, `Camera.GetPointCloud`, and `Camera.GetProperties`. `GetImages` takes any list of source names and draws one frame per returned image.
+- ab90aa5: Resolve `doCommand` and `getStatus` by key for any resource. The `/widgets` entry exports `commonWidgets`, which holds the two as `api` widgets with a `size`, and `resolveResourceWidget(resource, key)`, which checks the resource's own entry and then `commonWidgets`. Generic components and services, pose trackers, data managers, and APIs a module defines have no entry in `resourceWidgets`, and both keys resolve for them too. `widgetsForResource` and each entry's key order are unchanged.
+- ab90aa5: Let a host save the DoCommand input. `ResourceDoCommandWidget`, the component `doCommand` resolves to, takes a bindable `input`, the command text. Bind it with `bind:input`, or `bind:input={get, set}` to save each edit. Without a binding it keeps the input in local storage as before.
+- 8069f7d: Line up the label column in every widget that stacks labeled readouts or fields. The column is as wide as the widest label, up to 40% of the widget, so a short label no longer leaves room unused and a readout such as `GetPower`'s no longer truncates beside a fixed 124 px label.
+- 8e0d762: Rebuild the gripper widgets on `@viamrobotics/prime-controls`.
+- 58dba5b: Section error indicators are named for their method, such as "Stop: 1 error, copy to clipboard".
+- ab90aa5: Add a GetStatus widget, exported as `ResourceGetStatusWidget`. It reads the resource's `getStatus` and shows the result as read-only JSON, with Pause, Refresh, and a rate picker. Inside a host's `Section.Scope` it registers its method, loading state, and errors there. A resource whose client the UI does not hold, such as an ML model service, shows a notice that GetStatus is not supported in the UI.
+- 58dba5b: Export `./styles.css`, a Tailwind entry that generates the widgets' classes and loads prime-map's stylesheet in a host app.
+- 30057b9: `Discovery.ResourcePreview` groups variants per resource with an attribute picker. `Discovery.DiscoverResources` runs on press, and each result copies its config.
+- d3145f9: Rebuild the motion Move widget on `@viamrobotics/prime-controls`, with its extra arguments in a JSON editor.
+- 69e5384: Add `Servo.MoveTo`, registered for the servo resource as `moveTo`.
+- 8e0d762: Add `Gripper.Status`, `Gripper.GetCurrentInputs` and `Gripper.GoToInputs`.
+- 97a8ab7: The polling encoder widgets can be paused, refreshed by hand, and set to a slower or faster rate.
+- ab90aa5: Add `widgetKeyFromLegacyId(api, id)` to the `/widgets` entry. It converts a widget id saved against 0.20.0, plus the resource's API triplet, to its catalog key, or `undefined` for a removed id or one 0.20.0 did not have on that triplet. Most ids only change case. The arm's `quick-move`, which jogged each joint, becomes `joints`, and its `manual-mode` becomes `manualMode`. `do-command` and `get-status` become the common keys for any triplet.
+
+  `widgetKeyFromLegacyId` is deprecated from the start, and will be removed in an upcoming release. Convert saved ids once and store the keys.
+
+- 03a7e67: The point cloud view gains measure, Fit scene in view, Reset camera, and orthographic. "Camera up vector" becomes "Up axis".
+- a819a8d: Add `WidgetsProvider`, required once per page above any widget that shares state for one resource.
+- 5d0cf20: Rebuild the arm widgets on `@viamrobotics/prime-controls`, and add Jog, Joints, GetEndPosition, SetManualMode, GetManualMode, and GetProperties.
+- 4686af5: Add `InputController.GetEvents`, the last event of each control with a poll control, and `InputController.TriggerEvent`, which sends any event.
+- 84d73a2: `DoCommandWidget` edits in prime-editor's `CodeEditor`, shows JSON errors under it, and reads "Execute failed" when a command fails.
+- 97a8ab7: Add `Encoder.GetProperties`, `Encoder.ResetPosition`, and `Encoder.ZeroPosition`, a readout of each supported position type with a confirmed reset.
+- 221c31e: `createAddImageToDatasetContext` accepts a host form, `{ form, onconfirm }`, and `useAddToDatasetAction` reads it for a media frame.
+- 221076a: Rebuild the gantry widgets on `@viamrobotics/prime-controls`.
+- 5d0cf20: Join each field's reset button to its frame with the `NumberField` and `Point` `action` prop, in the servo, gripper, gantry, and arm pose editors. The button now stays drawn and dims while the field is unedited, instead of hiding.
+- 9acef4e: `Vision.OverlayFeed` draws every object over the camera's point cloud, and each listed object opens in a Preview scene.
+- c7689cc: Add one `Board` widget per API method, and the `Board.Pin`, `Board.AnalogReader`, `Board.DigitalInterrupt` and `Board.PowerMode` controls.
+- 9d99e7b: Every `resourceWidgets` widget carries a `size` of type `WidgetSize`. `WIDTH_CLASS_PX` and `HEIGHT_BAND_PX` give its classes and bands in px.
+- 84d73a2: The operations and sessions panel can pause, refresh, and pick its polling rate. A failed Kill reads "Kill failed".
+- 6ba0f05: Rebuild the base widgets on `@viamrobotics/prime-controls`.
+- 4ed53b4: The point cloud frames of `Camera.GetPointCloud` and `Camera.LiveFeed` gain Add to dataset when the host provides a dataset form.
+- 69e5384: Rebuild the servo widgets on `@viamrobotics/prime-controls`.
+- af67cf4: Add `MovementSensor.GetLinearVelocity`, `GetAngularVelocity`, `GetLinearAcceleration`, `GetProperties`, `GetReadings`, and `PositionMap`, a position and heading map. `@viamrobotics/prime-map` is now a dependency.
+- 8069f7d: Rebuild the motor widgets on `@viamrobotics/prime-controls`, and add Move, ResetZeroPosition, GetPosition, GetProperties, Stop, and IsPowered.
+- 97a8ab7: `Encoder.GetPosition` gains a Position type field for ticks or degrees, starting on a type the encoder supports.
+- 063b3b2: The polling power sensor widgets can be paused, refreshed by hand, and set to a slower or faster rate.
+- 9acef4e: `Vision.CaptureAllFromCamera` can ask for 3D detections and shows them with the response's `extra`. `Vision.GetProperties` shows whether 3D detections are supported.
+- d38c292: `Slam.GetPosition` shows the pose as returned, in millimeters, and copies it unconverted. It draws the poll control.
+- 58dba5b: Export `Section`, whose `Section.Scope` lets a host draw the frame around a widget.
+- b89f023: `MLModel.Infer` sends typed input tensors seeded from metadata, checks data against shape, and shows each output's type, shape, and values.
+- 6ba0f05: Add `Base.GetProperties`, registered for the base resource as `getProperties`.
+- c7689cc: Rebuild the board widgets on `@viamrobotics/prime-controls`.
+- 69e5384: `Servo.Move` takes `minDegrees` and `maxDegrees` and holds Execute back outside them. `Servo.Stop` needs a `WidgetsProvider` above it.
+- 84d73a2: `CustomControlWidget` sizes its frame from guest layout reports, with no viewport cap, and takes a bounded `onlayout` prop.
+
+### Patch Changes
+
+- 84d73a2: `CustomControlWidget` shows prime's progress bar while loading and stops it at the first guest message.
+- 5d0cf20: Draw the arm Jog control's "Position in world" values as readout boxes, with the axis label inside each box and the unit at its right edge, matching the movement sensor readouts. The boxes stack one per line until three fit side by side without cutting a value short.
+- 5d0cf20: Shorten the arm `MoveToPosition` banner copy so it fits on one line at card width. When the arm has no frame, the banner shows the title "No obstacle avoidance" with the reason below it.
+- 221c31e: A dataset context made without a handler no longer offers Add to dataset.
+- 4ed53b4: The camera feed reports the pixel under the cursor once a frame is drawn, instead of reading 0x0.
+- 8069f7d: Put the fields of the base `Spin`, `MoveStraight`, `SetPower` and `SetVelocity` widgets and the motor `SetPower`, `SetRPM`, `GoFor`, `GoTo` and Quick move widgets below their heading, as in every other widget. In a wide container they sat beside the heading instead.
+- 8069f7d: Buttons that call the machine, such as Execute, Get, Move, and Retry, now draw dark. Buttons that only change the form, such as Set fields, Add tensor, Cancel, and Copy, stay light. Press-and-hold and on/off buttons stay light at rest.
+- 5d0cf20: Drop the "Jogging executes immediately on release" warning from the arm `MoveToJointPositions` jogging mode. It no longer matched the behavior, since steps and slider drags send once the presses stop, and no other jog widget shows one.
+- 221076a: Give the gantry Quick move's Step field a real label, styled like Speed's, with its hint button beside the label. Step and Speed now share one label column, so their controls line up.
+- 8e0d762: Drop the state icon inside the gripper `GoToInputs` fields. A field with an invalid number or a drift warning shows it through its frame color and the message below, as every other field does.
+- 221c31e: Line up held-back fields with the other fields in their widget. A field that cannot take a change right now, such as GetAudio's fields during a capture or the servo slider during another move, no longer sits inside a tooltip wrapper. It still reads as disabled and keeps focus, and a screen reader still hears the reason, but the reason no longer shows in a tooltip on hover or focus. Buttons keep their tooltips.
+- 2d8cc98: Test fixtures no longer ship in `dist`.
+- 5d0cf20: Draw the jog rows in the arm `Jog`, `Joints` and `MoveToJointPositions` widgets and the gantry and servo Quick move widgets like every other field. The row label takes the field label style and shares one label column with the fields beside it. The value shows in a readout box at the right of the slider, and a move in progress colors that box instead of a badge above the track. The rows lose their dividers and take the field spacing. In a narrow pane the slider moves to its own line below the step buttons, so it keeps a usable length.
+- 5e04c3f: The `maplibre-gl` peer range is `^6`, matching prime-map.
+- 58dba5b: Draw a control's title in the same monospace face as a method name, so control and API widget headings match.
+- af67cf4: Draw the movement sensor velocity, acceleration, and orientation readouts with the axis label inside each box at its left, as a `Point` field draws it. The labels no longer sit on their own line above the values. The boxes stack one per line until the widget is wide enough to show every value side by side without cutting it short.
+- 5d0cf20: Bound the pose editor's orientation fields. OX, OY, and OZ step within ±1, and θ within ±180° or ±π rad. Typing outside the bounds still works. With the shorter values, the four orientation fields share one row in a 389 px container in either unit.
+- 1169ebd: The pose editor's axes share one row from 424 px and Position sits beside Orientation from 856 px, and the base velocity axes share one row from 448 px, so these layouts no longer shift with platform or font.
+- 5d0cf20: Put the pose editor's θ field in one row with OX, OY and OZ, as the fourth Orientation axis, with its label inside the field like theirs. The orientation fields drop their per-field reset buttons so the four fit at card width. "Set fields to current" still resets them, and the position fields keep theirs.
+- 3487d42: The board Set PWM and Set PWM frequency widgets put Pin beside the value from 360 px and stack them below it.
+- 58dba5b: Widgets no longer draw an information icon beside their heading. Its text restated the method's docs, which the method name in the heading links to.
+- dd8d89d: The Cloud SLAM notice drops the stray period after its "Learn more" link.
+- 221c31e: Keep a feed running after Start feed. With "Start feed automatically" off, the camera point cloud, the camera image feed, and the vision service image and object point clouds went back to their start splash within a second of pressing Start, whenever the machine refreshed.
+
 ## 0.20.0
 
 ### Minor Changes
