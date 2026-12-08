@@ -1,5 +1,11 @@
 # @viamrobotics/test-widgets
 
+## 1.0.1
+
+### Patch Changes
+
+- c7c6d1a: The package root now exports `useSectionScope` and its `SectionScope` type, so a host can read the nearest `Section.Scope`'s errors, method, and docs link.
+
 ## 1.0.0
 
 ### Major Changes
