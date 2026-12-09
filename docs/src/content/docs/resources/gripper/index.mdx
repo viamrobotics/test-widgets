@@ -9,7 +9,7 @@ import controlInterface from '$recipes/gripper/control-interface.svelte?raw'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
 
-The `Gripper` widgets open, close, and stop a Viam gripper and read its state.
+The `Gripper` widgets open, close, and stop a Viam gripper, move it to a percent open, and read its state.
 
 <WidgetList namespace="Gripper" />
 
@@ -27,7 +27,7 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 ### Test card
 
-Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container.
+Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container. The percent-open rows appear only for a gripper that supports percent open. See [Percent open](#percent-open).
 
 <Code
 	code={testCard}
@@ -37,7 +37,7 @@ Each section is headed by the API method it calls. Paired widgets sit side by si
 
 ### Control interface
 
-[`Gripper.Status`](#gripper-status) reads IsMoving and IsHoldingSomething as one pill. [`Gripper.OpenGrab`](#gripper-open-grab) holds Open and Grab in one section. It shares the motion group, so a press in it disables [`Gripper.GoToInputs`](#gripper-go-to-inputs), [`Gripper.Open`](#gripper-open), and [`Gripper.Grab`](#gripper-grab).
+[`Gripper.Status`](#gripper-status) reads IsMoving and IsHoldingSomething as one pill. [`Gripper.OpenGrab`](#gripper-open-grab) holds Open and Grab in one section. It shares the motion group, so a press in it disables [`Gripper.GoToInputs`](#gripper-go-to-inputs), [`Gripper.Open`](#gripper-open), and [`Gripper.Grab`](#gripper-grab). [`Gripper.PercentOpen`](#gripper-percent-open) adds a slider below it for a gripper that supports percent open.
 
 <Code
 	code={controlInterface}
@@ -45,11 +45,17 @@ Each section is headed by the API method it calls. Paired widgets sit side by si
 	meta='title="control-interface.svelte"'
 />
 
+## Percent open
+
+[`Gripper.PercentOpen`](#gripper-percent-open), [`Gripper.SetPercentOpen`](#gripper-set-percent-open), and [`Gripper.GetPercentOpen`](#gripper-get-percent-open) use the normalized opening, from 0% (closed, where Grab goes) to 100% (open, where Open goes). Each reads `GetProperties` once on mount and renders nothing until the gripper reports `percent_open_supported`. A gripper without it, or a viam-server too old to answer, shows only Open, Grab, and Stop. [`Gripper.GetProperties`](#gripper-get-properties) shows the answer.
+
+SetPercentOpen blocks until the gripper gets there. The slider in [`Gripper.PercentOpen`](#gripper-percent-open) keeps at most one call in flight: a value chosen meanwhile waits and is sent when the call returns, and a newer value replaces it. [`Gripper.Stop`](#gripper-stop) drops the waiting value.
+
 ## Conflict groups
 
-Every widget that moves the gripper shares one group, the motion group. Its members are [`Gripper.OpenGrab`](#gripper-open-grab), [`Gripper.Open`](#gripper-open), [`Gripper.Grab`](#gripper-grab), and [`Gripper.GoToInputs`](#gripper-go-to-inputs).
+Every widget that moves the gripper shares one group, the motion group. Its members are [`Gripper.OpenGrab`](#gripper-open-grab), [`Gripper.Open`](#gripper-open), [`Gripper.Grab`](#gripper-grab), [`Gripper.GoToInputs`](#gripper-go-to-inputs), [`Gripper.PercentOpen`](#gripper-percent-open), and [`Gripper.SetPercentOpen`](#gripper-set-percent-open).
 
-While one call is in flight the other members are disabled. A press during an in-flight call is dropped and never queued. [`Gripper.Stop`](#gripper-stop) joins no group and always sends.
+While one call is in flight the other members are disabled. A press during an in-flight call is dropped and never queued. The one exception is the PercentOpen slider's own waiting value, described in [Percent open](#percent-open), which holds the group until it is sent. [`Gripper.Stop`](#gripper-stop) joins no group and always sends.
 
 ## API
 

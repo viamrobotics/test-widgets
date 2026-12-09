@@ -319,6 +319,8 @@ const gripperData = {
 	getCurrentInputs: [0.25, 0.5],
 	isHoldingSomething: { isHoldingSomething: false },
 	isMoving: true,
+	getProperties: { percentOpenSupported: true },
+	getPercentOpen: 0.42,
 }
 
 const gantryData = {

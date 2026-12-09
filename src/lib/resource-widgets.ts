@@ -90,6 +90,7 @@ interface ResourceWidgetKeys {
 		| 'stop'
 	[ResourceTriplets.Gripper]:
 		| 'openGrab'
+		| 'percentOpen'
 		| 'status'
 		| 'isHoldingSomething'
 		| 'isMoving'
@@ -98,6 +99,9 @@ interface ResourceWidgetKeys {
 		| 'stop'
 		| 'getCurrentInputs'
 		| 'goToInputs'
+		| 'getPercentOpen'
+		| 'setPercentOpen'
+		| 'getProperties'
 	[ResourceTriplets.InputController]: 'getEvents' | 'triggerEvent' | 'webGamepad'
 	[ResourceTriplets.MLModel]: 'metadata' | 'infer'
 	[ResourceTriplets.Motion]: 'move'
@@ -521,6 +525,11 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 				kind: 'control',
 				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
 			},
+			percentOpen: {
+				component: Gripper.PercentOpen,
+				kind: 'control',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+			},
 			status: {
 				component: Gripper.Status,
 				kind: 'control',
@@ -560,6 +569,21 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 				component: Gripper.GoToInputs,
 				kind: 'api',
 				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+			},
+			getPercentOpen: {
+				component: Gripper.GetPercentOpen,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+			setPercentOpen: {
+				component: Gripper.SetPercentOpen,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+			getProperties: {
+				component: Gripper.GetProperties,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
 			},
 		},
 	},
