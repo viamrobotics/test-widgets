@@ -1,0 +1,87 @@
+---
+/** The two illustrated tiles under the landing hero: setup and the playground. */
+
+const tileClass =
+	'border-light text-default transition-hover-colors focus-ring flex flex-col overflow-hidden rounded-sm border bg-white no-underline hover:border-gray-6'
+const artClass = 'border-light flex min-h-48 flex-1 items-center justify-center border-b bg-gray-1 p-6'
+const cards = [
+	{ name: 'arm-1', dot: 'status-dot-success', fill: 'w-3/5' },
+	{ name: 'gripper-1', dot: 'status-dot-success', fill: 'w-1/3' },
+	{ name: 'camera-1', dot: 'status-dot-success', fill: 'w-4/5' },
+	{ name: 'base-1', dot: 'status-dot', fill: 'w-1/4' },
+]
+---
+
+<div class="not-content grid grid-cols-1 gap-4 lg:grid-cols-2">
+	<a
+		href="./getting-started/"
+		class={tileClass}
+	>
+		<span
+			aria-hidden="true"
+			class={artClass}
+		>
+			<span class="border-light flex w-full max-w-72 flex-col gap-3 rounded-sm border bg-white p-4 shadow-sm">
+				<span class="flex items-center justify-between">
+					<span class="text-heading font-roboto-mono text-sm font-medium">motor-1</span>
+					<span class="flex items-center gap-1.5 text-xs">
+						<span class="status-dot status-dot-success"></span>
+						Moving
+					</span>
+				</span>
+				<span class="grid grid-cols-2 gap-2">
+					<span class="flex flex-col gap-1">
+						<span class="text-subtle-1 text-xs">RPM</span>
+						<span class="input block">120</span>
+					</span>
+					<span class="flex flex-col gap-1">
+						<span class="text-subtle-1 text-xs">Revolutions</span>
+						<span class="input block">5</span>
+					</span>
+				</span>
+				<span class="flex justify-end gap-2">
+					<span class="button">Stop</span>
+					<span class="button button-dark">Go for</span>
+				</span>
+			</span>
+		</span>
+		<span class="flex flex-col gap-1 p-5">
+			<span class="text-heading font-space-grotesk text-xl font-semibold">Getting started</span>
+			<span class="text-subtle-1 text-sm">
+				Install the package, wrap your app in a WidgetsProvider, and render your first widget.
+			</span>
+		</span>
+	</a>
+
+	<a
+		href="./playground/"
+		class={tileClass}
+	>
+		<span
+			aria-hidden="true"
+			class={artClass}
+		>
+			<span class="grid w-full max-w-80 grid-cols-2 gap-2">
+				{
+					cards.map((card) => (
+						<span class="border-light flex flex-col gap-2 rounded-sm border bg-white p-3">
+							<span class="flex items-center gap-1.5">
+								<span class:list={['status-dot', card.dot]} />
+								<span class="text-heading font-roboto-mono text-xs">{card.name}</span>
+							</span>
+							<span class="flex h-1 rounded-full bg-gray-3">
+								<span class:list={['rounded-full bg-gray-9', card.fill]} />
+							</span>
+						</span>
+					))
+				}
+			</span>
+		</span>
+		<span class="flex flex-col gap-1 p-5">
+			<span class="text-heading font-space-grotesk text-xl font-semibold">Playground</span>
+			<span class="text-subtle-1 text-sm">
+				Connect to your own machine and try every widget in the browser.
+			</span>
+		</span>
+	</a>
+</div>

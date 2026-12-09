@@ -1,0 +1,44 @@
+---
+interface Props {
+	/** The resource's display name, such as `Movement sensor`. */
+	name: string
+	/** The resource page, relative to the landing page. */
+	href: string
+	/** An `@mdi/js` path for the resource's glyph. */
+	icon: string
+	/** What the widgets do, as one short line under the name. */
+	caption: string
+	/** How many widgets the resource's namespace exports. */
+	count: number
+}
+
+const { name, href, icon, caption, count } = Astro.props
+---
+
+<a
+	{href}
+	class="border-light text-default transition-hover-colors focus-ring flex items-start gap-3 rounded-sm border bg-white p-3 no-underline hover:border-gray-6"
+>
+	<span
+		aria-hidden="true"
+		class="border-light flex size-10 shrink-0 items-center justify-center rounded-sm border bg-gray-1 text-gray-8"
+	>
+		<svg
+			viewBox="0 0 24 24"
+			class="size-5"
+		>
+			<path
+				d={icon}
+				fill="currentColor"></path>
+		</svg>
+	</span>
+	<span class="flex min-w-0 flex-col gap-0.5">
+		<span class="flex flex-wrap items-baseline gap-x-2">
+			<span class="text-heading font-semibold">{name}</span>
+			<span class="text-subtle-2 font-roboto-mono text-xs">
+				{`${count} ${count === 1 ? 'widget' : 'widgets'}`}
+			</span>
+		</span>
+		<span class="text-subtle-1 text-sm">{caption}</span>
+	</span>
+</a>

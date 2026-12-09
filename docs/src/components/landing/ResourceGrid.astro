@@ -1,0 +1,94 @@
+---
+import {
+	mdiAngleAcute,
+	mdiArrowExpandHorizontal,
+	mdiBrain,
+	mdiCamera,
+	mdiCodeBraces,
+	mdiCompass,
+	mdiCounter,
+	mdiDeveloperBoard,
+	mdiEngine,
+	mdiEye,
+	mdiFlash,
+	mdiGamepadVariant,
+	mdiGauge,
+	mdiGestureTapButton,
+	mdiHandBackRight,
+	mdiMagnify,
+	mdiMapMarkerPath,
+	mdiMicrophone,
+	mdiRayStartArrow,
+	mdiRobotIndustrial,
+	mdiRobotVacuum,
+	mdiSpeaker,
+	mdiToggleSwitch,
+} from '@mdi/js'
+import { getCollection } from 'astro:content'
+import ResourceTile from './ResourceTile.astro'
+
+/** Viam's split of resource APIs, plus the widgets every resource shares. */
+type ResourceGroup = 'components' | 'services' | 'shared'
+
+interface Props {
+	/** Which resources the grid lists. */
+	group: ResourceGroup
+}
+
+interface LandingResource {
+	group: ResourceGroup
+	/** The folder under `resources/`. */
+	slug: string
+	name: string
+	/** The `widgets` collection namespace that counts this resource's widgets. */
+	namespace: string
+	icon: string
+	caption: string
+}
+
+/** Every resource page, in sidebar order within its group. */
+const RESOURCES: LandingResource[] = [
+	{ group: 'components', slug: 'arm', name: 'Arm', namespace: 'Arm', icon: mdiRobotIndustrial, caption: 'Jog joints and move to a pose' },
+	{ group: 'components', slug: 'audio-input', name: 'Audio input', namespace: 'AudioInput', icon: mdiMicrophone, caption: 'Capture and play back audio' },
+	{ group: 'components', slug: 'audio-output', name: 'Audio output', namespace: 'AudioOutput', icon: mdiSpeaker, caption: 'Play files and streams' },
+	{ group: 'components', slug: 'base', name: 'Base', namespace: 'Base', icon: mdiRobotVacuum, caption: 'Drive, spin, and set velocity' },
+	{ group: 'components', slug: 'board', name: 'Board', namespace: 'Board', icon: mdiDeveloperBoard, caption: 'Pins, analog readers, and interrupts' },
+	{ group: 'components', slug: 'button', name: 'Button', namespace: 'Button', icon: mdiGestureTapButton, caption: 'Push the button' },
+	{ group: 'components', slug: 'camera', name: 'Camera', namespace: 'Camera', icon: mdiCamera, caption: 'Live feed, images, and point clouds' },
+	{ group: 'components', slug: 'encoder', name: 'Encoder', namespace: 'Encoder', icon: mdiCounter, caption: 'Read and zero the position' },
+	{ group: 'components', slug: 'gantry', name: 'Gantry', namespace: 'Gantry', icon: mdiArrowExpandHorizontal, caption: 'Move along each axis' },
+	{ group: 'components', slug: 'gripper', name: 'Gripper', namespace: 'Gripper', icon: mdiHandBackRight, caption: 'Open, grab, and stop' },
+	{ group: 'components', slug: 'input-controller', name: 'Input controller', namespace: 'InputController', icon: mdiGamepadVariant, caption: 'Send events and forward a gamepad' },
+	{ group: 'components', slug: 'motor', name: 'Motor', namespace: 'Motor', icon: mdiEngine, caption: 'Set power, go for, and go to' },
+	{ group: 'components', slug: 'movement-sensor', name: 'Movement sensor', namespace: 'MovementSensor', icon: mdiCompass, caption: 'Position, motion, heading, and map' },
+	{ group: 'components', slug: 'power-sensor', name: 'Power sensor', namespace: 'PowerSensor', icon: mdiFlash, caption: 'Voltage, current, power, and battery' },
+	{ group: 'components', slug: 'sensor', name: 'Sensor', namespace: 'Sensor', icon: mdiGauge, caption: 'Live readings' },
+	{ group: 'components', slug: 'servo', name: 'Servo', namespace: 'Servo', icon: mdiAngleAcute, caption: 'Move to an angle' },
+	{ group: 'components', slug: 'switch', name: 'Switch', namespace: 'Switch', icon: mdiToggleSwitch, caption: 'Read and set the position' },
+	{ group: 'services', slug: 'discovery', name: 'Discovery', namespace: 'Discovery', icon: mdiMagnify, caption: 'Find resources to add' },
+	{ group: 'services', slug: 'ml-model', name: 'ML model', namespace: 'MLModel', icon: mdiBrain, caption: 'Read metadata and run inference' },
+	{ group: 'services', slug: 'motion', name: 'Motion', namespace: 'Motion', icon: mdiRayStartArrow, caption: 'Move a component to a pose' },
+	{ group: 'services', slug: 'slam', name: 'SLAM', namespace: 'Slam', icon: mdiMapMarkerPath, caption: 'Map and position' },
+	{ group: 'services', slug: 'vision', name: 'Vision', namespace: 'Vision', icon: mdiEye, caption: 'Detections, classifications, and segments' },
+	{ group: 'shared', slug: 'common-widgets', name: 'Common widgets', namespace: 'commonWidgets', icon: mdiCodeBraces, caption: 'DoCommand and GetStatus for any resource' },
+]
+
+const { group } = Astro.props
+const widgets = await getCollection('widgets')
+const countWidgets = (namespace: string) =>
+	widgets.filter((widget) => widget.data.namespace === namespace).length
+---
+
+<div class="not-content grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+	{
+		RESOURCES.filter((resource) => resource.group === group).map((resource) => (
+			<ResourceTile
+				name={resource.name}
+				href={`./resources/${resource.slug}/`}
+				icon={resource.icon}
+				caption={resource.caption}
+				count={countWidgets(resource.namespace)}
+			/>
+		))
+	}
+</div>

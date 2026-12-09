@@ -14,32 +14,24 @@ hero:
       variant: minimal
 ---
 
+import FeatureTiles from '../../components/landing/FeatureTiles.astro'
 import MigrationCallout from '../../components/landing/MigrationCallout.astro'
+import ResourceGrid from '../../components/landing/ResourceGrid.astro'
 
 `@viamrobotics/test-widgets` is a library of Svelte widgets for Viam-powered machines. Each widget tests one method or control of a resource. Every resource has a page that lists its widgets, shows how to lay them out, and documents each one's API.
 
-- [Arm](./resources/arm/)
-- [Audio input](./resources/audio-input/)
-- [Audio output](./resources/audio-output/)
-- [Base](./resources/base/)
-- [Board](./resources/board/)
-- [Button](./resources/button/)
-- [Camera](./resources/camera/)
-- [Discovery](./resources/discovery/)
-- [Encoder](./resources/encoder/)
-- [Gantry](./resources/gantry/)
-- [Gripper](./resources/gripper/)
-- [Input controller](./resources/input-controller/)
-- [ML model](./resources/ml-model/)
-- [Motion](./resources/motion/)
-- [Motor](./resources/motor/)
-- [Movement sensor](./resources/movement-sensor/)
-- [Power sensor](./resources/power-sensor/)
-- [Sensor](./resources/sensor/)
-- [Servo](./resources/servo/)
-- [SLAM](./resources/slam/)
-- [Switch](./resources/switch/)
-- [Vision](./resources/vision/)
-- [Common widgets](./resources/common-widgets/)
+<FeatureTiles />
+
+## Components
+
+<ResourceGrid group="components" />
+
+## Services
+
+<ResourceGrid group="services" />
+
+## Every resource
+
+<ResourceGrid group="shared" />
 
 <MigrationCallout />

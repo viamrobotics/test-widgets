@@ -33,9 +33,12 @@ importers:
       '@fontsource-variable/roboto-mono':
         specifier: ^5.2.8
         version: 5.3.0
+      '@mdi/js':
+        specifier: ^7.4.47
+        version: 7.4.47
       '@viamrobotics/tailwind-config':
-        specifier: ^1.2.0
-        version: 1.3.0(tailwindcss@4.2.4)
+        specifier: ^1.16.0
+        version: 1.16.0(tailwindcss@4.2.4)
       remark-gfm:
         specifier: ^4.0.1
         version: 4.0.1
@@ -735,6 +738,9 @@ packages:
   '@lit-labs/ssr-dom-shim@1.6.0':
     resolution: {integrity: sha512-VHb0ALPMTlgKjM6yIxxoQNnpKyUKLD04VzeQdsiXkMqkvYlAHxq9glGLmgbb889/1GsohSOAjvQYoiBppXFqrQ==}
 
+  '@mdi/js@7.4.47':
+    resolution: {integrity: sha512-KPnNOtm5i2pMabqZxpUz7iQf+mfrYZyKCZ8QNz85czgEt7cuHcGorWfdzUMWYA0SD+a6Hn4FmJ+YhzzzjkTZrQ==}
+
   '@mdx-js/mdx@3.1.1':
     resolution: {integrity: sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ==}
 
@@ -1207,8 +1213,8 @@ packages:
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
-  '@viamrobotics/tailwind-config@1.3.0':
-    resolution: {integrity: sha512-TTIYFuy5tnuA7PB6YYYafUi/RCUNkZUyjn/KKdJQOYcfkJMueFWWQ0c+pbDbtxccUrr+APfihtkmWguVktNvbg==}
+  '@viamrobotics/tailwind-config@1.16.0':
+    resolution: {integrity: sha512-4S6IvNfgVVTU2cp3Tmovs6NeC9+9KOP+xbnxt+VOBs+SdDrOFKbmiJoAu9LC9Xu2YU1EEdTni0eKgETKKO0amQ==}
     peerDependencies:
       tailwindcss: '>=4 <5'
 
@@ -3305,6 +3311,8 @@ snapshots:
 
   '@lit-labs/ssr-dom-shim@1.6.0': {}
 
+  '@mdi/js@7.4.47': {}
+
   '@mdx-js/mdx@3.1.1':
     dependencies:
       '@types/estree': 1.0.9
@@ -3709,7 +3717,7 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@viamrobotics/tailwind-config@1.3.0(tailwindcss@4.2.4)':
+  '@viamrobotics/tailwind-config@1.16.0(tailwindcss@4.2.4)':
     dependencies:
       '@fontsource-variable/public-sans': 5.3.0
       '@fontsource-variable/roboto-mono': 5.3.0

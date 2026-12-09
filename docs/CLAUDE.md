@@ -21,7 +21,7 @@ The documentation site for `@viamrobotics/test-widgets`. Astro and Starlight. It
   - `resources/<slug>/index.mdx` holds one resource page per namespace, plus `common-widgets`. The Resources sidebar group comes from `sidebarPages('resources')` in `sidebar-pages.mjs`.
 - `src/loaders/`: the `widgets` collection loader and its schema, which read the widget namespaces from `src/lib`.
 - `src/components/doc/`: `WidgetList.astro` and `WidgetApi.astro`, which resource pages use for the widget list and `## API`. `WidgetApi.astro` renders each member's table with `PropsTable.astro`, which formats descriptions with `inline-code.ts`. Its spec sits under `__tests__/`.
-- `src/components/landing/MigrationCallout.astro`: the callout on the overview that points readers at the migration guide.
+- `src/components/landing/`: the overview's pieces. `FeatureTiles.astro` draws the Getting started and Playground tiles. `ResourceGrid.astro` holds the table of resource pages, with each one's group, icon, and caption, and renders one group as `ResourceTile.astro` tiles with widget counts from the `widgets` collection. A new resource page gets a row there. `MigrationCallout.astro` points readers at the migration guide.
 - `src/tailwind.css`: pulls in Tailwind and the tokens. It is referenced from `customCss` in `astro.config.mjs`.
 - `public/playground/`: the built playground. `build:app` generates it, so never edit it by hand.
 - `astro.config.mjs`: the base path, the site URL, the sidebar, the redirects, and the `$recipes` alias that points at `../src/routes/recipes`.
@@ -32,13 +32,13 @@ The sidebar order is Introduction, Migrating from 0.x, Getting started, Guides, 
 
 Every page is one of five kinds. Each kind has a fixed shape.
 
-| Kind            | Pages                 | `##` sequence                                                                                                   |
-| --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Overview        | `index.mdx`           | None. Splash page: hero, lead sentence, resource list, `<MigrationCallout />`                                   |
-| Getting started | `getting-started.mdx` | `Installation`, `Providers`, `Entry points` (`### Static use`, `### Dynamic use`, `### maplibre-gl`), `Layouts` |
-| Concept page    | `guides/*.mdx`        | Free-form, after the lead sentence                                                                              |
-| Resource page   | one per resource      | Lead, widget list, `## Usage`, slot, `## API`                                                                   |
-| Migration guide | `migrating.mdx`       | Free-form reference, at the root of `src/content/docs/`                                                         |
+| Kind            | Pages                 | `##` sequence                                                                                                                                                   |
+| --------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview        | `index.mdx`           | Splash page: hero, lead sentence, `<FeatureTiles />`, `## Components`, `## Services`, `## Every resource`, each a `<ResourceGrid>`, then `<MigrationCallout />` |
+| Getting started | `getting-started.mdx` | `Installation`, `Providers`, `Entry points` (`### Static use`, `### Dynamic use`, `### maplibre-gl`), `Layouts`                                                 |
+| Concept page    | `guides/*.mdx`        | Free-form, after the lead sentence                                                                                                                              |
+| Resource page   | one per resource      | Lead, widget list, `## Usage`, slot, `## API`                                                                                                                   |
+| Migration guide | `migrating.mdx`       | Free-form reference, at the root of `src/content/docs/`                                                                                                         |
 
 ### Resource pages
 
