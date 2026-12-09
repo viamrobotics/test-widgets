@@ -1,4 +1,6 @@
 dist/
+dist-e2e/
 .astro/
 node_modules/
 public/playground/
+test-results/

@@ -3,11 +3,12 @@ title: Switch
 description: The Switch widgets, how to compose them, and each widget's props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/switch/test-card.svelte?raw'
 import controlInterface from '$recipes/switch/control-interface.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `Switch` widgets read and set the position of a Viam switch.
 
@@ -29,21 +30,29 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 Each section is headed by the API method it calls. The mutator and the query sit side by side from a 672 px container.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="switch/test-card"
+	/>
+</Example>
 
 ### Control interface
 
 [`Switch.GetPosition`](#switch-get-position) sits above [`Switch.SetPosition`](#switch-set-position) in a single column.
 
-<Code
+<Example
 	code={controlInterface}
-	lang="svelte"
-	meta='title="control-interface.svelte"'
-/>
+	title="control-interface.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="switch/control-interface"
+	/>
+</Example>
 
 ## Conflict groups
 

@@ -1,0 +1,62 @@
+---
+/**
+ * A live example with its source underneath. Put the Svelte island in the default slot
+ * and pass the island file's text as `code` (import it with `?raw`), so the source a
+ * reader copies is the exact file rendering above it.
+ */
+import { Code } from 'starlight-theme-nova/components'
+
+interface Props {
+	code: string
+	/** Filename shown on the code block. */
+	title?: string
+}
+
+const { code, title } = Astro.props
+const meta = title ? `title="${title}"` : undefined
+---
+
+<figure class="example">
+	<div class="example-preview not-content">
+		<slot />
+	</div>
+	<details class="example-source">
+		<summary>Code</summary>
+		<Code
+			code={code}
+			lang="svelte"
+			meta={meta}
+		/>
+	</details>
+</figure>
+
+<style>
+	.example {
+		margin: 0;
+		margin-top: calc(var(--spacing) * 8);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+	}
+	.example-preview {
+		padding: calc(var(--spacing) * 8);
+		background: var(--sl-color-bg);
+	}
+	.example-source {
+		border-top: 1px solid var(--sl-color-gray-5);
+	}
+	.example-source summary {
+		cursor: pointer;
+		padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+		user-select: none;
+	}
+	.example-source :global(.expressive-code) {
+		margin: 0;
+	}
+	.example-source :global(.expressive-code .frame) {
+		border-radius: 0;
+		box-shadow: none;
+	}
+</style>

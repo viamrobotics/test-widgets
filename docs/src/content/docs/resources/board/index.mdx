@@ -3,11 +3,12 @@ title: Board
 description: The Board widgets, how to compose them, and each widget's props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/board/test-card.svelte?raw'
 import controlInterface from '$recipes/board/control-interface.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `Board` widgets read and write a Viam board's pins, analog readers, digital interrupts, and power mode.
 
@@ -29,21 +30,29 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 Each section is headed by the API method it calls. Each pin widget draws its own Pin field. A host that holds one pin for all seven, such as a shared Pin field of its own, passes it as `pin` to [`Board.SetGpio`](#board-set-gpio), [`Board.GetGpio`](#board-get-gpio), [`Board.SetPwm`](#board-set-pwm), [`Board.Pwm`](#board-pwm), [`Board.SetPwmFrequency`](#board-set-pwm-frequency), [`Board.PwmFrequency`](#board-pwm-frequency), and [`Board.WriteAnalog`](#board-write-analog). Each then hides its Pin field, and an empty `pin` disables its button with a hint. Each write sits beside its read from a 672 px container.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="board/test-card"
+	/>
+</Example>
 
 ### Control interface
 
 [`Board.Pin`](#board-pin), [`Board.AnalogReader`](#board-analog-reader), and [`Board.DigitalInterrupt`](#board-digital-interrupt) each keep a list of the names the person adds in its field, one row per name, and poll each row. A pin's level is the exception, because [`Board.Pin`](#board-pin) reads it only when Read is pressed. Remove drops a row and sends nothing. The lists persist per board in local storage, keyed by `partID` and `resourceName`, so a reload keeps them. [`Board.Pin`](#board-pin) reads a pin's level, duty cycle, and frequency, and drives each. [`Board.AnalogReader`](#board-analog-reader) and [`Board.DigitalInterrupt`](#board-digital-interrupt) only read. [`Board.WriteAnalog`](#board-write-analog) sits after the analog readers. It writes a value to one analog writer per press. A writer has no value to read back, so it keeps no list. Pass `analogReaders` to [`Board.AnalogReader`](#board-analog-reader) or `digitalInterrupts` to [`Board.DigitalInterrupt`](#board-digital-interrupt) to seed its list when nothing is saved for that board. A saved list wins over the seed. A failed read stops its own poll until Retry succeeds. [`Board.PowerMode`](#board-power-mode) arms before it sends Offline deep. The status line of each list control reads its latest row's step.
 
-<Code
+<Example
 	code={controlInterface}
-	lang="svelte"
-	meta='title="control-interface.svelte"'
-/>
+	title="control-interface.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="board/control-interface"
+	/>
+</Example>
 
 ## Conflict groups
 

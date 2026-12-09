@@ -1,12 +1,16 @@
 import { fileURLToPath } from 'node:url'
 
 import starlight from '@astrojs/starlight'
+import svelte from '@astrojs/svelte'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 import remarkGfm from 'remark-gfm'
 import starlightThemeNova from 'starlight-theme-nova'
 
 import { sidebarPages } from './sidebar-pages.mjs'
+import { demoMapStylePlugin } from './src/demo/vite/demo-map-style-plugin.ts'
+import { demoRobotClientsPlugin } from './src/demo/vite/demo-robot-clients-plugin.ts'
+import { sharedPackagesPlugin } from './src/demo/vite/shared-packages-plugin.ts'
 
 // `build:app` derives the playground's `BASE_PATH` from this value, so it must end in a slash.
 const base = process.env.DOCS_BASE ?? '/test-widgets/'
@@ -49,6 +53,11 @@ export default defineConfig({
 		remarkPlugins: [remarkGfm],
 	},
 	integrations: [
+		svelte({
+			// Runes everywhere outside node_modules, as the root app compiles `src/lib` and the recipes.
+			dynamicCompileOptions: ({ filename }) =>
+				filename.includes('node_modules') ? undefined : { runes: true },
+		}),
 		starlight({
 			plugins: [starlightThemeNova()],
 			title: 'Viam Test Widgets',
@@ -76,10 +85,25 @@ export default defineConfig({
 		}),
 	],
 	vite: {
-		plugins: [tailwindcss()],
+		plugins: [
+			tailwindcss(),
+			sharedPackagesPlugin(fileURLToPath(new URL('..', import.meta.url))),
+			demoRobotClientsPlugin(),
+			demoMapStylePlugin(),
+		],
 		resolve: {
-			// The resource pages print the playground's recipe components byte for byte.
-			alias: { $recipes: fileURLToPath(new URL('../src/routes/recipes', import.meta.url)) },
+			alias: [
+				// The resource pages print the playground's recipe components byte for byte, and mount them live.
+				{
+					find: '$recipes',
+					replacement: fileURLToPath(new URL('../src/routes/recipes', import.meta.url)),
+				},
+				// The recipes import the package by name, as the root vite.config.ts resolves it.
+				{
+					find: /^@viamrobotics\/test-widgets$/u,
+					replacement: fileURLToPath(new URL('../src/lib/index.ts', import.meta.url)),
+				},
+			],
 		},
 	},
 })

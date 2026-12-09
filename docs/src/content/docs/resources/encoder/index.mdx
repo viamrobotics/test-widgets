@@ -3,11 +3,12 @@ title: Encoder
 description: The Encoder widgets, how to compose them, and each widget's props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/encoder/test-card.svelte?raw'
 import controlInterface from '$recipes/encoder/control-interface.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `Encoder` widgets read a Viam encoder's position and zero it.
 
@@ -29,21 +30,29 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 Each section is headed by the API method it calls. The two queries sit side by side from a 672 px container.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="encoder/test-card"
+	/>
+</Example>
 
 ### Control interface
 
 The control interface puts the live position next to a two-step reset, so a person sees the value they are about to zero. [`Encoder.ZeroPosition`](#encoder-zero-position) is that widget.
 
-<Code
+<Example
 	code={controlInterface}
-	lang="svelte"
-	meta='title="control-interface.svelte"'
-/>
+	title="control-interface.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="encoder/control-interface"
+	/>
+</Example>
 
 ## Conflict groups
 
