@@ -55,8 +55,34 @@
 			/>
 		</div>
 
+		<!-- A gripper without percent open renders no PercentOpen, and a row with no element child is hidden. -->
+		<div class="p-2 [&:not(:has(>*))]:hidden">
+			<Gripper.PercentOpen
+				{partID}
+				{resourceName}
+			/>
+		</div>
+		<div
+			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+		>
+			<Gripper.SetPercentOpen
+				{partID}
+				{resourceName}
+			/>
+			<Gripper.GetPercentOpen
+				{partID}
+				{resourceName}
+			/>
+		</div>
+
 		<div class="p-2">
 			<Gripper.GetCurrentInputs
+				{partID}
+				{resourceName}
+			/>
+		</div>
+		<div class="p-2">
+			<Gripper.GetProperties
 				{partID}
 				{resourceName}
 			/>

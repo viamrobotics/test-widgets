@@ -30,5 +30,10 @@
 			{partID}
 			{resourceName}
 		/>
+
+		<Gripper.PercentOpen
+			{partID}
+			{resourceName}
+		/>
 	</div>
 </WidgetsProvider>

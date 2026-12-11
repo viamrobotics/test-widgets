@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -12,7 +13,9 @@ vi.mock(
 
 describe('Gripper Stop widget', () => {
 	it('sends stop with no arguments to its gripper when Stop is pressed', async () => {
-		render(Subject, { props: { partID: 'test-part', resourceName: 'test-gripper' } })
+		render(InWidgetsProvider, {
+			props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-gripper' } },
+		})
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
 
