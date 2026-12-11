@@ -17,6 +17,6 @@ export const useGripperState = defineResourceState<GripperState>('gripper', () =
 interface GripperState {
 	// Open and Grab contradict each other, and an input goal contradicts both. Stop is in no group, so it always sends.
 	motion: InFlightGuard
-	// Stop raises it, so PercentOpen drops a value it queued and nothing moves the gripper after a Stop.
+	// Stop raises it, so PercentOpen drops a target not yet sent and nothing moves the gripper after a Stop.
 	holdCancel: HoldCancelSignal
 }

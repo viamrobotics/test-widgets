@@ -30,12 +30,6 @@ describe('Gripper GetProperties widget', () => {
 		stageSupport(true)
 	})
 
-	it('renders the GetProperties section heading', () => {
-		renderSubject()
-
-		expect(screen.getByRole('heading', { name: 'GetProperties' })).toBeInTheDocument()
-	})
-
 	it.each([
 		{ percentOpenSupported: true, text: 'Supported' },
 		{ percentOpenSupported: false, text: 'Not supported' },

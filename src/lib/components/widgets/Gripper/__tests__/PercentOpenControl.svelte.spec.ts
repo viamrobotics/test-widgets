@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GripperClient, GripperProperties } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
+import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
 import { statusLine, statusText, stopButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationArgs,
@@ -10,19 +12,21 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import OpenGrabControl from '../OpenGrabControl.svelte'
 import Subject from '../PercentOpenControl.svelte'
 import StopWidget from '../StopWidget.svelte'
 import { open } from './fixtures/gripper-buttons'
 
-const BUSY_REASON = 'Wait for the gripper to finish moving.'
+const BUSY_REASON = 'Wait for the move in flight to finish.'
 
 const props = { partID: 'test-part', resourceName: 'test-gripper' }
 
+let user: ReturnType<typeof userEvent.setup>
+
 function renderSubject() {
-	render(InWidgetsProvider, { props: { component: Subject, props } })
+	return render(InWidgetsProvider, { props: { component: Subject, props } })
 }
 
 function renderWith(...others: (typeof OpenGrabControl | typeof StopWidget)[]) {
@@ -36,13 +40,11 @@ function stageSupport(percentOpenSupported: boolean) {
 }
 
 function slider() {
-	const range = screen.getByRole('slider', { name: 'Percent open' })
-	if (!(range instanceof HTMLInputElement)) throw new Error('The slider is not an input')
-	return range
+	return screen.getByRole('slider', { name: 'Percent open' })
 }
 
-function currentReadout() {
-	return screen.getByRole('group', { name: 'Current' })
+function increase() {
+	return screen.getByRole('button', { name: /^\+5 %,/u })
 }
 
 async function releaseAt(percent: number) {
@@ -57,8 +59,14 @@ vi.mock(
 
 describe('Gripper Percent open control', () => {
 	beforeEach(() => {
+		vi.useFakeTimers()
+		user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 		stageSupport(true)
 		stageQuery(GripperClient, 'getPercentOpen', { data: 0.42 })
+	})
+
+	afterEach(() => {
+		vi.useRealTimers()
 	})
 
 	describe('support', () => {
@@ -103,105 +111,109 @@ describe('Gripper Percent open control', () => {
 		})
 	})
 
-	it('heads the section with SetPercentOpen and GetPercentOpen', () => {
-		renderSubject()
-
-		expect(
-			screen.getByRole('heading', { name: 'SetPercentOpen / GetPercentOpen' })
-		).toBeInTheDocument()
-	})
-
 	it('polls getPercentOpen every 500 ms', () => {
 		renderSubject()
 
 		expect(queryRequest('getPercentOpen').options.refetchInterval).toBe(500)
 	})
 
-	it('places the thumb and the readout at the live 42%', () => {
+	it('reads the live 42%', () => {
 		renderSubject()
 
-		expect(slider().valueAsNumber).toBe(42)
-		expect(currentReadout()).toHaveTextContent('42 %')
+		expect(screen.getByRole('group', { name: 'Percent open' }).textContent).toContain('42')
 	})
 
-	it('sends nothing while the thumb is dragged, and the fraction on release', async () => {
+	it('sends nothing while the drag holds on', async () => {
 		renderSubject()
 
 		await fireEvent.input(slider(), { target: { value: '80' } })
+		await waitOutDebounce()
+
 		expect(mutationArgs()).toEqual([])
+	})
 
-		await fireEvent.change(slider())
+	it('sends one call with the fraction once the drag lets go and the row goes quiet', async () => {
+		renderSubject()
 
-		expect(mutationCall('setPercentOpen').args).toEqual([0.8])
+		await releaseAt(80)
+		expect(mutationArgs()).toEqual([])
+		await waitOutDebounce()
+
+		expect(mutationArgs()).toEqual([[0.8]])
+	})
+
+	it('steps by 5% from the live opening', async () => {
+		renderSubject()
+
+		await user.click(increase())
+		await waitOutDebounce()
+
+		expect(mutationArgs()).toEqual([[0.47]])
 	})
 
 	it('shows Moving to 80% while the call is in flight', async () => {
 		renderSubject()
 
 		await releaseAt(80)
+		await waitOutDebounce()
 
 		expect(statusLine()).toHaveTextContent('Moving to 80%')
 	})
 
-	it('sends only the first and the last value chosen while a call is in flight', async () => {
+	it('holds the slider back while its own call is in flight, and drops a drag then', async () => {
 		renderSubject()
-		await releaseAt(10)
-		await releaseAt(20)
+		await releaseAt(80)
+		await waitOutDebounce()
+
 		await releaseAt(30)
-
-		expect(mutationArgs()).toEqual([[0.1]])
-		expect(statusLine()).toHaveTextContent('Moving to 10%, then 30%')
-
+		await waitOutDebounce()
+		expect(slider()).toHaveAccessibleDescription(BUSY_REASON)
 		await mutationCall('setPercentOpen').resolve()
+		await waitOutDebounce()
 
-		await expect.poll(() => mutationArgs()).toEqual([[0.1], [0.3]])
-		await mutationCall('setPercentOpen').resolve()
-		await expect.poll(() => statusText()).toBe('')
-		expect(mutationArgs()).toEqual([[0.1], [0.3]])
+		expect(mutationArgs()).toEqual([[0.8]])
 	})
 
-	it('keeps the slider enabled while its own call is in flight', async () => {
-		renderSubject()
-
-		await releaseAt(80)
-
-		expect(slider()).not.toHaveAttribute('aria-disabled')
-	})
-
-	it('returns the thumb to the live position when the call returns', async () => {
+	it('reads Set percent open failed, and sends nothing more, when the call fails', async () => {
 		renderSubject()
 		await releaseAt(80)
-
-		await mutationCall('setPercentOpen').resolve()
-
-		await expect.poll(() => slider().valueAsNumber).toBe(42)
-	})
-
-	it('reads Set percent open failed when the call fails', async () => {
-		renderSubject()
-		await releaseAt(80)
+		await waitOutDebounce()
 
 		await mutationCall('setPercentOpen').reject(new Error('gripper jammed'))
+		await settle()
 
-		await expect.poll(() => statusText()).toBe('Set percent open failed')
+		expect(statusText()).toBe('Set percent open failed')
+		expect(mutationArgs()).toEqual([[0.8]])
 	})
 
 	it('names the failed call in the section error indicator', async () => {
 		renderSubject()
 		await releaseAt(80)
+		await waitOutDebounce()
 
 		await mutationCall('setPercentOpen').reject(new Error('gripper jammed'))
+		await settle()
 
 		expect(
 			screen.getByRole('button', { name: 'Percent open: 1 error, copy to clipboard' })
 		).toBeInTheDocument()
 	})
 
+	it('sends nothing after it unmounts', async () => {
+		const { unmount } = renderSubject()
+		await releaseAt(80)
+
+		unmount()
+		await waitOutDebounce()
+
+		expect(mutationArgs()).toEqual([])
+	})
+
 	describe('beside Open / Grab', () => {
 		it('holds the slider back with a reason while Open is in flight', async () => {
 			renderWith(OpenGrabControl)
 
-			await userEvent.click(open())
+			await user.click(open())
 
 			expect(slider()).toHaveAttribute('aria-disabled', 'true')
 			expect(slider()).toHaveAccessibleDescription(BUSY_REASON)
@@ -209,35 +221,22 @@ describe('Gripper Percent open control', () => {
 
 		it('sends nothing for a release while Open is in flight', async () => {
 			renderWith(OpenGrabControl)
-			await userEvent.click(open())
+			await user.click(open())
 
-			await fireEvent.change(slider(), { target: { value: '80' } })
+			await releaseAt(80)
+			await waitOutDebounce()
 			await mutationCall('open').resolve()
+			await waitOutDebounce()
 
 			expect(mutationMethods()).toEqual(['open'])
 		})
 
-		it('holds Open back while a value waits behind the call in flight', async () => {
+		it('holds Open back while its own call is in flight', async () => {
 			renderWith(OpenGrabControl)
-			await releaseAt(10)
-			await releaseAt(30)
-
-			await mutationCall('setPercentOpen').resolve()
-			await expect.poll(() => mutationArgs()).toEqual([[0.1], [0.3]])
+			await releaseAt(80)
+			await waitOutDebounce()
 
 			expect(open()).toBeDisabled()
-			expect(open()).toHaveAccessibleDescription(BUSY_REASON)
-		})
-
-		it('lets Open be pressed once the last value returns', async () => {
-			renderWith(OpenGrabControl)
-			await releaseAt(10)
-			await mutationCall('setPercentOpen').resolve()
-			await expect.poll(() => open()).toBeEnabled()
-
-			await userEvent.click(open())
-
-			expect(mutationMethods()).toEqual(['setPercentOpen', 'open'])
 		})
 	})
 
@@ -245,22 +244,21 @@ describe('Gripper Percent open control', () => {
 		it('sends Stop while its own call is in flight', async () => {
 			renderWith(StopWidget)
 			await releaseAt(80)
+			await waitOutDebounce()
 
 			await fireEvent.click(stopButton())
 
 			expect(mutationMethods()).toEqual(['setPercentOpen', 'stop'])
 		})
 
-		it('drops the waiting value on Stop, so nothing is sent after it', async () => {
+		it('drops a target not yet sent on Stop', async () => {
 			renderWith(StopWidget)
-			await releaseAt(10)
-			await releaseAt(30)
+			await releaseAt(80)
 
 			await fireEvent.click(stopButton())
-			await mutationCall('setPercentOpen').resolve()
+			await waitOutDebounce()
 
-			await expect.poll(() => statusText()).toBe('')
-			expect(mutationMethods()).toEqual(['setPercentOpen', 'stop'])
+			expect(mutationMethods()).toEqual(['stop'])
 		})
 	})
 })

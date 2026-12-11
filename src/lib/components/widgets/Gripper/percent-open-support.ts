@@ -1,3 +1,6 @@
+/** Said where a percent open widget is held back because the gripper does not support it. */
+export const PERCENT_OPEN_UNSUPPORTED_HINT = 'This gripper does not support percent open.'
+
 /** Whether the gripper takes `setPercentOpen` and `getPercentOpen`, or `unknown` while its properties load. */
 export type PercentOpenSupport = 'unknown' | 'supported' | 'unsupported'
 

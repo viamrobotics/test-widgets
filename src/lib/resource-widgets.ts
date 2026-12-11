@@ -528,7 +528,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			percentOpen: {
 				component: Gripper.PercentOpen,
 				kind: 'control',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
 			},
 			status: {
 				component: Gripper.Status,

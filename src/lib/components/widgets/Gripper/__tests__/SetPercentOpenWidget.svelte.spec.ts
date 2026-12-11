@@ -15,6 +15,7 @@ import Subject from '../SetPercentOpenWidget.svelte'
 import { open } from './fixtures/gripper-buttons'
 
 const BUSY_REASON = 'Wait for the gripper to finish moving.'
+const UNSUPPORTED_HINT = 'This gripper does not support percent open.'
 
 const props = { partID: 'test-part', resourceName: 'test-gripper' }
 
@@ -47,12 +48,32 @@ describe('Gripper SetPercentOpen widget', () => {
 		stageSupport(true)
 	})
 
-	it('renders nothing when the gripper does not support percent open', () => {
-		stageSupport(false)
+	it.each([
+		{ case: 'the gripper does not support percent open', stage: () => stageSupport(false) },
+		{
+			case: 'getProperties fails',
+			stage: () =>
+				stageQuery(GripperClient, 'getProperties', { error: new Error('unimplemented') }),
+		},
+	])('holds the field and Execute back with the unsupported hint when $case', ({ stage }) => {
+		stage()
 
 		renderSubject()
 
-		expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+		expect(percentField()).toHaveAttribute('aria-disabled', 'true')
+		expect(percentField()).toHaveAccessibleDescription(expect.stringContaining(UNSUPPORTED_HINT))
+		expect(executeButton()).toBeDisabled()
+		expect(executeButton()).toHaveAccessibleDescription(UNSUPPORTED_HINT)
+	})
+
+	it("shows the getProperties error in the section's indicator", () => {
+		stageQuery(GripperClient, 'getProperties', { error: new Error('unimplemented') })
+
+		renderSubject()
+
+		expect(
+			screen.getByRole('button', { name: 'SetPercentOpen: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
 	})
 
 	it('sends the typed percent as a fraction on Execute', async () => {

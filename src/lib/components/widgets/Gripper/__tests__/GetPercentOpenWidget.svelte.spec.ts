@@ -44,12 +44,12 @@ describe('Gripper GetPercentOpen widget', () => {
 			stage: () =>
 				stageQuery(GripperClient, 'getProperties', { error: new Error('unimplemented') }),
 		},
-	])('renders nothing and reads nothing when $case', ({ stage }) => {
+	])('shows the unsupported hint and reads nothing when $case', ({ stage }) => {
 		stage()
 
 		renderSubject()
 
-		expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+		expect(screen.getByText('This gripper does not support percent open.')).toBeInTheDocument()
 		expect(queryRequest('getPercentOpen').options.enabled).toBe(false)
 	})
 

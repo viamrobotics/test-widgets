@@ -1,6 +1,6 @@
 <!--
 @component
-Stops the gripper immediately, using `stop`. It joins no conflict group, so it always sends, even while another motion call is in flight. It also drops a percent open that `Gripper.PercentOpen` queued behind its call in flight, so that value is not sent after the stop.
+Stops the gripper immediately, using `stop`. It joins no conflict group, so it always sends, even while another motion call is in flight. It also drops a `Gripper.PercentOpen` target not yet sent, so nothing moves the gripper after the stop.
 -->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
