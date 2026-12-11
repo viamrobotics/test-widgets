@@ -187,12 +187,12 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			},
 			moveToJointPositions: {
 				component: Arm.MoveToJointPositions,
-				kind: 'control',
+				kind: 'api',
 				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
 			},
 			moveToPosition: {
 				component: Arm.MoveToPosition,
-				kind: 'control',
+				kind: 'api',
 				size: { width: { min: 'xs', max: '2xl' }, height: 'xl' },
 			},
 			getJointPositions: {
