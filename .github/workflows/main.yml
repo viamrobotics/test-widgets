@@ -58,14 +58,3 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Published version: $VERSION"
-
-  bump-app-catalog:
-    needs: deploy-and-publish
-    if: needs.deploy-and-publish.outputs.published == 'true'
-    permissions:
-      contents: read
-      issues: write
-    uses: ./.github/workflows/bump-app-catalog.yml
-    with:
-      version: ${{ needs.deploy-and-publish.outputs.version }}
-    secrets: inherit
