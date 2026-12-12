@@ -258,6 +258,31 @@ const mlModelData = {
 	},
 }
 
+const chatModelData = {
+	listModels: [
+		{
+			id: 'qwen3-27b-instruct',
+			baseModel: '',
+			contextLength: 32_768,
+			supportsTools: true,
+			supportsImages: false,
+			supportsEmbeddings: true,
+			supportsReasoning: true,
+			isDefault: true,
+		},
+		{
+			id: 'me',
+			baseModel: 'qwen3-27b-instruct',
+			contextLength: 32_768,
+			supportsTools: true,
+			supportsImages: false,
+			supportsEmbeddings: false,
+			supportsReasoning: true,
+			isDefault: false,
+		},
+	],
+}
+
 const pose = new Pose({ x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 0 })
 
 const worldPose = new PoseInFrame({ pose, referenceFrame: 'world' })
@@ -354,6 +379,7 @@ export const resourceFixtures: Record<string, ResourceFixture> = {
 	[ResourceTriplets.Board]: { resourceName: 'board-1', data: () => ({}) },
 	[ResourceTriplets.Button]: { resourceName: 'button-1', data: () => ({}) },
 	[ResourceTriplets.Camera]: { resourceName: 'camera-1', data: cameraData },
+	[ResourceTriplets.ChatModel]: { resourceName: 'chat-model-1', data: () => chatModelData },
 	[ResourceTriplets.Discovery]: { resourceName: 'discovery-1', data: () => ({}) },
 	[ResourceTriplets.Encoder]: { resourceName: 'encoder-1', data: () => encoderData },
 	[ResourceTriplets.Gantry]: { resourceName: 'gantry-1', data: () => gantryData },

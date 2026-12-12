@@ -9,6 +9,7 @@ import {
 	Board,
 	Button,
 	Camera,
+	ChatModel,
 	Discovery,
 	Encoder,
 	Gantry,
@@ -87,6 +88,11 @@ const resourceCases: ResourceCase[] = [
 		label: 'InputController',
 		namespace: InputController,
 		triplet: ResourceTriplets.InputController,
+	},
+	{
+		label: 'ChatModel',
+		namespace: ChatModel,
+		triplet: ResourceTriplets.ChatModel,
 	},
 	{
 		label: 'MLModel',
