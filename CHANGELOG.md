@@ -1,5 +1,11 @@
 # @viamrobotics/test-widgets
 
+## 1.1.1
+
+### Patch Changes
+
+- 889cdc6: Move camera control mode toggles below image
+
 ## 1.1.0
 
 ### Minor Changes
