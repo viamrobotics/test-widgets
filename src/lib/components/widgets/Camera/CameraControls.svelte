@@ -583,16 +583,6 @@ The continuous view of a camera, as a live or polling feed with its refresh rate
 			{sectionErrors}
 			headingClass="pb-3"
 		>
-			{#if supportsPointCloud}
-				<div class="pb-3">
-					<ToggleButtons
-						bind:value={mode}
-						label="Mode"
-						items={MODE_ITEMS}
-					/>
-				</div>
-			{/if}
-
 			<div
 				bind:this={modeGroup}
 				aria-label={modeLabel}
@@ -605,6 +595,17 @@ The continuous view of a camera, as a live or polling feed with its refresh rate
 					{@render feedFrame()}
 				{/if}
 			</div>
+
+			<!-- Under the frame with its other controls, and outside it so the toggle keeps focus when the frame swaps. -->
+			{#if supportsPointCloud}
+				<div class="shrink-0 px-2 pb-2">
+					<ToggleButtons
+						bind:value={mode}
+						label="Mode"
+						items={MODE_ITEMS}
+					/>
+				</div>
+			{/if}
 		</ControlSection>
 	{/snippet}
 </ConnectionStatus>
