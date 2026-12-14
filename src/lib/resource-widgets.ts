@@ -886,7 +886,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getHistory: {
 				component: StateMachine.GetHistory,
 				kind: 'api',
-				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
+				size: { width: { min: 'xs', max: '2xl' }, height: 'md' },
 			},
 			getDefinition: {
 				component: StateMachine.GetDefinition,
@@ -929,7 +929,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			run: {
 				component: Task.Run,
 				kind: 'api',
-				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
+				size: { width: { min: 'xs', max: '2xl' }, height: 'md' },
 			},
 			stop: {
 				component: Task.Stop,
