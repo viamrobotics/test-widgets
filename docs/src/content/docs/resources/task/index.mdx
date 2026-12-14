@@ -1,0 +1,42 @@
+---
+title: Task
+description: The Task widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/task/test-card.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `Task` widgets run, stop, and watch a Viam task service.
+
+<WidgetList namespace="Task" />
+
+## Usage
+
+Wrap the widgets for one task in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`.
+
+The recipe follows the three-layer order:
+
+1. A glance row with [`Task.GetTaskStatus`](#task-get-task-status), whether the task is idle or running and its progress.
+2. The mutators, [`Task.Run`](#task-run) and [`Task.Stop`](#task-stop).
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. Run and Stop sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+## Conflict groups
+
+[`Task.Run`](#task-run) holds back only its own button while a run is in flight. [`Task.Stop`](#task-stop) joins no group, so it always sends, which is how a reader ends a run that is taking too long.
+
+## API
+
+<WidgetApi namespace="Task" />

@@ -1,0 +1,43 @@
+---
+title: State machine
+description: The StateMachine widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/state-machine/test-card.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `StateMachine` widgets show where a Viam state machine service is, send it events, and read its definition and history.
+
+<WidgetList namespace="StateMachine" />
+
+## Usage
+
+Wrap the widgets for one state machine in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`.
+
+The recipe follows the three-layer order:
+
+1. A glance row with [`StateMachine.GetState`](#state-machine-get-state), the current state, status, and context.
+2. The mutators, [`StateMachine.SendEvent`](#state-machine-send-event), [`StateMachine.Stop`](#state-machine-stop), and [`StateMachine.Reset`](#state-machine-reset).
+3. The queries, [`StateMachine.GetHistory`](#state-machine-get-history) and [`StateMachine.GetDefinition`](#state-machine-get-definition).
+
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+Each section is headed by the API method it calls. The mutators and the queries each sit side by side from a 672 px container.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+## Conflict groups
+
+[`StateMachine.SendEvent`](#state-machine-send-event) holds back its event buttons while one event is in flight, and [`StateMachine.Reset`](#state-machine-reset) holds back its own button the same way. [`StateMachine.Stop`](#state-machine-stop) joins no group, so it always sends. The queries stay live.
+
+## API
+
+<WidgetApi namespace="StateMachine" />

@@ -30,6 +30,8 @@ export const defaultResourceStatuses = [
 	resourceStatus('audio-output-1', 'audio_out'),
 	resourceStatus('discovery-1', 'discovery', 'service'),
 	resourceStatus('ml-model-1', 'mlmodel', 'service'),
+	resourceStatus('state-machine-1', 'state_machine', 'service'),
+	resourceStatus('task-1', 'task', 'service'),
 ]
 
 class MachineResources {

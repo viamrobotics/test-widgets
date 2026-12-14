@@ -10,7 +10,10 @@ import {
 	robotApi,
 	type RobotClient,
 	slamApi,
+	stateMachineApi,
 	type Struct,
+	taskApi,
+	Timestamp,
 	Transform,
 } from '@viamrobotics/sdk'
 
@@ -331,6 +334,60 @@ const gantryData = {
 
 const servoData = { getPosition: 90, isMoving: true }
 
+const fixtureTime = Timestamp.fromDate(new Date(2026, 0, 1, 12, 30, 15))
+
+const stateMachineDefinition = stateMachineApi.GetDefinitionResponse.fromJson({
+	initial: 'idle',
+	events: ['start', 'stop', 'resume'],
+	on: { stop: { kind: 'TRANSITION_TARGET_KIND_STATE', path: ['idle'] } },
+	states: [
+		{ path: ['idle'], on: { start: { kind: 'TRANSITION_TARGET_KIND_STATE', path: ['playing'] } } },
+		{
+			path: ['playing'],
+			initial: 'wait-human-move',
+			on: { resume: { kind: 'TRANSITION_TARGET_KIND_HISTORY' } },
+		},
+		{ path: ['playing', 'wait-human-move'], task: 'wait-human-move' },
+	],
+})
+
+const stateMachineTransition = stateMachineApi.Transition.fromJson({
+	fromPath: ['idle'],
+	toPath: ['playing', 'wait-human-move'],
+	trigger: 'start',
+	source: 'TRANSITION_SOURCE_EVENT',
+	seq: '1',
+	taskResult: { outcome: 'done' },
+})
+
+const stateMachineData = {
+	getState: stateMachineApi.GetStateResponse.fromJson({
+		path: ['playing', 'wait-human-move'],
+		status: 'STATUS_RUNNING',
+		context: { side: 'white', moves: 12 },
+		jobId: 'job-7',
+		seq: '7',
+		taskProgress: { message: 'Waiting for the human move', fraction: 0.4 },
+	}),
+	getDefinition: stateMachineDefinition,
+	getHistory: [
+		new stateMachineApi.JobHistory({
+			jobId: 'job-7',
+			startedAt: fixtureTime,
+			transitions: [stateMachineTransition],
+		}),
+	],
+}
+
+const taskData = {
+	getTaskStatus: new taskApi.GetTaskStatusResponse({
+		phase: taskApi.Phase.RUNNING,
+		startedAt: fixtureTime,
+		progress: new taskApi.Progress({ message: 'Moving to the board', fraction: 0.25 }),
+		lastResult: new taskApi.Result({ outcome: 'done' }),
+	}),
+}
+
 const motionRobotData: RobotReads = {
 	frameSystemConfig,
 	getPose: worldPose,
@@ -377,7 +434,12 @@ export const resourceFixtures: Record<string, ResourceFixture> = {
 	[ResourceTriplets.Sensor]: { resourceName: 'sensor-1', data: () => sensorData },
 	[ResourceTriplets.Servo]: { resourceName: 'servo-1', data: () => servoData },
 	[ResourceTriplets.Slam]: { resourceName: 'slam-1', data: slamData },
+	[ResourceTriplets.StateMachine]: {
+		resourceName: 'state-machine-1',
+		data: () => stateMachineData,
+	},
 	[ResourceTriplets.Switch]: { resourceName: 'switch-1', data: () => switchData },
+	[ResourceTriplets.Task]: { resourceName: 'task-1', data: () => taskData },
 	[ResourceTriplets.Vision]: { resourceName: 'vision-1', data: visionData },
 }
 

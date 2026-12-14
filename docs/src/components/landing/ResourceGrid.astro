@@ -4,6 +4,7 @@ import {
 	mdiArrowExpandHorizontal,
 	mdiBrain,
 	mdiCamera,
+	mdiClipboardPlayOutline,
 	mdiCodeBraces,
 	mdiCompass,
 	mdiCounter,
@@ -22,6 +23,7 @@ import {
 	mdiRobotIndustrial,
 	mdiRobotVacuum,
 	mdiSpeaker,
+	mdiStateMachine,
 	mdiToggleSwitch,
 } from '@mdi/js'
 import { getCollection } from 'astro:content'
@@ -69,6 +71,8 @@ const RESOURCES: LandingResource[] = [
 	{ group: 'services', slug: 'ml-model', name: 'ML model', namespace: 'MLModel', icon: mdiBrain, caption: 'Read metadata and run inference' },
 	{ group: 'services', slug: 'motion', name: 'Motion', namespace: 'Motion', icon: mdiRayStartArrow, caption: 'Move a component to a pose' },
 	{ group: 'services', slug: 'slam', name: 'SLAM', namespace: 'Slam', icon: mdiMapMarkerPath, caption: 'Map and position' },
+	{ group: 'services', slug: 'state-machine', name: 'State machine', namespace: 'StateMachine', icon: mdiStateMachine, caption: 'State, events, history, and definition' },
+	{ group: 'services', slug: 'task', name: 'Task', namespace: 'Task', icon: mdiClipboardPlayOutline, caption: 'Run, stop, and watch a task' },
 	{ group: 'services', slug: 'vision', name: 'Vision', namespace: 'Vision', icon: mdiEye, caption: 'Detections, classifications, and segments' },
 	{ group: 'shared', slug: 'common-widgets', name: 'Common widgets', namespace: 'commonWidgets', icon: mdiCodeBraces, caption: 'DoCommand and GetStatus for any resource' },
 ]

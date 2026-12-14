@@ -31,6 +31,8 @@ export const ResourceTriplets = {
 	Slam: 'rdk:service:slam',
 	Sensors: 'rdk:service:sensors',
 	Shell: 'rdk:service:shell',
+	StateMachine: 'rdk:service:state_machine',
+	Task: 'rdk:service:task',
 	Video: 'rdk:service:video',
 	Vision: 'rdk:service:vision',
 	WorldStateStore: 'rdk:service:world_state_store',

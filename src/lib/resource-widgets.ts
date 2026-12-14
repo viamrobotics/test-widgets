@@ -23,7 +23,9 @@ import * as PowerSensor from './components/widgets/PowerSensor/index.ts'
 import * as Sensor from './components/widgets/Sensor/index.ts'
 import * as Servo from './components/widgets/Servo/index.ts'
 import * as Slam from './components/widgets/Slam/index.ts'
+import * as StateMachine from './components/widgets/StateMachine/index.ts'
 import * as Switch from './components/widgets/Switch/index.ts'
+import * as Task from './components/widgets/Task/index.ts'
 import * as Vision from './components/widgets/Vision/index.ts'
 import { formatResourceAPI } from './format-resource-api.ts'
 import { ResourceTriplets } from './resource-triplet.ts'
@@ -146,7 +148,15 @@ interface ResourceWidgetKeys {
 		| 'getPointCloudMap'
 		| 'getProperties'
 		| 'getInternalState'
+	[ResourceTriplets.StateMachine]:
+		| 'getState'
+		| 'sendEvent'
+		| 'getHistory'
+		| 'getDefinition'
+		| 'stop'
+		| 'reset'
 	[ResourceTriplets.Switch]: 'setPosition' | 'getPosition' | 'getNumberOfPositions'
+	[ResourceTriplets.Task]: 'run' | 'stop' | 'getTaskStatus'
 	[ResourceTriplets.Vision]:
 		| 'overlayFeed'
 		| 'captureAllFromCamera'
@@ -861,6 +871,40 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			},
 		},
 	},
+	[ResourceTriplets.StateMachine]: {
+		widgets: {
+			getState: {
+				component: StateMachine.GetState,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
+			},
+			sendEvent: {
+				component: StateMachine.SendEvent,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'sm' },
+			},
+			getHistory: {
+				component: StateMachine.GetHistory,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
+			},
+			getDefinition: {
+				component: StateMachine.GetDefinition,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'xl' },
+			},
+			stop: {
+				component: StateMachine.Stop,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+			reset: {
+				component: StateMachine.Reset,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+		},
+	},
 	[ResourceTriplets.Switch]: {
 		widgets: {
 			setPosition: {
@@ -875,6 +919,25 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			},
 			getNumberOfPositions: {
 				component: Switch.GetNumberOfPositions,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+			},
+		},
+	},
+	[ResourceTriplets.Task]: {
+		widgets: {
+			run: {
+				component: Task.Run,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
+			},
+			stop: {
+				component: Task.Stop,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+			getTaskStatus: {
+				component: Task.GetTaskStatus,
 				kind: 'api',
 				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
 			},
