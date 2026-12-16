@@ -12,6 +12,8 @@ import {
 	queryRequests,
 	refetchCall,
 	stageQuery,
+	stageStream,
+	streamRequests,
 	stubRobotClient,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { RefetchRates } from '#lib/components/refetch-interval-store.svelte.js'
@@ -29,24 +31,17 @@ import { encodeDepthFrame } from './fixtures/encode-depth-frame.ts'
 import { buildJpegWithXmp, equirectangularXmp, gpanoXmp } from './fixtures/jpeg-with-xmp'
 
 const stream = vi.hoisted(() => {
-	const failures: Error[] = []
 	const options: PixelSize[] = []
 	const state: {
 		setOptionsFailure: Error | undefined
-		failures: Error[]
 		options: PixelSize[]
-		getStream: (name: string) => void
 		setOptions: (name: string, width: number, height: number) => void
 		resetOptions: (name: string) => void
-		makeTrack: (name: string) => MediaStream | undefined
 	} = {
-		getStream: vi.fn<(name: string) => void>(),
 		setOptions: vi.fn<(name: string, width: number, height: number) => void>(),
 		resetOptions: vi.fn<(name: string) => void>(),
 		setOptionsFailure: undefined,
-		failures,
 		options,
-		makeTrack: () => undefined,
 	}
 
 	return state
@@ -86,8 +81,6 @@ let downloaded: Promise<void>
 interface AutoplayState {
 	autoplay: boolean
 }
-
-type TrackHandler = (event: Pick<RTCTrackEvent, 'streams'>) => void
 
 function stageImages(images: PolledImage[]) {
 	stageQuery(CameraClient, 'getImages', {
@@ -233,8 +226,12 @@ function renderLive(props: { widthPx?: number; heightPx?: number; onaddimage?: (
 }
 
 function renderDroppedLiveStream() {
-	stream.failures.push(new Error('stream dropped'))
+	stageStream({ error: new Error('stream dropped') })
 	renderLive()
+}
+
+function liveStreamRequestCount() {
+	return streamRequests().filter((request) => request.name === resourceName).length
 }
 
 async function fitOptions(mode: string) {
@@ -274,25 +271,8 @@ async function decodableJpegWithXmp(xmp: string): Promise<PolledImage> {
 
 vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@viamrobotics/sdk')>()),
+	// `StreamResolutionRow` reads and sets the stream's resolution through its own client.
 	StreamClient: class {
-		private handler: TrackHandler | undefined
-
-		on(_event: 'track', handler: TrackHandler) {
-			this.handler = handler
-		}
-
-		off() {
-			this.handler = undefined
-		}
-
-		async getStream(name: string) {
-			stream.getStream(name)
-			const failure = stream.failures.shift()
-			if (failure) throw failure
-			const track = stream.makeTrack(name)
-			if (track) this.handler?.({ streams: [track] })
-		}
-
 		async getOptions() {
 			return stream.options
 		}
@@ -305,27 +285,17 @@ vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
 		async resetOptions(name: string) {
 			stream.resetOptions(name)
 		}
-
-		async remove() {}
 	},
 }))
 
-vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
-	createStreamClient: () => ({
-		current: undefined,
-		error: undefined,
-		mediaStream: null,
-		resolutions: undefined,
-		setResolution() {},
-	}),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 beforeEach(() => {
 	localStorage.setItem(waitToStartFeedKey, 'true')
-	stream.failures.length = 0
 	stream.options.length = 0
-	stream.makeTrack = () => undefined
 	stream.setOptionsFailure = undefined
 })
 
@@ -715,11 +685,12 @@ describe('CameraControls', () => {
 	it('restarts the Live stream from Start feed after it drops', async () => {
 		renderDroppedLiveStream()
 		const startFeed = await screen.findByRole('button', { name: 'Start feed' })
+		stageStream({})
 
 		await userEvent.click(startFeed)
 
 		await vi.waitFor(() => {
-			expect(stream.getStream).toHaveBeenCalledTimes(2)
+			expect(liveStreamRequestCount(), 'the restart opens the stream again').toBe(2)
 		})
 
 		expect(screen.queryByRole('button', { name: 'Start feed' })).not.toBeInTheDocument()
@@ -728,6 +699,7 @@ describe('CameraControls', () => {
 	it('clears the held stream error when Start feed restarts the Live stream', async () => {
 		renderDroppedLiveStream()
 		await controlsSection().findByRole('button', { name: 'Live feed: 1 error, copy to clipboard' })
+		stageStream({})
 
 		await userEvent.click(await screen.findByRole('button', { name: 'Start feed' }))
 
@@ -840,7 +812,7 @@ describe('CameraControls', () => {
 	)
 
 	it('replaces the configured ratio with the ratio of the first frame', async () => {
-		stream.makeTrack = (name) => playingStreamNamed(name, 200, 100)
+		stageStream({ mediaStream: playingStreamNamed(resourceName, 200, 100) })
 		renderLive({ widthPx: 640, heightPx: 480 })
 
 		await untilDrawn(() => Math.abs(mediaBoxRatio() - 2) < 0.005)
@@ -852,7 +824,7 @@ describe('CameraControls', () => {
 	})
 
 	it('shows the frame rate once the Live feed presents frames', async () => {
-		stream.makeTrack = (name) => playingStreamNamed(name, 64, 48)
+		stageStream({ mediaStream: playingStreamNamed(resourceName, 64, 48) })
 		renderLive()
 
 		await untilDrawn(() => screen.queryByText(/^\d+\.\dfps$/u) !== null)
@@ -930,7 +902,7 @@ describe('CameraControls', () => {
 	})
 
 	it('adds a copy of the Live video frame to the dataset', async () => {
-		stream.makeTrack = (name) => playingStreamNamed(name, 64, 48)
+		stageStream({ mediaStream: playingStreamNamed(resourceName, 64, 48) })
 		const onaddimage = vi.fn()
 		renderLive({ onaddimage })
 		await untilVideoWidth(64)
@@ -1298,7 +1270,7 @@ describe('CameraControls screenshot', () => {
 	})
 
 	it('saves a copy of the live video frame while Live', async () => {
-		stream.makeTrack = (name) => playingStreamNamed(name, 64, 48)
+		stageStream({ mediaStream: playingStreamNamed(resourceName, 64, 48) })
 		renderLive()
 		await untilVideoWidth(64)
 

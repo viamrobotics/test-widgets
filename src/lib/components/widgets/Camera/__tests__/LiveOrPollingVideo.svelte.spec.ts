@@ -1,28 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { RobotClient } from '@viamrobotics/sdk'
-import { stubRobotClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import {
+	stageStream,
+	streamRequests,
+	stubRobotClient,
+} from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { VideoFrameInfo } from '../live-or-polling-video'
 
 import { VIAM_DEPTH_MIME_TYPE } from '../decode-viam-depth'
 import Subject from './LiveOrPollingVideo.spec.svelte'
-
-const stream = vi.hoisted(() => {
-	const state: {
-		getStream: Mock<(name: string) => void>
-		remove: Mock<(name: string) => void>
-		failure: Error | undefined
-		makeTrack: (name: string) => MediaStream | undefined
-	} = {
-		getStream: vi.fn<(name: string) => void>(),
-		remove: vi.fn<(name: string) => void>(),
-		failure: undefined,
-		makeTrack: () => undefined,
-	}
-
-	return state
-})
 
 const partID = 'test-part'
 
@@ -35,8 +24,6 @@ const truncatedDepthImage = {
 	mimeType: VIAM_DEPTH_MIME_TYPE,
 	image: new Uint8Array([1, 2, 3]),
 }
-
-type TrackHandler = (event: Pick<RTCTrackEvent, 'streams'>) => void
 
 function videoElement() {
 	return screen.getByLabelText<HTMLVideoElement>(`${resourceName} stream`)
@@ -112,47 +99,13 @@ async function pngImage(width: number, height: number) {
 	}
 }
 
-vi.mock('@viamrobotics/sdk', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@viamrobotics/sdk')>()),
-	StreamClient: class {
-		private handler: TrackHandler | undefined
-
-		on(_event: 'track', handler: TrackHandler) {
-			this.handler = handler
-		}
-
-		off() {
-			this.handler = undefined
-		}
-
-		async getStream(name: string) {
-			stream.getStream(name)
-			if (stream.failure) throw stream.failure
-			const track = stream.makeTrack(name)
-			if (track) this.handler?.({ streams: [track] })
-			return
-		}
-
-		async getOptions() {
-			return []
-		}
-
-		async remove(name: string) {
-			stream.remove(name)
-			return
-		}
-	},
-}))
-
-vi.mock('@viamrobotics/svelte-sdk', async () => ({
-	...(await import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')),
-	createStreamClient: vi.fn(),
-}))
+vi.mock(
+	'@viamrobotics/svelte-sdk',
+	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
+)
 
 beforeEach(() => {
 	stubRobotClient(new RobotClient())
-	stream.makeTrack = () => undefined
-	stream.failure = undefined
 })
 
 afterEach(() => {
@@ -161,36 +114,52 @@ afterEach(() => {
 
 describe('LiveOrPollingVideo', () => {
 	it('attaches a fresh stream after the pane is remounted', async () => {
-		const tracks: MediaStream[] = []
-		stream.makeTrack = (name) => {
-			const track = streamNamed(name)
-			tracks.push(track)
-			return track
-		}
+		const firstStream = streamNamed(resourceName)
+		stageStream({ mediaStream: firstStream })
 
 		const first = render(Subject, { props: { partID, resourceName, isLive: true } })
 		await vi.waitFor(() => {
-			expect(videoElement().srcObject, 'the first mount shows its track').toBe(tracks[0])
+			expect(videoElement().srcObject, 'the first mount shows its stream').toBe(firstStream)
 		})
 
 		first.unmount()
-		await vi.waitFor(() => {
-			expect(stream.remove, 'unmounting removes the stream').toHaveBeenCalledWith(resourceName)
-		})
+		expect(
+			streamRequests().map((request) => request.isReleased),
+			'unmounting releases the stream'
+		).toEqual([true])
 
+		const secondStream = streamNamed(resourceName)
+		stageStream({ mediaStream: secondStream })
 		render(Subject, { props: { partID, resourceName, isLive: true } })
 
-		await vi.waitFor(() => {
-			expect(stream.getStream, 'the remount asks for the stream again').toHaveBeenCalledTimes(2)
-		})
-
-		expect(stream.getStream, 'the remount asks for the camera by name').toHaveBeenLastCalledWith(
-			resourceName
-		)
+		expect(
+			streamRequests().map((request) => request.name),
+			'the remount asks for the camera again'
+		).toEqual([resourceName, resourceName])
 
 		await vi.waitFor(() => {
-			expect(videoElement().srcObject, 'the remount shows its own track').toBe(tracks[1])
+			expect(videoElement().srcObject, 'the remount shows the current stream').toBe(secondStream)
 		})
+	})
+
+	it('holds no stream while polling', () => {
+		render(Subject, { props: { partID, resourceName, isLive: false } })
+
+		expect(streamRequests()).toEqual([])
+	})
+
+	it('releases the stream when the card switches from Live to polling', async () => {
+		const { rerender } = render(Subject, { props: { partID, resourceName, isLive: true } })
+		await tick()
+		expect(streamRequests().map((request) => request.isReleased)).toEqual([false])
+
+		await rerender({ partID, resourceName, isLive: false })
+		await tick()
+
+		expect(
+			streamRequests().filter((request) => !request.isReleased),
+			'no stream is held once the card polls'
+		).toEqual([])
 	})
 
 	it('keeps the error overlay on the video when its scroll container scrolls', async () => {
@@ -266,12 +235,8 @@ describe('LiveOrPollingVideo', () => {
 	})
 
 	it('clears the Loading bar when the first Live frame is presented', async () => {
-		let beginFrames = () => {}
-		stream.makeTrack = (name) => {
-			const frames = framesNamed(name, 64, 48)
-			beginFrames = frames.begin
-			return frames.mediaStream
-		}
+		const frames = framesNamed(resourceName, 64, 48)
+		stageStream({ mediaStream: frames.mediaStream })
 
 		render(Subject, { props: { partID, resourceName, isLive: true } })
 		expect(
@@ -279,7 +244,7 @@ describe('LiveOrPollingVideo', () => {
 			'the bar shows while no frame has arrived'
 		).toBeInTheDocument()
 
-		beginFrames()
+		frames.begin()
 
 		await expect
 			.poll(() => screen.queryByRole('progressbar'), {
@@ -358,18 +323,6 @@ describe('LiveOrPollingVideo', () => {
 		expect(screen.queryByText(/fps$/u)).not.toBeInTheDocument()
 	})
 
-	it('ignores a track whose stream belongs to another resource', async () => {
-		stream.makeTrack = () => streamNamed('another-camera')
-
-		render(Subject, { props: { partID, resourceName, isLive: true } })
-
-		await vi.waitFor(() => {
-			expect(stream.getStream, 'the stream was requested').toHaveBeenCalledWith(resourceName)
-		})
-
-		expect(videoElement().srcObject).toBeNull()
-	})
-
 	it('reports the source pixel under the cursor through a cropping object-fit', async () => {
 		const images = [await pngImage(200, 100)]
 		render(Subject, {
@@ -400,7 +353,7 @@ describe('LiveOrPollingVideo', () => {
 	})
 
 	it('reports the Live source pixel from the video frame size', async () => {
-		stream.makeTrack = (name) => playingStreamNamed(name, 200, 100)
+		stageStream({ mediaStream: playingStreamNamed(resourceName, 200, 100) })
 		render(Subject, {
 			props: {
 				partID,
@@ -511,7 +464,7 @@ describe('LiveOrPollingVideo', () => {
 	it('sends a dropped Live stream to onstreamerror instead of drawing it over the video', async () => {
 		const onstreamerror = vi.fn<(error: Error) => void>()
 		const failure = new Error('stream dropped')
-		stream.failure = failure
+		stageStream({ error: failure })
 
 		render(Subject, { props: { partID, resourceName, isLive: true, onstreamerror } })
 
@@ -523,7 +476,7 @@ describe('LiveOrPollingVideo', () => {
 	})
 
 	it('draws a dropped Live stream over the video for a host that takes no stream errors', async () => {
-		stream.failure = new Error('stream dropped')
+		stageStream({ error: new Error('stream dropped') })
 
 		render(Subject, { props: { partID, resourceName, isLive: true } })
 
