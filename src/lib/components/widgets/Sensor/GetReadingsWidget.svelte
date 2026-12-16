@@ -40,18 +40,20 @@ Lists the sensor's readings, each as a term and its value, using `getReadings`. 
 <ConnectionStatus {partID}>
 	{#snippet connected()}
 		<ApiSection
-			class="relative grow flex-col gap-2"
+			class="grow flex-col gap-2"
 			queries={[readingsQuery]}
 			method="GetReadings"
 			api={ResourceTriplets.Sensor}
 		>
-			{#if readingsQuery.data !== undefined}
-				<div class="flex justify-end">
+			{#snippet actions()}
+				{#if readingsQuery.data !== undefined}
 					<CopyButton
 						data={JSON.stringify(readingsQuery.data, null, 2)}
 						ariaLabel="Copy JSON"
 					/>
-				</div>
+				{/if}
+			{/snippet}
+			{#if readingsQuery.data !== undefined}
 				<ReadingsList
 					data={readingsQuery.data}
 					showCopy={false}

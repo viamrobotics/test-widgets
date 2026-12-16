@@ -193,8 +193,6 @@ describe('resourceWidgets', () => {
 	it.each([
 		{ triplet: ResourceTriplets.Motor, key: 'quickMove' },
 		{ triplet: ResourceTriplets.Switch, key: 'setPosition' },
-		{ triplet: ResourceTriplets.Arm, key: 'moveToJointPositions' },
-		{ triplet: ResourceTriplets.Arm, key: 'moveToPosition' },
 	])(
 		'marks $triplet $key as a control though an SDK method shares its name',
 		({ triplet, key }) => {

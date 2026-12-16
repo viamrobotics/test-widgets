@@ -42,6 +42,7 @@
 				mutations={[{ error: mutationError }]}
 			>
 				{#snippet subheading()}<Section.Text>Move continuously</Section.Text>{/snippet}
+				{#snippet actions()}<button type="button">Copy result</button>{/snippet}
 				<button type="button">Execute</button>
 			</ApiSection>
 		{/if}
