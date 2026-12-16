@@ -25,6 +25,11 @@
 			 */
 			skeleton?: boolean
 			subheading?: Snippet
+			/**
+			 * Controls that act on the section's result, such as Copy JSON. They sit at the end of the
+			 * heading row, or on a row of their own when a host's header draws the heading.
+			 */
+			actions?: Snippet
 		}
 
 	const {
@@ -33,6 +38,7 @@
 		queries = [],
 		mutations = [],
 		subheading,
+		actions,
 		skeleton = false,
 		children,
 		...rest
@@ -71,6 +77,11 @@
 				/>
 				{#snippet aside()}
 					<Section.Errors />
+					{#if actions}
+						<div class="ml-auto flex items-center gap-1">
+							{@render actions()}
+						</div>
+					{/if}
 				{/snippet}
 			</Section.Heading>
 			{@render subheading?.()}
@@ -82,6 +93,11 @@
 		isLoading={scope.isLoading}
 		skeleton={skeleton || isUnderHostHeader}
 	>
+		{#if actions && isUnderHostHeader}
+			<div class="flex justify-end gap-1">
+				{@render actions()}
+			</div>
+		{/if}
 		{@render children?.()}
 	</Section.Body>
 </Section>
