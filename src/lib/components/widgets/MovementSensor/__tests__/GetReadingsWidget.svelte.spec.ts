@@ -92,4 +92,15 @@ describe('MovementSensor GetReadings widget in a 320 px pane', () => {
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
+
+	it('draws Copy JSON on the heading row, not on a row of its own', async () => {
+		stageQuery(MovementSensorClient, 'getReadings', { data: readings })
+		await renderInPane(Subject)
+
+		const heading = screen.getByRole('heading', { name: 'GetReadings' }).getBoundingClientRect()
+		const copy = screen.getByRole('button', { name: 'Copy JSON' }).getBoundingClientRect()
+
+		expect(copy.top, 'Copy JSON starts above the heading text bottom').toBeLessThan(heading.bottom)
+		expect(copy.left, 'Copy JSON sits to the right of the heading').toBeGreaterThan(heading.right)
+	})
 })

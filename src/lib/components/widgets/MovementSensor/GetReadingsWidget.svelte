@@ -45,18 +45,20 @@ Shows every reading the sensor returns as a list, using `getReadings`, with a bu
 	api={ResourceTriplets.MovementSensor}
 	queries={[readingsQuery]}
 >
+	{#snippet actions()}
+		{#if readings !== undefined}
+			<CopyButton
+				data={JSON.stringify(readings, null, 2)}
+				ariaLabel="Copy JSON"
+			/>
+		{/if}
+	{/snippet}
 	{#if readings === undefined}
 		<ReadoutRow
 			label="Readings"
 			value={undefined}
 		/>
 	{:else}
-		<div class="flex justify-end">
-			<CopyButton
-				data={JSON.stringify(readings, null, 2)}
-				ariaLabel="Copy JSON"
-			/>
-		</div>
 		<ReadingsList
 			data={readings}
 			showCopy={false}
