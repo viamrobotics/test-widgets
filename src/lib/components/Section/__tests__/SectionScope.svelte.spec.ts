@@ -38,6 +38,13 @@ describe('<ApiSection> inside a host <Section.Scope>', () => {
 		expect(screen.queryByText('Move continuously')).not.toBeInTheDocument()
 	})
 
+	it("draws its actions in the body, since the host's header owns the heading row", () => {
+		render(Hosted)
+
+		expect(body().getByRole('button', { name: 'Copy result' })).toBeInTheDocument()
+		expect(header().queryByRole('button', { name: 'Copy result' })).not.toBeInTheDocument()
+	})
+
 	it("hands its method to the host's header as plain text beside a docs link", () => {
 		render(Hosted)
 

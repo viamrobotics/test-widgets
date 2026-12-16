@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MachineConnectionEvent, SensorClient } from '@viamrobotics/sdk'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	queryRequest,
 	stageConnectionStatus,
@@ -83,6 +84,16 @@ describe('Sensor.GetReadings', () => {
 		renderSubject()
 
 		expect(screen.getAllByRole('button', { name: 'Copy JSON' })).toHaveLength(1)
+	})
+
+	it('draws Copy JSON on the heading row, not on a row of its own', async () => {
+		await renderInPane(Subject)
+
+		const heading = screen.getByRole('heading', { name: 'GetReadings' }).getBoundingClientRect()
+		const copy = screen.getByRole('button', { name: 'Copy JSON' }).getBoundingClientRect()
+
+		expect(copy.top, 'Copy JSON starts above the heading text bottom').toBeLessThan(heading.bottom)
+		expect(copy.left, 'Copy JSON sits to the right of the heading').toBeGreaterThan(heading.right)
 	})
 
 	it('draws no Copy JSON button without data', () => {
