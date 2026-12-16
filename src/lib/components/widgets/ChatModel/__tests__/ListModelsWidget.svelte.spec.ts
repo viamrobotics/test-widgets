@@ -25,16 +25,16 @@ describe('ChatModel.ListModels', () => {
 				new chatModelApi.ModelInfo({ id: 'me', baseModel: 'qwen', contextLength: 32_768 }),
 			],
 		})
-		renderInPane(Subject, { resourceName: 'test-llm' })
+		await renderInPane(Subject, { resourceName: 'test-llm' })
 
 		expect(screen.getByRole('button', { name: 'qwen (default)' })).toBeInTheDocument()
 		await userEvent.click(screen.getByRole('button', { name: 'me' }))
 		expect(screen.getByText('32768 tokens')).toBeInTheDocument()
 	})
 
-	it('says None when the service serves no models', () => {
+	it('says None when the service serves no models', async () => {
 		stageQuery(ChatModelClient, 'listModels', { data: [] })
-		renderInPane(Subject, { resourceName: 'test-llm' })
+		await renderInPane(Subject, { resourceName: 'test-llm' })
 
 		expect(screen.getByText('None')).toBeInTheDocument()
 	})

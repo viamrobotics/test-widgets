@@ -70,7 +70,7 @@ vi.mock(
 describe('ChatModel.Chat', () => {
 	it('streams the reply and shows why the model stopped and the tokens it used', async () => {
 		stubChat(reply)
-		renderSubject()
+		await renderSubject()
 
 		await send('hi')
 
@@ -81,7 +81,7 @@ describe('ChatModel.Chat', () => {
 
 	it('sends the system prompt and earlier turns with each message', async () => {
 		stubChat(reply)
-		renderSubject()
+		await renderSubject()
 
 		await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
 		await userEvent.type(screen.getByRole('textbox', { name: 'System prompt' }), 'Be brief')
@@ -108,7 +108,7 @@ describe('ChatModel.Chat', () => {
 				finishReason: ChatFinishReason.TOOL_CALLS,
 			}),
 		])
-		renderSubject()
+		await renderSubject()
 
 		await send('rent?')
 
@@ -116,16 +116,16 @@ describe('ChatModel.Chat', () => {
 		await expect.poll(() => statusLine().textContent).toBe('Asked to call tools')
 	})
 
-	it('holds Send back while the message is empty', () => {
+	it('holds Send back while the message is empty', async () => {
 		stubChat(reply)
-		renderSubject()
+		await renderSubject()
 
 		expectHeldBack(screen.getByRole('button', { name: 'Send' }), 'Type a message to send.')
 	})
 
 	it('stops the reply in flight', async () => {
 		stubChat(reply, { holdBeforeLast: true })
-		renderSubject()
+		await renderSubject()
 
 		await send('hi')
 		await screen.findByText(/Hello there/u)
@@ -138,7 +138,7 @@ describe('ChatModel.Chat', () => {
 
 	it('clears the conversation', async () => {
 		stubChat(reply)
-		renderSubject()
+		await renderSubject()
 
 		await send('hi')
 		await screen.findByText('Hello there')
