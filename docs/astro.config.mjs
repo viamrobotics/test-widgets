@@ -39,7 +39,9 @@ export default defineConfig({
 		'/recipes/sensor/': `${base}resources/sensor/`,
 		'/recipes/servo/': `${base}resources/servo/`,
 		'/recipes/slam/': `${base}resources/slam/`,
+		'/recipes/state-machine/': `${base}resources/state-machine/`,
 		'/recipes/switch/': `${base}resources/switch/`,
+		'/recipes/task/': `${base}resources/task/`,
 		'/recipes/vision/': `${base}resources/vision/`,
 	},
 	markdown: {
