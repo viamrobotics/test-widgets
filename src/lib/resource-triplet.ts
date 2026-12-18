@@ -22,6 +22,7 @@ export const ResourceTriplets = {
 	Switch: 'rdk:component:switch',
 	// services
 	BaseRemoteControl: 'rdk:service:base_remote_control',
+	ChatModel: 'rdk:service:chat_model',
 	DataManager: 'rdk:service:data_manager',
 	Discovery: 'rdk:service:discovery',
 	GenericService: 'rdk:service:generic',
@@ -31,6 +32,8 @@ export const ResourceTriplets = {
 	Slam: 'rdk:service:slam',
 	Sensors: 'rdk:service:sensors',
 	Shell: 'rdk:service:shell',
+	StateMachine: 'rdk:service:state_machine',
+	Task: 'rdk:service:task',
 	Video: 'rdk:service:video',
 	Vision: 'rdk:service:vision',
 	WorldStateStore: 'rdk:service:world_state_store',

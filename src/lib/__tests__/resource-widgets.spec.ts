@@ -9,6 +9,7 @@ import {
 	Board,
 	Button,
 	Camera,
+	ChatModel,
 	Discovery,
 	Encoder,
 	Gantry,
@@ -22,7 +23,9 @@ import {
 	Sensor,
 	Servo,
 	Slam,
+	StateMachine,
 	Switch,
+	Task,
 	Vision,
 } from '../index.ts'
 import { isKnownResource } from '../is-known-resource.ts'
@@ -89,6 +92,11 @@ const resourceCases: ResourceCase[] = [
 		triplet: ResourceTriplets.InputController,
 	},
 	{
+		label: 'ChatModel',
+		namespace: ChatModel,
+		triplet: ResourceTriplets.ChatModel,
+	},
+	{
 		label: 'MLModel',
 		namespace: MLModel,
 		triplet: ResourceTriplets.MLModel,
@@ -126,10 +134,16 @@ const resourceCases: ResourceCase[] = [
 		triplet: ResourceTriplets.Slam,
 	},
 	{
+		label: 'StateMachine',
+		namespace: StateMachine,
+		triplet: ResourceTriplets.StateMachine,
+	},
+	{
 		label: 'Switch',
 		namespace: Switch,
 		triplet: ResourceTriplets.Switch,
 	},
+	{ label: 'Task', namespace: Task, triplet: ResourceTriplets.Task },
 	{
 		label: 'Vision',
 		namespace: Vision,

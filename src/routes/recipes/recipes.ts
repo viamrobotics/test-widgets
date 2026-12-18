@@ -15,6 +15,7 @@ import BoardTestCard from './board/test-card.svelte'
 import ButtonTestCard from './button/test-card.svelte'
 import CameraControlInterface from './camera/control-interface.svelte'
 import CameraTestCard from './camera/test-card.svelte'
+import ChatModelTestCard from './chat-model/test-card.svelte'
 import DiscoveryControlInterface from './discovery/control-interface.svelte'
 import DiscoveryTestCard from './discovery/test-card.svelte'
 import EncoderControlInterface from './encoder/control-interface.svelte'
@@ -38,8 +39,10 @@ import ServoControlInterface from './servo/control-interface.svelte'
 import ServoTestCard from './servo/test-card.svelte'
 import SlamControlInterface from './slam/control-interface.svelte'
 import SlamTestCard from './slam/test-card.svelte'
+import StateMachineTestCard from './state-machine/test-card.svelte'
 import SwitchControlInterface from './switch/control-interface.svelte'
 import SwitchTestCard from './switch/test-card.svelte'
+import TaskTestCard from './task/test-card.svelte'
 import VisionControlInterface from './vision/control-interface.svelte'
 import VisionTestCard from './vision/test-card.svelte'
 
@@ -179,6 +182,13 @@ export const recipes: ReadonlyMap<string, ResourceRecipes> = new Map([
 		},
 	],
 	[
+		ResourceTriplets.ChatModel,
+		{
+			slug: 'chat-model',
+			recipes: [{ id: 'test-card', label: 'Test card', component: ChatModelTestCard }],
+		},
+	],
+	[
 		ResourceTriplets.MLModel,
 		{
 			slug: 'ml-model',
@@ -250,6 +260,13 @@ export const recipes: ReadonlyMap<string, ResourceRecipes> = new Map([
 		},
 	],
 	[
+		ResourceTriplets.StateMachine,
+		{
+			slug: 'state-machine',
+			recipes: [{ id: 'test-card', label: 'Test card', component: StateMachineTestCard }],
+		},
+	],
+	[
 		ResourceTriplets.Switch,
 		{
 			slug: 'switch',
@@ -257,6 +274,13 @@ export const recipes: ReadonlyMap<string, ResourceRecipes> = new Map([
 				{ id: 'test-card', label: 'Test card', component: SwitchTestCard },
 				{ id: 'control-interface', label: 'Control interface', component: SwitchControlInterface },
 			],
+		},
+	],
+	[
+		ResourceTriplets.Task,
+		{
+			slug: 'task',
+			recipes: [{ id: 'test-card', label: 'Test card', component: TaskTestCard }],
 		},
 	],
 	[

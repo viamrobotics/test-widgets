@@ -10,6 +10,7 @@ import * as Base from './components/widgets/Base/index.ts'
 import * as Board from './components/widgets/Board/index.ts'
 import * as Button from './components/widgets/Button/index.ts'
 import * as Camera from './components/widgets/Camera/index.ts'
+import * as ChatModel from './components/widgets/ChatModel/index.ts'
 import * as Discovery from './components/widgets/Discovery/index.ts'
 import * as Encoder from './components/widgets/Encoder/index.ts'
 import * as Gantry from './components/widgets/Gantry/index.ts'
@@ -23,7 +24,9 @@ import * as PowerSensor from './components/widgets/PowerSensor/index.ts'
 import * as Sensor from './components/widgets/Sensor/index.ts'
 import * as Servo from './components/widgets/Servo/index.ts'
 import * as Slam from './components/widgets/Slam/index.ts'
+import * as StateMachine from './components/widgets/StateMachine/index.ts'
 import * as Switch from './components/widgets/Switch/index.ts'
+import * as Task from './components/widgets/Task/index.ts'
 import * as Vision from './components/widgets/Vision/index.ts'
 import { formatResourceAPI } from './format-resource-api.ts'
 import { ResourceTriplets } from './resource-triplet.ts'
@@ -103,6 +106,7 @@ interface ResourceWidgetKeys {
 		| 'setPercentOpen'
 		| 'getProperties'
 	[ResourceTriplets.InputController]: 'getEvents' | 'triggerEvent' | 'webGamepad'
+	[ResourceTriplets.ChatModel]: 'chat' | 'listModels' | 'adapters'
 	[ResourceTriplets.MLModel]: 'metadata' | 'infer'
 	[ResourceTriplets.Motion]: 'move'
 	[ResourceTriplets.Motor]:
@@ -146,7 +150,15 @@ interface ResourceWidgetKeys {
 		| 'getPointCloudMap'
 		| 'getProperties'
 		| 'getInternalState'
+	[ResourceTriplets.StateMachine]:
+		| 'getState'
+		| 'sendEvent'
+		| 'getHistory'
+		| 'getDefinition'
+		| 'stop'
+		| 'reset'
 	[ResourceTriplets.Switch]: 'setPosition' | 'getPosition' | 'getNumberOfPositions'
+	[ResourceTriplets.Task]: 'run' | 'stop' | 'getTaskStatus'
 	[ResourceTriplets.Vision]:
 		| 'overlayFeed'
 		| 'captureAllFromCamera'
@@ -606,6 +618,25 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			},
 		},
 	},
+	[ResourceTriplets.ChatModel]: {
+		widgets: {
+			chat: {
+				component: ChatModel.Chat,
+				kind: 'control',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
+			},
+			listModels: {
+				component: ChatModel.ListModels,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+			},
+			adapters: {
+				component: ChatModel.Adapters,
+				kind: 'control',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+			},
+		},
+	},
 	[ResourceTriplets.MLModel]: {
 		widgets: {
 			metadata: {
@@ -861,6 +892,40 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			},
 		},
 	},
+	[ResourceTriplets.StateMachine]: {
+		widgets: {
+			getState: {
+				component: StateMachine.GetState,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
+			},
+			sendEvent: {
+				component: StateMachine.SendEvent,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'sm' },
+			},
+			getHistory: {
+				component: StateMachine.GetHistory,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'md' },
+			},
+			getDefinition: {
+				component: StateMachine.GetDefinition,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'xl' },
+			},
+			stop: {
+				component: StateMachine.Stop,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+			reset: {
+				component: StateMachine.Reset,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+		},
+	},
 	[ResourceTriplets.Switch]: {
 		widgets: {
 			setPosition: {
@@ -875,6 +940,25 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			},
 			getNumberOfPositions: {
 				component: Switch.GetNumberOfPositions,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+			},
+		},
+	},
+	[ResourceTriplets.Task]: {
+		widgets: {
+			run: {
+				component: Task.Run,
+				kind: 'api',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'md' },
+			},
+			stop: {
+				component: Task.Stop,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+			getTaskStatus: {
+				component: Task.GetTaskStatus,
 				kind: 'api',
 				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
 			},
