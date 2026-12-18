@@ -1,5 +1,12 @@
 # @viamrobotics/test-widgets
 
+## 1.2.0
+
+### Minor Changes
+
+- effbf2a: Add the `ChatModel` namespace for the `rdk:service:chat_model` API: `ChatModel.Chat` streams replies from `chat` with model choice, system prompt, temperature, token limit, tool calls, and token usage; `ChatModel.ListModels` lists served models and adapters; `ChatModel.Adapters` loads a LoRA adapter from a path or URL and unloads it. They are registered as `chat`, `listModels`, and `adapters`. Needs the `@viamrobotics/sdk` release that adds `ChatModelClient`.
+- 01812de: Add the `StateMachine` and `Task` widget namespaces for the `rdk:service:state_machine` and `rdk:service:task` APIs, with test card recipes and docs pages. `ResourceTriplets` and the client map now know both APIs, so DoCommand and GetStatus work for them too.
+
 ## 1.1.2
 
 ### Patch Changes
