@@ -209,7 +209,9 @@
 	$effect(() => {
 		const isPollingBlocked = !isLive && overlayPollingError !== undefined
 		if (client.current && !isPollingBlocked) {
-			void startStream(isLive)
+			const live = isLive
+			// Untracked: `refetch` reads the query's state, which each poll writes, so tracking it restarts the stream every poll.
+			untrack(() => void startStream(live))
 		}
 	})
 

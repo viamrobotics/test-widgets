@@ -148,6 +148,18 @@ describe('LiveOrPollingVideo', () => {
 		expect(streamRequests()).toEqual([])
 	})
 
+	it('refetches once when polling starts, not again on each poll result', async () => {
+		const onrefetch = vi.fn<() => void>()
+		render(Subject, { props: { partID, resourceName, isLive: false, onrefetch } })
+
+		for (let flush = 0; flush < 5; flush++) await tick()
+
+		expect(
+			onrefetch,
+			'a stream start that tracks the poll restarts itself, and its canvas stream, every poll'
+		).toHaveBeenCalledTimes(1)
+	})
+
 	it('releases the stream when the card switches from Live to polling', async () => {
 		const { rerender } = render(Subject, { props: { partID, resourceName, isLive: true } })
 		await tick()
