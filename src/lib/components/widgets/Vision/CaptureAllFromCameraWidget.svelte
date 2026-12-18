@@ -77,6 +77,29 @@ Captures one frame from a camera through the vision service on a button press, u
 		return false
 	}
 
+	// The user's own pick. Until there is one, every flag GetProperties reports supported is on.
+	let pickedFlags = $state<string[]>()
+	let hasLastCaptureFailed = $state(false)
+	let naturalSize = $state<PixelSize>()
+
+	const activeCameraName = $derived(cameraName ?? choice.cameraName)
+
+	const returnItems = $derived(
+		returnFlags.map((flag) => ({
+			value: flag.value,
+			label: flag.label,
+			disabled: isUnsupported(flag),
+		}))
+	)
+
+	const defaultFlags = $derived(
+		returnFlags
+			.filter((flag) => flag.isSupported(propertiesQuery.data) === true)
+			.map((flag) => flag.value)
+	)
+
+	const selectedFlags = $derived((pickedFlags ?? defaultFlags).filter((value) => isOffered(value)))
+
 	function isReturning(flag: ReturnFlag) {
 		return selectedFlags.includes(flag.value)
 	}
@@ -124,29 +147,6 @@ Captures one frame from a camera through the vision service on a button press, u
 		cameraName: capturedCameraName,
 		methodName: 'captureAllFromCamera',
 	}))
-
-	// The user's own pick. Until there is one, every flag GetProperties reports supported is on.
-	let pickedFlags = $state<string[]>()
-	let hasLastCaptureFailed = $state(false)
-	let naturalSize = $state<PixelSize>()
-
-	const activeCameraName = $derived(cameraName ?? choice.cameraName)
-
-	const returnItems = $derived(
-		returnFlags.map((flag) => ({
-			value: flag.value,
-			label: flag.label,
-			disabled: isUnsupported(flag),
-		}))
-	)
-
-	const defaultFlags = $derived(
-		returnFlags
-			.filter((flag) => flag.isSupported(propertiesQuery.data) === true)
-			.map((flag) => flag.value)
-	)
-
-	const selectedFlags = $derived((pickedFlags ?? defaultFlags).filter((value) => isOffered(value)))
 
 	// The capture arguments follow the flags GetProperties reports, so a capture sent before it
 	// settles would be dropped when the query key moves.

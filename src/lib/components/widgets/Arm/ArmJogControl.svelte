@@ -41,10 +41,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 		UNBOUNDED_TRAVEL,
 	} from './arm-jog-control'
 	import { READOUT_DECIMALS } from './arm-readout-decimals'
-	import {
-		FRAME_SYSTEM_REFETCH_INTERVAL_MS,
-		MANUAL_MODE_REFETCH_INTERVAL_MS,
-	} from './arm-refetch-intervals'
+	import { MANUAL_MODE_REFETCH_INTERVAL_MS } from './arm-refetch-intervals'
 	import { useArmState } from './arm-state'
 	import { MANUAL_MODE_TEXT } from './arm-widget-reasons'
 	import ArmStepsFolder from './ArmStepsFolder.svelte'
@@ -82,9 +79,12 @@ Moves the end effector in small steps along or about one axis, in the world fram
 
 	const motionServices = useResourceStatuses(() => partID, 'motion')
 	const robotClient = useRobotClient(() => partID)
-	const frameSystemQuery = createRobotQuery(robotClient, 'frameSystemConfig', () => ({
-		refetchInterval: FRAME_SYSTEM_REFETCH_INTERVAL_MS,
-	}))
+	// Read once. The machine watcher refetches it when the config changes, and a timer per widget
+	// would fetch a large frame system once for each widget on the page.
+	const frameSystemQuery = createRobotQuery(robotClient, 'frameSystemConfig', {
+		refetchInterval: false,
+		staleTime: Infinity,
+	})
 
 	const motionClient = createResourceClient(
 		MotionClient,
