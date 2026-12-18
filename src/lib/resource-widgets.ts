@@ -10,6 +10,7 @@ import * as Base from './components/widgets/Base/index.ts'
 import * as Board from './components/widgets/Board/index.ts'
 import * as Button from './components/widgets/Button/index.ts'
 import * as Camera from './components/widgets/Camera/index.ts'
+import * as ChatModel from './components/widgets/ChatModel/index.ts'
 import * as Discovery from './components/widgets/Discovery/index.ts'
 import * as Encoder from './components/widgets/Encoder/index.ts'
 import * as Gantry from './components/widgets/Gantry/index.ts'
@@ -103,6 +104,7 @@ interface ResourceWidgetKeys {
 		| 'setPercentOpen'
 		| 'getProperties'
 	[ResourceTriplets.InputController]: 'getEvents' | 'triggerEvent' | 'webGamepad'
+	[ResourceTriplets.ChatModel]: 'chat' | 'listModels' | 'adapters'
 	[ResourceTriplets.MLModel]: 'metadata' | 'infer'
 	[ResourceTriplets.Motion]: 'move'
 	[ResourceTriplets.Motor]:
@@ -603,6 +605,25 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 				component: InputController.WebGamepad,
 				kind: 'control',
 				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+		},
+	},
+	[ResourceTriplets.ChatModel]: {
+		widgets: {
+			chat: {
+				component: ChatModel.Chat,
+				kind: 'control',
+				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
+			},
+			listModels: {
+				component: ChatModel.ListModels,
+				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+			},
+			adapters: {
+				component: ChatModel.Adapters,
+				kind: 'control',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
 			},
 		},
 	},

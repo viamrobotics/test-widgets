@@ -15,6 +15,7 @@ import BoardTestCard from './board/test-card.svelte'
 import ButtonTestCard from './button/test-card.svelte'
 import CameraControlInterface from './camera/control-interface.svelte'
 import CameraTestCard from './camera/test-card.svelte'
+import ChatModelTestCard from './chat-model/test-card.svelte'
 import DiscoveryControlInterface from './discovery/control-interface.svelte'
 import DiscoveryTestCard from './discovery/test-card.svelte'
 import EncoderControlInterface from './encoder/control-interface.svelte'
@@ -176,6 +177,13 @@ export const recipes: ReadonlyMap<string, ResourceRecipes> = new Map([
 					component: InputControllerControlInterface,
 				},
 			],
+		},
+	],
+	[
+		ResourceTriplets.ChatModel,
+		{
+			slug: 'chat-model',
+			recipes: [{ id: 'test-card', label: 'Test card', component: ChatModelTestCard }],
 		},
 	],
 	[

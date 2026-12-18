@@ -6,6 +6,7 @@ import {
 	BoardClient,
 	ButtonClient,
 	CameraClient,
+	ChatModelClient,
 	DataManagerClient,
 	DiscoveryClient,
 	EncoderClient,
@@ -56,6 +57,7 @@ export const clientMap = {
 	[ResourceTriplets.Servo]: ServoClient,
 	[ResourceTriplets.Switch]: SwitchClient,
 	// services
+	[ResourceTriplets.ChatModel]: ChatModelClient,
 	[ResourceTriplets.DataManager]: DataManagerClient,
 	[ResourceTriplets.Discovery]: DiscoveryClient,
 	[ResourceTriplets.GenericService]: GenericServiceClient,
