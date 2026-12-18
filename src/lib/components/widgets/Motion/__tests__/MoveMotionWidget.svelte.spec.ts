@@ -53,8 +53,8 @@ function stagePose(fields: ConstructorParameters<typeof commonApi.Pose>[0]) {
 	})
 }
 
-function renderWidget() {
-	return renderInPane(MotionWidget, { resourceName: 'test-motion' })
+function renderWidget(props: { componentName?: string } = {}) {
+	return renderInPane(MotionWidget, { resourceName: 'test-motion', props })
 }
 
 function component() {
@@ -83,6 +83,20 @@ describe('Motion Move widget', () => {
 
 		expect(component()).toHaveTextContent('arm')
 		expect(destination()).toHaveTextContent('base')
+	})
+
+	it('starts on the component it is given, with its parent as the destination', async () => {
+		await renderWidget({ componentName: 'gripper' })
+
+		expect(component()).toHaveTextContent('gripper')
+		expect(destination()).toHaveTextContent('arm')
+		expect(queryRequest('getPose').args).toEqual(['gripper', 'arm', []])
+	})
+
+	it('starts on the first frame when the component it is given is not a movable frame', async () => {
+		await renderWidget({ componentName: 'camera' })
+
+		expect(component()).toHaveTextContent('arm')
 	})
 
 	it('reads the pose of the first frame in its parent frame', async () => {

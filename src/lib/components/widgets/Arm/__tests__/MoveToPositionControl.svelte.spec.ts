@@ -141,10 +141,13 @@ describe('MoveToPositionControl', () => {
 		expect(queryRequest('getPose').options).toMatchObject({ enabled: true, refetchInterval: 500 })
 	})
 
-	it('polls the frame system every 5 seconds', () => {
+	it('reads the frame system once, with no timer and no stale refetch', () => {
 		renderSubject()
 
-		expect(queryRequest('frameSystemConfig').options).toMatchObject({ refetchInterval: 5000 })
+		expect(queryRequest('frameSystemConfig').options).toEqual({
+			refetchInterval: false,
+			staleTime: Infinity,
+		})
 	})
 
 	it('draws no banner while the frame system has not arrived', () => {
