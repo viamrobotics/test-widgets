@@ -8,6 +8,7 @@ import {
 	createResourceQuery,
 	createRobotMutation,
 	createRobotQuery,
+	createStreamClient,
 	holdRefetches,
 	mutationCall,
 	mutationCalls,
@@ -19,6 +20,8 @@ import {
 	stageQuery,
 	stageResourceStatuses,
 	stageRobotQuery,
+	stageStream,
+	streamRequests,
 	stubClient,
 	stubRobotClient,
 	useConnectionStatus,
@@ -49,6 +52,13 @@ function gantry(name = 'gantry-1') {
 	)
 }
 
+function camera(name = 'camera-1') {
+	return createStreamClient(
+		() => 'part-1',
+		() => name
+	)
+}
+
 function useFakeTimers() {
 	vi.useFakeTimers()
 	onTestFinished(() => {
@@ -62,22 +72,27 @@ function disabledPosition() {
 
 describe('svelte-sdk fake', () => {
 	describe('reset between tests', () => {
-		it('stages a query, a client stub, a connection status, statuses, a request, and a call', () => {
+		it('stages a query, a client stub, a connection status, statuses, a stream, a request, and a call', () => {
 			stageQuery(GantryClient, 'isMoving', { data: true })
 			stubClient(GantryClient, undefined)
 			stageConnectionStatus(MachineConnectionEvent.DISCONNECTED)
 			stageResourceStatuses([resourceStatus({ name: 'builtin', subtype: 'motion' })])
+			stageStream({ mediaStream: new MediaStream() })
 			const query = mountHooks(() => createResourceQuery(gantry(), 'isMoving'))
+			const stream = mountHooks(() => camera())
 
 			mountHooks(() => createResourceMutation(gantry(), 'stop')).mutate([])
 
 			expect(query.data).toBe(true)
+			expect(stream.mediaStream).not.toBeNull()
 			expect(queryRequests()).toHaveLength(1)
+			expect(streamRequests()).toHaveLength(1)
 			expect(mutationCalls()).toHaveLength(1)
 		})
 
 		it('starts the next test with nothing staged and nothing recorded', () => {
 			const requestsBefore = queryRequests().length
+			const streamRequestsBefore = streamRequests().length
 			const callsBefore = mutationCalls().length
 
 			const hooks = mountHooks(() => ({
@@ -85,14 +100,64 @@ describe('svelte-sdk fake', () => {
 				query: createResourceQuery(gantry(), 'isMoving'),
 				connection: useConnectionStatus(() => 'part-1'),
 				statuses: useResourceStatuses(() => 'part-1'),
+				stream: camera(),
 			}))
 
 			expect(requestsBefore, 'query requests').toBe(0)
+			expect(streamRequestsBefore, 'stream requests').toBe(0)
+			expect(hooks.stream.mediaStream, 'staged stream').toBeNull()
 			expect(callsBefore, 'mutation calls').toBe(0)
 			expect(hooks.query.data, 'staged query').toBeUndefined()
 			expect(hooks.client.current, 'client stub').toEqual({})
 			expect(hooks.connection.current, 'connection status').toBe(MachineConnectionEvent.CONNECTED)
 			expect(hooks.statuses.current, 'resource statuses').toEqual([])
+		})
+	})
+
+	describe('createStreamClient', () => {
+		it('has no stream and no error until one is staged', () => {
+			const stream = mountHooks(() => camera())
+
+			expect({ mediaStream: stream.mediaStream, error: stream.error }).toEqual({
+				mediaStream: null,
+				error: undefined,
+			})
+		})
+
+		it('returns the staged stream and error', () => {
+			const mediaStream = new MediaStream()
+			const error = new Error('stream dropped')
+			stageStream({ mediaStream, error })
+
+			const stream = mountHooks(() => camera())
+
+			expect(stream.mediaStream).toBe(mediaStream)
+			expect(stream.error).toBe(error)
+		})
+
+		it('uses a stream staged for its camera name over one staged for all cameras', () => {
+			const everyCamera = new MediaStream()
+			const oneCamera = new MediaStream()
+			stageStream({ mediaStream: everyCamera })
+			stageStream({ mediaStream: oneCamera }, { name: 'camera-1' })
+
+			const hooks = mountHooks(() => ({ one: camera('camera-1'), other: camera('camera-2') }))
+
+			expect(hooks.one.mediaStream).toBe(oneCamera)
+			expect(hooks.other.mediaStream).toBe(everyCamera)
+		})
+
+		it('logs each createStreamClient call, marked released once the component that made it is destroyed', () => {
+			const destroy = $effect.root(() => {
+				camera('camera-1')
+			})
+			flushSync()
+
+			expect(streamRequests()).toEqual([{ partID: 'part-1', name: 'camera-1', isReleased: false }])
+
+			destroy()
+
+			expect(streamRequests().map((request) => request.isReleased)).toEqual([true])
 		})
 	})
 

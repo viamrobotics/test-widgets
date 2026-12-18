@@ -17,7 +17,7 @@
 
 	import * as Sentry from '@sentry/svelte'
 	import { Progress } from '@viamrobotics/prime-ui'
-	import { CameraClient, type RobotClient, StreamClient } from '@viamrobotics/sdk'
+	import { CameraClient } from '@viamrobotics/sdk'
 	import { useRobotClient } from '@viamrobotics/svelte-sdk'
 	import { Section } from '#lib/components/Section/index.js'
 	import { formatNumeric } from '#lib/format.js'
@@ -27,6 +27,7 @@
 	import { useResizeObserver } from 'runed'
 	import { untrack } from 'svelte'
 
+	import CameraLiveStream from './CameraLiveStream.svelte'
 	import { encodeViamDepthBlob, VIAM_DEPTH_MIME_TYPE } from './decode-viam-depth'
 	import { type FrameDraw, type VideoFrameInfo } from './live-or-polling-video'
 	import { pickImageForSource } from './pick-image-for-source'
@@ -82,17 +83,18 @@
 
 	let vfcID = 0
 	let liveStreamStart: DOMHighResTimeStamp | undefined
-	let streamClient: StreamClient | undefined
 
 	const pip = usePip()
 
-	// For live streams, set the media stream when there is a new video track.
+	// The stream starts once the machine has a client.
 	const client = useRobotClient(() => partID)
 
 	const fps = useMeasureFps()
 
 	let videoElement = $state.raw<HTMLVideoElement>()
 	let isStreamLoading = $state(false)
+	// Mounts the shared live stream. Closing it releases this card's hold on the stream.
+	let isLiveStreamOpen = $state(false)
 	let streamError = $state.raw<Error>()
 	// A polled frame that could not be decoded, cleared by the next frame that could.
 	let frameError = $state.raw<Error>()
@@ -145,7 +147,7 @@
 		}
 	}
 
-	function ontrack(event: RTCTrackEvent) {
+	function onlivestream(mediaStream: MediaStream) {
 		if (liveStreamStart) {
 			Sentry.setMeasurement(
 				'control.camera.timeToTrack',
@@ -154,13 +156,11 @@
 			)
 		}
 
-		const [eventStream] = event.streams
+		setMediaStream(mediaStream)
+	}
 
-		if (!eventStream || eventStream.id !== resourceName) {
-			return
-		}
-
-		setMediaStream(eventStream)
+	function onlivestreamerror(nextError: Error) {
+		streamError = nextError
 	}
 
 	function drawImage() {
@@ -169,27 +169,20 @@
 		canvasCtx?.drawImage(img, 0, 0)
 	}
 
-	async function disableStream() {
-		try {
-			isStreamLoading = false
-			const last = streamClient
-			streamClient = undefined
-			last?.off('track', ontrack)
-			await last?.remove(resourceName)
-			liveStreamStart = undefined
-		} catch (nextError: unknown) {
-			streamError = toError(nextError)
-		}
+	function disableStream() {
+		isStreamLoading = false
+		isLiveStreamOpen = false
+		liveStreamStart = undefined
 	}
 
 	function updateHasFrame() {
 		hasFrame = (videoElement?.videoWidth ?? 0) > 0
 	}
 
-	async function startStream(robotClient: RobotClient, name: string, live: boolean) {
+	async function startStream(live: boolean) {
 		try {
 			streamError = undefined
-			await disableStream()
+			disableStream()
 			// Don't setMediaStream(null) here or else the PiP thrashes.
 
 			if (live) {
@@ -197,9 +190,7 @@
 
 				isStreamLoading = true
 				liveStreamStart = performance.now()
-				streamClient = new StreamClient(robotClient)
-				streamClient.on('track', ontrack)
-				await streamClient.getStream(name)
+				isLiveStreamOpen = true
 			} else {
 				// Polling
 
@@ -218,7 +209,9 @@
 	$effect(() => {
 		const isPollingBlocked = !isLive && overlayPollingError !== undefined
 		if (client.current && !isPollingBlocked) {
-			void startStream(client.current, resourceName, isLive)
+			const live = isLive
+			// Untracked: `refetch` reads the query's state, which each poll writes, so tracking it restarts the stream every poll.
+			untrack(() => void startStream(live))
 		}
 	})
 
@@ -238,21 +231,20 @@
 	$effect(() => {
 		return () =>
 			untrack(() => {
-				disableStream().then(() => {
-					pip.setStream(cameraPipKey({ partID, resourceName }), null)
-					setMediaStream(null)
-				})
+				disableStream()
+				pip.setStream(cameraPipKey({ partID, resourceName }), null)
+				setMediaStream(null)
 			})
 	})
 
-	async function stopStream() {
-		await disableStream()
+	function stopStream() {
+		disableStream()
 		setMediaStream(null)
 	}
 
 	$effect(() => {
 		if (stoppingError) {
-			void stopStream()
+			stopStream()
 		}
 	})
 
@@ -358,6 +350,15 @@
 		return () => id && videoElement?.cancelVideoFrameCallback(id)
 	})
 </script>
+
+{#if isLiveStreamOpen}
+	<CameraLiveStream
+		{partID}
+		{resourceName}
+		onstream={onlivestream}
+		onerror={onlivestreamerror}
+	/>
+{/if}
 
 <div class="relative size-full">
 	<!-- One overlay merges the live stream error with the polling query's error. -->
