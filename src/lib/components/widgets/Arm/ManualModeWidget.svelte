@@ -1,6 +1,6 @@
 <!--
 @component
-Enters and exits manual mode with `setManualMode`, and shows the current mode read with `getManualMode`. It renders nothing for an arm that does not report manual mode in `getProperties`. It is in the manual mode group, shared with `Arm.SetManualMode`, so while one change is in flight the other is disabled and a press is dropped, never queued. The group is separate from the motion group, so it does not block a move. The mode polls, and the refresh controls pause it or read once.
+Enters and exits manual mode with `setManualMode`, and shows the current mode read with `getManualMode`. For an arm that does not report manual mode in `getProperties`, it shows a hint in place of the controls. The properties are read once. While they load the section shows its loading bar, and a failed read shows in its error indicator. It is in the manual mode group, shared with `Arm.SetManualMode`, so while one change is in flight the other is disabled and a press is dropped, never queued. The group is separate from the motion group, so it does not block a move. The mode polls, and the refresh controls pause it or read once.
 -->
 <script lang="ts">
 	import { ArmClient } from '@viamrobotics/sdk'
@@ -17,6 +17,7 @@ Enters and exits manual mode with `setManualMode`, and shows the current mode re
 	import { untrack } from 'svelte'
 
 	import { useArmState } from './arm-state'
+	import { MANUAL_MODE_UNSUPPORTED_HINT } from './arm-widget-reasons'
 	import ManualMode from './ManualMode.svelte'
 
 	interface Props {
@@ -40,8 +41,10 @@ Enters and exits manual mode with `setManualMode`, and shows the current mode re
 		() => resourceName
 	)
 
-	const propertiesQuery = createResourceQuery(client, 'getProperties')
+	// The properties do not change while the arm runs, so they are read once.
+	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
 	const supportsManualMode = $derived(propertiesQuery.data?.supportManualMode === true)
+	const isUnsupported = $derived(propertiesQuery.data !== undefined && !supportsManualMode)
 	const manualModeQuery = createResourceQuery(client, 'getManualMode', () => ({
 		refetchInterval: refetchInterval.current,
 		enabled: supportsManualMode,
@@ -65,14 +68,14 @@ Enters and exits manual mode with `setManualMode`, and shows the current mode re
 	}
 </script>
 
-{#if supportsManualMode}
-	<ApiSection
-		class="grow flex-col gap-2"
-		method="SetManualMode"
-		api={ResourceTriplets.Arm}
-		queries={[propertiesQuery, manualModeQuery]}
-		mutations={[setManualModeMutation]}
-	>
+<ApiSection
+	class="grow flex-col gap-2"
+	method="SetManualMode"
+	api={ResourceTriplets.Arm}
+	queries={[propertiesQuery, manualModeQuery]}
+	mutations={[setManualModeMutation]}
+>
+	{#if supportsManualMode}
 		<ManualMode
 			isManualMode={manualModeQuery.data ?? false}
 			isPending={manualModeGuard.isBusy}
@@ -85,5 +88,7 @@ Enters and exits manual mode with `setManualMode`, and shows the current mode re
 				queries={[manualModeQuery]}
 			/>
 		</div>
-	</ApiSection>
-{/if}
+	{:else if isUnsupported}
+		<p class="text-subtle-1 text-xs">{MANUAL_MODE_UNSUPPORTED_HINT}</p>
+	{/if}
+</ApiSection>

@@ -81,7 +81,15 @@ describe('Arm ManualModeWidget', () => {
 		vi.useRealTimers()
 	})
 
-	it('renders nothing when the arm does not support manual mode', () => {
+	it('says manual mode is not supported when the arm does not support it', () => {
+		stageManualMode({ supportManualMode: false })
+
+		renderSubject()
+
+		expect(screen.getByText('This arm does not support manual mode.')).toBeInTheDocument()
+	})
+
+	it('renders no controls when the arm does not support manual mode', () => {
 		stageManualMode({ supportManualMode: false })
 
 		renderSubject()
@@ -89,10 +97,38 @@ describe('Arm ManualModeWidget', () => {
 		expect(screen.queryByRole('button', { name: 'Enter' })).not.toBeInTheDocument()
 	})
 
-	it('renders nothing while the properties are loading', () => {
+	it('reads getProperties once', () => {
+		stageManualMode()
+
 		renderSubject()
 
-		expect(screen.queryByRole('button', { name: 'Enter' })).not.toBeInTheDocument()
+		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
+	})
+
+	it('draws the loading bar while the properties load', () => {
+		stageQuery(ArmClient, 'getProperties', {})
+
+		renderSubject()
+
+		expect(screen.getByRole('progressbar')).toHaveAccessibleName('Loading')
+	})
+
+	it('draws no unsupported hint while the properties load', () => {
+		stageQuery(ArmClient, 'getProperties', {})
+
+		renderSubject()
+
+		expect(screen.queryByText('This arm does not support manual mode.')).not.toBeInTheDocument()
+	})
+
+	it('shows a failed properties read in the section error indicator', () => {
+		stageQuery(ArmClient, 'getProperties', { error: new Error('properties unreadable') })
+
+		renderSubject()
+
+		expect(
+			screen.getByRole('button', { name: 'SetManualMode: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
 	})
 
 	it('renders the manual mode controls when the arm supports it', () => {
