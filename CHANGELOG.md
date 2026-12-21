@@ -1,5 +1,18 @@
 # @viamrobotics/test-widgets
 
+## 1.3.0
+
+### Minor Changes
+
+- 06dd7fd: `Motion.Move` takes `componentName`, the frame its Component menu starts on. A host that shows the widget on one component's card passes that component, so the form no longer opens on the first movable frame of the machine.
+- cab8131: Requires `@viamrobotics/svelte-sdk` 1.6.1.
+
+### Patch Changes
+
+- 06dd7fd: `Arm.Jog` and `Arm.MoveToPosition` read the frame system once instead of every 5 seconds. The machine watcher already refetches it when the config changes, and each widget on the page ran its own timer, so an arm card fetched a large frame system twice per interval.
+- cab8131: The camera card's Live feed shares one stream with other views of the same camera, so opening a second view no longer fails after 5 seconds.
+- 06dd7fd: `Vision.CaptureAllFromCamera`, `Vision.GetDetectionsFromCamera` and `Vision.GetObjectPointClouds` no longer throw `Cannot access before initialization` on mount when the query library reads a query's arguments as the query is created.
+
 ## 1.2.0
 
 ### Minor Changes
