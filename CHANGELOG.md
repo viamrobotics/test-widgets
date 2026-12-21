@@ -1,5 +1,11 @@
 # @viamrobotics/test-widgets
 
+## 1.4.1
+
+### Patch Changes
+
+- 1600faf: `Arm.ManualMode` always draws its section. For an arm that does not report manual mode in `getProperties`, it says "This arm does not support manual mode." While the properties load it shows the loading bar, and a failed `getProperties` shows in the error indicator. It rendered nothing in all three cases, which left an empty space where a host placed it and hid the failure.
+
 ## 1.4.0
 
 ### Minor Changes
