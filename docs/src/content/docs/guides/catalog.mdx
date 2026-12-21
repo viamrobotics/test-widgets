@@ -48,10 +48,10 @@ A widget's key is its namespace member in camelCase, such as `moveToJointPositio
 
 `widgetKeyFromLegacyId` is deprecated and will be removed in an upcoming release. Convert saved ids now and store the keys, so nothing depends on it.
 
-Most 0.20.0 kebab ids only change case, such as `move-to-joint-positions` to `moveToJointPositions`, but not all of them. The arm's `quick-move` jogged each joint, which the `joints` control does, and its `manual-mode` is the `manualMode` control. The function also converts `do-command` and `get-status` to the common keys for any triplet. It returns `undefined` for a removed id and for an id 0.20.0 did not have on that triplet.
+Most 0.20.0 kebab ids only change case, such as `move-to-joint-positions` to `moveToJointPositions`, but not all of them. The arm's `quick-move` jogged each joint with the arm's own `moveToJointPositions`, which the `moveToJointPositions` control does in its Jogging mode, and its `manual-mode` is the `manualMode` control. The function also converts `do-command` and `get-status` to the common keys for any triplet. It returns `undefined` for a removed id and for an id 0.20.0 did not have on that triplet.
 
 ```ts
-widgetKeyFromLegacyId('rdk:component:arm', 'quick-move') // 'joints'
+widgetKeyFromLegacyId('rdk:component:arm', 'quick-move') // 'moveToJointPositions'
 widgetKeyFromLegacyId('rdk:component:motor', 'set-rpm') // 'setRpm'
 ```
 

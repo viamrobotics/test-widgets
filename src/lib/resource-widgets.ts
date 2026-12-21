@@ -434,7 +434,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			liveFeed: {
 				component: Camera.LiveFeed,
 				kind: 'control',
-				size: { width: { min: 'xs', max: '4xl' }, height: 'xl' },
+				size: { width: { min: 'xs', max: '4xl' }, height: 'lg' },
 			},
 			getImages: {
 				component: Camera.GetImages,

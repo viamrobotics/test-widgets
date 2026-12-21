@@ -270,25 +270,54 @@ describe('Gantry QuickMove control', () => {
 		expect(axis1.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
 	})
 
-	it('describes each jog button with the reason when the lengths fail to load', () => {
+	it('does not hold the jog buttons back when the lengths fail to load', () => {
 		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
 
 		renderSubject()
 
-		const axis1 = stepper('+10 mm, Axis 1')
-		expect(axis1).toBeDisabled()
-		expect(axis1).not.toHaveAttribute('disabled')
-		expect(axis1).not.toHaveAttribute('aria-busy')
-		expect(axis1).toHaveAccessibleDescription('Axis lengths failed to load. Retry to jog.')
+		expect(stepper('+10 mm, Axis 1')).not.toHaveAttribute('aria-disabled')
 	})
 
-	it('sends no jog when the lengths fail to load', async () => {
+	it('jogs past the last known length when the lengths fail to load', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [11, 595] })
 		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
 		renderSubject()
 
 		await tap('+10 mm, Axis 1')
 
-		expect(mutationCalls()).toEqual([])
+		expect(mutationArgs()).toEqual([
+			[
+				[11, 605],
+				[50, 50],
+			],
+		])
+	})
+
+	it('warns on the axes that jogs have no upper limit when the lengths fail to load', () => {
+		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
+
+		renderSubject()
+
+		expect(screen.getByRole('group', { name: 'Axes' })).toHaveAccessibleDescription(
+			'Axis lengths failed to load, so jogs have no upper limit.'
+		)
+	})
+
+	it('draws no upper-limit warning while the lengths are fine', () => {
+		renderSubject()
+
+		expect(screen.getByRole('group', { name: 'Axes' })).not.toHaveAccessibleDescription()
+	})
+
+	it("shows a failed lengths read in the section's error indicator", async () => {
+		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
+		renderSubject()
+
+		await fireEvent.focusIn(
+			screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
+		)
+
+		expect(screen.getByText(/lengths unavailable/iu)).toBeInTheDocument()
 	})
 
 	it('reads the lengths again from Retry when they fail to load', async () => {

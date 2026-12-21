@@ -48,7 +48,7 @@
 		startAutomatically?: boolean
 		addToDataset?: MediaFrameAddToDataset
 		onstart: () => void
-		/** Picks the camera. Drawn first under the media. */
+		/** Picks the camera. Drawn first in the frame's options panel. */
 		source?: Snippet
 		/** The host's controls, after the frame's options. */
 		children?: Snippet

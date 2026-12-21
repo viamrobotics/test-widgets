@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetLinearAccelerationWidget.svelte'
+import { stageProperties } from './fixtures/stage-properties'
 
 function renderSubject() {
 	render(Subject, {
@@ -23,6 +24,7 @@ vi.mock(
 
 beforeEach(() => {
 	localStorage.clear()
+	stageProperties()
 })
 
 describe('MovementSensor GetLinearAcceleration widget', () => {
@@ -67,6 +69,46 @@ describe('MovementSensor GetLinearAcceleration widget', () => {
 			queryRequest('getLinearAcceleration').options.refetchInterval,
 			'refetchInterval after Pause'
 		).toBe(false)
+	})
+
+	it('says the sensor does not report linear acceleration when getProperties reports it unsupported', () => {
+		stageProperties({ linearAccelerationSupported: false })
+
+		renderSubject()
+
+		expect(
+			screen.getByText('This movement sensor does not report linear acceleration.')
+		).toBeVisible()
+	})
+
+	it.each([
+		{ linearAccelerationSupported: true, enabled: true },
+		{ linearAccelerationSupported: false, enabled: false },
+	])(
+		'asks getLinearAcceleration with enabled $enabled when linearAccelerationSupported is $linearAccelerationSupported',
+		({ linearAccelerationSupported, enabled }) => {
+			stageProperties({ linearAccelerationSupported })
+
+			renderSubject()
+
+			expect(queryRequest('getLinearAcceleration').options.enabled).toBe(enabled)
+		}
+	)
+
+	it('sends no getLinearAcceleration read while the properties are still loading', () => {
+		stageQuery(MovementSensorClient, 'getProperties', {})
+
+		renderSubject()
+
+		expect(queryRequest('getLinearAcceleration').options.enabled).toBe(false)
+	})
+
+	it('offers no poll controls for a reading the sensor does not report', () => {
+		stageProperties({ linearAccelerationSupported: false })
+
+		renderSubject()
+
+		expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
 	})
 
 	it("shows the query error in the section's error indicator", async () => {

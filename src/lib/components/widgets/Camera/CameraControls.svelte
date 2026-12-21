@@ -1,6 +1,6 @@
 <!--
 @component
-The continuous view of a camera, as a live or polling feed with its refresh rate, source, and fit, using `getImages`, `getPointCloud`, and `getProperties`, and the stream client for the live feed and its resolution. It adds Screenshot, Picture-in-picture, and Add to dataset actions, a Display as 360° or Display as panorama checkbox for a frame tagged that way, and a Mode toggle to the point cloud for a camera that reports point cloud support. It is a read, so it joins no conflict group, and the Resolution row drops a press while its own call is in flight. It needs a `WidgetsProvider` for the Picture-in-picture player, and it takes the optional `autoplay`, `widthPx`, `heightPx`, and `defaultFit` props.
+The continuous view of a camera, as a live or polling feed, using `getImages`, `getPointCloud`, and `getProperties`, and the stream client for the live feed and its resolution. An options button over the feed opens a panel with the source, the Screenshot, Picture-in-picture, and Add to dataset actions, the fit, a Display as 360° or Display as panorama checkbox for a frame tagged that way, the stream resolution, and the refresh rate. Under the feed, a Mode toggle switches to the point cloud for a camera that reports point cloud support. For the stream alone, with no section and no controls, use `CameraStream`. It is a read, so it joins no conflict group, and the Resolution row drops a press while its own call is in flight. It needs a `WidgetsProvider` for the Picture-in-picture player, and it takes the optional `autoplay`, `widthPx`, `heightPx`, and `defaultFit` props.
 -->
 <script
 	module
@@ -596,9 +596,9 @@ The continuous view of a camera, as a live or polling feed with its refresh rate
 				{/if}
 			</div>
 
-			<!-- Under the frame with its other controls, and outside it so the toggle keeps focus when the frame swaps. -->
+			<!-- Outside the frame and its options panel, so the toggle keeps focus when the frame swaps. -->
 			{#if supportsPointCloud}
-				<div class="shrink-0 px-2 pb-2">
+				<div class="shrink-0 p-2">
 					<ToggleButtons
 						bind:value={mode}
 						label="Mode"

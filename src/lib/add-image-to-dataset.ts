@@ -1,4 +1,5 @@
 import type {
+	DatasetCaptureSource,
 	DatasetFormProps,
 	MediaFrameAddToDataset,
 	MediaFrameCapture,
@@ -21,10 +22,12 @@ export interface ImageData {
 /**
  * The host app's own Add to dataset form and the save it performs.
  * `onconfirm` resolves to close the dialog and rejects to keep it open with the error shown.
+ * One handler serves every camera below it, so the form's props and `onconfirm`'s `source` name
+ * the camera and its part.
  */
 export interface AddImageToDatasetForm {
 	form: Snippet<[DatasetFormProps]>
-	onconfirm: (capture: MediaFrameCapture) => Promise<void>
+	onconfirm: (capture: MediaFrameCapture, source: DatasetCaptureSource) => Promise<void>
 }
 
 type AddImageToDatasetHandler = ((imageData: ImageData) => void) | AddImageToDatasetForm
@@ -93,6 +96,7 @@ export function useAddToDatasetAction(
 			return {
 				form: handler.form,
 				onconfirm: handler.onconfirm,
+				partID,
 				resourceName: cameraName,
 				methodName,
 			}
@@ -100,6 +104,7 @@ export function useAddToDatasetAction(
 
 		return {
 			form: undefined,
+			partID,
 			resourceName: cameraName,
 			methodName,
 			onconfirm: async ({ binaryData, mimeType }) => {

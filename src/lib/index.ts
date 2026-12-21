@@ -6,6 +6,13 @@ export {
 	useAddToDatasetAction,
 } from './add-image-to-dataset'
 
+export type {
+	DatasetCaptureSource,
+	DatasetFormProps,
+	MediaFrameCapture,
+	MediaFramePreview,
+} from './components/MediaFrame/media-frame-capture'
+
 export { findResourceClient, supportsDoCommand } from './client-map'
 export * from './components'
 export {

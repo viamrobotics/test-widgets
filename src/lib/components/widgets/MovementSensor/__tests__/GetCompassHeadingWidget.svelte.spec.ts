@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MovementSensorClient } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	queryRequest,
 	stageQuery,
@@ -9,10 +10,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetCompassHeadingWidget.svelte'
+import { stageProperties } from './fixtures/stage-properties'
 
 function renderSubject() {
-	return render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
+	return render(InWidgetsProvider, {
+		props: {
+			component: Subject,
+			props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
+		},
 	})
 }
 
@@ -23,6 +28,7 @@ vi.mock(
 
 beforeEach(() => {
 	localStorage.clear()
+	stageProperties()
 })
 
 describe('MovementSensor GetCompassHeading widget', () => {
@@ -58,6 +64,44 @@ describe('MovementSensor GetCompassHeading widget', () => {
 			queryRequest('getCompassHeading').options.refetchInterval,
 			'refetchInterval after Pause'
 		).toBe(false)
+	})
+
+	it('says the sensor does not report compass heading when getProperties reports it unsupported', () => {
+		stageProperties({ compassHeadingSupported: false })
+
+		renderSubject()
+
+		expect(screen.getByText('This movement sensor does not report compass heading.')).toBeVisible()
+	})
+
+	it.each([
+		{ compassHeadingSupported: true, enabled: true },
+		{ compassHeadingSupported: false, enabled: false },
+	])(
+		'asks getCompassHeading with enabled $enabled when compassHeadingSupported is $compassHeadingSupported',
+		({ compassHeadingSupported, enabled }) => {
+			stageProperties({ compassHeadingSupported })
+
+			renderSubject()
+
+			expect(queryRequest('getCompassHeading').options.enabled).toBe(enabled)
+		}
+	)
+
+	it('sends no getCompassHeading read while the properties are still loading', () => {
+		stageQuery(MovementSensorClient, 'getProperties', {})
+
+		renderSubject()
+
+		expect(queryRequest('getCompassHeading').options.enabled).toBe(false)
+	})
+
+	it('offers no poll controls for a reading the sensor does not report', () => {
+		stageProperties({ compassHeadingSupported: false })
+
+		renderSubject()
+
+		expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
 	})
 
 	it("shows the query error in the section's error indicator", async () => {

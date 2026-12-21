@@ -3,6 +3,7 @@ import type { ImageData } from '#lib/add-image-to-dataset.js'
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { CameraClient, commonApi } from '@viamrobotics/sdk'
+import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import {
 	holdRefetches,
 	queryRequest,
@@ -119,7 +120,7 @@ describe('Camera GetImages widget', () => {
 		expect(screen.getByRole('group', { name: 'GetImages depth' })).toBeInTheDocument()
 		expect(screen.getByText('color · image/jpeg · 2026-11-19 14:02:11')).toBeInTheDocument()
 		expect(screen.getByText('depth · image/png · 2026-11-19 14:02:11')).toBeInTheDocument()
-		expect(screen.getAllByRole('button', { name: 'Screenshot' })).toHaveLength(2)
+		expect(screen.getAllByRole('button', { name: /^GetImages \w+ options$/u })).toHaveLength(2)
 	})
 
 	it('reads - for the epoch capture time the SDK puts in for a missing one', async () => {
@@ -206,7 +207,8 @@ describe('Camera GetImages widget', () => {
 		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
 		await pressGetImages()
-		const depthFrame = within(await screen.findByRole('group', { name: 'GetImages depth' }))
+		await screen.findByRole('group', { name: 'GetImages depth' })
+		const depthFrame = within(openFrameOptions('GetImages depth'))
 
 		await userEvent.click(depthFrame.getByRole('button', { name: 'Screenshot' }))
 
@@ -226,7 +228,8 @@ describe('Camera GetImages widget', () => {
 		render(Host, { props: { widget: Subject, onaddimage } })
 		await pressGetImages()
 
-		const depthFrame = within(await screen.findByRole('group', { name: 'GetImages depth' }))
+		await screen.findByRole('group', { name: 'GetImages depth' })
+		const depthFrame = within(openFrameOptions('GetImages depth'))
 		await user.click(depthFrame.getByRole('button', { name: 'Add to dataset' }))
 		const dialog = await screen.findByRole('dialog', { name: 'Add to dataset' })
 		await vi.waitFor(() => expect(within(dialog).getByText(/image\/png/)).toBeInTheDocument())
@@ -249,7 +252,8 @@ describe('Camera GetImages widget', () => {
 		await pressGetImages()
 
 		await screen.findByRole('group', { name: 'GetImages color' })
-		expect(screen.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
+		const options = within(openFrameOptions('GetImages color'))
+		expect(options.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
 	})
 
 	it('writes Get images failed to the status line when the fetch returns an error', async () => {

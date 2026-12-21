@@ -1,6 +1,6 @@
 <!--
 @component
-Draws the sensor's position on a map with Follow, Center, and Satellite controls in a Map view panel, using `getProperties` once and then `getPosition` and `getCompassHeading` every 500 ms. It is a read, so it joins no conflict group. The marker points along the compass heading when the sensor reports one. It needs a movement sensor that reports position, and a sensor that does not shows a "Not supported" row instead of the map. It takes no config props.
+Draws the sensor's position on a map with Follow, Center, and Satellite controls in a Map view panel, using `getProperties` once and then `getPosition` and `getCompassHeading` every 500 ms. While `MovementSensor.GetPosition` or `MovementSensor.GetCompassHeading` is mounted for the same sensor, the map runs no timer for that read. It draws what that widget reads, at the widget's rate, and holds still while the widget is paused. It is a read, so it joins no conflict group. The marker points along the compass heading when the sensor reports one. It needs a movement sensor that reports position, and a sensor that does not shows a "Not supported" row instead of the map. It takes no config props.
 -->
 <script
 	module
@@ -29,6 +29,7 @@ Draws the sensor's position on a map with Follow, Center, and Satellite controls
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import SupportRow from '#lib/components/SupportRow.svelte'
 
+	import { useMovementSensorState } from './movement-sensor-state.svelte'
 	import { safeReadCoordinate, safeReadLatitude } from './safe-read-coordinate'
 
 	interface Props {
@@ -54,15 +55,26 @@ Draws the sensor's position on a map with Follow, Center, and Satellite controls
 	const isPositionSupported = $derived(propertiesQuery.data?.positionSupported === true)
 	const isHeadingSupported = $derived(propertiesQuery.data?.compassHeadingSupported === true)
 
+	const sensorState = useMovementSensorState(
+		() => partID,
+		() => resourceName
+	)
+
 	const positionQuery = createResourceQuery(client, 'getPosition', () => ({
 		enabled: isPositionSupported,
-		refetchInterval: POLL_INTERVAL_MS,
+		refetchInterval: ownPollInterval('getPosition'),
 	}))
 
 	const compassHeadingQuery = createResourceQuery(client, 'getCompassHeading', () => ({
 		enabled: isPositionSupported && isHeadingSupported,
-		refetchInterval: POLL_INTERVAL_MS,
+		refetchInterval: ownPollInterval('getCompassHeading'),
 	}))
+
+	// A widget polling the same read shares this query. A second timer would repeat its requests
+	// and keep its readout moving while it is paused.
+	function ownPollInterval(read: 'getPosition' | 'getCompassHeading') {
+		return sensorState().pollingWidgets[read] > 0 ? false : POLL_INTERVAL_MS
+	}
 
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [

@@ -18,6 +18,7 @@ import {
 	visionApi,
 	VisionClient,
 } from '@viamrobotics/sdk'
+import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import {
 	holdRefetches,
 	queryRequest,
@@ -42,6 +43,10 @@ const IMAGE_HEIGHT = 3
 
 function captureQuery() {
 	return queryRequest(METHOD)
+}
+
+function frameOptions() {
+	return within(openFrameOptions('CaptureAllFromCamera'))
 }
 
 function captureButton() {
@@ -367,13 +372,12 @@ describe('CaptureAllFromCamera widget', () => {
 		expect([image.naturalWidth, image.naturalHeight]).toEqual([IMAGE_WIDTH, IMAGE_HEIGHT])
 	})
 
-	it('offers Screenshot in the frame', async () => {
+	it("offers Screenshot in the frame's options", async () => {
 		await respond()
 
 		await renderCaptured()
 
-		const frame = screen.getByRole('group', { name: 'CaptureAllFromCamera' })
-		expect(within(frame).getByRole('button', { name: 'Screenshot' })).toBeVisible()
+		expect(frameOptions().getByRole('button', { name: 'Screenshot' })).toBeVisible()
 	})
 
 	it("saves the response's own bytes with Screenshot", async () => {
@@ -381,7 +385,7 @@ describe('CaptureAllFromCamera widget', () => {
 		const saved = captureSavedBlobs()
 		await renderCaptured()
 
-		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(frameOptions().getByRole('button', { name: 'Screenshot' }))
 
 		await vi.waitFor(() => {
 			expect(saved).toHaveLength(1)
@@ -399,7 +403,7 @@ describe('CaptureAllFromCamera widget', () => {
 		render(HostSubject, { props: { onaddimage } })
 		await userEvent.click(captureButton())
 
-		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await userEvent.click(frameOptions().getByRole('button', { name: 'Add to dataset' }))
 		await vi.waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 		})
@@ -418,7 +422,7 @@ describe('CaptureAllFromCamera widget', () => {
 		render(HostSubject, { props: { onaddimage } })
 		await userEvent.click(captureButton())
 
-		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await userEvent.click(frameOptions().getByRole('button', { name: 'Add to dataset' }))
 		await vi.waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 		})
@@ -449,7 +453,7 @@ describe('CaptureAllFromCamera widget', () => {
 		render(HostSubject, { props: { onaddimage, cameraName: '' } })
 		await userEvent.click(captureButton())
 
-		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await userEvent.click(frameOptions().getByRole('button', { name: 'Add to dataset' }))
 		await vi.waitFor(() => {
 			expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 		})

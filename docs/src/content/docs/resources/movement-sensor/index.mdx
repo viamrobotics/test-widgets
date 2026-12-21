@@ -17,7 +17,11 @@ The `MovementSensor` widgets read a Viam movement sensor's position, motion, and
 
 Wrap the widgets for one movement sensor in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`. Every widget only reads, so none of them shares a conflict group.
 
-A movement sensor supports only some of these calls. [`MovementSensor.GetProperties`](#movement-sensor-get-properties) shows which, so leave out the widgets whose call it reports as unsupported.
+A movement sensor supports only some of these calls. Each widget reads `getProperties` first and polls only a call the sensor supports. For a call it does not, the widget says that the sensor does not report that reading. [`MovementSensor.GetProperties`](#movement-sensor-get-properties) lists them all.
+
+[`MovementSensor.PositionMap`](#movement-sensor-position-map) shares its position and heading reads with [`MovementSensor.GetPosition`](#movement-sensor-get-position) and [`MovementSensor.GetCompassHeading`](#movement-sensor-get-compass-heading). Beside one of them, the map polls nothing for that read: it draws what the widget reads and holds still while the widget is paused.
+
+`getReadings` runs every read the sensor has. Pass `startPaused` to [`MovementSensor.GetReadings`](#movement-sensor-get-readings) to read once and wait for Resume.
 
 Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
 

@@ -9,6 +9,8 @@ import Harness from './fixtures/AddImageToDatasetHarness.svelte'
 
 const capture = { binaryData: new Uint8Array([1, 2, 3]), mimeType: 'image/jpeg' }
 
+const source = { partID: 'part-1', resourceName: 'cam-1', methodName: 'GetImages' }
+
 const confirmedAt = new Date('2026-11-19T12:30:45.123Z')
 
 const imageData: ImageData = {
@@ -84,7 +86,7 @@ describe('useAddToDatasetAction', () => {
 			const onaddimage = vi.fn<(imageData: ImageData) => void>()
 			const { getAction } = renderHarness(true, onaddimage)
 
-			await getAction()?.onconfirm(capture)
+			await getAction()?.onconfirm(capture, source)
 
 			expect(onaddimage).toHaveBeenCalledWith({
 				binaryData: capture.binaryData,
@@ -104,7 +106,7 @@ describe('useAddToDatasetAction', () => {
 
 			const { getAction } = renderHarness(true, onaddimage)
 
-			await expect(getAction()?.onconfirm(capture)).rejects.toThrow('host failed')
+			await expect(getAction()?.onconfirm(capture, source)).rejects.toThrow('host failed')
 		})
 
 		it('reads the camera again on every call', async () => {
@@ -120,7 +122,7 @@ describe('useAddToDatasetAction', () => {
 			cameraName = 'cam-2'
 
 			const second = getAction()
-			await second?.onconfirm(capture)
+			await second?.onconfirm(capture, source)
 
 			expect(first?.resourceName).toBe('cam-1')
 			expect(second?.resourceName).toBe('cam-2')
@@ -139,6 +141,20 @@ describe('useAddToDatasetAction', () => {
 		expect(action?.onconfirm).toBe(onconfirm)
 		expect(action?.resourceName).toBe('cam-1')
 		expect(action?.methodName).toBe('GetImages')
+	})
+
+	it('names the part of the camera on the form path', () => {
+		const form = createRawSnippet(() => ({ render: () => '<div></div>' }))
+		const onconfirm = vi.fn<AddImageToDatasetForm['onconfirm']>()
+		const { getAction } = renderHarness(true, { form, onconfirm })
+
+		expect(getAction()?.partID).toBe('part-1')
+	})
+
+	it('names the part of the camera on the legacy path', () => {
+		const { getAction } = renderHarness(true, vi.fn<(imageData: ImageData) => void>())
+
+		expect(getAction()?.partID).toBe('part-1')
 	})
 })
 

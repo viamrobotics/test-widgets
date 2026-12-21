@@ -1,6 +1,6 @@
 <!--
 @component
-Steps one axis at a time while a jog button is held, using `moveToPosition`, and reads `getPosition` and `getLengths` to label the rows and bound the targets. Each press adds a step to the axis target, and the gantry moves once the button is released. It joins the motion conflict group with `Gantry.Home` and `Gantry.MoveToPosition`, so while one of them is in flight its buttons are disabled and a press is dropped, never queued. While `Gantry.Home` holds the group, its status line reads the homing progress. `Gantry.Stop` ends a hold in progress, so no further step goes out. Its config props are `axisNames` and `defaultSpeedsMmPerSec`.
+Steps one axis at a time while a jog button is held, using `moveToPosition`, and reads `getPosition` and `getLengths` to label the rows and bound the targets. When `getLengths` fails, the lengths count as unknown: the jog still works with no upper bound, a warning under the axes says so, and the section shows the error with a Retry. Each press adds a step to the axis target, and the gantry moves once the button is released. It joins the motion conflict group with `Gantry.Home` and `Gantry.MoveToPosition`, so while one of them is in flight its buttons are disabled and a press is dropped, never queued. While `Gantry.Home` holds the group, its status line reads the homing progress. `Gantry.Stop` ends a hold in progress, so no further step goes out. Its config props are `axisNames` and `defaultSpeedsMmPerSec`.
 -->
 <script
 	lang="ts"
@@ -71,6 +71,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 
 	const instanceId = $props.id()
 	const speedHintId = `${instanceId}-speed`
+	const lengthsHintId = `${instanceId}-lengths`
 
 	const { motion, holdCancel, homing } = untrack(() => useGantryState(partID, resourceName))
 
@@ -106,8 +107,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 
 	// A press that cannot be sent is dropped, so the steppers are held back with the reason.
 	const jogBlockedReason: string | undefined = $derived.by(() => {
-		if (lengthsQuery.isError) return 'Axis lengths failed to load. Retry to jog.'
-		if (lengthsQuery.data === undefined) return 'Waiting for the axis lengths before jogging.'
+		if (lengthsQuery.isPending) return 'Waiting for the axis lengths before jogging.'
 		if (validSpeed === undefined) return 'Enter a speed above 0 mm/s to jog.'
 		return undefined
 	})
@@ -165,7 +165,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		return length !== undefined && length > 0
 	}
 
-	// An axis with no reported length is not clamped above.
+	// An axis with no reported length is not clamped above. Neither is any axis when GetLengths failed.
 	function axisMax(axis: number) {
 		const length = lengthsQuery.data?.[axis]
 		return isReportedLength(length) ? length : undefined
@@ -234,6 +234,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 				<div class="grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 @2xl:grid-cols-2">
 					<div
 						aria-label="Axes"
+						aria-describedby={lengthsQuery.isError ? lengthsHintId : undefined}
 						class="field-grid min-w-0 gap-y-1"
 						role="group"
 					>
@@ -288,6 +289,14 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 						{/if}
 					</div>
 				</div>
+				{#if lengthsQuery.isError}
+					<Hint
+						id={lengthsHintId}
+						state="warn"
+					>
+						Axis lengths failed to load, so jogs have no upper limit.
+					</Hint>
+				{/if}
 				<div class="flex min-w-0 items-center gap-2">
 					<div class="min-w-0 flex-1">
 						<StatusLine text={statusText} />
