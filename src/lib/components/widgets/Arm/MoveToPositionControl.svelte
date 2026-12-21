@@ -21,7 +21,6 @@
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
-	import { FRAME_SYSTEM_REFETCH_INTERVAL_MS } from './arm-refetch-intervals'
 	import { useArmState } from './arm-state'
 	import {
 		canPlanMotion,
@@ -46,9 +45,12 @@
 
 	const motionServices = useResourceStatuses(() => partID, 'motion')
 	const robotClient = useRobotClient(() => partID)
-	const frameSystemQuery = createRobotQuery(robotClient, 'frameSystemConfig', () => ({
-		refetchInterval: FRAME_SYSTEM_REFETCH_INTERVAL_MS,
-	}))
+	// Read once. The machine watcher refetches it when the config changes, and a timer per widget
+	// would fetch a large frame system once for each widget on the page.
+	const frameSystemQuery = createRobotQuery(robotClient, 'frameSystemConfig', {
+		refetchInterval: false,
+		staleTime: Infinity,
+	})
 
 	const armClient = createResourceClient(
 		ArmClient,

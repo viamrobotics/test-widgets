@@ -38,14 +38,14 @@ Lists the detections the vision service finds in a camera's current image, using
 		() => resourceName
 	)
 
+	const activeCameraName = $derived(cameraName ?? choice.cameraName)
+
 	const detectionsQuery = createResourceQuery(
 		client,
 		'getDetectionsFromCamera',
 		(): Parameters<VisionClient['getDetectionsFromCamera']> => [activeCameraName],
 		() => ({ refetchInterval: refetchInterval.current })
 	)
-
-	const activeCameraName = $derived(cameraName ?? choice.cameraName)
 </script>
 
 <ApiSection

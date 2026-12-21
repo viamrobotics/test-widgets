@@ -45,6 +45,8 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 		() => resourceName
 	)
 
+	const requestedCameraName = $derived(cameraName ?? cameraChoice.cameraName)
+
 	// Object point clouds are large and slow, so they are fetched only when the button is pressed.
 	const objectsQuery = createResourceQuery(
 		client,
@@ -54,8 +56,6 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 	)
 
 	let hasLastFetchFailed = $state(false)
-
-	const requestedCameraName = $derived(cameraName ?? cameraChoice.cameraName)
 
 	const statusText = $derived.by(() => {
 		if (objectsQuery.isFetching) return 'Getting object point clouds.'

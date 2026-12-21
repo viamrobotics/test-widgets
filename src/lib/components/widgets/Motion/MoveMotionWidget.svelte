@@ -1,6 +1,6 @@
 <!--
 @component
-Moves a component of the machine to a pose in a destination frame, using `move`. The Component menu lists every movable frame in the frame system config, and the destination frame defaults to the component's parent. The pose editor fills with the component's current pose in the destination frame, and Refresh frames reads the frame system config again. It is the only mutation among the Motion widgets, so it shares no conflict group with another widget. It needs a machine with a frame system config. It takes no config props.
+Moves a component of the machine to a pose in a destination frame, using `move`. The Component menu lists every movable frame in the frame system config, and the destination frame defaults to the component's parent. The pose editor fills with the component's current pose in the destination frame, and Refresh frames reads the frame system config again. It is the only mutation among the Motion widgets, so it shares no conflict group with another widget. It needs a machine with a frame system config. It takes `componentName`, the frame the Component menu starts on, which defaults to the first movable frame.
 -->
 <script
 	lang="ts"
@@ -23,9 +23,15 @@ Moves a component of the machine to a pose in a destination frame, using `move`.
 	interface Props {
 		partID: string
 		resourceName: string
+		/**
+		 * The frame the Component menu starts on, such as the component whose card holds the widget.
+		 * A name that is not a movable frame is ignored.
+		 * @default the first movable frame
+		 */
+		componentName?: string
 	}
 
-	const { partID, resourceName }: Props = $props()
+	const { partID, resourceName, componentName }: Props = $props()
 
 	const robotClient = useRobotClient(() => partID)
 	// Read once. The machine watcher refetches it when the config changes, and Refresh reads it again.
@@ -40,7 +46,12 @@ Moves a component of the machine to a pose in a destination frame, using `move`.
 	const refreshReason = $derived(frameSystem.isFetching ? REFRESH_BUSY_REASON : undefined)
 	const frameNames = $derived(movableFrameNames(frameSystem.data))
 	const destinationOptions = $derived(referenceFrameNames(frameSystem.data))
-	const frameName = $derived(selectedFrame ?? frameNames[0] ?? '')
+	const startingFrame = $derived(
+		componentName !== undefined && frameNames.includes(componentName)
+			? componentName
+			: frameNames[0]
+	)
+	const frameName = $derived(selectedFrame ?? startingFrame ?? '')
 	const destination = $derived(selectedDestination ?? parentFrame(frameSystem.data, frameName))
 
 	function refresh() {
