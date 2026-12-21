@@ -20,6 +20,10 @@
 			{resourceName}
 			analogReaders={['a1']}
 		/>
+		<Board.WriteAnalog
+			{partID}
+			{resourceName}
+		/>
 		<Board.DigitalInterrupt
 			{partID}
 			{resourceName}
