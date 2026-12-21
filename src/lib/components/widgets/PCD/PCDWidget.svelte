@@ -166,6 +166,7 @@
 	{media}
 	{overlay}
 	aspectRatio="1 / 1"
+	optionsCorner="bottom-left"
 	{running}
 	{startLabel}
 	{onstart}

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MovementSensorClient, MovementSensorPosition } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	queryRequest,
 	stageQuery,
@@ -9,10 +10,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPositionWidget.svelte'
+import { stageProperties } from './fixtures/stage-properties'
 
 function renderSubject() {
-	render(Subject, {
-		props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
+	render(InWidgetsProvider, {
+		props: {
+			component: Subject,
+			props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
+		},
 	})
 }
 
@@ -25,11 +30,12 @@ vi.mock(
 	() => import('#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js')
 )
 
-describe('MovementSensor GetPosition widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
+beforeEach(() => {
+	localStorage.clear()
+	stageProperties()
+})
 
+describe('MovementSensor GetPosition widget', () => {
 	it('reads latitude and longitude as degrees to six decimals and altitude as meters to two', () => {
 		stagePosition({
 			coordinate: { latitude: 40.123_456_7, longitude: -73.654_321_9 },
@@ -64,6 +70,44 @@ describe('MovementSensor GetPosition widget', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 
 		expect(queryRequest('getPosition').options.refetchInterval).toBe(false)
+	})
+
+	it('says the sensor does not report position when getProperties reports it unsupported', () => {
+		stageProperties({ positionSupported: false })
+
+		renderSubject()
+
+		expect(screen.getByText('This movement sensor does not report position.')).toBeVisible()
+	})
+
+	it.each([
+		{ positionSupported: true, enabled: true },
+		{ positionSupported: false, enabled: false },
+	])(
+		'asks getPosition with enabled $enabled when positionSupported is $positionSupported',
+		({ positionSupported, enabled }) => {
+			stageProperties({ positionSupported })
+
+			renderSubject()
+
+			expect(queryRequest('getPosition').options.enabled).toBe(enabled)
+		}
+	)
+
+	it('sends no getPosition read while the properties are still loading', () => {
+		stageQuery(MovementSensorClient, 'getProperties', {})
+
+		renderSubject()
+
+		expect(queryRequest('getPosition').options.enabled).toBe(false)
+	})
+
+	it('offers no poll controls for a reading the sensor does not report', () => {
+		stageProperties({ positionSupported: false })
+
+		renderSubject()
+
+		expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
 	})
 
 	it("shows the query error in the section's error indicator", async () => {

@@ -1,6 +1,6 @@
 <!--
 @component
-Shows every reading the sensor returns as a list, using `getReadings`, with a button that copies them as JSON. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It works with any movement sensor.
+Shows every reading the sensor returns as a list, using `getReadings`, with a button that copies them as JSON. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It works with any movement sensor. Its config prop is `startPaused`.
 -->
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
@@ -9,21 +9,33 @@ Shows every reading the sensor returns as a list, using `getReadings`, with a bu
 	import CopyButton from '#lib/components/CopyButton.svelte'
 	import ReadingsList from '#lib/components/ReadingsList.svelte'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import {
+		createRefetchIntervalStore,
+		RefetchIntervals,
+	} from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+	import { untrack } from 'svelte'
 
 	interface Props {
 		partID: string
 		resourceName: string
+		/**
+		 * `true` reads once and then waits for Resume, where the widget otherwise polls from the
+		 * start. `getReadings` runs every read the sensor has, so a card with the other reads on it
+		 * can leave this one idle. It applies until the reader picks Pause, Resume, or a rate, which
+		 * the browser then remembers. Read once, at setup.
+		 */
+		startPaused?: boolean
 	}
 
-	const { partID, resourceName }: Props = $props()
+	const { partID, resourceName, startPaused = false }: Props = $props()
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
 		() => resourceName,
-		'movement-sensor/getReadings'
+		'movement-sensor/getReadings',
+		untrack(() => (startPaused ? RefetchIntervals.MANUAL : undefined))
 	)
 
 	const client = createResourceClient(

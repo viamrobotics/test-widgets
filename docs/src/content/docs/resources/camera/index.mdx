@@ -6,6 +6,7 @@ description: The Camera widgets, how to compose them, and each widget's props.
 import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/camera/test-card.svelte?raw'
 import controlInterface from '$recipes/camera/control-interface.svelte?raw'
+import stream from '$recipes/camera/stream.svelte?raw'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
 
@@ -21,7 +22,7 @@ Wrap the widgets for one camera in a single `<WidgetsProvider>`. They find each 
 
 [`Camera.GetPointCloud`](#camera-get-point-cloud) needs a camera that reports point cloud support. Read `supportsPcd` from [`Camera.GetProperties`](#camera-get-properties) and leave the widget out when it is `false`.
 
-Media takes the full container width, with controls below it. Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+Media takes the full container width. An options button over a bottom corner of the media opens a panel with the media's controls: its source, its actions such as Screenshot and Add to dataset, its fit, and its refresh rate. Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
 
 ### Test card
 
@@ -35,13 +36,29 @@ Each section is headed by the API method it calls.
 
 ### Control interface
 
-[`Camera.LiveFeed`](#camera-live-feed) draws the camera's feed at the full container width, with its controls below, and switches to the point cloud from its Mode toggle. [`Camera.GetProperties`](#camera-get-properties) sits last as the reference for what the camera supports.
+[`Camera.LiveFeed`](#camera-live-feed) draws the camera's feed at the full container width, with its controls in the options panel, and switches to the point cloud from the Mode toggle under the feed. [`Camera.GetProperties`](#camera-get-properties) sits last as the reference for what the camera supports.
 
 <Code
 	code={controlInterface}
 	lang="svelte"
 	meta='title="control-interface.svelte"'
 />
+
+### Stream
+
+`CameraStream` plays the camera's live stream in a `<video>` and draws nothing else: no section, no options, and no splash. It needs no `WidgetsProvider`. Import it from the package root, since it is not a `Camera` widget and has no catalog key. It takes `partID`, `resourceName`, a `class` for the video, and `onerror`. With `onerror` set, the host shows a stream error and the video stays. Without it, the error's message takes the video's place.
+
+<Code
+	code={stream}
+	lang="svelte"
+	meta='title="stream.svelte"'
+/>
+
+## Add to dataset
+
+`createAddImageToDatasetContext` adds an Add to dataset action to every media frame under it. Pass `{ form, onconfirm }` to draw your own form in the dialog. The form's props and the second argument of `onconfirm` name the capture's source as `partID`, `resourceName`, and `methodName`, so one handler serves cameras on several parts. `DatasetFormProps` and `DatasetCaptureSource` type them.
+
+A depth frame is captured as `VIAM_DEPTH_MIME_TYPE` bytes. `encodeViamDepthBlob` turns those bytes into a PNG blob for a host that stores or previews the capture as an image.
 
 ## API
 

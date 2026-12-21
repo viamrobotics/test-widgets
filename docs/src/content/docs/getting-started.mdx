@@ -62,7 +62,7 @@ export default defineConfig({
 Mount two providers once, above any widget:
 
 - `ViamProvider` from `@viamrobotics/svelte-sdk`, with `dialConfigs` for each part a widget talks to. A widget outside it throws.
-- `WidgetsProvider` from `@viamrobotics/test-widgets`, once per page, below `ViamProvider`. It also runs the page's Picture-in-picture player. A widget with resource state or a media frame throws outside it. Arm, AudioOutput, Base, Board, Encoder, Gantry, Gripper, Motor, Servo, Slam, and Switch have resource state. A pure read of one RDK method, such as `Servo.GetPosition`, has none.
+- `WidgetsProvider` from `@viamrobotics/test-widgets`, once per page, below `ViamProvider`. It also runs the page's Picture-in-picture player. A widget with resource state or a media frame throws outside it. Arm, AudioOutput, Base, Board, Encoder, Gantry, Gripper, Motor, MovementSensor, Servo, Slam, and Switch have resource state. A pure read of one RDK method, such as `Servo.GetPosition`, has none.
 
 Each widget takes the `partID` and `resourceName` of the resource it controls.
 

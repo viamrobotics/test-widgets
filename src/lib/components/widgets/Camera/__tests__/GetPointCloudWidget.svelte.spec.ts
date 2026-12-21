@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/svelte'
+import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { CameraClient } from '@viamrobotics/sdk'
+import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import {
 	holdRefetches,
 	queryRequest,
@@ -65,7 +66,10 @@ describe('Camera GetPointCloud widget', () => {
 		render(Host, { props: { widget: Subject, onconfirmcapture: async () => {} } })
 		await pressGetPointCloud()
 
-		await userEvent.click(await screen.findByRole('button', { name: 'Add to dataset' }))
+		await screen.findByRole('group', { name: 'test-camera' })
+		const options = within(openFrameOptions('test-camera'))
+
+		await userEvent.click(options.getByRole('button', { name: 'Add to dataset' }))
 
 		expect(
 			await screen.findByRole('dialog', { name: 'Add to dataset' })
@@ -79,7 +83,8 @@ describe('Camera GetPointCloud widget', () => {
 		await pressGetPointCloud()
 
 		await screen.findByRole('group', { name: 'test-camera' })
-		expect(screen.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
+		const options = within(openFrameOptions('test-camera'))
+		expect(options.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
 	})
 
 	it('drops a second press of Get point cloud while a fetch is in flight', async () => {

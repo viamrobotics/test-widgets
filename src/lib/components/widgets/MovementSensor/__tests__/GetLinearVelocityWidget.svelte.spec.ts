@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetLinearVelocityWidget.svelte'
+import { stageProperties } from './fixtures/stage-properties'
 
 function renderSubject() {
 	render(Subject, {
@@ -23,6 +24,7 @@ vi.mock(
 
 beforeEach(() => {
 	localStorage.clear()
+	stageProperties()
 })
 
 describe('MovementSensor GetLinearVelocity widget', () => {
@@ -67,6 +69,44 @@ describe('MovementSensor GetLinearVelocity widget', () => {
 			queryRequest('getLinearVelocity').options.refetchInterval,
 			'refetchInterval after Pause'
 		).toBe(false)
+	})
+
+	it('says the sensor does not report linear velocity when getProperties reports it unsupported', () => {
+		stageProperties({ linearVelocitySupported: false })
+
+		renderSubject()
+
+		expect(screen.getByText('This movement sensor does not report linear velocity.')).toBeVisible()
+	})
+
+	it.each([
+		{ linearVelocitySupported: true, enabled: true },
+		{ linearVelocitySupported: false, enabled: false },
+	])(
+		'asks getLinearVelocity with enabled $enabled when linearVelocitySupported is $linearVelocitySupported',
+		({ linearVelocitySupported, enabled }) => {
+			stageProperties({ linearVelocitySupported })
+
+			renderSubject()
+
+			expect(queryRequest('getLinearVelocity').options.enabled).toBe(enabled)
+		}
+	)
+
+	it('sends no getLinearVelocity read while the properties are still loading', () => {
+		stageQuery(MovementSensorClient, 'getProperties', {})
+
+		renderSubject()
+
+		expect(queryRequest('getLinearVelocity').options.enabled).toBe(false)
+	})
+
+	it('offers no poll controls for a reading the sensor does not report', () => {
+		stageProperties({ linearVelocitySupported: false })
+
+		renderSubject()
+
+		expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
 	})
 
 	it("shows the query error in the section's error indicator", async () => {

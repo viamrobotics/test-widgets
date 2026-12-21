@@ -1,14 +1,20 @@
-import { fireEvent, screen, within } from '@testing-library/svelte'
+import type { ResourceWidget } from '#lib/resource-widget-types.js'
+
+import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { commonApi, MovementSensorClient, MovementSensorProperties } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	queryRequest,
+	queryRequests,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
+import GetCompassHeadingWidget from '../GetCompassHeadingWidget.svelte'
+import GetPositionWidget from '../GetPositionWidget.svelte'
 import Subject from '../PositionMap.svelte'
 import { stagePosition } from './fixtures/stage-position'
 
@@ -37,6 +43,21 @@ function seed(properties: { positionSupported: boolean; compassHeadingSupported:
 
 	stagePosition(new commonApi.GeoPoint({ latitude: 40.5, longitude: -73.25 }))
 	stageQuery(MovementSensorClient, 'getCompassHeading', { data: 90 })
+}
+
+function renderMapAbove(widgets: ResourceWidget[]) {
+	return render(InWidgetsProvider, {
+		props: {
+			component: [Subject, ...widgets],
+			props: { partID: 'test-part', resourceName: 'test-movement-sensor' },
+		},
+	})
+}
+
+function pollIntervals(method: string) {
+	return queryRequests()
+		.filter((request) => request.method === method)
+		.map((request) => request.options.refetchInterval)
 }
 
 function follow() {
@@ -74,6 +95,7 @@ vi.mock(
 
 describe('MovementSensor PositionMap widget', () => {
 	beforeEach(() => {
+		localStorage.clear()
 		directionalMarkers.length = 0
 		plainMarkers.length = 0
 	})
@@ -94,6 +116,48 @@ describe('MovementSensor PositionMap widget', () => {
 			enabled: true,
 			refetchInterval: 500,
 		})
+	})
+
+	it('runs no position timer of its own beside a GetPosition widget', () => {
+		seed({ positionSupported: true, compassHeadingSupported: true })
+
+		renderMapAbove([GetPositionWidget])
+
+		expect(pollIntervals('getPosition'), 'the map, then the widget').toEqual([false, 1000])
+	})
+
+	it('runs no heading timer of its own beside a GetCompassHeading widget', () => {
+		seed({ positionSupported: true, compassHeadingSupported: true })
+
+		renderMapAbove([GetCompassHeadingWidget])
+
+		expect(pollIntervals('getCompassHeading'), 'the map, then the widget').toEqual([false, 1000])
+	})
+
+	it('keeps its own heading timer beside a GetPosition widget alone', () => {
+		seed({ positionSupported: true, compassHeadingSupported: true })
+
+		renderMapAbove([GetPositionWidget])
+
+		expect(pollIntervals('getCompassHeading')).toEqual([500])
+	})
+
+	it('reads no position while the GetPosition widget beside it is paused', async () => {
+		seed({ positionSupported: true, compassHeadingSupported: true })
+		renderMapAbove([GetPositionWidget])
+
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+
+		expect(pollIntervals('getPosition'), 'the map, then the widget').toEqual([false, false])
+	})
+
+	it('polls position at 500 ms again once the GetPosition widget unmounts', async () => {
+		seed({ positionSupported: true, compassHeadingSupported: true })
+		const { rerender } = renderMapAbove([GetPositionWidget])
+
+		await rerender({ component: [Subject] })
+
+		expect(pollIntervals('getPosition').at(0)).toBe(500)
 	})
 
 	it('draws the Map view folder panel inside the map region', async () => {

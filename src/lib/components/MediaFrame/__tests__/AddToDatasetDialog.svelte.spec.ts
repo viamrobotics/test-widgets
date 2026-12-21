@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { tick } from 'svelte'
+import {
+	frameOptionsButton,
+	openFrameOptions,
+} from '#lib/components/__tests__/fixtures/frame-options.js'
+import { type ComponentProps, tick } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -26,6 +30,10 @@ const pixelPng: MediaFrameCapture = {
 	mimeType: 'image/png',
 }
 
+const FRAME_LABEL = 'GetImages'
+
+const captureSource = { partID: 'part-1', resourceName: 'camera-1', methodName: 'getImages' }
+
 const WAIT_FOR_ADDING = 'Wait for the frame to finish adding.'
 
 interface FocusRow {
@@ -38,12 +46,17 @@ function createAddToDataset(
 	overrides: Partial<MediaFrameAddToDataset> = {}
 ): MediaFrameAddToDataset {
 	return {
-		resourceName: 'camera-1',
-		methodName: 'getImages',
+		...captureSource,
 		captureFrame: async () => pngCapture,
 		onconfirm: async () => {},
 		...overrides,
 	}
+}
+
+async function renderOpen(options: { props?: ComponentProps<typeof Host> }) {
+	const rendered = render(Host, options)
+	await openFrameOptions(FRAME_LABEL)
+	return rendered
 }
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
@@ -78,7 +91,7 @@ async function rejectConfirm() {
 
 async function confirmRejected() {
 	const user = userEvent.setup()
-	render(Host, {
+	await renderOpen({
 		props: { addToDataset: createAddToDataset({ onconfirm: rejectConfirm }) },
 	})
 
@@ -92,7 +105,7 @@ async function confirmRejected() {
 async function startAdding() {
 	const user = userEvent.setup()
 	const onconfirm = vi.fn(() => new Promise<void>(() => {}))
-	render(Host, { props: { addToDataset: createAddToDataset({ onconfirm }) } })
+	await renderOpen({ props: { addToDataset: createAddToDataset({ onconfirm }) } })
 	const trigger = screen.getByRole('button', { name: 'Add to dataset' })
 	await openDialog(user)
 	await waitForPreview()
@@ -107,7 +120,7 @@ async function failCapture(): Promise<MediaFrameCapture> {
 describe('AddToDatasetDialog without a form', () => {
 	it('previews the captured frame', async () => {
 		const user = userEvent.setup()
-		render(Host, {
+		await renderOpen({
 			props: { addToDataset: createAddToDataset({ captureFrame: async () => pixelPng }) },
 		})
 
@@ -121,7 +134,7 @@ describe('AddToDatasetDialog without a form', () => {
 
 	it('describes the dialog with the resource, method, and mime type', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { addToDataset: createAddToDataset() } })
+		await renderOpen({ props: { addToDataset: createAddToDataset() } })
 		const dialog = await openDialog(user)
 		await waitForPreview()
 
@@ -136,7 +149,7 @@ describe('AddToDatasetDialog without a form', () => {
 			preview: pixelPng,
 		}
 
-		render(Host, {
+		await renderOpen({
 			props: { addToDataset: createAddToDataset({ captureFrame: async () => pointCloud }) },
 		})
 
@@ -157,7 +170,7 @@ describe('AddToDatasetDialog without a form', () => {
 		}
 
 		const onconfirm = vi.fn<(capture: MediaFrameCapture) => Promise<void>>(async () => {})
-		render(Host, {
+		await renderOpen({
 			props: {
 				addToDataset: createAddToDataset({ captureFrame: async () => pointCloud, onconfirm }),
 			},
@@ -168,12 +181,12 @@ describe('AddToDatasetDialog without a form', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Add' }))
 
-		expect(onconfirm).toHaveBeenCalledWith(pointCloud)
+		expect(onconfirm).toHaveBeenCalledWith(pointCloud, expect.anything())
 	})
 
 	it('focuses Cancel on open', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { addToDataset: createAddToDataset() } })
+		await renderOpen({ props: { addToDataset: createAddToDataset() } })
 
 		await openDialog(user)
 		await tick()
@@ -183,7 +196,7 @@ describe('AddToDatasetDialog without a form', () => {
 
 	it('keeps focus on Cancel once the capture lands', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { addToDataset: createAddToDataset() } })
+		await renderOpen({ props: { addToDataset: createAddToDataset() } })
 		await openDialog(user)
 		await waitForPreview()
 
@@ -195,18 +208,34 @@ describe('AddToDatasetDialog without a form', () => {
 	it('sends the capture to onconfirm', async () => {
 		const user = userEvent.setup()
 		const onconfirm = vi.fn<(capture: MediaFrameCapture) => Promise<void>>(async () => {})
-		render(Host, { props: { addToDataset: createAddToDataset({ onconfirm }) } })
+		await renderOpen({ props: { addToDataset: createAddToDataset({ onconfirm }) } })
 		await openDialog(user)
 		await waitForPreview()
 
 		await user.click(screen.getByRole('button', { name: 'Add' }))
 
-		expect(onconfirm).toHaveBeenCalledWith(pngCapture)
+		expect(onconfirm).toHaveBeenCalledWith(pngCapture, expect.anything())
+	})
+
+	it('tells onconfirm the part, the camera, and the method the capture came from', async () => {
+		const user = userEvent.setup()
+		const onconfirm = vi.fn<MediaFrameAddToDataset['onconfirm']>(async () => {})
+		await renderOpen({ props: { addToDataset: createAddToDataset({ onconfirm }) } })
+		await openDialog(user)
+		await waitForPreview()
+
+		await user.click(screen.getByRole('button', { name: 'Add' }))
+
+		expect(onconfirm.mock.calls[0]?.[1]).toEqual({
+			partID: 'part-1',
+			resourceName: 'camera-1',
+			methodName: 'getImages',
+		})
 	})
 
 	it('closes on Add', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { addToDataset: createAddToDataset() } })
+		await renderOpen({ props: { addToDataset: createAddToDataset() } })
 		const trigger = screen.getByRole('button', { name: 'Add to dataset' })
 		await openDialog(user)
 		await waitForPreview()
@@ -217,22 +246,21 @@ describe('AddToDatasetDialog without a form', () => {
 		expect(trigger).toHaveAttribute('aria-expanded', 'false')
 	})
 
-	it('returns focus to the Add to dataset button on close', async () => {
+	it('returns focus to the options button, since its own trigger is hidden, on close', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { addToDataset: createAddToDataset() } })
-		const trigger = screen.getByRole('button', { name: 'Add to dataset' })
+		await renderOpen({ props: { addToDataset: createAddToDataset() } })
 		await openDialog(user)
 		await waitForPreview()
 
 		await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-		await vi.waitFor(() => expect(trigger).toHaveFocus())
+		await vi.waitFor(() => expect(frameOptionsButton(FRAME_LABEL)).toHaveFocus())
 	})
 
 	it('revokes the preview URL on close', async () => {
 		const user = userEvent.setup()
 		const revoke = vi.spyOn(URL, 'revokeObjectURL')
-		render(Host, { props: { addToDataset: createAddToDataset() } })
+		await renderOpen({ props: { addToDataset: createAddToDataset() } })
 		await openDialog(user)
 		const preview = await waitForPreview()
 		const previewUrl = preview.getAttribute('src')
@@ -256,7 +284,7 @@ describe('AddToDatasetDialog without a form', () => {
 	])('closes on $closer without calling onconfirm', async ({ close }) => {
 		const user = userEvent.setup()
 		const onconfirm = vi.fn<(capture: MediaFrameCapture) => Promise<void>>(async () => {})
-		render(Host, { props: { addToDataset: createAddToDataset({ onconfirm }) } })
+		await renderOpen({ props: { addToDataset: createAddToDataset({ onconfirm }) } })
 		const trigger = screen.getByRole('button', { name: 'Add to dataset' })
 		await openDialog(user)
 		await waitForPreview()
@@ -271,7 +299,7 @@ describe('AddToDatasetDialog without a form', () => {
 	it('takes a second capture when the dialog opens again', async () => {
 		const user = userEvent.setup()
 		const capture = vi.fn(async () => pngCapture)
-		render(Host, { props: { addToDataset: createAddToDataset({ captureFrame: capture }) } })
+		await renderOpen({ props: { addToDataset: createAddToDataset({ captureFrame: capture }) } })
 		const trigger = screen.getByRole('button', { name: 'Add to dataset' })
 		await openDialog(user)
 		await waitForPreview()
@@ -292,7 +320,7 @@ describe('AddToDatasetDialog without a form', () => {
 			.mockReturnValueOnce(first.promise)
 			.mockReturnValueOnce(second.promise)
 
-		render(Host, { props: { addToDataset: createAddToDataset({ captureFrame: capture }) } })
+		await renderOpen({ props: { addToDataset: createAddToDataset({ captureFrame: capture }) } })
 		const trigger = screen.getByRole('button', { name: 'Add to dataset' })
 		await openDialog(user)
 		await closeWithEscape(user, trigger)
@@ -308,7 +336,7 @@ describe('AddToDatasetDialog without a form', () => {
 	it('holds Add back until the frame capture lands', async () => {
 		const user = userEvent.setup()
 		const pending = deferredCapture()
-		render(Host, {
+		await renderOpen({
 			props: { addToDataset: createAddToDataset({ captureFrame: () => pending.promise }) },
 		})
 
@@ -323,7 +351,7 @@ describe('AddToDatasetDialog without a form', () => {
 	it('frees Add once the frame capture lands', async () => {
 		const user = userEvent.setup()
 		const pending = deferredCapture()
-		render(Host, {
+		await renderOpen({
 			props: { addToDataset: createAddToDataset({ captureFrame: () => pending.promise }) },
 		})
 
@@ -338,7 +366,7 @@ describe('AddToDatasetDialog without a form', () => {
 	it('says Capturing frame while the capture is in flight', async () => {
 		const user = userEvent.setup()
 		const pending = deferredCapture()
-		render(Host, {
+		await renderOpen({
 			props: { addToDataset: createAddToDataset({ captureFrame: () => pending.promise }) },
 		})
 
@@ -349,7 +377,7 @@ describe('AddToDatasetDialog without a form', () => {
 
 	it('says Capture ready once the capture lands', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { addToDataset: createAddToDataset() } })
+		await renderOpen({ props: { addToDataset: createAddToDataset() } })
 		await openDialog(user)
 
 		await waitForPreview()
@@ -360,7 +388,7 @@ describe('AddToDatasetDialog without a form', () => {
 	it('drops a press on the trigger while the frame has not started', async () => {
 		const user = userEvent.setup()
 		const capture = vi.fn(async () => pngCapture)
-		render(Host, {
+		await renderOpen({
 			props: {
 				running: false,
 				addToDataset: createAddToDataset({ captureFrame: capture }),
@@ -371,19 +399,19 @@ describe('AddToDatasetDialog without a form', () => {
 		await user.click(screen.getByRole('button', { name: 'Add to dataset' }))
 
 		expect(capture).not.toHaveBeenCalled()
-		expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+		expect(screen.queryByRole('dialog', { name: 'Add to dataset' })).not.toBeInTheDocument()
 	})
 })
 
 describe('AddToDatasetDialog with a form', () => {
-	it('renders the form with the frame, resource, and method', async () => {
+	it('renders the form with the part, resource, method, and frame', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { addToDataset: createAddToDataset(), withForm: true } })
+		await renderOpen({ props: { addToDataset: createAddToDataset(), withForm: true } })
 
 		await openDialog(user)
 
 		expect(await screen.findByTestId('form-props')).toHaveTextContent(
-			'camera-1 getImages image/png 3 bytes'
+			'part-1 camera-1 getImages image/png 3 bytes'
 		)
 	})
 
@@ -394,7 +422,7 @@ describe('AddToDatasetDialog with a form', () => {
 		{ variant: 'button-only', role: 'button', name: 'Pick a dataset' },
 	])('focuses $name first in the $variant form', async ({ variant, role, name }) => {
 		const user = userEvent.setup()
-		render(Host, {
+		await renderOpen({
 			props: { addToDataset: createAddToDataset(), withForm: true, formVariant: variant },
 		})
 
@@ -412,7 +440,7 @@ describe('AddToDatasetDialog with a form', () => {
 			return new Promise<void>(() => {})
 		}
 
-		render(Host, { props: { addToDataset: createAddToDataset({ onconfirm }), withForm: true } })
+		await renderOpen({ props: { addToDataset: createAddToDataset({ onconfirm }), withForm: true } })
 		await openDialog(user)
 		await waitForPreview()
 
@@ -430,7 +458,7 @@ describe('AddToDatasetDialog in a short viewport', () => {
 	it('keeps the preview at its 16 / 9 size when the dialog is 360 px tall', async () => {
 		const user = userEvent.setup()
 		await page.viewport(originalSize.width, 360)
-		render(Host, { props: { addToDataset: createAddToDataset(), withForm: true } })
+		await renderOpen({ props: { addToDataset: createAddToDataset(), withForm: true } })
 		await openDialog(user)
 		const preview = await waitForPreview()
 		await document.fonts.ready
@@ -515,7 +543,7 @@ describe('AddToDatasetDialog capture', () => {
 	it('reports a failed capture to the section', async () => {
 		const user = userEvent.setup()
 		const { reporter, messages } = recordingReporter()
-		render(Host, {
+		await renderOpen({
 			props: { reporter, addToDataset: createAddToDataset({ captureFrame: failCapture }) },
 		})
 
@@ -527,7 +555,7 @@ describe('AddToDatasetDialog capture', () => {
 
 	it('holds Add back with the reason when the capture failed', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { addToDataset: createAddToDataset({ captureFrame: failCapture }) } })
+		await renderOpen({ props: { addToDataset: createAddToDataset({ captureFrame: failCapture }) } })
 
 		await openDialog(user)
 		await tick()

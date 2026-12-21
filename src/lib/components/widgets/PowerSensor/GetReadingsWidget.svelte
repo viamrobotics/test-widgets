@@ -1,6 +1,6 @@
 <!--
 @component
-Lists every reading the sensor returns, using `getReadings`, with a button that copies them as JSON. It polls once a second and draws its own Pause and Refresh controls and a rate picker. It is a read, so it joins no conflict group.
+Lists every reading the sensor returns, using `getReadings`, with a button that copies them as JSON. It polls once a second and draws its own Pause and Refresh controls and a rate picker. It is a read, so it joins no conflict group. Its config prop is `startPaused`.
 -->
 <script lang="ts">
 	import { PowerSensorClient } from '@viamrobotics/sdk'
@@ -9,21 +9,33 @@ Lists every reading the sensor returns, using `getReadings`, with a button that 
 	import CopyButton from '#lib/components/CopyButton.svelte'
 	import ReadingsList from '#lib/components/ReadingsList.svelte'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import {
+		createRefetchIntervalStore,
+		RefetchIntervals,
+	} from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+	import { untrack } from 'svelte'
 
 	interface Props {
 		partID: string
 		resourceName: string
+		/**
+		 * `true` reads once and then waits for Resume, where the widget otherwise polls from the
+		 * start. `getReadings` runs every read the sensor has, so a card with the other reads on it
+		 * can leave this one idle. It applies until the reader picks Pause, Resume, or a rate, which
+		 * the browser then remembers. Read once, at setup.
+		 */
+		startPaused?: boolean
 	}
 
-	const { partID, resourceName }: Props = $props()
+	const { partID, resourceName, startPaused = false }: Props = $props()
 
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
 		() => resourceName,
-		'power-sensor/getReadings'
+		'power-sensor/getReadings',
+		untrack(() => (startPaused ? RefetchIntervals.MANUAL : undefined))
 	)
 
 	const client = createResourceClient(

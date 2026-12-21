@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import { flushSync } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -182,6 +183,7 @@ describe('MediaFrame Fit select', () => {
 	])('lists $labels for $source', async ({ fits, labels }) => {
 		const user = userEvent.setup()
 		render(Host, { props: { fit: fixedFit('keep-ratio', fits) } })
+		await openFrameOptions('GetImages')
 
 		await user.click(screen.getByRole('combobox', { name: 'Fit' }))
 
@@ -192,6 +194,7 @@ describe('MediaFrame Fit select', () => {
 		const user = userEvent.setup()
 		const state = createFit('media-fit/camera-1', { fits: MEDIA_FITS })
 		render(Host, { props: { fit: state } })
+		await openFrameOptions('GetImages')
 
 		await user.click(screen.getByRole('combobox', { name: 'Fit' }))
 		await user.click(await screen.findByRole('option', { name: 'Crop to fill' }))

@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { traits } from '@viamrobotics/visualization'
+import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import { createRawSnippet } from 'svelte'
 import { BufferGeometry, type Object3D, Scene, Vector3, type Vector3Tuple } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -45,6 +46,8 @@ const data = new TextEncoder().encode(pcd)
 
 const label = 'GetPointCloud'
 
+const captureSource = { partID: 'part-1', resourceName: label, methodName: 'getPointCloud' }
+
 let user: ReturnType<typeof userEvent.setup>
 
 let scenes: Scene[]
@@ -59,6 +62,10 @@ interface DebugWorld {
 	) => { get: (trait: typeof traits.BufferGeometry) => unknown }[]
 	onAdd: (trait: typeof traits.Points, callback: () => void) => () => void
 	onChange: (trait: typeof traits.PointSampling, callback: () => void) => () => void
+}
+
+function options() {
+	return within(openFrameOptions(label))
 }
 
 function nextFrame() {
@@ -231,9 +238,9 @@ describe('PCD widget', () => {
 	it('offers the screenshot, picture-in-picture, and raw data downloads', () => {
 		render(Subject, { data, label })
 
-		expect(screen.getByRole('button', { name: /screenshot/iu })).toBeInTheDocument()
-		expect(screen.getByRole('button', { name: /picture-in-picture/iu })).toBeInTheDocument()
-		expect(screen.getByRole('button', { name: /download raw data/iu })).toBeInTheDocument()
+		expect(options().getByRole('button', { name: /screenshot/iu })).toBeInTheDocument()
+		expect(options().getByRole('button', { name: /picture-in-picture/iu })).toBeInTheDocument()
+		expect(options().getByRole('button', { name: /download raw data/iu })).toBeInTheDocument()
 	})
 
 	it('stands the cloud on its own +z by default', async () => {
@@ -333,14 +340,14 @@ describe('PCD widget', () => {
 		render(Subject, {
 			data: centeredData,
 			label,
-			addToDataset: { form, onconfirm, resourceName: label, methodName: 'getPointCloud' },
+			addToDataset: { form, onconfirm, ...captureSource },
 		})
 
 		await cloudSpawned()
 		await expect.poll(() => renderedPointSize(scenes)).toBe(0.02)
 		const captured = captureEncoded()
 
-		await user.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await user.click(options().getByRole('button', { name: 'Add to dataset' }))
 		await captured
 		await screen.findByRole('img', { name: `Preview of the capture from ${label}` })
 		await user.click(screen.getByRole('button', { name: 'Add' }))
@@ -356,10 +363,10 @@ describe('PCD widget', () => {
 		render(Subject, {
 			data: centeredData,
 			label,
-			addToDataset: { resourceName: label, methodName: 'getPointCloud', onconfirm: async () => {} },
+			addToDataset: { ...captureSource, onconfirm: async () => {} },
 		})
 
-		expect(screen.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
+		expect(options().queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
 	})
 
 	it('saves a screenshot of the drawn point cloud, not a cleared buffer', async () => {
@@ -382,7 +389,7 @@ describe('PCD widget', () => {
 		await nextFrame()
 		const captured = captureEncoded()
 
-		await user.click(screen.getByRole('button', { name: /screenshot/iu }))
+		await user.click(options().getByRole('button', { name: /screenshot/iu }))
 
 		await captured
 		await expect.poll(() => saved.length).toBe(1)
@@ -408,7 +415,7 @@ describe('PCD widget', () => {
 	it('checks Start feed automatically when startAutomatically is true', () => {
 		render(Subject, { data, label, startAutomatically: true })
 
-		expect(screen.getByRole('checkbox', { name: 'Start feed automatically' })).toBeChecked()
+		expect(options().getByRole('checkbox', { name: 'Start feed automatically' })).toBeChecked()
 	})
 
 	it('writes Start feed automatically back to the host when the box is toggled', async () => {
@@ -426,7 +433,7 @@ describe('PCD widget', () => {
 			},
 		})
 
-		await user.click(screen.getByRole('checkbox', { name: 'Start feed automatically' }))
+		await user.click(options().getByRole('checkbox', { name: 'Start feed automatically' }))
 
 		expect(written).toBe(true)
 	})
@@ -436,10 +443,10 @@ describe('PCD widget', () => {
 		render(Subject, { data, label, startAutomatically: false, fit })
 
 		const parts = [
-			screen.getByRole('group', { name: 'Actions' }),
-			screen.getByRole('combobox', { name: 'Fit' }),
-			screen.getByRole('checkbox', { name: 'Start feed automatically' }),
-			screen.getByRole('button', { name: /download raw data/iu }),
+			options().getByRole('group', { name: 'Actions' }),
+			options().getByRole('combobox', { name: 'Fit' }),
+			options().getByRole('checkbox', { name: 'Start feed automatically' }),
+			options().getByRole('button', { name: /download raw data/iu }),
 		]
 
 		for (const [index, part] of parts.slice(1).entries()) {
@@ -457,14 +464,13 @@ describe('PCD widget', () => {
 			label,
 			addToDataset: {
 				form,
-				resourceName: label,
-				methodName: 'getPointCloud',
+				...captureSource,
 				onconfirm: async () => {},
 			},
 		})
 
 		expect(
-			within(screen.getByRole('group', { name: 'Actions' })).getByRole('button', {
+			within(options().getByRole('group', { name: 'Actions' })).getByRole('button', {
 				name: 'Add to dataset',
 			})
 		).toBeInTheDocument()
@@ -473,21 +479,21 @@ describe('PCD widget', () => {
 	it('shows no Fit select when no fit is given', () => {
 		render(Subject, { data, label })
 
-		expect(screen.queryByRole('combobox', { name: 'Fit' })).not.toBeInTheDocument()
+		expect(options().queryByRole('combobox', { name: 'Fit' })).not.toBeInTheDocument()
 	})
 
 	it('shows no start checkbox when startAutomatically is not given', () => {
 		render(Subject, { data, label })
 
 		expect(
-			screen.queryByRole('checkbox', { name: 'Start feed automatically' })
+			options().queryByRole('checkbox', { name: 'Start feed automatically' })
 		).not.toBeInTheDocument()
 	})
 
 	it('holds Download raw data back with the reason before a point cloud has loaded', () => {
 		render(Subject, { data: undefined, label })
 
-		const download = screen.getByRole('button', { name: /download raw data/iu })
+		const download = options().getByRole('button', { name: /download raw data/iu })
 		expect(download).toBeDisabled()
 		expect(download).not.toHaveAttribute('disabled')
 		expect(download).not.toHaveAttribute('aria-busy')
@@ -531,7 +537,7 @@ describe('PCD widget', () => {
 		const children = createRawSnippet(() => ({ render: () => '<p>Host poll control</p>' }))
 		render(Subject, { data, label, children })
 
-		const download = screen.getByRole('button', { name: /download raw data/iu })
+		const download = options().getByRole('button', { name: /download raw data/iu })
 		expect(
 			download.compareDocumentPosition(screen.getByText('Host poll control')) &
 				Node.DOCUMENT_POSITION_FOLLOWING,

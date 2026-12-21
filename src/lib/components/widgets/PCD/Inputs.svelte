@@ -48,8 +48,8 @@
 	}
 </script>
 
-<!-- Bottom left is the one corner the visualizer draws nothing in. -->
-<div class="absolute bottom-2 left-2 z-10 flex max-h-full max-w-full flex-col">
+<!-- Bottom left is the one corner the visualizer draws nothing in. The frame's options button sits there, under this. -->
+<div class="absolute bottom-11.5 left-2 z-10 flex max-h-full max-w-full flex-col">
 	<Panel
 		aria-label="View"
 		class="min-h-0 overflow-auto"

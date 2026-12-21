@@ -15,25 +15,29 @@ export interface MediaFramePreview {
 	mimeType: string
 }
 
-/** What the host app's dataset form receives about the captured frame. */
-export interface DatasetFormProps {
-	binaryData: Uint8Array
-	mimeType: string
+/** Where a captured frame came from. */
+export interface DatasetCaptureSource {
+	/** The part the camera belongs to, which can be a sub-part of the machine the handler was registered for. */
+	partID: string
+	/** The camera's name, also when a vision service produced the frame. */
 	resourceName: string
 	methodName: string
+}
+
+/** What the host app's dataset form receives about the captured frame. */
+export interface DatasetFormProps extends DatasetCaptureSource {
+	binaryData: Uint8Array
+	mimeType: string
 }
 
 /**
  * Turns on the frame's Add to dataset action and its dialog.
  * `form` is the host app's own form. Without it, the dialog shows the preview and Confirm alone.
  */
-export interface MediaFrameAddToDataset {
-	/** The camera's name, also when a vision service produced the frame. */
-	resourceName: string
-	methodName: string
+export interface MediaFrameAddToDataset extends DatasetCaptureSource {
 	captureFrame: () => Promise<MediaFrameCapture>
 	/** Resolve closes the dialog. Reject keeps it open and shows the error in it. */
-	onconfirm: (capture: MediaFrameCapture) => Promise<void>
+	onconfirm: (capture: MediaFrameCapture, source: DatasetCaptureSource) => Promise<void>
 	form?: Snippet<[DatasetFormProps]>
 }
 

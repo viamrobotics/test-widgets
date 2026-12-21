@@ -1,6 +1,7 @@
 import '../../../../../app.css'
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../ObjectPointClouds.svelte'
@@ -25,12 +26,8 @@ const allNames = [
 	'Object 2 point cloud',
 ]
 
-function frame() {
-	return within(screen.getByRole('group', { name: label }))
-}
-
 function viewSelect() {
-	return frame().getByRole('combobox', { name: 'View' })
+	return within(openFrameOptions(label)).getByRole('combobox', { name: 'View' })
 }
 
 async function pickView(name: string) {
@@ -155,7 +152,9 @@ describe('<ObjectPointClouds>', () => {
 		const { baseElement } = render(Subject, { props: { objects: [], label } })
 
 		expect(screen.getByText('The service returned no objects.')).toBeInTheDocument()
-		expect(screen.queryByRole('combobox', { name: 'View' })).not.toBeInTheDocument()
+		expect(
+			within(openFrameOptions(label)).queryByRole('combobox', { name: 'View' })
+		).not.toBeInTheDocument()
 		expect(baseElement.querySelector('canvas')).toBeNull()
 	})
 

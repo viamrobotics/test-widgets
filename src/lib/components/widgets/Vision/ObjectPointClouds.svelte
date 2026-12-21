@@ -36,7 +36,7 @@ object alone, and All objects brings the rest back. The objects' values are list
 		/** With `onstart` set, `false` shows the frame's splash and draws no scene. */
 		running?: boolean
 		startLabel?: string
-		/** Picks the camera. Drawn first under the media. */
+		/** Picks the camera. Drawn first in the frame's options panel. */
 		source?: Snippet
 		/** Host controls placed in the frame's controls, after the View select. */
 		children?: Snippet
@@ -131,6 +131,7 @@ object alone, and All objects brings the rest back. The objects' values are list
 		{label}
 		{media}
 		aspectRatio="1 / 1"
+		optionsCorner="bottom-left"
 		{running}
 		{startLabel}
 		{source}

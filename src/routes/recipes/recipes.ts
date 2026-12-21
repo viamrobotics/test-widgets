@@ -14,6 +14,7 @@ import BoardControlInterface from './board/control-interface.svelte'
 import BoardTestCard from './board/test-card.svelte'
 import ButtonTestCard from './button/test-card.svelte'
 import CameraControlInterface from './camera/control-interface.svelte'
+import CameraStream from './camera/stream.svelte'
 import CameraTestCard from './camera/test-card.svelte'
 import ChatModelTestCard from './chat-model/test-card.svelte'
 import DiscoveryControlInterface from './discovery/control-interface.svelte'
@@ -120,6 +121,7 @@ export const recipes: ReadonlyMap<string, ResourceRecipes> = new Map([
 			recipes: [
 				{ id: 'test-card', label: 'Test card', component: CameraTestCard },
 				{ id: 'control-interface', label: 'Control interface', component: CameraControlInterface },
+				{ id: 'stream', label: 'Stream', component: CameraStream },
 			],
 		},
 	],

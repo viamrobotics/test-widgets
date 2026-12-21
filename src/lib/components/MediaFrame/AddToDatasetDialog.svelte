@@ -26,9 +26,13 @@
 		addToDataset: MediaFrameAddToDataset
 		/** Why the dialog will not open, such as while the frame shows its splash. */
 		blockedReason?: string
+		/** Called as the dialog opens. */
+		onopen?: () => void
+		/** Called as the dialog closes, by Cancel, Escape, the backdrop, or a confirmed add. */
+		onclose?: () => void
 	}
 
-	const { addToDataset, blockedReason }: Props = $props()
+	const { addToDataset, blockedReason, onopen, onclose }: Props = $props()
 
 	// Each open bumps it, so a capture that settles after its dialog closed is dropped.
 	let captureRequest = 0
@@ -104,6 +108,7 @@
 		isOpen = false
 		captured = undefined
 		confirmError = null
+		onclose?.()
 	}
 
 	function setOpen(next: boolean) {
@@ -117,6 +122,7 @@
 		// The trigger stays focusable while held back, so a press then is dropped here.
 		if (blockedReason !== undefined) return
 		isOpen = true
+		onopen?.()
 		void takeCapture()
 	}
 
@@ -125,7 +131,11 @@
 		isPending = true
 		confirmError = null
 		try {
-			await addToDataset.onconfirm(captured)
+			await addToDataset.onconfirm(captured, {
+				partID: addToDataset.partID,
+				resourceName: addToDataset.resourceName,
+				methodName: addToDataset.methodName,
+			})
 		} catch (error) {
 			confirmError = toError(error)
 			return
@@ -199,6 +209,7 @@
 				{@render addToDataset.form({
 					binaryData: captured.binaryData,
 					mimeType: captured.mimeType,
+					partID: addToDataset.partID,
 					resourceName: addToDataset.resourceName,
 					methodName: addToDataset.methodName,
 				})}

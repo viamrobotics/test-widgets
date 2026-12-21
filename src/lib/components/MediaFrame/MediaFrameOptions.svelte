@@ -13,6 +13,6 @@
 	useMediaFrame('Options')
 </script>
 
-<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+<div class="flex flex-col gap-2">
 	{@render children()}
 </div>

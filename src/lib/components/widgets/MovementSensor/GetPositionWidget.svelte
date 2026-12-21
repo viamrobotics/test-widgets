@@ -1,6 +1,6 @@
 <!--
 @component
-Shows the sensor's coordinate and altitude, using `getPosition`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It needs a movement sensor that reports position.
+Shows the sensor's coordinate and altitude, using `getPosition`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It first reads `getProperties` and polls only when the sensor reports position, and says so when it does not. While it is mounted, `MovementSensor.PositionMap` draws from its reads and follows its Pause.
 -->
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
@@ -8,8 +8,11 @@ Shows the sensor's coordinate and altitude, using `getPosition`. It is a read, s
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
+	import { Section } from '#lib/components/Section/index.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
+	import { useMovementSensorState, usePollOwnership } from './movement-sensor-state.svelte'
+	import { useMovementSensorSupport } from './movement-sensor-support.svelte'
 	import Position from './Position.svelte'
 
 	interface Props {
@@ -31,24 +34,39 @@ Shows the sensor's coordinate and altitude, using `getPosition`. It is a read, s
 		() => resourceName
 	)
 
+	const support = useMovementSensorSupport(client, 'positionSupported')
+
 	const query = createResourceQuery(client, 'getPosition', () => ({
+		enabled: support.isSupported,
 		refetchInterval: refetchInterval.current,
 	}))
+
+	usePollOwnership(
+		useMovementSensorState(
+			() => partID,
+			() => resourceName
+		),
+		'getPosition'
+	)
 </script>
 
 <ApiSection
 	class="grow flex-col gap-2"
 	method="GetPosition"
 	api={ResourceTriplets.MovementSensor}
-	queries={[query]}
+	queries={[support.propertiesQuery, query]}
 >
-	{#if query.data !== undefined}
-		<Position data={query.data} />
+	{#if support.isUnsupported}
+		<Section.Text>{support.unsupportedMessage}</Section.Text>
+	{:else}
+		{#if query.data !== undefined}
+			<Position data={query.data} />
+		{/if}
+		<div class="mt-auto">
+			<RefetchController
+				{refetchInterval}
+				queries={[query]}
+			/>
+		</div>
 	{/if}
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[query]}
-		/>
-	</div>
 </ApiSection>

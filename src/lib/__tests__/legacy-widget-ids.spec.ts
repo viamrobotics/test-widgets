@@ -107,8 +107,8 @@ describe('widgetKeyFromLegacyId', () => {
 		expect(widgetKeyFromLegacyId(ResourceTriplets.Motor, 'set-rpm')).toBe('setRpm')
 	})
 
-	it("converts the arm's quick move, which jogged each joint, to the Joints control", () => {
-		expect(widgetKeyFromLegacyId(ResourceTriplets.Arm, 'quick-move')).toBe('joints')
+	it("converts the arm's quick move, which called moveToJointPositions, to that control", () => {
+		expect(widgetKeyFromLegacyId(ResourceTriplets.Arm, 'quick-move')).toBe('moveToJointPositions')
 	})
 
 	it('converts the shared DoCommand and GetStatus ids for any triplet, a module API included', () => {

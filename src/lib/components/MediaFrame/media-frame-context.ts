@@ -10,10 +10,14 @@ export interface MediaFrameContext {
 	readonly label: string
 	/** Why an action will not run, such as while the frame shows its splash. `undefined` once it runs. */
 	readonly notStartedReason: string | undefined
-	/** Writes the frame's status line. An empty string clears it. */
+	/** Writes the frame's status, announced politely and shown in the options panel. An empty string clears it. */
 	setStatus: (message: string) => void
 	/** The `Fit` part registers its state here, so the root sizes the media box by it. */
 	setFit: (fit: MediaFitState | undefined) => void
+	/** Closes the options panel. A part calls it as it opens a dialog, which the panel would draw over. */
+	closeOptions: () => void
+	/** Moves focus to the options button. A part calls it as its dialog closes, since its own trigger is hidden. */
+	focusOptions: () => void
 }
 
 export interface MediaFrameInputs {
@@ -21,6 +25,8 @@ export interface MediaFrameInputs {
 	readNotStartedReason: () => string | undefined
 	setStatus: (message: string) => void
 	setFit: (fit: MediaFitState | undefined) => void
+	closeOptions: () => void
+	focusOptions: () => void
 }
 
 export function provideMediaFrame(inputs: MediaFrameInputs): MediaFrameContext {
@@ -42,7 +48,7 @@ export function useMediaFrame(part: string): MediaFrameContext {
 
 // Each value is read from its thunk on every access.
 function createMediaFrameContext(inputs: MediaFrameInputs): MediaFrameContext {
-	const { readLabel, readNotStartedReason, setStatus, setFit } = inputs
+	const { readLabel, readNotStartedReason, setStatus, setFit, closeOptions, focusOptions } = inputs
 
 	return {
 		get label() {
@@ -53,5 +59,7 @@ function createMediaFrameContext(inputs: MediaFrameInputs): MediaFrameContext {
 		},
 		setStatus,
 		setFit,
+		closeOptions,
+		focusOptions,
 	}
 }

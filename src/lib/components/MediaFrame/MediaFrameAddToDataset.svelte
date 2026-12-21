@@ -17,4 +17,6 @@
 <AddToDatasetDialog
 	{addToDataset}
 	blockedReason={frame.notStartedReason}
+	onopen={frame.closeOptions}
+	onclose={frame.focusOptions}
 />

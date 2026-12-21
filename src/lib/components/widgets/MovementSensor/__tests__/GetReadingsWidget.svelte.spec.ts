@@ -12,8 +12,10 @@ import Subject from '../GetReadingsWidget.svelte'
 
 const readings = { volts: 12.04, amps: 0.82 }
 
-function renderSubject() {
-	render(Subject, { props: { partID: 'test-part', resourceName: 'test-movement-sensor' } })
+function renderSubject(extra: { startPaused?: boolean } = {}) {
+	return render(Subject, {
+		props: { partID: 'test-part', resourceName: 'test-movement-sensor', ...extra },
+	})
 }
 
 vi.mock(
@@ -35,6 +37,42 @@ describe('MovementSensor GetReadings widget', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 
 		expect(queryRequest('getReadings').options.refetchInterval).toBe(false)
+	})
+
+	it('polls nothing with startPaused until Resume is pressed', () => {
+		stageQuery(MovementSensorClient, 'getReadings', { data: readings })
+
+		renderSubject({ startPaused: true })
+
+		expect(queryRequest('getReadings').options.refetchInterval).toBe(false)
+	})
+
+	it('offers Resume in place of the rate picker with startPaused', () => {
+		stageQuery(MovementSensorClient, 'getReadings', { data: readings })
+
+		renderSubject({ startPaused: true })
+
+		expect(screen.getByRole('button', { name: 'Resume' })).toBeVisible()
+	})
+
+	it('polls every second once Resume is pressed with startPaused', async () => {
+		stageQuery(MovementSensorClient, 'getReadings', { data: readings })
+		renderSubject({ startPaused: true })
+
+		await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
+
+		expect(queryRequest('getReadings').options.refetchInterval).toBe(1000)
+	})
+
+	it('keeps the rate the reader resumed at over startPaused on the next mount', async () => {
+		stageQuery(MovementSensorClient, 'getReadings', { data: readings })
+		const { unmount } = renderSubject({ startPaused: true })
+		await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
+		unmount()
+
+		renderSubject({ startPaused: true })
+
+		expect(queryRequest('getReadings').options.refetchInterval).toBe(1000)
 	})
 
 	it('lists the readings by key', () => {

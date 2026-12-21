@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { cameraApi, CameraClient, Detection, VisionClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import { follows } from '#lib/components/__tests__/fixtures/dom-order.js'
+import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import {
 	queryRequest,
 	stageQuery,
@@ -114,8 +115,12 @@ function imageGroup() {
 	return screen.getByRole('group', { name: 'CaptureAllFromCamera' })
 }
 
-function pointCloudsGroup() {
-	return screen.getByRole('group', { name: 'GetObjectPointClouds' })
+function imageOptions() {
+	return openFrameOptions('CaptureAllFromCamera')
+}
+
+function pointCloudsOptions() {
+	return openFrameOptions('GetObjectPointClouds')
 }
 
 async function renderInObjectPointCloudsMode() {
@@ -137,7 +142,7 @@ async function pickRate(group: HTMLElement, rate: string) {
 }
 
 async function addFrameToDataset() {
-	await userEvent.click(within(imageGroup()).getByRole('button', { name: 'Add to dataset' }))
+	await userEvent.click(within(imageOptions()).getByRole('button', { name: 'Add to dataset' }))
 	await vi.waitFor(() => {
 		expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
 	})
@@ -164,7 +169,9 @@ describe('VisionServiceControls', () => {
 		stageProperties({ defaultCamera: 'cam-2' })
 		renderSubject()
 
-		expect(screen.getByRole('combobox', { name: 'Camera' })).toHaveTextContent('cam-2')
+		expect(within(imageOptions()).getByRole('combobox', { name: 'Camera' })).toHaveTextContent(
+			'cam-2'
+		)
 	})
 
 	it('draws the confidence line', () => {
@@ -181,7 +188,9 @@ describe('VisionServiceControls', () => {
 	it('draws the Camera row with Default camera', () => {
 		renderSubject()
 
-		expect(screen.getByRole('combobox', { name: 'Camera' })).toHaveTextContent('Default camera')
+		expect(within(imageOptions()).getByRole('combobox', { name: 'Camera' })).toHaveTextContent(
+			'Default camera'
+		)
 	})
 
 	it('sends the selected camera name unchanged, with no remote prefix stripped', () => {
@@ -195,7 +204,7 @@ describe('VisionServiceControls', () => {
 		renderSubject()
 
 		expect(
-			within(imageGroup()).getByRole('checkbox', { name: 'Start feed automatically' })
+			within(imageOptions()).getByRole('checkbox', { name: 'Start feed automatically' })
 		).toBeChecked()
 
 		expect(screen.queryByRole('button', { name: 'Start feed' })).not.toBeInTheDocument()
@@ -206,7 +215,7 @@ describe('VisionServiceControls', () => {
 		renderSubject()
 
 		await userEvent.click(
-			within(imageGroup()).getByRole('checkbox', { name: 'Start feed automatically' })
+			within(imageOptions()).getByRole('checkbox', { name: 'Start feed automatically' })
 		)
 
 		expect(screen.getByRole('button', { name: 'Start feed' })).toBeInTheDocument()
@@ -216,7 +225,7 @@ describe('VisionServiceControls', () => {
 	it('keeps waiting to start the image after it is shown again', async () => {
 		const first = renderSubject()
 		await userEvent.click(
-			within(imageGroup()).getByRole('checkbox', { name: 'Start feed automatically' })
+			within(imageOptions()).getByRole('checkbox', { name: 'Start feed automatically' })
 		)
 
 		first.unmount()
@@ -236,10 +245,10 @@ describe('VisionServiceControls', () => {
 		expect(queryRequest('captureAllFromCamera').options.enabled).toBe(true)
 	})
 
-	it('draws the Camera row first under the image and the refresh row last', () => {
+	it('draws the Camera row first in the image options and the refresh row last', () => {
 		renderSubject()
 
-		const frame = within(imageGroup())
+		const frame = within(imageOptions())
 		const camera = frame.getByRole('combobox', { name: 'Camera' })
 		const screenshot = frame.getByRole('button', { name: 'Screenshot' })
 		const startAutomatically = frame.getByRole('checkbox', { name: 'Start feed automatically' })
@@ -250,10 +259,10 @@ describe('VisionServiceControls', () => {
 		expect(follows(startAutomatically, updates)).toBe(true)
 	})
 
-	it('draws the refresh row inside the CaptureAllFromCamera frame', () => {
+	it('draws the refresh row in the CaptureAllFromCamera frame options', () => {
 		renderSubject()
 
-		expect(within(imageGroup()).getByRole('combobox', { name: 'Updates' })).toBeInTheDocument()
+		expect(within(imageOptions()).getByRole('combobox', { name: 'Updates' })).toBeInTheDocument()
 	})
 
 	it.each([
@@ -265,7 +274,7 @@ describe('VisionServiceControls', () => {
 		async ({ rate, capture, properties }) => {
 			renderSubject()
 
-			await pickRate(imageGroup(), rate)
+			await pickRate(imageOptions(), rate)
 
 			expect(queryRequest('captureAllFromCamera').options.refetchInterval).toBe(capture)
 			expect(queryRequest('getProperties').options.refetchInterval).toBe(properties)
@@ -275,7 +284,9 @@ describe('VisionServiceControls', () => {
 	it('hides Add to dataset when the app provides no dataset context', () => {
 		renderSubject()
 
-		expect(screen.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
+		expect(
+			within(imageOptions()).queryByRole('button', { name: 'Add to dataset' })
+		).not.toBeInTheDocument()
 	})
 
 	it('adds the frame under the selected camera and its own mime type', async () => {
@@ -326,7 +337,7 @@ describe('VisionServiceControls', () => {
 		render(HostSubject)
 
 		expect(
-			within(imageGroup()).getByRole('button', { name: 'Picture-in-picture' })
+			within(imageOptions()).getByRole('button', { name: 'Picture-in-picture' })
 		).toBeInTheDocument()
 	})
 
@@ -336,7 +347,7 @@ describe('VisionServiceControls', () => {
 		render(HostSubject, { props: { paneClass: 'w-80' } })
 		await waitForFrame(screen.getByTestId('pane'))
 
-		await userEvent.click(within(imageGroup()).getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(within(imageOptions()).getByRole('button', { name: 'Screenshot' }))
 
 		await vi.waitFor(() => {
 			expect(saved).toHaveLength(1)
@@ -391,7 +402,7 @@ describe('VisionServiceControls', () => {
 		await renderInObjectPointCloudsMode()
 
 		expect(
-			within(pointCloudsGroup()).getByRole('checkbox', { name: 'Start feed automatically' })
+			within(pointCloudsOptions()).getByRole('checkbox', { name: 'Start feed automatically' })
 		).not.toBeChecked()
 	})
 
@@ -414,7 +425,7 @@ describe('VisionServiceControls', () => {
 	it('starts object point clouds automatically after the setting is turned on and shown again', async () => {
 		const first = await renderInObjectPointCloudsMode()
 		await userEvent.click(
-			within(pointCloudsGroup()).getByRole('checkbox', { name: 'Start feed automatically' })
+			within(pointCloudsOptions()).getByRole('checkbox', { name: 'Start feed automatically' })
 		)
 
 		first.unmount()
@@ -464,7 +475,7 @@ describe('VisionServiceControls', () => {
 		await startPointClouds()
 
 		await userEvent.click(
-			within(pointCloudsGroup()).getByRole('checkbox', { name: 'Show camera point cloud' })
+			within(pointCloudsOptions()).getByRole('checkbox', { name: 'Show camera point cloud' })
 		)
 
 		expect(queryRequest('getPointCloud').options.enabled).toBe(false)
@@ -494,8 +505,8 @@ describe('VisionServiceControls', () => {
 		renderSubject()
 		await user.click(screen.getByRole('radio', { name: 'Object point clouds' }))
 		await user.click(screen.getByRole('button', { name: 'Start object point clouds' }))
-		await user.click(within(pointCloudsGroup()).getByRole('button', { name: 'Resume' }))
-		await user.click(within(pointCloudsGroup()).getByRole('combobox', { name: 'Updates' }))
+		await user.click(within(pointCloudsOptions()).getByRole('button', { name: 'Resume' }))
+		await user.click(within(pointCloudsOptions()).getByRole('combobox', { name: 'Updates' }))
 		await user.click(
 			within(screen.getByRole('listbox')).getByRole('option', { name: 'every 500 ms' })
 		)

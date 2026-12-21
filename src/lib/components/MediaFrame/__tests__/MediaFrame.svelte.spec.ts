@@ -1,8 +1,13 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { follows } from '#lib/components/__tests__/fixtures/dom-order.js'
+import {
+	frameOptionsButton,
+	frameOptionsPanel,
+	openFrameOptions,
+} from '#lib/components/__tests__/fixtures/frame-options.js'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
-import { createRawSnippet, tick } from 'svelte'
+import { type ComponentProps, createRawSnippet, tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { StubImagePayload } from './fixtures/stub-image-payload'
@@ -22,19 +27,49 @@ const streamRows = [
 
 const pngCapture = { binaryData: new Uint8Array([1, 2, 3]), mimeType: 'image/png' }
 
+const FRAME_LABEL = 'GetImages'
+
 type Scope = ReturnType<typeof within>
 
 function addToDataset() {
 	return {
 		captureFrame: vi.fn(async () => pngCapture),
 		onconfirm: vi.fn(async () => {}),
+		partID: 'part-1',
 		resourceName: 'camera-1',
 		methodName: 'getImages',
 	}
 }
 
 function queryFrame() {
-	return screen.getByRole('group', { name: 'GetImages' })
+	return screen.getByRole('group', { name: FRAME_LABEL })
+}
+
+async function renderOpen(options: { props?: ComponentProps<typeof Host> } = {}) {
+	const rendered = render(Host, options)
+	const panel = await openFrameOptions(FRAME_LABEL)
+	return { ...rendered, panel }
+}
+
+function mediaBox() {
+	const box = screen.getByTestId('media').parentElement
+	if (!box) throw new Error('The media has no box around it')
+	return box
+}
+
+function allControls() {
+	return {
+		fps: 30,
+		startAutomatically: true,
+		pictureInPicture: { key: 'camera-1' },
+		addToDataset: addToDataset(),
+		cursorPosition: false,
+		fit: fixedFit('keep-ratio'),
+		withOverlay: true,
+		withChildren: true,
+		withSource: true,
+		captureFrame: async () => pngCapture,
+	}
 }
 
 function stubDownloadClick() {
@@ -111,91 +146,80 @@ describe('MediaFrame', () => {
 		{
 			part: 'StartAutomatically',
 			props: () => ({ startAutomatically: false }),
-			find: (frame: Scope) => frame.getByRole('checkbox', { name: 'Start feed automatically' }),
+			find: (panel: Scope) => panel.getByRole('checkbox', { name: 'Start feed automatically' }),
 		},
 		{
 			part: 'CursorPosition',
 			props: () => ({ cursorPosition: false }),
-			find: (frame: Scope) => frame.getByRole('checkbox', { name: 'Mouse position tooltip' }),
+			find: (panel: Scope) => panel.getByRole('checkbox', { name: 'Mouse position tooltip' }),
 		},
 		{
 			part: 'Screenshot',
 			props: () => ({ captureFrame: async () => pngCapture }),
-			find: (frame: Scope) =>
-				within(frame.getByRole('group', { name: 'Actions' })).getByRole('button', {
+			find: (panel: Scope) =>
+				within(panel.getByRole('group', { name: 'Actions' })).getByRole('button', {
 					name: 'Screenshot',
 				}),
 		},
 		{
 			part: 'PictureInPicture',
 			props: () => ({ pictureInPicture: { key: 'camera-1' } }),
-			find: (frame: Scope) =>
-				within(frame.getByRole('group', { name: 'Actions' })).getByRole('button', {
+			find: (panel: Scope) =>
+				within(panel.getByRole('group', { name: 'Actions' })).getByRole('button', {
 					name: 'Picture-in-picture',
 				}),
 		},
 		{
 			part: 'AddToDataset',
 			props: () => ({ addToDataset: addToDataset() }),
-			find: (frame: Scope) =>
-				within(frame.getByRole('group', { name: 'Actions' })).getByRole('button', {
+			find: (panel: Scope) =>
+				within(panel.getByRole('group', { name: 'Actions' })).getByRole('button', {
 					name: 'Add to dataset',
 				}),
 		},
 		{
 			part: 'Fit',
 			props: () => ({ fit: fixedFit('keep-ratio') }),
-			find: (frame: Scope) => frame.getByRole('combobox', { name: 'Fit' }),
+			find: (panel: Scope) => panel.getByRole('combobox', { name: 'Fit' }),
 		},
 		{
-			part: 'overlay',
-			props: () => ({ withOverlay: true }),
-			find: (frame: Scope) => frame.getByTestId('overlay'),
+			part: 'source',
+			props: () => ({ withSource: true }),
+			find: (panel: Scope) => panel.getByTestId('host-source'),
 		},
 		{
 			part: 'children',
 			props: () => ({ withChildren: true }),
-			find: (frame: Scope) => frame.getByTestId('host-controls'),
+			find: (panel: Scope) => panel.getByTestId('host-controls'),
 		},
-	])('renders $part inside the frame when the host chooses it', async ({ props, find }) => {
-		render(Host, { props: props() })
-		await tick()
+	])('renders $part in the options panel when the host chooses it', async ({ props, find }) => {
+		const { panel } = await renderOpen({ props: props() })
 
-		expect(find(within(queryFrame()))).toBeVisible()
+		expect(find(within(panel))).toBeVisible()
 	})
 
-	it('draws the host children, then the status line, after the media, with Fit before the children', () => {
-		render(Host, { props: { withChildren: true, fit: fixedFit('keep-ratio') } })
+	it('renders the overlay inside the frame when the host chooses it', () => {
+		render(Host, { props: { withOverlay: true } })
 
-		const media = screen.getByTestId('media')
-		const fit = screen.getByRole('combobox', { name: 'Fit' })
-		const children = screen.getByTestId('host-controls')
-
-		expect(follows(media, fit)).toBe(true)
-		expect(follows(fit, children)).toBe(true)
-		expect(follows(children, statusLine())).toBe(true)
+		expect(within(queryFrame()).getByTestId('overlay')).toBeVisible()
 	})
 
-	it('draws the source first under the media, before Fit and the host children', () => {
-		render(Host, { props: { withSource: true, withChildren: true, fit: fixedFit('keep-ratio') } })
+	it('draws the source first in the panel, then Fit, then the host children', async () => {
+		await renderOpen({
+			props: { withSource: true, withChildren: true, fit: fixedFit('keep-ratio') },
+		})
 
-		const media = screen.getByTestId('media')
 		const source = screen.getByTestId('host-source')
 		const fit = screen.getByRole('combobox', { name: 'Fit' })
 		const children = screen.getByTestId('host-controls')
 
-		expect(follows(media, source)).toBe(true)
 		expect(follows(source, fit)).toBe(true)
 		expect(follows(fit, children)).toBe(true)
 	})
 
-	it('draws Fit in the actions row when wide', async () => {
-		render(Host, {
-			props: {
-				fit: fixedFit('keep-ratio'),
-				paneClass: 'w-[672px]',
-				captureFrame: async () => pngCapture,
-			},
+	it('stacks Fit under the actions', async () => {
+		await renderOpen({
+			props: { fit: fixedFit('keep-ratio'), captureFrame: async () => pngCapture },
 		})
 
 		await document.fonts.ready
@@ -203,23 +227,13 @@ describe('MediaFrame', () => {
 		const actions = screen.getByRole('group', { name: 'Actions' }).getBoundingClientRect()
 		const fit = screen.getByRole('combobox', { name: 'Fit' }).getBoundingClientRect()
 
-		expect(fit.bottom).toBeGreaterThan(actions.top)
-		expect(fit.top).toBeLessThan(actions.bottom)
+		expect(fit.top).toBeGreaterThanOrEqual(actions.bottom)
 	})
 
-	it('draws both checkboxes in one row below the actions when wide', async () => {
-		render(Host, {
-			props: {
-				startAutomatically: false,
-				cursorPosition: false,
-				paneClass: 'w-[672px]',
-				captureFrame: async () => pngCapture,
-			},
-		})
-
+	it('stacks the checkboxes one under the other', async () => {
+		await renderOpen({ props: { startAutomatically: false, cursorPosition: false } })
 		await document.fonts.ready
 
-		const actions = screen.getByRole('group', { name: 'Actions' }).getBoundingClientRect()
 		const start = screen
 			.getByRole('checkbox', { name: 'Start feed automatically' })
 			.getBoundingClientRect()
@@ -228,8 +242,7 @@ describe('MediaFrame', () => {
 			.getByRole('checkbox', { name: 'Mouse position tooltip' })
 			.getBoundingClientRect()
 
-		expect(Math.abs(cursor.top - start.top)).toBeLessThan(start.height)
-		expect(start.top).toBeGreaterThanOrEqual(actions.bottom)
+		expect(cursor.top).toBeGreaterThanOrEqual(start.bottom)
 	})
 
 	it('draws the overlay inside the media', async () => {
@@ -247,7 +260,7 @@ describe('MediaFrame', () => {
 
 	it('writes Start feed automatically back to its binding', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { startAutomatically: false } })
+		await renderOpen({ props: { startAutomatically: false } })
 
 		await user.click(screen.getByRole('checkbox', { name: 'Start feed automatically' }))
 
@@ -256,7 +269,7 @@ describe('MediaFrame', () => {
 
 	it('writes Mouse position tooltip back to its binding', async () => {
 		const user = userEvent.setup()
-		render(Host, { props: { cursorPosition: true } })
+		await renderOpen({ props: { cursorPosition: true } })
 
 		await user.click(screen.getByRole('checkbox', { name: 'Mouse position tooltip' }))
 
@@ -268,14 +281,14 @@ describe('MediaFrame', () => {
 			'Mozilla/5.0 (Macintosh; rv:132.0) Gecko/20100101 Firefox/132.0'
 		)
 
-		render(Host, { props: { pictureInPicture: { key: 'camera-1' } } })
+		await renderOpen({ props: { pictureInPicture: { key: 'camera-1' } } })
 		await tick()
 
 		expect(screen.queryByRole('button', { name: 'Picture-in-picture' })).not.toBeInTheDocument()
 	})
 
 	it('shows Picture-in-picture in another browser', async () => {
-		render(Host, { props: { pictureInPicture: { key: 'camera-1' } } })
+		await renderOpen({ props: { pictureInPicture: { key: 'camera-1' } } })
 		await tick()
 
 		expect(screen.getByRole('button', { name: 'Picture-in-picture' })).toBeVisible()
@@ -319,7 +332,7 @@ describe('MediaFrame splash', () => {
 	it.each(['Screenshot', 'Picture-in-picture', 'Add to dataset'])(
 		'holds %s back until the media runs',
 		async (name) => {
-			render(Host, { props: splashProps() })
+			await renderOpen({ props: splashProps() })
 			await tick()
 
 			expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true')
@@ -366,7 +379,7 @@ describe('MediaFrame actions', () => {
 	it('saves the screenshot under the label, the time, and the extension', async () => {
 		const user = userEvent.setup()
 		const downloads = stubDownloadClick()
-		render(Host, {
+		await renderOpen({
 			props: {
 				label: 'GetImages',
 				captureFrame: async () => ({ binaryData: new Uint8Array([1]), mimeType: 'image/jpeg' }),
@@ -383,7 +396,7 @@ describe('MediaFrame actions', () => {
 	it.each(['Screenshot', 'Picture-in-picture', 'Add to dataset'])(
 		'keeps %s focusable on the splash and says to start first',
 		async (name) => {
-			render(Host, {
+			await renderOpen({
 				props: {
 					running: false,
 					startLabel: 'Start point cloud',
@@ -412,7 +425,7 @@ describe('MediaFrame actions', () => {
 			const user = userEvent.setup()
 			const captureFrame = vi.fn(async () => pngCapture)
 			const dataset = addToDataset()
-			render(Host, {
+			await renderOpen({
 				props: { running: false, captureFrame, addToDataset: dataset, onstart: () => {} },
 			})
 
@@ -420,7 +433,7 @@ describe('MediaFrame actions', () => {
 
 			expect(captureFrame).not.toHaveBeenCalled()
 			expect(dataset.captureFrame).not.toHaveBeenCalled()
-			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+			expect(screen.queryByRole('dialog', { name: 'Add to dataset' })).not.toBeInTheDocument()
 		}
 	)
 
@@ -453,11 +466,31 @@ describe('MediaFrame actions', () => {
 		expect(document.body).toHaveFocus()
 	})
 
+	it('keeps focus on the options button when the splash goes away', async () => {
+		const props = { startAutomatically: false, onstart: () => {} }
+		const { rerender } = render(Host, { props: { ...props, running: false } })
+		frameOptionsButton(FRAME_LABEL).focus()
+
+		await rerender({ ...props, running: true })
+
+		expect(frameOptionsButton(FRAME_LABEL)).toHaveFocus()
+	})
+
+	it('moves focus to the panel when a stop removes the panel control it sat on', async () => {
+		const props = { withRunningControl: true, startAutomatically: false, onstart: () => {} }
+		const { rerender, panel } = await renderOpen({ props: { ...props, running: true } })
+		within(panel).getByRole('button', { name: 'Resolution' }).focus()
+
+		await rerender({ ...props, running: false })
+
+		expect(panel).toHaveFocus()
+	})
+
 	it('holds Screenshot back with a reason while its capture is in flight', async () => {
 		const user = userEvent.setup()
 		stubDownloadClick()
 		const capture = Promise.withResolvers<StubImagePayload>()
-		render(Host, { props: { captureFrame: () => capture.promise } })
+		await renderOpen({ props: { captureFrame: () => capture.promise } })
 		const button = screen.getByRole('button', { name: 'Screenshot' })
 
 		await user.click(button)
@@ -471,7 +504,7 @@ describe('MediaFrame actions', () => {
 		const user = userEvent.setup()
 		stubDownloadClick()
 		const capture = Promise.withResolvers<StubImagePayload>()
-		render(Host, { props: { captureFrame: () => capture.promise } })
+		await renderOpen({ props: { captureFrame: () => capture.promise } })
 
 		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
 
@@ -481,7 +514,7 @@ describe('MediaFrame actions', () => {
 	it('says the screenshot saved once its capture settles', async () => {
 		const user = userEvent.setup()
 		stubDownloadClick()
-		render(Host, { props: { captureFrame: async () => pngCapture } })
+		await renderOpen({ props: { captureFrame: async () => pngCapture } })
 
 		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
 		await tick()
@@ -497,7 +530,7 @@ describe('MediaFrame actions', () => {
 			revokedAtClick.push(revoke.mock.calls.length)
 		})
 
-		render(Host, { props: { captureFrame: async () => pngCapture } })
+		await renderOpen({ props: { captureFrame: async () => pngCapture } })
 
 		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
 
@@ -511,7 +544,7 @@ describe('MediaFrame actions', () => {
 		const downloads = stubDownloadClick()
 		const capture = Promise.withResolvers<StubImagePayload>()
 		const captureFrame = vi.fn(() => capture.promise)
-		render(Host, { props: { captureFrame } })
+		await renderOpen({ props: { captureFrame } })
 		const button = screen.getByRole('button', { name: 'Screenshot' })
 		await user.click(button)
 
@@ -526,7 +559,7 @@ describe('MediaFrame actions', () => {
 
 	it('writes Screenshot failed to the status line when the capture rejects', async () => {
 		const user = userEvent.setup()
-		render(Host, {
+		await renderOpen({
 			props: {
 				captureFrame: async () => {
 					throw new Error('GetImages timed out')
@@ -543,7 +576,7 @@ describe('MediaFrame actions', () => {
 	it('reports a failed screenshot to the section', async () => {
 		const user = userEvent.setup()
 		const { reporter, messages } = recordingReporter()
-		render(Host, {
+		await renderOpen({
 			props: {
 				reporter,
 				captureFrame: async () => {
@@ -567,7 +600,7 @@ describe('MediaFrame actions', () => {
 			.mockRejectedValueOnce(new Error('GetImages timed out'))
 			.mockResolvedValue(pngCapture)
 
-		render(Host, { props: { reporter, captureFrame } })
+		await renderOpen({ props: { reporter, captureFrame } })
 		const button = screen.getByRole('button', { name: 'Screenshot' })
 		await user.click(button)
 		await tick()
@@ -586,7 +619,7 @@ describe('MediaFrame picture-in-picture', () => {
 		async ({ stream }) => {
 			const user = userEvent.setup()
 			stubPictureInPicture(() => new Promise(() => {}))
-			render(Host, { props: { pictureInPicture: { key: 'camera-1', stream } } })
+			await renderOpen({ props: { pictureInPicture: { key: 'camera-1', stream } } })
 			const button = screen.getByRole('button', { name: 'Picture-in-picture' })
 
 			await user.click(button)
@@ -601,7 +634,7 @@ describe('MediaFrame picture-in-picture', () => {
 		async ({ stream }) => {
 			const user = userEvent.setup()
 			stubPictureInPicture(() => new Promise(() => {}))
-			render(Host, { props: { pictureInPicture: { key: 'camera-1', stream } } })
+			await renderOpen({ props: { pictureInPicture: { key: 'camera-1', stream } } })
 
 			await user.click(screen.getByRole('button', { name: 'Picture-in-picture' }))
 			await tick()
@@ -613,7 +646,7 @@ describe('MediaFrame picture-in-picture', () => {
 	it('clears the status line once picture-in-picture is open', async () => {
 		const user = userEvent.setup()
 		stubPictureInPicture(openingWindow)
-		render(Host, { props: { pictureInPicture: { key: 'camera-1' } } })
+		await renderOpen({ props: { pictureInPicture: { key: 'camera-1' } } })
 
 		await user.click(screen.getByRole('button', { name: 'Picture-in-picture' }))
 		await tick()
@@ -624,7 +657,7 @@ describe('MediaFrame picture-in-picture', () => {
 	it('writes Picture-in-picture failed to the status line when pip errors', async () => {
 		const user = userEvent.setup()
 		stubPictureInPicture(() => Promise.reject(new Error('NotAllowedError')))
-		render(Host, { props: { pictureInPicture: { key: 'camera-1' } } })
+		await renderOpen({ props: { pictureInPicture: { key: 'camera-1' } } })
 
 		await user.click(screen.getByRole('button', { name: 'Picture-in-picture' }))
 		await tick()
@@ -636,7 +669,7 @@ describe('MediaFrame picture-in-picture', () => {
 		const user = userEvent.setup()
 		const { reporter, messages } = recordingReporter()
 		stubPictureInPicture(() => Promise.reject(new Error('NotAllowedError')))
-		render(Host, { props: { reporter, pictureInPicture: { key: 'camera-1' } } })
+		await renderOpen({ props: { reporter, pictureInPicture: { key: 'camera-1' } } })
 
 		await user.click(screen.getByRole('button', { name: 'Picture-in-picture' }))
 		await tick()
@@ -645,29 +678,205 @@ describe('MediaFrame picture-in-picture', () => {
 	})
 })
 
-describe('MediaFrame in a 320 px pane', () => {
-	it('fits the frame root and the pane within 320 px with every control on', async () => {
-		render(Host, {
-			props: {
-				paneClass: 'w-80',
-				fps: 30,
-				startAutomatically: true,
-				pictureInPicture: { key: 'camera-1' },
-				addToDataset: addToDataset(),
-				cursorPosition: false,
-				fit: fixedFit('keep-ratio'),
-				withOverlay: true,
-				withChildren: true,
-				captureFrame: async () => pngCapture,
-			},
+describe('MediaFrame options', () => {
+	it('draws the options button over the bottom right corner of the media', async () => {
+		render(Host, { props: { startAutomatically: false } })
+		await document.fonts.ready
+
+		const media = mediaBox().getBoundingClientRect()
+		const button = frameOptionsButton(FRAME_LABEL).getBoundingClientRect()
+
+		expect(button.right).toBeLessThanOrEqual(media.right)
+		expect(button.bottom).toBeLessThanOrEqual(media.bottom)
+		expect(button.left).toBeGreaterThan(media.left + media.width / 2)
+		expect(button.top).toBeGreaterThan(media.top + media.height / 2)
+	})
+
+	it('draws the options button above the media under it', async () => {
+		render(Host, { props: { startAutomatically: false } })
+		await document.fonts.ready
+		const button = frameOptionsButton(FRAME_LABEL)
+		const { left, top, width, height } = button.getBoundingClientRect()
+
+		const topmost = document.elementFromPoint(left + width / 2, top + height / 2)
+
+		expect(button.contains(topmost)).toBe(true)
+	})
+
+	it('shows the options button on the splash', () => {
+		render(Host, { props: { running: false, startAutomatically: false, onstart: () => {} } })
+
+		expect(frameOptionsButton(FRAME_LABEL)).toBeVisible()
+	})
+
+	it('draws no options button for a frame with nothing to put in the panel', () => {
+		render(MediaFrame, { props: { label: FRAME_LABEL, media: noop } })
+
+		expect(screen.queryByRole('button', { name: 'GetImages options' })).not.toBeInTheDocument()
+	})
+
+	it('keeps the panel closed until the options button is pressed', () => {
+		render(Host, { props: allControls() })
+
+		expect(screen.queryByRole('dialog', { name: 'GetImages options' })).not.toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: 'Screenshot' })).not.toBeInTheDocument()
+	})
+
+	it('reserves no line under the media while the panel is closed', async () => {
+		render(Host, { props: allControls() })
+		await document.fonts.ready
+
+		const frame = queryFrame().getBoundingClientRect()
+		const media = mediaBox().getBoundingClientRect()
+
+		expect(frame.height).toBe(media.height)
+	})
+
+	it('opens the panel when the options button is pressed', async () => {
+		const user = userEvent.setup()
+		render(Host, { props: allControls() })
+
+		await user.click(frameOptionsButton(FRAME_LABEL))
+
+		expect(frameOptionsPanel(FRAME_LABEL)).toBeVisible()
+	})
+
+	it('reaches the options button by Tab from the start button', async () => {
+		const user = userEvent.setup()
+		render(Host, { props: { running: false, startAutomatically: false, onstart: () => {} } })
+		screen.getByRole('button', { name: 'Start feed' }).focus()
+
+		await user.tab()
+
+		expect(frameOptionsButton(FRAME_LABEL)).toHaveFocus()
+	})
+
+	it('closes the panel on Escape', async () => {
+		const user = userEvent.setup()
+		const { panel } = await renderOpen({ props: allControls() })
+		within(panel).getByRole('checkbox', { name: 'Start feed automatically' }).focus()
+
+		await user.keyboard('{Escape}')
+
+		expect(screen.queryByRole('dialog', { name: 'GetImages options' })).not.toBeInTheDocument()
+	})
+
+	it('returns focus to the options button on Escape', async () => {
+		const user = userEvent.setup()
+		const { panel } = await renderOpen({ props: allControls() })
+		within(panel).getByRole('checkbox', { name: 'Start feed automatically' }).focus()
+
+		await user.keyboard('{Escape}')
+
+		await vi.waitFor(() => expect(frameOptionsButton(FRAME_LABEL)).toHaveFocus())
+	})
+
+	it('draws the panel outside the media box, which would clip it', async () => {
+		const { panel } = await renderOpen({ props: allControls() })
+
+		expect(mediaBox().contains(panel)).toBe(false)
+	})
+
+	it('keeps the panel inside the viewport when the frame is 200 px tall', async () => {
+		const { panel } = await renderOpen({
+			props: { ...allControls(), paneClass: 'w-80', aspectRatio: '320 / 200' },
 		})
 
 		await document.fonts.ready
-		const pane = screen.getByTestId('pane')
-		const root = pane.firstElementChild
-		if (!(root instanceof HTMLElement)) throw new Error('The frame rendered no root element')
 
-		expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
-		expect(pane.scrollWidth).toBeLessThanOrEqual(pane.clientWidth)
+		await expect
+			.poll(() => panel.getBoundingClientRect().top, { message: 'the panel is placed' })
+			.toBeGreaterThanOrEqual(0)
+		const { left, right, bottom } = panel.getBoundingClientRect()
+		expect(left).toBeGreaterThanOrEqual(0)
+		expect(right).toBeLessThanOrEqual(window.innerWidth)
+		expect(bottom).toBeLessThanOrEqual(window.innerHeight)
+	})
+
+	it('fits every control within the panel, with no sideways scroll', async () => {
+		const { panel } = await renderOpen({ props: allControls() })
+		await document.fonts.ready
+
+		expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
+	})
+
+	it('shows the status in the panel, where the action was pressed', async () => {
+		const user = userEvent.setup()
+		stubDownloadClick()
+		const { panel } = await renderOpen({ props: { captureFrame: async () => pngCapture } })
+
+		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await tick()
+
+		expect(within(panel).getByText('Screenshot saved')).toBeVisible()
+	})
+
+	it('announces a status that lands after the panel closed', async () => {
+		const user = userEvent.setup()
+		stubDownloadClick()
+		const capture = Promise.withResolvers<StubImagePayload>()
+		await renderOpen({ props: { captureFrame: () => capture.promise } })
+		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await user.keyboard('{Escape}')
+
+		capture.resolve(pngCapture)
+		await tick()
+
+		expect(statusLine()).toHaveAttribute('aria-live', 'polite')
+		expect(statusLine()).toHaveTextContent('Screenshot saved')
+	})
+
+	it('keeps a failed screenshot reported after the panel closes', async () => {
+		const user = userEvent.setup()
+		const { reporter, messages } = recordingReporter()
+		await renderOpen({
+			props: {
+				reporter,
+				captureFrame: async () => {
+					throw new Error('GetImages timed out')
+				},
+			},
+		})
+
+		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await tick()
+
+		await user.keyboard('{Escape}')
+
+		expect(messages()).toContain('GetImages timed out')
+	})
+})
+
+describe('MediaFrame options with the Add to dataset dialog', () => {
+	it('closes the panel as the dialog opens', async () => {
+		const user = userEvent.setup()
+		await renderOpen({ props: { addToDataset: addToDataset() } })
+
+		await user.click(screen.getByRole('button', { name: 'Add to dataset' }))
+
+		await screen.findByRole('dialog', { name: 'Add to dataset' })
+		expect(screen.queryByRole('dialog', { name: 'GetImages options' })).not.toBeInTheDocument()
+	})
+
+	it('keeps the dialog open after its panel closed', async () => {
+		const user = userEvent.setup()
+		await renderOpen({ props: { addToDataset: addToDataset() } })
+
+		await user.click(screen.getByRole('button', { name: 'Add to dataset' }))
+
+		expect(
+			await screen.findByRole('img', { name: 'Preview of the capture from camera-1' })
+		).toBeVisible()
+	})
+
+	it('returns focus to the options button when the dialog closes', async () => {
+		const user = userEvent.setup()
+		await renderOpen({ props: { addToDataset: addToDataset() } })
+		await user.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await screen.findByRole('img', { name: 'Preview of the capture from camera-1' })
+
+		await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+		await vi.waitFor(() => expect(frameOptionsButton(FRAME_LABEL)).toHaveFocus())
 	})
 })

@@ -2,8 +2,10 @@ import { ResourceTriplets } from './resource-triplet.ts'
 
 /**
  * Each 0.20.0 API widget id, the `id` of an `apiWidgetsForResource` entry, by triplet. Most ids only
- * change case. Arm's `quick-move` jogged each joint, which the `joints` control does, and its
- * `manual-mode` is the `manualMode` control.
+ * change case. Arm's `quick-move` jogged each joint with the arm's own `moveToJointPositions`, which the
+ * `moveToJointPositions` control does in its Jogging mode. The `joints` control is not its match:
+ * it moves through the motion service, so it needs a frame and kinematics. Arm's `manual-mode`
+ * is the `manualMode` control.
  *
  * @deprecated Only for converting ids saved against 0.20.0. It will be removed in an upcoming
  * release, so convert saved ids once and store the keys.
@@ -14,7 +16,7 @@ export const LEGACY_IDS_BY_TRIPLET: Readonly<
 	[ResourceTriplets.Arm]: {
 		'move-to-joint-positions': 'moveToJointPositions',
 		'move-to-position': 'moveToPosition',
-		'quick-move': 'joints',
+		'quick-move': 'moveToJointPositions',
 		'get-joint-positions': 'getJointPositions',
 		'is-moving': 'isMoving',
 		'manual-mode': 'manualMode',
@@ -102,7 +104,7 @@ type LegacyIdTarget = string | null
  *
  * @example
  * widgetKeyFromLegacyId('rdk:component:motor', 'set-rpm') // 'setRpm'
- * widgetKeyFromLegacyId('rdk:component:arm', 'quick-move') // 'joints'
+ * widgetKeyFromLegacyId('rdk:component:arm', 'quick-move') // 'moveToJointPositions'
  * widgetKeyFromLegacyId('acme:component:widget', 'do-command') // 'doCommand'
  *
  * @deprecated Only for converting ids saved against 0.20.0. It will be removed in an upcoming

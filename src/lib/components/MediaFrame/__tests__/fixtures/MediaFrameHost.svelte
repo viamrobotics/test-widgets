@@ -39,6 +39,8 @@
 		withOverlay?: boolean
 		withChildren?: boolean
 		withSource?: boolean
+		/** Adds a button to the children that is drawn only while the frame runs. */
+		withRunningControl?: boolean
 		reporter?: SectionErrorReporter
 		/** Classes on the pane around the frame, such as `w-80` for a 320 px pane. */
 		paneClass?: string
@@ -62,6 +64,7 @@
 		withOverlay = false,
 		withChildren = false,
 		withSource = false,
+		withRunningControl = false,
 		reporter,
 		paneClass,
 	}: Props = $props()
@@ -133,6 +136,7 @@
 		<button type="button">Pick a dataset</button>
 	{/if}
 	<p data-testid="form-props">
+		{formProps.partID}
 		{formProps.resourceName}
 		{formProps.methodName}
 		{formProps.mimeType}
@@ -196,6 +200,9 @@
 		{/if}
 		{#if withChildren}
 			<div data-testid="host-controls">Refresh rate</div>
+		{/if}
+		{#if withRunningControl && running}
+			<button type="button">Resolution</button>
 		{/if}
 	</MediaFrame>
 </div>

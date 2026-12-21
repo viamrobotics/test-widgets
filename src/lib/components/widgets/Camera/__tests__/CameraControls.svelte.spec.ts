@@ -7,6 +7,11 @@ import userEvent from '@testing-library/user-event'
 import { cameraApi, CameraClient, commonApi, RobotClient } from '@viamrobotics/sdk'
 import { follows } from '#lib/components/__tests__/fixtures/dom-order.js'
 import {
+	frameOptionsButton,
+	openFrameOptions,
+} from '#lib/components/__tests__/fixtures/frame-options.js'
+import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import {
 	holdRefetches,
 	queryRequest,
 	queryRequests,
@@ -111,8 +116,17 @@ function groupFor(mode: string) {
 	return within(screen.getByRole('group', { name: mode }))
 }
 
+function optionsFor(mode: string) {
+	const frame = groupFor(mode).getByRole('group', { name: resourceName })
+	if (!frame.contains(frameOptionsButton(resourceName))) {
+		throw new Error(`The ${mode} frame has no options button`)
+	}
+
+	return within(openFrameOptions(resourceName))
+}
+
 function resolutionSelect() {
-	return groupFor('Image').getByRole('combobox', { name: 'Resolution (width x height)' })
+	return optionsFor('Image').getByRole('combobox', { name: 'Resolution (width x height)' })
 }
 
 async function savedFile() {
@@ -128,6 +142,12 @@ async function savedImageSize() {
 	return { width: bitmap.width, height: bitmap.height }
 }
 
+function expectOptionsFitPanel(panel: HTMLElement) {
+	expect(panel.scrollWidth, 'the options panel does not scroll sideways').toBeLessThanOrEqual(
+		panel.clientWidth
+	)
+}
+
 function expectWithinPane(pane: HTMLElement, root: HTMLElement) {
 	expect(root.scrollWidth, 'the widget root does not scroll sideways').toBeLessThanOrEqual(
 		root.clientWidth
@@ -139,13 +159,17 @@ function expectWithinPane(pane: HTMLElement, root: HTMLElement) {
 }
 
 function startsAutomatically(mode: string) {
-	return groupFor(mode).getByRole('checkbox', { name: 'Start feed automatically' })
+	return optionsFor(mode).getByRole('checkbox', { name: 'Start feed automatically' })
 }
 
 function mediaBox() {
 	const box = screen.getByRole('group', { name: resourceName }).firstElementChild
 	if (!(box instanceof HTMLElement)) throw new Error('The frame drew no media box')
 	return box
+}
+
+function visualizerViewGizmo() {
+	return mediaBox().querySelector('div[style*="border-radius: 100%"]')
 }
 
 function mediaBoxRatio() {
@@ -235,7 +259,7 @@ function liveStreamRequestCount() {
 }
 
 async function fitOptions(mode: string) {
-	await userEvent.click(groupFor(mode).getByRole('combobox', { name: 'Fit' }))
+	await userEvent.click(optionsFor(mode).getByRole('combobox', { name: 'Fit' }))
 	const options = await screen.findAllByRole('option')
 	return options.map((option) => option.textContent?.trim())
 }
@@ -474,7 +498,7 @@ describe('CameraControls', () => {
 	it('offers Live on the feed refresh row', async () => {
 		render(Subject, { props: { partID, resourceName } })
 
-		await userEvent.click(groupFor('Image').getByRole('combobox', { name: 'Updates' }))
+		await userEvent.click(optionsFor('Image').getByRole('combobox', { name: 'Updates' }))
 
 		expect(await screen.findByRole('option', { name: RefetchRates.LIVE })).toBeInTheDocument()
 	})
@@ -482,7 +506,7 @@ describe('CameraControls', () => {
 	it('offers no Live on the point cloud refresh row', async () => {
 		await renderInPointCloudMode()
 
-		await userEvent.click(groupFor('Point cloud').getByRole('combobox', { name: 'Updates' }))
+		await userEvent.click(optionsFor('Point cloud').getByRole('combobox', { name: 'Updates' }))
 		await screen.findAllByRole('option')
 
 		expect(screen.queryByRole('option', { name: RefetchRates.LIVE })).not.toBeInTheDocument()
@@ -504,7 +528,7 @@ describe('CameraControls', () => {
 	it('opens the cursor tooltip over the video once Mouse position tooltip is ticked', async () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 		await userEvent.click(
-			groupFor('Image').getByRole('checkbox', { name: 'Mouse position tooltip' })
+			optionsFor('Image').getByRole('checkbox', { name: 'Mouse position tooltip' })
 		)
 
 		await fireEvent.mouseEnter(videoElement())
@@ -566,18 +590,18 @@ describe('CameraControls', () => {
 			render(Subject, { props: { partID, resourceName } })
 		}
 
-		const screenshot = groupFor(mode).getByRole('button', { name: 'Screenshot' })
+		const screenshot = optionsFor(mode).getByRole('button', { name: 'Screenshot' })
 		expect(screenshot).toBeDisabled()
 		expect(screenshot).not.toHaveAttribute('disabled')
 		expect(screenshot).not.toHaveAttribute('aria-busy')
 		expect(screenshot).toHaveAccessibleDescription(reason)
-		expect(groupFor(mode).getByRole('button', { name: 'Picture-in-picture' })).toBeDisabled()
+		expect(optionsFor(mode).getByRole('button', { name: 'Picture-in-picture' })).toBeDisabled()
 	})
 
 	it('reports a Screenshot with no frame yet to the section indicator', async () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		await userEvent.click(screen.getByRole('button', { name: /screenshot/iu }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: /screenshot/iu }))
 
 		const indicator = await controlsSection().findByRole('button', {
 			name: 'Live feed: 1 error, copy to clipboard',
@@ -602,7 +626,7 @@ describe('CameraControls', () => {
 
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		await userEvent.click(screen.getByRole('button', { name: /picture-in-picture/iu }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: /picture-in-picture/iu }))
 
 		const indicator = await controlsSection().findByRole('button', {
 			name: 'Live feed: 1 error, copy to clipboard',
@@ -652,7 +676,7 @@ describe('CameraControls', () => {
 	it('draws Resolution with Reset and Execute while Live', () => {
 		renderLive()
 
-		const feed = groupFor('Image')
+		const feed = optionsFor('Image')
 		expect(feed.getByRole('combobox', { name: 'Resolution (width x height)' })).toBeInTheDocument()
 		expect(feed.getByRole('button', { name: 'Reset' })).toBeInTheDocument()
 		expect(feed.getByRole('button', { name: 'Execute' })).toBeInTheDocument()
@@ -712,7 +736,7 @@ describe('CameraControls', () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
 		expect(
-			screen.queryByRole('combobox', { name: 'Resolution (width x height)' })
+			optionsFor('Image').queryByRole('combobox', { name: 'Resolution (width x height)' })
 		).not.toBeInTheDocument()
 	})
 
@@ -723,14 +747,28 @@ describe('CameraControls', () => {
 		await renderInPointCloudMode()
 
 		const checkbox = startsAutomatically('Point cloud')
-		const screenshot = groupFor('Point cloud').getByRole('button', { name: 'Screenshot' })
+		const screenshot = optionsFor('Point cloud').getByRole('button', { name: 'Screenshot' })
 		expect(
 			screenshot.compareDocumentPosition(checkbox) & Node.DOCUMENT_POSITION_FOLLOWING,
 			'Screenshot precedes the checkbox'
 		).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 	})
 
-	it('returns to the Start point cloud splash when the running point cloud is stopped from its frame checkbox', async () => {
+	it("keeps the options button clear of the point cloud scene's own controls", async () => {
+		localStorage.setItem(waitToStartPointCloudKey, 'false')
+		stageQuery(CameraClient, 'getPointCloud', { data: new TextEncoder().encode(pcd) })
+		await renderInPointCloudMode()
+		await untilDrawn(() => visualizerViewGizmo() !== null)
+		await screen.findByRole('spinbutton', { name: /point size/iu })
+		const button = frameOptionsButton(resourceName)
+		const { left, top, width, height } = button.getBoundingClientRect()
+
+		const topmost = document.elementFromPoint(left + width / 2, top + height / 2)
+
+		expect(button.contains(topmost)).toBe(true)
+	})
+
+	it('returns to the Start point cloud splash when the running point cloud is stopped from its options checkbox', async () => {
 		localStorage.setItem(waitToStartPointCloudKey, 'false')
 		stageQuery(CameraClient, 'getPointCloud', { data: new TextEncoder().encode(pcd) })
 		await renderInPointCloudMode()
@@ -759,18 +797,20 @@ describe('CameraControls', () => {
 	it('keeps the point cloud fit apart from the image fit', async () => {
 		stageProperties(true)
 		const first = render(Subject, { props: { partID, resourceName } })
-		await userEvent.click(groupFor('Image').getByRole('combobox', { name: 'Fit' }))
+		await userEvent.click(optionsFor('Image').getByRole('combobox', { name: 'Fit' }))
 		await userEvent.click(await screen.findByRole('option', { name: 'Stretch' }))
 		await userEvent.click(screen.getByRole('radio', { name: 'Point cloud' }))
-		await userEvent.click(groupFor('Point cloud').getByRole('combobox', { name: 'Fit' }))
+		await userEvent.click(optionsFor('Point cloud').getByRole('combobox', { name: 'Fit' }))
 		await userEvent.click(await screen.findByRole('option', { name: 'Fit' }))
 		first.unmount()
 
 		render(Subject, { props: { partID, resourceName } })
 
-		expect(groupFor('Image').getByRole('combobox', { name: 'Fit' })).toHaveTextContent('Stretch')
+		expect(optionsFor('Image').getByRole('combobox', { name: 'Fit' })).toHaveTextContent('Stretch')
 		await userEvent.click(screen.getByRole('radio', { name: 'Point cloud' }))
-		expect(groupFor('Point cloud').getByRole('combobox', { name: 'Fit' })).toHaveTextContent('Fit')
+		expect(optionsFor('Point cloud').getByRole('combobox', { name: 'Fit' })).toHaveTextContent(
+			'Fit'
+		)
 	})
 
 	it.each([
@@ -835,7 +875,7 @@ describe('CameraControls', () => {
 	it('seeds the image fit from defaultFit', () => {
 		render(Subject, { props: { partID, resourceName, defaultFit: 'crop' } })
 
-		expect(groupFor('Image').getByRole('combobox', { name: 'Fit' })).toHaveTextContent(
+		expect(optionsFor('Image').getByRole('combobox', { name: 'Fit' })).toHaveTextContent(
 			'Crop to fill'
 		)
 	})
@@ -846,13 +886,17 @@ describe('CameraControls', () => {
 	])('opens on Keep ratio with $name', ({ defaultFit }) => {
 		render(Subject, { props: { partID, resourceName, defaultFit } })
 
-		expect(groupFor('Image').getByRole('combobox', { name: 'Fit' })).toHaveTextContent('Keep ratio')
+		expect(optionsFor('Image').getByRole('combobox', { name: 'Fit' })).toHaveTextContent(
+			'Keep ratio'
+		)
 	})
 
 	it('hides Add to dataset when the app provides no dataset context', () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		expect(screen.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
+		expect(
+			optionsFor('Image').queryByRole('button', { name: 'Add to dataset' })
+		).not.toBeInTheDocument()
 	})
 
 	it('names the point cloud and getPointCloud in the Add to dataset dialog', async () => {
@@ -868,7 +912,7 @@ describe('CameraControls', () => {
 
 		await userEvent.click(screen.getByRole('radio', { name: 'Point cloud' }))
 
-		await userEvent.click(groupFor('Point cloud').getByRole('button', { name: 'Add to dataset' }))
+		await userEvent.click(optionsFor('Point cloud').getByRole('button', { name: 'Add to dataset' }))
 
 		const dialog = await screen.findByRole('dialog')
 
@@ -883,9 +927,9 @@ describe('CameraControls', () => {
 
 		const onaddimage = vi.fn()
 		render(Subject, { props: { partID, resourceName, autoplay: true, onaddimage } })
-		await userEvent.click(screen.getByRole('combobox', { name: 'Source' }))
+		await userEvent.click(optionsFor('Image').getByRole('combobox', { name: 'Source' }))
 		await userEvent.click(await screen.findByRole('option', { name: 'depth' }))
-		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Add to dataset' }))
 		const confirm = await screen.findByRole('button', { name: 'Add' })
 		await expect.poll(() => confirm).not.toBeDisabled()
 
@@ -906,7 +950,7 @@ describe('CameraControls', () => {
 		const onaddimage = vi.fn()
 		renderLive({ onaddimage })
 		await untilVideoWidth(64)
-		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Add to dataset' }))
 		const confirm = await screen.findByRole('button', { name: 'Add' })
 		await untilDrawn(() => confirm.getAttribute('aria-disabled') !== 'true')
 
@@ -932,7 +976,7 @@ describe('CameraControls', () => {
 
 		render(Subject, { props: { partID, resourceName, autoplay: true, onaddimage: vi.fn() } })
 
-		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Add to dataset' }))
 
 		const preview = await screen.findByRole('img', {
 			name: `Preview of the capture from ${resourceName}`,
@@ -951,7 +995,7 @@ describe('CameraControls', () => {
 		stageImages([{ sourceName: 'depth', mimeType: VIAM_DEPTH_MIME_TYPE, image }])
 		const onaddimage = vi.fn()
 		render(Subject, { props: { partID, resourceName, autoplay: true, onaddimage } })
-		await userEvent.click(screen.getByRole('button', { name: 'Add to dataset' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Add to dataset' }))
 		const confirm = await screen.findByRole('button', { name: 'Add' })
 		await expect.poll(() => confirm).not.toBeDisabled()
 
@@ -982,8 +1026,10 @@ describe('CameraControls panorama toggle', () => {
 
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		expect(groupFor('Image').getByRole('checkbox', { name: offered })).not.toBeChecked()
-		expect(groupFor('Image').queryByRole('checkbox', { name: notOffered })).not.toBeInTheDocument()
+		expect(optionsFor('Image').getByRole('checkbox', { name: offered })).not.toBeChecked()
+		expect(
+			optionsFor('Image').queryByRole('checkbox', { name: notOffered })
+		).not.toBeInTheDocument()
 	})
 
 	it('offers no panorama toggle for an image without XMP', () => {
@@ -992,7 +1038,7 @@ describe('CameraControls panorama toggle', () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
 		expect(
-			groupFor('Image').queryByRole('checkbox', { name: /Display as/u })
+			optionsFor('Image').queryByRole('checkbox', { name: /Display as/u })
 		).not.toBeInTheDocument()
 	})
 
@@ -1002,7 +1048,7 @@ describe('CameraControls panorama toggle', () => {
 		renderLive()
 
 		expect(
-			groupFor('Image').getByRole('checkbox', { name: 'Display as panorama' })
+			optionsFor('Image').getByRole('checkbox', { name: 'Display as panorama' })
 		).not.toBeChecked()
 	})
 
@@ -1010,7 +1056,7 @@ describe('CameraControls panorama toggle', () => {
 		stageImages([await decodableJpegWithXmp(equirectangularXmp)])
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		await userEvent.click(groupFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
+		await userEvent.click(optionsFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
 
 		expect(screen.getByRole('img', { name: `${resourceName} 360 view` })).toBeInTheDocument()
 		expect(screen.queryByLabelText(`${resourceName} stream`)).not.toBeInTheDocument()
@@ -1019,7 +1065,7 @@ describe('CameraControls panorama toggle', () => {
 	it('swaps the 360 view back for the video when the toggle is cleared', async () => {
 		stageImages([await decodableJpegWithXmp(equirectangularXmp)])
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
-		const toggle = groupFor('Image').getByRole('checkbox', { name: 'Display as 360°' })
+		const toggle = optionsFor('Image').getByRole('checkbox', { name: 'Display as 360°' })
 		await userEvent.click(toggle)
 		expect(toggle, 'the toggle is ticked').toBeChecked()
 
@@ -1038,13 +1084,13 @@ describe('CameraControls sources', () => {
 	it('opens on the first source', () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		expect(groupFor('Image').getByRole('combobox', { name: 'Source' })).toHaveTextContent('color')
+		expect(optionsFor('Image').getByRole('combobox', { name: 'Source' })).toHaveTextContent('color')
 	})
 
-	it('draws Source first under the feed and the refresh row last', () => {
+	it('draws Source first in the options panel and the refresh row last', () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		const frame = groupFor('Image')
+		const frame = optionsFor('Image')
 		const source = frame.getByRole('combobox', { name: 'Source' })
 		const screenshot = frame.getByRole('button', { name: 'Screenshot' })
 		const startAutomatically = frame.getByRole('checkbox', { name: 'Start feed automatically' })
@@ -1058,7 +1104,7 @@ describe('CameraControls sources', () => {
 	it('lists every source', async () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		await userEvent.click(groupFor('Image').getByRole('combobox', { name: 'Source' }))
+		await userEvent.click(optionsFor('Image').getByRole('combobox', { name: 'Source' }))
 
 		const options = await screen.findAllByRole('option')
 		expect(options.map((option) => option.textContent?.trim())).toEqual(['color', 'depth'])
@@ -1066,11 +1112,11 @@ describe('CameraControls sources', () => {
 
 	it('shows the source picked', async () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
-		await userEvent.click(groupFor('Image').getByRole('combobox', { name: 'Source' }))
+		await userEvent.click(optionsFor('Image').getByRole('combobox', { name: 'Source' }))
 
 		await userEvent.click(await screen.findByRole('option', { name: 'depth' }))
 
-		expect(groupFor('Image').getByRole('combobox', { name: 'Source' })).toHaveTextContent('depth')
+		expect(optionsFor('Image').getByRole('combobox', { name: 'Source' })).toHaveTextContent('depth')
 	})
 
 	it('narrows the GetImages request to the source picked', async () => {
@@ -1079,7 +1125,7 @@ describe('CameraControls sources', () => {
 			['color'],
 		])
 
-		await userEvent.click(groupFor('Image').getByRole('combobox', { name: 'Source' }))
+		await userEvent.click(optionsFor('Image').getByRole('combobox', { name: 'Source' }))
 
 		await userEvent.click(await screen.findByRole('option', { name: 'depth' }))
 
@@ -1088,11 +1134,11 @@ describe('CameraControls sources', () => {
 
 	it('keeps listing every source once the responses hold only the picked one', async () => {
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
-		await userEvent.click(groupFor('Image').getByRole('combobox', { name: 'Source' }))
+		await userEvent.click(optionsFor('Image').getByRole('combobox', { name: 'Source' }))
 		await userEvent.click(await screen.findByRole('option', { name: 'depth' }))
 		stageImages([jpegImage('depth')])
 
-		await userEvent.click(groupFor('Image').getByRole('combobox', { name: 'Source' }))
+		await userEvent.click(optionsFor('Image').getByRole('combobox', { name: 'Source' }))
 
 		const options = await screen.findAllByRole('option')
 		expect(options.map((option) => option.textContent?.trim())).toEqual(['color', 'depth'])
@@ -1101,7 +1147,7 @@ describe('CameraControls sources', () => {
 	it('hides the Source select while Live, which has one stream', () => {
 		renderLive()
 
-		expect(groupFor('Image').queryByRole('combobox', { name: 'Source' })).not.toBeInTheDocument()
+		expect(optionsFor('Image').queryByRole('combobox', { name: 'Source' })).not.toBeInTheDocument()
 	})
 
 	it('hides the Source select until the camera lists a source', () => {
@@ -1109,7 +1155,7 @@ describe('CameraControls sources', () => {
 
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		expect(groupFor('Image').queryByRole('combobox', { name: 'Source' })).not.toBeInTheDocument()
+		expect(optionsFor('Image').queryByRole('combobox', { name: 'Source' })).not.toBeInTheDocument()
 	})
 })
 
@@ -1170,7 +1216,7 @@ describe('CameraControls stream resolution', () => {
 		await userEvent.click(resolutionSelect())
 		await userEvent.click(await screen.findByRole('option', { name: '640 x 480' }))
 
-		await userEvent.click(groupFor('Image').getByRole('button', { name: 'Execute' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Execute' }))
 
 		await vi.waitFor(() => {
 			expect(stream.setOptions).toHaveBeenCalledWith(resourceName, 640, 480)
@@ -1180,7 +1226,7 @@ describe('CameraControls stream resolution', () => {
 	it('returns the stream to its default resolution on Reset', async () => {
 		renderLive()
 
-		await userEvent.click(groupFor('Image').getByRole('button', { name: 'Reset' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Reset' }))
 
 		await vi.waitFor(() => {
 			expect(stream.resetOptions).toHaveBeenCalledWith(resourceName)
@@ -1195,7 +1241,7 @@ describe('CameraControls stream resolution', () => {
 			expect(resolutionSelect()).toBeEnabled()
 		})
 
-		await userEvent.click(groupFor('Image').getByRole('button', { name: 'Execute' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Execute' }))
 
 		expect(
 			await controlsSection().findByRole('button', {
@@ -1230,7 +1276,7 @@ describe('CameraControls screenshot', () => {
 		stageImages([jpegImage('color')])
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Screenshot' }))
 
 		await downloaded
 		expect(download).toHaveBeenCalledTimes(1)
@@ -1241,7 +1287,7 @@ describe('CameraControls screenshot', () => {
 		stageImages([{ sourceName: 'color', mimeType: '', image: new Uint8Array([1, 2, 3]) }])
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Screenshot' }))
 
 		await downloaded
 		expect(download).toHaveBeenCalledTimes(1)
@@ -1259,7 +1305,7 @@ describe('CameraControls screenshot', () => {
 
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Screenshot' }))
 
 		await downloaded
 		expect(download).toHaveBeenCalledTimes(1)
@@ -1274,7 +1320,7 @@ describe('CameraControls screenshot', () => {
 		renderLive()
 		await untilVideoWidth(64)
 
-		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Screenshot' }))
 
 		await downloaded
 		expect(download).toHaveBeenCalledTimes(1)
@@ -1287,18 +1333,18 @@ describe('CameraControls screenshot', () => {
 	it('says Screenshot failed when the live video has no frame to copy', async () => {
 		renderLive()
 
-		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Screenshot' }))
 
-		expect(await screen.findByText('Screenshot failed')).toBeInTheDocument()
+		await vi.waitFor(() => expect(statusLine()).toHaveTextContent('Screenshot failed'))
 		expect(download).not.toHaveBeenCalled()
 	})
 
 	it('saves the frame a live 360 export fetches in its own format', async () => {
 		stageImages([jpegImage('color', equirectangularXmp)])
 		renderLive()
-		await userEvent.click(groupFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
+		await userEvent.click(optionsFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
 
-		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Screenshot' }))
 
 		await downloaded
 		expect(download).toHaveBeenCalledTimes(1)
@@ -1312,9 +1358,9 @@ describe('CameraControls screenshot', () => {
 		stageImages([jpegImage('color', equirectangularXmp)])
 		holdRefetches('getImages')
 		renderLive()
-		await userEvent.click(groupFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
+		await userEvent.click(optionsFor('Image').getByRole('checkbox', { name: 'Display as 360°' }))
 
-		await userEvent.click(screen.getByRole('button', { name: 'Screenshot' }))
+		await userEvent.click(optionsFor('Image').getByRole('button', { name: 'Screenshot' }))
 		await refetchCall('getImages').reject(
 			new Error(`GetImages returned no image for ${resourceName}`)
 		)
@@ -1333,25 +1379,27 @@ describe('CameraControls screenshot', () => {
 })
 
 describe('CameraControls in a pane', () => {
-	it('keeps the Live feed with its Resolution row and panorama toggle inside the pane', async () => {
+	it('fits the Resolution row and the panorama toggle of a Live feed in the options panel', async () => {
 		localStorage.setItem(feedRateKey, liveInterval)
 		stubRobotClient(new RobotClient())
 		stream.options.push({ width: 1280, height: 720 })
 		stageImages([jpegImage('color', gpanoXmp)])
-		const { pane, root } = await renderInPane<AutoplayState>(Subject, {
+		await renderInPane<AutoplayState>(Subject, {
 			props: { autoplay: true },
 			partID,
 			resourceName,
 		})
 
-		await within(pane).findByRole('checkbox', { name: 'Display as panorama' })
+		const panel = openFrameOptions(resourceName)
+
+		await within(panel).findByRole('checkbox', { name: 'Display as panorama' })
 		await vi.waitFor(() => {
 			expect(
-				within(pane).getByRole('combobox', { name: 'Resolution (width x height)' })
+				within(panel).getByRole('combobox', { name: 'Resolution (width x height)' })
 			).toHaveTextContent('1280 x 720')
 		})
 
-		expectWithinPane(pane, root)
+		expectOptionsFitPanel(panel)
 	})
 
 	it('keeps the Mode toggle and the point cloud splash inside the pane', async () => {
@@ -1367,17 +1415,19 @@ describe('CameraControls in a pane', () => {
 		expectWithinPane(pane, root)
 	})
 
-	it('keeps the Source select and the panorama toggle inside the pane', async () => {
+	it('fits the Source select and the panorama toggle in the options panel', async () => {
 		stageImages([jpegImage('color', gpanoXmp), jpegImage('depth', gpanoXmp)])
-		const { pane, root } = await renderInPane<AutoplayState>(Subject, {
+		await renderInPane<AutoplayState>(Subject, {
 			props: { autoplay: true },
 			partID,
 			resourceName,
 		})
 
-		expect(await within(pane).findByRole('combobox', { name: 'Source' })).toBeInTheDocument()
-		expect(within(pane).getByRole('checkbox', { name: 'Display as panorama' })).toBeInTheDocument()
-		expectWithinPane(pane, root)
+		const panel = openFrameOptions(resourceName)
+
+		expect(await within(panel).findByRole('combobox', { name: 'Source' })).toBeInTheDocument()
+		expect(within(panel).getByRole('checkbox', { name: 'Display as panorama' })).toBeInTheDocument()
+		expectOptionsFitPanel(panel)
 	})
 
 	it("sizes the video to its container's width as the container resizes", async () => {
