@@ -106,6 +106,13 @@ export interface MutationCall {
 	reject: (error: Error) => Promise<void>
 }
 
+/** One `createStreamClient` a widget made. `isReleased` turns true once its owner unmounts. */
+export interface StreamRequest {
+	readonly partID: string
+	readonly name: string
+	isReleased: boolean
+}
+
 /** One `refetch()` the spec holds in flight. */
 export interface RefetchCall {
 	readonly method: string
@@ -142,6 +149,12 @@ interface StubbedClient {
 	stub: unknown
 }
 
+interface StagedStream {
+	name: string | undefined
+	mediaStream: MediaStream | null
+	error: Error | undefined
+}
+
 type QueryStatus = 'error' | 'pending' | 'success'
 type MutationStatus = 'error' | 'idle' | 'pending' | 'success'
 
@@ -153,6 +166,8 @@ let connectionStatus = $state.raw<MachineConnectionEvent | undefined>(
 )
 
 let resourceStatuses = $state.raw<SvelteSdk.ResourceStatus[]>([])
+let stagedStreams = $state.raw<StagedStream[]>([])
+const streamRequestLog: StreamRequest[] = []
 const queryRequestLog: QueryRequest[] = []
 const mutationCallLog: MutationCall[] = []
 const refetchCallLog: RefetchCall[] = []
@@ -169,6 +184,8 @@ beforeEach(() => {
 	stubbedClients = []
 	connectionStatus = MachineConnectionEvent.CONNECTED
 	resourceStatuses = []
+	stagedStreams = []
+	streamRequestLog.length = 0
 	queryRequestLog.length = 0
 	mutationCallLog.length = 0
 })
@@ -385,6 +402,25 @@ export function resourceStatus(name: {
 		error: '',
 		reachability: robotApi.ResourceStatus_Reachability.UNSPECIFIED,
 	}
+}
+
+/**
+ * Sets what `createStreamClient` reads for every camera, or for one with `target.name`. Unstaged,
+ * a stream reads as still opening: no `mediaStream` and no `error`.
+ */
+export function stageStream(
+	stream: { mediaStream?: MediaStream; error?: Error },
+	target: ResourceTarget = {}
+): void {
+	stagedStreams = [
+		...stagedStreams.filter((entry) => entry.name !== target.name),
+		{ name: target.name, mediaStream: stream.mediaStream ?? null, error: stream.error },
+	]
+}
+
+/** Every `createStreamClient` the widgets made this test, oldest first. */
+export function streamRequests(): readonly StreamRequest[] {
+	return [...streamRequestLog]
 }
 
 /** Every query the widgets created this test, oldest first. */
@@ -908,13 +944,30 @@ export const createRobotQuery: typeof SvelteSdk.createRobotQuery = fakeRobotQuer
 
 export const createRobotMutation: typeof SvelteSdk.createRobotMutation = fakeRobotMutation
 
-export const createStreamClient: typeof SvelteSdk.createStreamClient = () => ({
-	current: undefined,
-	error: undefined,
-	mediaStream: null,
-	resolutions: undefined,
-	setResolution: () => {},
-})
+export const createStreamClient: typeof SvelteSdk.createStreamClient = (partID, resourceName) => {
+	// Holds the stream while its owner is mounted, as the real hook's subscription does.
+	$effect(() => {
+		const request: StreamRequest = { partID: partID(), name: resourceName(), isReleased: false }
+		streamRequestLog.push(request)
+		return () => {
+			request.isReleased = true
+		}
+	})
+
+	const staged = $derived(findForResource(stagedStreams, resourceName(), () => true))
+
+	return {
+		current: undefined,
+		get error() {
+			return staged?.error
+		},
+		get mediaStream() {
+			return staged?.mediaStream ?? null
+		},
+		resolutions: undefined,
+		setResolution: () => {},
+	}
+}
 
 export const useRobotClient: typeof SvelteSdk.useRobotClient = (partID) => ({
 	get current() {

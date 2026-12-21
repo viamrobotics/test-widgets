@@ -30,6 +30,7 @@
 		onframe?: (frame: VideoFrameInfo) => void
 		onpollingerror?: (error: Error | undefined) => void
 		onstreamerror?: (error: Error) => void
+		onrefetch?: () => void
 	}
 
 	const {
@@ -48,6 +49,7 @@
 		onframe,
 		onpollingerror,
 		onstreamerror,
+		onrefetch,
 	}: Props = $props()
 
 	const { capturedAt } = new commonApi.ResponseMetadata({ capturedAt: {} })
@@ -55,10 +57,19 @@
 	const sectionErrors = useSectionErrors(() => ({}))
 
 	let laterError = $state.raw<Error>()
+	let refetchCount = $state(0)
 
 	const data = $derived(images && capturedAt ? { images, metadata: { capturedAt } } : undefined)
 
 	providePip()
+
+	// Reads and then writes state, as a query's `refetch` does, so a caller that tracks it re-runs.
+	async function refetch() {
+		const next = refetchCount + 1
+		onrefetch?.()
+		await Promise.resolve()
+		refetchCount = next
+	}
 </script>
 
 {#snippet video()}
@@ -80,7 +91,7 @@
 			{data}
 			error={error ?? laterError}
 			{isLoading}
-			refetch={() => Promise.resolve()}
+			{refetch}
 			{fit}
 			{showMousePositionTooltip}
 			{onframe}
