@@ -1,5 +1,22 @@
 # @viamrobotics/test-widgets
 
+## 1.4.0
+
+### Minor Changes
+
+- 429c7ed: A host form passed to `createAddImageToDatasetContext` gets the capture's `partID` in its props, and `onconfirm` gets the capture's `partID`, `resourceName`, and `methodName` as its second argument. `DatasetFormProps` and `DatasetCaptureSource` type them.
+- 429c7ed: `CameraStream` plays one camera's live stream in a `<video>` and draws nothing else. It takes `partID`, `resourceName`, `class`, and `onerror`, needs no `WidgetsProvider`, and is exported from the package root, so the widget catalog gets no new key.
+- 429c7ed: `VIAM_DEPTH_MIME_TYPE` and `encodeViamDepthBlob`, which turns a depth frame into a PNG blob, are exported from the package root.
+- 429c7ed: `MovementSensor.GetReadings` and `PowerSensor.GetReadings` take `startPaused`. With it, the widget reads once and waits for Resume, until the person picks Pause, Resume, or a rate of their own.
+- 429c7ed: A media frame draws its controls in an options panel, where it drew them in rows under the media. An options button over a bottom corner of the media opens the panel, which holds the source, the actions, the fit, the checkboxes, the host's own controls, and the poll control. This changes `Camera.LiveFeed`, `Camera.GetImages`, `Camera.GetPointCloud`, `Vision.OverlayFeed`, `Vision.CaptureAllFromCamera`, `Vision.GetObjectPointClouds`, and the SLAM point cloud map. The Mode toggle of `Camera.LiveFeed` stays under the feed. `MediaFrame.Root` takes `optionsCorner`, which point cloud frames set to `bottom-left` to clear the view gizmo. The registry lists `liveFeed` as height `lg`, where it was `xl`, since the feed is shorter without its rows.
+
+### Patch Changes
+
+- 429c7ed: `widgetKeyFromLegacyId` converts the arm's 0.20.0 `quick-move` to `moveToJointPositions`, where it returned `joints`. The old widget called the arm's `moveToJointPositions`, and `Arm.Joints` moves through the motion service, so it needs a frame and kinematics.
+- 429c7ed: `Gantry.QuickMove` jogs when `getLengths` fails. The lengths count as unknown, so a jog has no upper bound. A warning under the axes says so, and the section still shows the error with a Retry.
+- 429c7ed: `MovementSensor.GetPosition`, `GetOrientation`, `GetCompassHeading`, `GetLinearVelocity`, `GetAngularVelocity`, and `GetLinearAcceleration` read `getProperties` first and poll only a call the sensor supports. For a call it does not support, the widget says the sensor does not report that reading, where it polled the call every second and showed its error.
+- 429c7ed: `MovementSensor.PositionMap` runs no timer of its own for a read that `MovementSensor.GetPosition` or `MovementSensor.GetCompassHeading` polls for the same sensor. Pause on either widget now stops its readout, and the map adds no requests beside them. These three widgets now need a `WidgetsProvider` above them.
+
 ## 1.3.0
 
 ### Minor Changes
