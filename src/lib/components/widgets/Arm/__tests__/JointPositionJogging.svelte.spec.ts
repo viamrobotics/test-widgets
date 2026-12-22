@@ -3,6 +3,7 @@ import type { ComponentProps } from 'svelte'
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
+import { createHoldCancelSignal } from '#lib/components/hold-cancel-signal.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
 import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +21,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
 		moveToJointPositions: vi.fn().mockResolvedValue(undefined),
 		useRadians: false,
 		isMoving: false,
+		holdCancel: createHoldCancelSignal(),
 		...props,
 	})
 }

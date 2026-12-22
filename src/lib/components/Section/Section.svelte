@@ -3,6 +3,7 @@
 	import type { HTMLAttributes } from 'svelte/elements'
 
 	import { provideSectionErrorReporter, type SectionErrorReporter } from './section-error-reporter'
+	import { provideSectionLoadingSlot } from './section-loading-slot.svelte'
 
 	interface Props extends HTMLAttributes<HTMLElement> {
 		/** Collects errors that `Section.Error` parts inside the section report, e.g. `useSectionErrors`' result. */
@@ -13,6 +14,7 @@
 	const { children, errorReporter, class: className, ...rest }: Props = $props()
 
 	provideSectionErrorReporter(() => errorReporter)
+	provideSectionLoadingSlot()
 </script>
 
 <!--

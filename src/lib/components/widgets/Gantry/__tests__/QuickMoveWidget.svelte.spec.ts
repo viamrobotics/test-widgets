@@ -263,8 +263,7 @@ describe('Gantry QuickMove control', () => {
 
 		renderSubject()
 
-		const bar = screen.getByRole('progressbar', { name: 'Loading' })
-		expect(bar.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
 		const axis1 = stepper('+10 mm, Axis 1')
 		expect(axis1).toHaveAttribute('aria-disabled', 'true')
 		expect(axis1.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')

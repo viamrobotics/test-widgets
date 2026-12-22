@@ -47,7 +47,64 @@ describe('<Section.Body> without skeleton', () => {
 	})
 })
 
-describe('<Section.Body> loading bar layout', () => {
+describe('<Section.Body> loading bar under a heading', () => {
+	const loading = { isLoading: true, skeleton: false, hasHeading: true }
+
+	it.each([
+		{ above: 'the heading', hasSubheading: false, lastLine: 'Quick move' },
+		{ above: 'the subheading', hasSubheading: true, lastLine: 'Move continuously' },
+	])('sits between $above and the body, clear of both', async ({ hasSubheading, lastLine }) => {
+		render(Subject, { ...loading, hasSubheading })
+		await document.fonts.ready
+
+		const bar = screen.getByRole('progressbar', { name: 'Loading' }).getBoundingClientRect()
+
+		expect(bar.top, `the bottom of ${lastLine}`).toBeGreaterThanOrEqual(
+			screen.getByText(lastLine).getBoundingClientRect().bottom
+		)
+		expect(bar.bottom, 'the top of the body').toBeLessThanOrEqual(
+			topOffset(screen.getByText('Position'))
+		)
+	})
+
+	it('spans the width of the section', async () => {
+		render(Subject, loading)
+		await document.fonts.ready
+
+		const bar = screen.getByRole('progressbar', { name: 'Loading' })
+		const section = bar.closest('section')
+		if (!section) throw new Error('No section around the bar')
+
+		expect(bar.getBoundingClientRect().left).toBe(section.getBoundingClientRect().left)
+		expect(bar.getBoundingClientRect().width).toBe(section.getBoundingClientRect().width)
+	})
+
+	it('moves neither the heading nor the body, and resizes nothing, when the load ends', async () => {
+		const { rerender } = render(Subject, loading)
+		await document.fonts.ready
+		const section = screen.getByText('Position').closest('section')
+		if (!section) throw new Error('No section around the body')
+		const measure = () => ({
+			heading: topOffset(screen.getByText('Quick move')),
+			body: topOffset(screen.getByText('Position')),
+			height: section.getBoundingClientRect().height,
+		})
+		const whileLoading = measure()
+
+		await rerender({ ...loading, isLoading: false })
+
+		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+		expect(measure()).toEqual(whileLoading)
+	})
+
+	it('draws no bar for a skeleton body', () => {
+		render(Subject, { ...loading, skeleton: true })
+
+		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+	})
+})
+
+describe('<Section.Body> loading bar with no heading', () => {
 	it('pins the bar out of flow while loading', async () => {
 		render(Subject, { isLoading: true, skeleton: false })
 		await document.fonts.ready

@@ -31,6 +31,8 @@ export interface SectionScopeSources {
 	mutations?: SectionMutation[]
 	/** Errors a contributor collects itself, such as a control's `useSectionErrors` result. */
 	errors?: Error[]
+	/** The first load of a contributor that tracks its own, such as a control's `Section.Body`. */
+	isLoading?: boolean
 }
 
 /** What the parts inside a `Section.Scope` read: the method, its docs, the errors, the first load. */
@@ -67,6 +69,10 @@ export function createSectionScope(getOwn: () => SectionScopeSources): SectionSc
 		])
 	)
 
+	const isLoading = $derived(
+		sectionErrors.isLoading || contributors.some((sources) => sources.isLoading)
+	)
+
 	const method = $derived(contributors.find((sources) => sources.method)?.method)
 	const title = $derived(contributors.find((sources) => sources.title)?.title)
 	const api = $derived(contributors.find((sources) => sources.api)?.api)
@@ -93,7 +99,7 @@ export function createSectionScope(getOwn: () => SectionScopeSources): SectionSc
 			return errors
 		},
 		get isLoading() {
-			return errors.length === 0 && sectionErrors.isLoading
+			return errors.length === 0 && isLoading
 		},
 		report: sectionErrors.report,
 		register(readSources) {

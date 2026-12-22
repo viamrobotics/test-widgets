@@ -59,10 +59,6 @@ describe('IsMoving', () => {
 		renderSubject()
 
 		expect(screen.getByRole('progressbar')).toHaveAccessibleName('Loading')
-		expect(screen.getByRole('progressbar').closest('[aria-busy]')).toHaveAttribute(
-			'aria-busy',
-			'true'
-		)
 
 		expect(screen.getByText('-').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
 	})

@@ -22,6 +22,6 @@ interface ArmState {
 	manualMode: InFlightGuard
 	// The step sizes Jog and Joints both read at each press.
 	jogSteps: ArmJogSteps
-	// Stop raises it, and Jog and Joints end any hold in progress on it.
+	// Stop raises it. Jog, Joints, and MoveToJointPositions end any hold in progress on it.
 	holdCancel: HoldCancelSignal
 }

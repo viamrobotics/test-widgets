@@ -1,11 +1,12 @@
 import type { PixelSize } from '#lib/components/pixel-size.js'
 
+import { onlineManager } from '@tanstack/svelte-query'
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { RobotClient } from '@viamrobotics/sdk'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { stubRobotClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../StreamResolutionRow.svelte'
@@ -72,6 +73,30 @@ describe('StreamResolutionRow', () => {
 		)
 
 		stream.resetOptions = vi.fn<(name: string) => Promise<void>>(() => Promise.resolve())
+	})
+
+	afterEach(() => {
+		onlineManager.setOnline(true)
+	})
+
+	it('sends Reset at once while the browser reports offline', async () => {
+		stream.options.push({ width: 640, height: 480 })
+		await renderRow()
+		await vi.waitFor(() => expect(resetButton()).not.toBeDisabled())
+		onlineManager.setOnline(false)
+
+		await userEvent.click(resetButton())
+
+		await vi.waitFor(() => expect(stream.resetOptions).toHaveBeenCalledTimes(1))
+	})
+
+	it('lists the options when it opens while the browser reports offline', async () => {
+		stream.options.push({ width: 640, height: 480 })
+		onlineManager.setOnline(false)
+
+		await renderRow()
+
+		await vi.waitFor(() => expect(select()).toHaveTextContent('640 x 480'))
 	})
 
 	it('holds the select back and says why when the camera returns no options', async () => {

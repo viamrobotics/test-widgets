@@ -2,12 +2,13 @@ import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { CameraClient } from '@viamrobotics/sdk'
 import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
+import InPane from '#lib/components/__tests__/fixtures/InPane.svelte'
 import {
-	holdRefetches,
-	queryRequest,
-	refetchCall,
+	mutationCall,
+	mutationCalls,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import { pcd } from '../../PCD/__tests__/fixtures/pcd'
@@ -15,20 +16,35 @@ import Subject from '../GetPointCloudWidget.svelte'
 import Host from './fixtures/GetWidgetHost.svelte'
 
 const pointCloud = new TextEncoder().encode(pcd)
+const laterPointCloud = new TextEncoder().encode(`${pcd}\n4 5 6 4.2108e+06`)
 
 function pressGetPointCloud() {
 	return userEvent.click(screen.getByRole('button', { name: 'Get point cloud' }))
 }
 
-function stagePointCloud() {
-	stageQuery(CameraClient, 'getPointCloud', { data: pointCloud })
+async function fetchPointCloud(data = pointCloud) {
+	await pressGetPointCloud()
+	await mutationCall('getPointCloud').resolve(data)
+}
+
+// Every live view of the camera reads the one query for its point cloud.
+async function landLivePoll(poll: Parameters<typeof stageQuery<CameraClient, 'getPointCloud'>>[2]) {
+	stageQuery(CameraClient, 'getPointCloud', poll)
+	await tick()
+}
+
+async function downloadedPointCloud() {
+	const createObjectURL = vi.spyOn(URL, 'createObjectURL')
+	const options = within(openFrameOptions('test-camera'))
+	await userEvent.click(options.getByRole('button', { name: 'Download raw data' }))
+	const file = createObjectURL.mock.lastCall?.[0]
+	if (!(file instanceof File)) throw new Error('No point cloud was downloaded')
+	return new Uint8Array(await file.arrayBuffer())
 }
 
 async function renderWithFetchInFlight() {
-	stageQuery(CameraClient, 'getPointCloud', { settled: true })
 	render(Host, { props: { widget: Subject } })
-	await pressGetPointCloud()
-	holdRefetches('getPointCloud')
+	await fetchPointCloud()
 	await pressGetPointCloud()
 }
 
@@ -39,11 +55,9 @@ vi.mock('@viamrobotics/svelte-sdk', async () => ({
 
 describe('Camera GetPointCloud widget', () => {
 	it('fetches nothing before Get point cloud is pressed', () => {
-		stagePointCloud()
-
 		render(Host, { props: { widget: Subject } })
 
-		expect(queryRequest('getPointCloud').fetches).toBe(0)
+		expect(mutationCalls()).toEqual([])
 	})
 
 	it('draws no point cloud frame before the first response', () => {
@@ -53,18 +67,58 @@ describe('Camera GetPointCloud widget', () => {
 	})
 
 	it('shows the point cloud frame labeled with the camera after the button is pressed', async () => {
-		stagePointCloud()
 		render(Host, { props: { widget: Subject } })
 
-		await pressGetPointCloud()
+		await fetchPointCloud()
 
 		expect(await screen.findByRole('group', { name: 'test-camera' })).toBeInTheDocument()
 	})
 
+	it('keeps the fetched point cloud when a live view polls the same camera', async () => {
+		render(Host, { props: { widget: Subject } })
+		await fetchPointCloud()
+		await screen.findByRole('group', { name: 'test-camera' })
+
+		await landLivePoll({ data: laterPointCloud })
+
+		expect(await downloadedPointCloud()).toEqual(pointCloud)
+	})
+
+	it('shows no error when a live view of the same camera fails', async () => {
+		render(Host, { props: { widget: Subject } })
+		await fetchPointCloud()
+
+		await landLivePoll({ error: new Error('no depth sensor') })
+
+		expect(screen.getByRole('button', { name: 'GetPointCloud: No errors' })).toBeInTheDocument()
+	})
+
+	it('replaces the point cloud on the next press', async () => {
+		render(Host, { props: { widget: Subject } })
+		await fetchPointCloud()
+		await screen.findByRole('group', { name: 'test-camera' })
+		await landLivePoll({ data: laterPointCloud })
+
+		await fetchPointCloud(laterPointCloud)
+
+		expect(await downloadedPointCloud()).toEqual(laterPointCloud)
+	})
+
+	it('drops the point cloud when the widget changes to another camera', async () => {
+		const { rerender } = render(InPane, {
+			props: { widget: Subject, resourceName: 'camera-1' },
+		})
+		await fetchPointCloud()
+		await screen.findByRole('group', { name: 'camera-1' })
+
+		await rerender({ resourceName: 'camera-2' })
+
+		expect(screen.queryByRole('group', { name: /^camera-/u })).not.toBeInTheDocument()
+	})
+
 	it('offers Add to dataset for getPointCloud and the camera through the dialog', async () => {
-		stagePointCloud()
 		render(Host, { props: { widget: Subject, onconfirmcapture: async () => {} } })
-		await pressGetPointCloud()
+		await fetchPointCloud()
 
 		await screen.findByRole('group', { name: 'test-camera' })
 		const options = within(openFrameOptions('test-camera'))
@@ -77,10 +131,9 @@ describe('Camera GetPointCloud widget', () => {
 	})
 
 	it('hides Add to dataset when the app provides no dataset context', async () => {
-		stagePointCloud()
 		render(Host, { props: { widget: Subject } })
 
-		await pressGetPointCloud()
+		await fetchPointCloud()
 
 		await screen.findByRole('group', { name: 'test-camera' })
 		const options = within(openFrameOptions('test-camera'))
@@ -92,7 +145,7 @@ describe('Camera GetPointCloud widget', () => {
 
 		await pressGetPointCloud()
 
-		expect(queryRequest('getPointCloud').fetches).toBe(2)
+		expect(mutationCalls()).toHaveLength(2)
 	})
 
 	it('holds Get point cloud back with its reason while a fetch is in flight', async () => {
@@ -112,24 +165,24 @@ describe('Camera GetPointCloud widget', () => {
 	})
 
 	it('releases Get point cloud once the fetch settles', async () => {
-		holdRefetches('getPointCloud')
 		render(Host, { props: { widget: Subject } })
-		await pressGetPointCloud()
-		stagePointCloud()
 
-		await refetchCall('getPointCloud').resolve()
+		await fetchPointCloud()
 
 		await expect.poll(() => screen.queryByText('Getting point cloud.')).not.toBeInTheDocument()
 		expect(screen.getByRole('button', { name: 'Get point cloud' })).not.toBeDisabled()
 	})
 
-	it('writes Get point cloud failed to the status line when the fetch returns an error', async () => {
-		stageQuery(CameraClient, 'getPointCloud', { error: new Error('no depth sensor') })
+	it('says a failed fetch failed and shows its error', async () => {
 		render(Host, { props: { widget: Subject } })
-
 		await pressGetPointCloud()
+
+		await mutationCall('getPointCloud').reject(new Error('no depth sensor'))
 
 		expect(await screen.findByText('Get point cloud failed')).toBeInTheDocument()
 		expect(screen.getByRole('button', { name: 'Get point cloud' })).not.toBeDisabled()
+		expect(
+			screen.getByRole('button', { name: 'GetPointCloud: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
 	})
 })

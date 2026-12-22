@@ -69,23 +69,20 @@
 	{...rest}
 >
 	{#if !isUnderHostHeader}
-		<div class="flex flex-col gap-0.5">
-			<Section.Heading>
-				<Section.Method
-					{method}
-					{api}
-				/>
-				{#snippet aside()}
-					<Section.Errors />
-					{#if actions}
-						<div class="ml-auto flex items-center gap-1">
-							{@render actions()}
-						</div>
-					{/if}
-				{/snippet}
-			</Section.Heading>
-			{@render subheading?.()}
-		</div>
+		<Section.Heading {subheading}>
+			<Section.Method
+				{method}
+				{api}
+			/>
+			{#snippet aside()}
+				<Section.Errors />
+				{#if actions}
+					<div class="ml-auto flex items-center gap-1">
+						{@render actions()}
+					</div>
+				{/if}
+			{/snippet}
+		</Section.Heading>
 	{/if}
 
 	<!-- The host's `Section.Loading` is the bar under its header, so the controls stay drawn. -->

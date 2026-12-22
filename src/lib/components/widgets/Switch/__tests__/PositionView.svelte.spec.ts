@@ -102,7 +102,7 @@ describe('Switch position widget', () => {
 		await renderSubject()
 
 		const bar = screen.getByRole('progressbar', { name: 'Loading' })
-		expect(bar.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+		expect(bar.closest('section')?.querySelector('[aria-busy="true"]')).toBeInTheDocument()
 		expect(screen.queryByRole('combobox', { name: 'Position' })).not.toBeInTheDocument()
 		expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
 	})
@@ -113,7 +113,7 @@ describe('Switch position widget', () => {
 		await renderSubject()
 
 		const bar = screen.getByRole('progressbar', { name: 'Loading' })
-		expect(bar.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
+		expect(bar.closest('section')?.querySelector('[aria-busy="true"]')).toBeInTheDocument()
 		expect(screen.queryByRole('combobox', { name: 'Position' })).not.toBeInTheDocument()
 		expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
 	})

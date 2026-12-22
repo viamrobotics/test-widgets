@@ -12,10 +12,13 @@ interface UseResourceState<TState> {
 }
 
 /**
- * Mounts the shared state every widget below reads. `WidgetsProvider` calls it, once per page.
- * Call it during component setup.
+ * Mounts the shared state every widget below reads. `WidgetsProvider` calls it. Under another
+ * provider it keeps that one's state, so Stop on the page reaches a jog in an embedded view that
+ * mounts its own provider. Call it during component setup.
  */
 export function provideWidgetState(): void {
+	const outerProvider = getContext<ProviderToken | undefined>(PROVIDER_KEY)
+	if (outerProvider) return
 	setContext<ProviderToken>(PROVIDER_KEY, {})
 }
 

@@ -11,6 +11,7 @@ import {
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	mutationCall,
+	mutationCalls,
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
@@ -23,6 +24,7 @@ import type { MoveLog } from './fixtures/move-log'
 
 import Jog from '../ArmJogControl.svelte'
 import Joints from '../ArmJointsControl.svelte'
+import MoveToJointPositionsWidget from '../MoveToJointPositionsWidget.svelte'
 import StopWidget from '../StopWidget.svelte'
 import ArmStateProbe from './fixtures/ArmStateProbe.svelte'
 import { stepper } from './fixtures/jog-locators'
@@ -181,6 +183,18 @@ describe('Arm Jog and Joints under one WidgetsProvider', () => {
 		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
 
 		expect(state.moves).toEqual([])
+	})
+
+	it('drops the queued MoveToJointPositions jog when Stop is pressed', async () => {
+		render(InWidgetsProvider, {
+			props: { component: [MoveToJointPositionsWidget, StopWidget], props: armProps },
+		})
+		await user.click(stepper('+5°, Joint 0'))
+
+		await user.click(stepper('Stop'))
+		await vi.advanceTimersByTimeAsync(DEFAULT_JOG_QUEUE_TIMING.sendDebounceMs)
+
+		expect(mutationCalls().map((call) => call.method)).toEqual(['stop'])
 	})
 
 	it('raises the hold cancel when Stop is pressed', async () => {

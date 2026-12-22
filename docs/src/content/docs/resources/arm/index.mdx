@@ -51,7 +51,7 @@ Every widget that moves the arm shares one group, the motion group. Its members 
 
 [`Arm.ManualMode`](#arm-manual-mode) and [`Arm.SetManualMode`](#arm-set-manual-mode) share a second group, the manual mode group.
 
-While one call is in flight the other members of its group are disabled. A press during an in-flight call is dropped and never queued. [`Arm.Stop`](#arm-stop) joins no group and always sends. It also ends any hold in progress in [`Arm.Jog`](#arm-jog) or [`Arm.Joints`](#arm-joints), wherever they render.
+While one call is in flight the other members of its group are disabled. A press during an in-flight call is dropped and never queued. [`Arm.Stop`](#arm-stop) joins no group and always sends. It also ends any hold in progress in [`Arm.Jog`](#arm-jog), [`Arm.Joints`](#arm-joints), or [`Arm.MoveToJointPositions`](#arm-move-to-joint-positions), wherever they render.
 
 ## API
 
