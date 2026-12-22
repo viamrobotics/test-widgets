@@ -18,15 +18,15 @@ Wrap the widgets for one state machine in a single `<WidgetsProvider>`. They fin
 
 The recipe follows the three-layer order:
 
-1. A glance row with [`StateMachine.GetState`](#state-machine-get-state), the current state, status, and context.
-2. The mutators, [`StateMachine.SendEvent`](#state-machine-send-event), [`StateMachine.Stop`](#state-machine-stop), and [`StateMachine.Reset`](#state-machine-reset).
-3. The queries, [`StateMachine.GetHistory`](#state-machine-get-history) and [`StateMachine.GetDefinition`](#state-machine-get-definition).
+1. A glance group with [`StateMachine.Stop`](#state-machine-stop), the one action that always works.
+2. The mutators, [`StateMachine.SendEvent`](#state-machine-send-event) and [`StateMachine.Reset`](#state-machine-reset).
+3. The queries, [`StateMachine.GetState`](#state-machine-get-state), [`StateMachine.GetHistory`](#state-machine-get-history), and [`StateMachine.GetDefinition`](#state-machine-get-definition). `GetState` comes first in the card, above the mutators, because it says what they act on.
 
 Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
 
 ### Test card
 
-Each section is headed by the API method it calls. The mutators and the queries each sit side by side from a 672 px container.
+Each section is headed by the API method it calls. From a 672 px container, [`StateMachine.Stop`](#state-machine-stop) is a rail down the right side. In a narrower container it is a row above the rest. Paired widgets sit side by side once the column beside the rail is 672 px wide.
 
 <Code
 	code={testCard}

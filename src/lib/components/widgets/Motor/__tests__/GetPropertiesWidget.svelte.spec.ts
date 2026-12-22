@@ -24,7 +24,6 @@ vi.mock(
 describe('Motor GetProperties widget', () => {
 	beforeEach(() => {
 		stageQuery(MotorClient, 'getProperties', { data: { positionReporting: true } })
-		localStorage.clear()
 	})
 
 	it('renders the GetProperties section heading', () => {
@@ -80,28 +79,19 @@ describe('Motor GetProperties widget', () => {
 		expect(group.queryByRole('img', { hidden: true })).not.toBeInTheDocument()
 	})
 
-	it('asks getProperties every second', () => {
+	it('reads getProperties once, without polling', () => {
 		renderSubject()
 
-		expect(queryRequest('getProperties').options).toEqual({ refetchInterval: 1000 })
+		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('stops polling getProperties while Pause is pressed', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('getProperties').options).toEqual({ refetchInterval: false })
-	})
-
-	it('refetches getProperties when Refresh is pressed', async () => {
-		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
-		expect(queryRequest('getProperties').fetches).toBeGreaterThan(fetchesBefore)
+		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})
 
 	it("shows the query error in the section's error indicator", () => {

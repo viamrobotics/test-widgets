@@ -112,7 +112,7 @@ Sends the microphone to the speaker for as long as its button is held, streaming
 	{#snippet connected()}
 		<ControlSection
 			title="Hold to talk"
-			class="min-w-0 flex-col gap-2 p-2"
+			class="min-w-0 flex-col gap-2"
 			{sectionErrors}
 		>
 			<HeldBack reason={blockedReason}>

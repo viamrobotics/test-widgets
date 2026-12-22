@@ -5,7 +5,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPropertiesWidget.svelte'
 
@@ -33,10 +33,6 @@ vi.mock(
 )
 
 describe('SLAM GetProperties widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('shows the query error in the section indicator', async () => {
 		stageQuery(SlamClient, 'getProperties', { error: new Error('slam unreachable') })
 
@@ -48,28 +44,19 @@ describe('SLAM GetProperties widget', () => {
 		expect(screen.getByText(/slam unreachable/iu)).toBeInTheDocument()
 	})
 
-	it('polls getProperties every second', () => {
-		renderSubject()
-
-		expect(queryRequest('getProperties').options.refetchInterval).toBe(1000)
-	})
-
-	it('stops polling getProperties while Pause is pressed', async () => {
+	it('reads getProperties once, without polling', () => {
 		stageProperties()
 		renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 
 		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('refetches getProperties when Refresh is pressed', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		stageProperties()
 		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
 		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})

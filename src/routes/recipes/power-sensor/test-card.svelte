@@ -12,24 +12,32 @@
 <WidgetsProvider>
 	<div class="divide-light @container flex flex-col divide-y">
 		<div
-			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-4 @2xl:divide-x @2xl:divide-y-0"
+			class="divide-light grid grid-cols-1 divide-y @4xl:grid-cols-2 @4xl:divide-x @4xl:divide-y-0"
 		>
-			<PowerSensor.GetVoltage
-				{partID}
-				{resourceName}
-			/>
-			<PowerSensor.GetCurrent
-				{partID}
-				{resourceName}
-			/>
-			<PowerSensor.GetPower
-				{partID}
-				{resourceName}
-			/>
-			<PowerSensor.GetBatteryPercent
-				{partID}
-				{resourceName}
-			/>
+			<div
+				class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+			>
+				<PowerSensor.GetVoltage
+					{partID}
+					{resourceName}
+				/>
+				<PowerSensor.GetCurrent
+					{partID}
+					{resourceName}
+				/>
+			</div>
+			<div
+				class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+			>
+				<PowerSensor.GetPower
+					{partID}
+					{resourceName}
+				/>
+				<PowerSensor.GetBatteryPercent
+					{partID}
+					{resourceName}
+				/>
+			</div>
 		</div>
 		<div class="p-2">
 			<PowerSensor.GetReadings

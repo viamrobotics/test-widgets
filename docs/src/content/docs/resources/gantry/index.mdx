@@ -19,7 +19,7 @@ Wrap the widgets for one gantry in a single `<WidgetsProvider>`. They find each 
 
 Each recipe follows the same three-layer order:
 
-1. A glance row with [`Gantry.IsMoving`](#gantry-is-moving) and [`Gantry.Stop`](#gantry-stop), the gantry's state and the one action that always works.
+1. A glance group with [`Gantry.IsMoving`](#gantry-is-moving) and [`Gantry.Stop`](#gantry-stop), the gantry's state and the one action that always works.
 2. The mutators, the widgets that move the gantry.
 3. The queries, the widgets that only read.
 
@@ -27,7 +27,7 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 ### Test card
 
-Each section is headed by the API method it calls. From a 672 px container, [`Gantry.QuickMove`](#gantry-quick-move) and [`Gantry.Home`](#gantry-home) stack on the left, and [`Gantry.MoveToPosition`](#gantry-move-to-position), the taller, takes the right.
+Each section is headed by the API method it calls. From a 672 px container, [`Gantry.IsMoving`](#gantry-is-moving) and [`Gantry.Stop`](#gantry-stop) are a rail down the right side, with Stop on top. In a narrower container they are a row above the rest. Once the column beside the rail is 672 px wide, [`Gantry.QuickMove`](#gantry-quick-move) and [`Gantry.Home`](#gantry-home) stack on the left, and [`Gantry.MoveToPosition`](#gantry-move-to-position), the taller, takes the right.
 
 <Code
 	code={testCard}

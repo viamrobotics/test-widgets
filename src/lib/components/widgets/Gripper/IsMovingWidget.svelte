@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the gripper is moving, using `isMoving`. It only reads, so it joins no conflict group and stays live while the gripper moves. It polls, with Pause and Refresh to control the rate.
+Shows whether the gripper is moving, using `isMoving`. It only reads, so it joins no conflict group and stays live while the gripper moves. It polls every 500 ms.
 -->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'

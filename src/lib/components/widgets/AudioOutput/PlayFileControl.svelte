@@ -119,7 +119,7 @@ Plays a chosen audio file through the speaker with `play`, at the sample rate an
 	{#snippet connected()}
 		<ControlSection
 			title="Play a file"
-			class="min-w-0 flex-col gap-2 p-2"
+			class="min-w-0 flex-col gap-2"
 			{sectionErrors}
 		>
 			<div class="flex min-w-0 flex-col gap-2">

@@ -19,7 +19,7 @@ Wrap the widgets for one SLAM service in a single `<WidgetsProvider>`. They find
 
 Each recipe follows the same three-layer order:
 
-1. A glance row with [`Slam.GetPosition`](#slam-get-position), where the robot is now.
+1. A glance group with [`Slam.GetPosition`](#slam-get-position), where the robot is now. It is in the test card only.
 2. The mutators. [`Slam.MoveOnMap`](#slam-move-on-map) sends the motion service's MoveOnMap call. The test card has none.
 3. The queries, the widgets that only read.
 

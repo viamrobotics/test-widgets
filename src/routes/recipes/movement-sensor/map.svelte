@@ -10,7 +10,7 @@
 </script>
 
 <WidgetsProvider>
-	<div class="p-2">
+	<div class="@container p-2">
 		<MovementSensor.PositionMap
 			{partID}
 			{resourceName}

@@ -98,7 +98,7 @@ Draws the sensor's position on a map with Follow, Center, and Satellite controls
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
 		title="Map"
-		class="min-w-0 grow flex-col gap-3 p-2"
+		class="min-w-0 grow flex-col gap-3"
 		{sectionErrors}
 	>
 		<Section.Body isLoading={sectionErrors.isLoading}>

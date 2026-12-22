@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { taskApi, TaskClient, Timestamp } from '@viamrobotics/sdk'
+import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import {
 	queryRequest,
 	stageQuery,
@@ -20,7 +21,7 @@ const runningStatus = new taskApi.GetTaskStatusResponse({
 })
 
 function renderSubject() {
-	return render(Subject, { props })
+	return render(InWidgetsProvider, { props: { component: Subject, props } })
 }
 
 function readout(label: string) {

@@ -158,7 +158,7 @@ interface ResourceWidgetKeys {
 		| 'stop'
 		| 'reset'
 	[ResourceTriplets.Switch]: 'setPosition' | 'getPosition' | 'getNumberOfPositions'
-	[ResourceTriplets.Task]: 'run' | 'stop' | 'getTaskStatus'
+	[ResourceTriplets.Task]: 'run' | 'stop' | 'status' | 'getTaskStatus'
 	[ResourceTriplets.Vision]:
 		| 'overlayFeed'
 		| 'captureAllFromCamera'
@@ -240,7 +240,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getProperties: {
 				component: Arm.GetProperties,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
 			},
 			stop: {
 				component: Arm.Stop,
@@ -482,7 +482,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getProperties: {
 				component: Encoder.GetProperties,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
 			},
 			zeroPosition: {
 				component: Encoder.ZeroPosition,
@@ -764,7 +764,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getProperties: {
 				component: MovementSensor.GetProperties,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
 			},
 			getReadings: {
 				component: MovementSensor.GetReadings,
@@ -955,6 +955,11 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			stop: {
 				component: Task.Stop,
 				kind: 'api',
+				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
+			},
+			status: {
+				component: Task.Status,
+				kind: 'control',
 				size: { width: { min: 'xs', max: 'xs' }, height: 'sm' },
 			},
 			getTaskStatus: {

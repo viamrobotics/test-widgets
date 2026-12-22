@@ -1,6 +1,6 @@
 <!--
 @component
-Picks the switch's position, using `setPosition`, and reads the current position and the labels with `getPosition` and `getNumberOfPositions`. Every pick shares one position group, since two picks in flight would contradict each other. While one is in flight the others are disabled, and a press is dropped, never queued, and the reads stay live. The picks draw as a toggle group, or as a select when the group does not fit the width, and a status line reads `Sending <label>.` while a pick is in flight. The selection follows `getPosition`, which is read again once the pick settles.
+Picks the switch's position, using `setPosition`, and reads the current position and the labels with `getPosition` and `getNumberOfPositions`. Every pick shares one position group, since two picks in flight would contradict each other. While one is in flight the others are disabled, and a press is dropped, never queued, and the reads stay live. The picks draw as a toggle group, or as a select when the group does not fit the width, and a status line reads `Sending <label>.` while a pick is in flight. The selection follows `getPosition`, which polls every 500 ms and is read again once the pick settles.
 -->
 <script lang="ts">
 	import { SwitchClient } from '@viamrobotics/sdk'
@@ -10,8 +10,7 @@ Picks the switch's position, using `setPosition`, and reads the current position
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import { STATUS_POLL_INTERVAL_MS } from '#lib/components/status-poll-interval.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
@@ -32,15 +31,9 @@ Picks the switch's position, using `setPosition`, and reads the current position
 		() => resourceName
 	)
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'switch/getPosition'
-	)
-
-	const positionQuery = createResourceQuery(client, 'getPosition', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	const positionQuery = createResourceQuery(client, 'getPosition', {
+		refetchInterval: STATUS_POLL_INTERVAL_MS,
+	})
 
 	const numberOfPositionsQuery = createResourceQuery(client, 'getNumberOfPositions')
 
@@ -83,10 +76,4 @@ Picks the switch's position, using `setPosition`, and reads the current position
 			<StatusLine text={statusText} />
 		</div>
 	{/if}
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[positionQuery]}
-		/>
-	</div>
 </ApiSection>

@@ -19,7 +19,7 @@ Wrap the widgets for one arm in a single `<WidgetsProvider>`. They find each oth
 
 Each recipe follows the same three-layer order:
 
-1. A glance row with [`Arm.IsMoving`](#arm-is-moving) and [`Arm.Stop`](#arm-stop), the arm's state and the one action that always works.
+1. A glance group with [`Arm.IsMoving`](#arm-is-moving) and [`Arm.Stop`](#arm-stop), the arm's state and the one action that always works.
 2. The mutators, the widgets that move the arm or change its mode.
 3. The queries, the widgets that only read.
 
@@ -27,7 +27,7 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 ### Test card
 
-Each section is headed by the API method it calls. The two move widgets sit side by side from a 672 px container, and so do the two position readouts.
+Each section is headed by the API method it calls. From a 672 px container, [`Arm.IsMoving`](#arm-is-moving) and [`Arm.Stop`](#arm-stop) are a rail down the right side, with Stop on top. In a narrower container they are a row above the rest. The two move widgets sit side by side once the column beside the rail is 672 px wide, and so do the two position readouts.
 
 <Code
 	code={testCard}
@@ -37,7 +37,7 @@ Each section is headed by the API method it calls. The two move widgets sit side
 
 ### Control interface
 
-[`Arm.Jog`](#arm-jog) moves the end effector and [`Arm.Joints`](#arm-joints) moves one joint at a time. They read the same step sizes and share the motion group, so a hold in one disables the other. [`Arm.ManualMode`](#arm-manual-mode) renders nothing for an arm without manual mode.
+[`Arm.Jog`](#arm-jog) moves the end effector and [`Arm.Joints`](#arm-joints) moves one joint at a time. They read the same step sizes and share the motion group, so a hold in one disables the other. [`Arm.ManualMode`](#arm-manual-mode) shows a hint in place of its controls for an arm without manual mode.
 
 <Code
 	code={controlInterface}

@@ -1,6 +1,5 @@
 import '../../../app.css'
 
-import type { QueryObserverResult, QueryObserverSuccessResult } from '@tanstack/svelte-query'
 import type { ComponentProps } from 'svelte'
 
 import { mdiCheck, mdiRefresh } from '@mdi/js'
@@ -18,6 +17,7 @@ import {
 	RefetchRates,
 } from '../refetch-interval-store.svelte'
 import Subject from '../RefetchController.svelte'
+import { createMockQuery } from './fixtures/create-mock-query'
 
 const STORE_KEY = 'refetch-controller-spec'
 
@@ -60,41 +60,6 @@ function createStore(): RefetchIntervalStore {
 			resume.current = value
 		},
 	}
-}
-
-function createMockQuery(
-	refetch: QueryObserverSuccessResult<string>['refetch']
-): QueryObserverResult {
-	const query: QueryObserverSuccessResult<string> = {
-		data: 'Success',
-		dataUpdatedAt: 0,
-		error: null,
-		errorUpdatedAt: 0,
-		errorUpdateCount: 0,
-		failureCount: 0,
-		failureReason: null,
-		fetchStatus: 'idle',
-		isEnabled: true,
-		isError: false,
-		isFetched: true,
-		isFetchedAfterMount: true,
-		isFetching: false,
-		isInitialLoading: false,
-		isLoading: false,
-		isLoadingError: false,
-		isPaused: false,
-		isPending: false,
-		isPlaceholderData: false,
-		isRefetchError: false,
-		isRefetching: false,
-		isStale: false,
-		isSuccess: true,
-		promise: Promise.resolve('Success'),
-		refetch,
-		status: 'success',
-	}
-
-	return query
 }
 
 function createSubjectProps() {

@@ -10,82 +10,89 @@
 </script>
 
 <WidgetsProvider>
-	<div class="divide-light @container flex flex-col divide-y">
-		<div
-			aria-label="At a glance"
-			class="flex flex-wrap items-start justify-between gap-2 p-2"
-			role="group"
-		>
-			<Gripper.IsMoving
-				{partID}
-				{resourceName}
-			/>
-			<Gripper.IsHoldingSomething
-				{partID}
-				{resourceName}
-			/>
-			<Gripper.Stop
-				{partID}
-				{resourceName}
-			/>
-		</div>
+	<div class="@container">
+		<div class="flex flex-col @2xl:flex-row-reverse">
+			<div
+				aria-label="At a glance"
+				class="border-light flex flex-wrap items-start gap-2 border-b p-2 *:grow-0 @2xl:min-w-52 @2xl:shrink-0 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch @2xl:border-b-0 @2xl:border-l"
+				role="group"
+			>
+				<!-- First, so Stop is the first control a keyboard or screen reader reaches. -->
+				<div class="order-last ml-auto @2xl:order-none @2xl:ml-0">
+					<Gripper.Stop
+						{partID}
+						{resourceName}
+					/>
+				</div>
+				<Gripper.IsMoving
+					{partID}
+					{resourceName}
+				/>
+				<Gripper.IsHoldingSomething
+					{partID}
+					{resourceName}
+				/>
+			</div>
 
-		<div
-			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
-		>
-			<Gripper.OpenGrab
-				{partID}
-				{resourceName}
-			/>
-			<Gripper.GoToInputs
-				{partID}
-				{resourceName}
-			/>
-		</div>
-		<div
-			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
-		>
-			<Gripper.Open
-				{partID}
-				{resourceName}
-			/>
-			<Gripper.Grab
-				{partID}
-				{resourceName}
-			/>
-		</div>
+			<div class="divide-light @container flex min-w-0 grow flex-col divide-y">
+				<div
+					class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+				>
+					<Gripper.OpenGrab
+						{partID}
+						{resourceName}
+					/>
+					<Gripper.GoToInputs
+						{partID}
+						{resourceName}
+					/>
+				</div>
+				<div
+					class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+				>
+					<Gripper.Open
+						{partID}
+						{resourceName}
+					/>
+					<Gripper.Grab
+						{partID}
+						{resourceName}
+					/>
+				</div>
 
-		<!-- A gripper without percent open renders no PercentOpen, and a row with no element child is hidden. -->
-		<div class="p-2 [&:not(:has(>*))]:hidden">
-			<Gripper.PercentOpen
-				{partID}
-				{resourceName}
-			/>
-		</div>
-		<div
-			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
-		>
-			<Gripper.SetPercentOpen
-				{partID}
-				{resourceName}
-			/>
-			<Gripper.GetPercentOpen
-				{partID}
-				{resourceName}
-			/>
-		</div>
+				<!-- A gripper without percent open renders no PercentOpen, and a row with no element child is hidden. -->
+				<div class="p-2 [&:not(:has(>*))]:hidden">
+					<Gripper.PercentOpen
+						{partID}
+						{resourceName}
+					/>
+				</div>
+				<div
+					class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+				>
+					<Gripper.SetPercentOpen
+						{partID}
+						{resourceName}
+					/>
+					<Gripper.GetPercentOpen
+						{partID}
+						{resourceName}
+					/>
+				</div>
 
-		<div class="p-2">
-			<Gripper.GetCurrentInputs
-				{partID}
-				{resourceName}
-			/>
-		</div>
-		<div class="p-2">
-			<Gripper.GetProperties
-				{partID}
-				{resourceName}
-			/>
+				<div class="p-2">
+					<Gripper.GetCurrentInputs
+						{partID}
+						{resourceName}
+					/>
+				</div>
+				<div class="p-2">
+					<Gripper.GetProperties
+						{partID}
+						{resourceName}
+					/>
+				</div>
+			</div>
 		</div>
 	</div>
 </WidgetsProvider>

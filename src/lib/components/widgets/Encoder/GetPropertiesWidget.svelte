@@ -1,13 +1,13 @@
 <!--
 @component
-Shows which position types the encoder supports, with `getProperties`, and polls it. It is a read, so it joins no conflict group. It takes no config props.
+Shows which position types the encoder supports, with `getProperties`. It reads once, retrying until the first answer, and Refresh reads again. It is a read, so it joins no conflict group. It takes no config props.
 -->
 <script lang="ts">
 	import { EncoderClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import PropertiesReadout from './PropertiesReadout.svelte'
@@ -19,21 +19,15 @@ Shows which position types the encoder supports, with `getProperties`, and polls
 
 	const { partID, resourceName }: Props = $props()
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'encoder/getProperties'
-	)
-
 	const client = createResourceClient(
 		EncoderClient,
 		() => partID,
 		() => resourceName
 	)
 
-	const propertiesQuery = createResourceQuery(client, 'getProperties', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	// The properties do not change while the encoder runs, so they are read once.
+	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(propertiesQuery)
 </script>
 
 <ApiSection
@@ -42,11 +36,11 @@ Shows which position types the encoder supports, with `getProperties`, and polls
 	api={ResourceTriplets.Encoder}
 	queries={[propertiesQuery]}
 >
-	<PropertiesReadout properties={propertiesQuery.data} />
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
+	{#snippet actions()}
+		<RefreshButton
+			label="Refresh properties"
 			queries={[propertiesQuery]}
 		/>
-	</div>
+	{/snippet}
+	<PropertiesReadout properties={propertiesQuery.data} />
 </ApiSection>

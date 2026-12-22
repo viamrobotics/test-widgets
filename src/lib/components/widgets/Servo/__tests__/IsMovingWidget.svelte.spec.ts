@@ -1,11 +1,10 @@
 import { render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { ServoClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../IsMovingWidget.svelte'
@@ -22,35 +21,17 @@ vi.mock(
 )
 
 describe('Servo IsMoving widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
-	it('hands the SDK the servo client and the servo isMoving read, and keeps its paused rate across a remount', async () => {
-		stageQuery(ServoClient, 'isMoving', { data: false })
-		const first = renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
+	it('reads isMoving from its servo and shows the answer', () => {
+		stageQuery(ServoClient, 'isMoving', { data: true })
 
 		renderSubject()
 
-		expect(queryRequest('isMoving'), 'the remounted read').toMatchObject({
+		expect(queryRequest('isMoving')).toMatchObject({
 			clientClass: ServoClient,
 			partID: 'test-part',
 			name: 'test-servo',
-			options: { refetchInterval: false },
 		})
-	})
-
-	it('refetches isMoving on Refresh', async () => {
-		stageQuery(ServoClient, 'isMoving', { data: false })
-		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const before = queryRequest('isMoving').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-
-		expect(queryRequest('isMoving').fetches, 'fetches after Refresh').toBe(before + 1)
+		expect(screen.getByText('Moving')).toHaveRole('status')
 	})
 })
 

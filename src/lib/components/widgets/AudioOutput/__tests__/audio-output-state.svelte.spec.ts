@@ -119,10 +119,8 @@ describe('Audio output widgets sharing one WidgetsProvider', () => {
 			expect(screen.getByRole('button', { name: 'Play' }), 'a clip is in flight').toBeDisabled()
 		})
 
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
 		await waitFor(() => {
 			expect(queryRequest('getProperties').fetches, 'Refresh fetched once more').toBe(

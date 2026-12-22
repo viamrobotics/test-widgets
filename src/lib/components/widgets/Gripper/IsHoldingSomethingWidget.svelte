@@ -1,13 +1,12 @@
 <!--
 @component
-Shows whether the gripper holds something as a Holding or Empty badge, using `isHoldingSomething`. It only reads, so it joins no conflict group and stays live while the gripper moves. It polls, with Pause and Refresh to control the rate.
+Shows whether the gripper holds something as a Holding or Empty badge, using `isHoldingSomething`. It only reads, so it joins no conflict group and stays live while the gripper moves. It polls every 500 ms.
 -->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import { STATUS_POLL_INTERVAL_MS } from '#lib/components/status-poll-interval.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	interface Props {
@@ -17,21 +16,15 @@ Shows whether the gripper holds something as a Holding or Empty badge, using `is
 
 	const { partID, resourceName }: Props = $props()
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'gripper/isHoldingSomething'
-	)
-
 	const client = createResourceClient(
 		GripperClient,
 		() => partID,
 		() => resourceName
 	)
 
-	const query = createResourceQuery(client, 'isHoldingSomething', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	const query = createResourceQuery(client, 'isHoldingSomething', {
+		refetchInterval: STATUS_POLL_INTERVAL_MS,
+	})
 
 	const badgeTone = $derived(query.data ? 'badge-success' : 'badge-neutral')
 
@@ -53,10 +46,4 @@ Shows whether the gripper holds something as a Holding or Empty badge, using `is
 	>
 		{badgeText}
 	</span>
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[query]}
-		/>
-	</div>
 </ApiSection>

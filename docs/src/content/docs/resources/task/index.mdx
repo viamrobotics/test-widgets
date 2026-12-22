@@ -18,20 +18,25 @@ Wrap the widgets for one task in a single `<WidgetsProvider>`. They find each ot
 
 The recipe follows the three-layer order:
 
-1. A glance row with [`Task.GetTaskStatus`](#task-get-task-status), whether the task is idle or running and its progress.
-2. The mutators, [`Task.Run`](#task-run) and [`Task.Stop`](#task-stop).
+1. A glance group with [`Task.Status`](#task-status), whether the task is idle or running and its progress, and [`Task.Stop`](#task-stop), the one action that always works.
+2. The mutator, [`Task.Run`](#task-run).
+3. The query, [`Task.GetTaskStatus`](#task-get-task-status), the full status.
 
 Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
 
 ### Test card
 
-Each section is headed by the API method it calls. Run and Stop sit side by side from a 672 px container.
+Each section but [`Task.Status`](#task-status) is headed by the API method it calls. From a 672 px container, [`Task.Status`](#task-status) and [`Task.Stop`](#task-stop) are a rail down the right side, with Stop on top. In a narrower container they are a row above the rest.
 
 <Code
 	code={testCard}
 	lang="svelte"
 	meta='title="test-card.svelte"'
 />
+
+## Shared status read
+
+[`Task.Status`](#task-status) and [`Task.GetTaskStatus`](#task-get-task-status) share one read. Beside [`Task.GetTaskStatus`](#task-get-task-status), the pill polls nothing itself, so Pause there holds both still. The pill then reads "Updates paused".
 
 ## Conflict groups
 

@@ -10,7 +10,7 @@
 </script>
 
 <WidgetsProvider>
-	<div class="flex min-w-0 flex-col gap-2 p-2">
+	<div class="@container flex min-w-0 flex-col gap-2 p-2">
 		<Camera.LiveFeed
 			{partID}
 			{resourceName}

@@ -1,14 +1,14 @@
 <!--
 @component
-Shows what the arm supports, read with `getProperties`, such as manual mode and Cartesian commands. It joins no conflict group and is a query, so it stays live while a move is in flight. It polls, and the refresh controls pause it or read once.
+Shows what the arm supports, read with `getProperties`, such as manual mode and Cartesian commands. It joins no conflict group and is a query, so it stays live while a move is in flight. It reads once, retrying until the first answer, and Refresh reads again.
 -->
 <script lang="ts">
 	import { ArmClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	interface Props {
@@ -24,15 +24,9 @@ Shows what the arm supports, read with `getProperties`, such as manual mode and 
 		() => resourceName
 	)
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'arm/getProperties'
-	)
-
-	const query = createResourceQuery(client, 'getProperties', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	// The properties do not change while the arm runs, so they are read once.
+	const query = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(query)
 
 	function yesNo(supported: boolean | undefined) {
 		if (supported === undefined) return undefined
@@ -51,6 +45,12 @@ Shows what the arm supports, read with `getProperties`, such as manual mode and 
 	api={ResourceTriplets.Arm}
 	queries={[query]}
 >
+	{#snippet actions()}
+		<RefreshButton
+			label="Refresh properties"
+			queries={[query]}
+		/>
+	{/snippet}
 	<div
 		aria-label="Properties"
 		class="flex flex-col gap-1"
@@ -62,11 +62,5 @@ Shows what the arm supports, read with `getProperties`, such as manual mode and 
 				value={row.text}
 			/>
 		{/each}
-	</div>
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[query]}
-		/>
 	</div>
 </ApiSection>

@@ -10,7 +10,7 @@
 </script>
 
 <WidgetsProvider>
-	<div class="@container flex flex-col p-2">
+	<div class="@container flex min-w-0 flex-col gap-2 p-2">
 		<Discovery.ResourcePreview
 			{partID}
 			{resourceName}

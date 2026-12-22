@@ -1,6 +1,6 @@
 <!--
 @component
-Reads the audio input's sample rate, channel count, and supported codecs with `getProperties`. It is a read, so it joins no conflict group. It takes no config props.
+Reads the audio input's sample rate, channel count, and supported codecs with `getProperties`. It reads once, retrying until the first answer, and Refresh reads again. It is a read, so it joins no conflict group. It takes no config props.
 -->
 <script lang="ts">
 	import { AudioInClient } from '@viamrobotics/sdk'
@@ -23,8 +23,6 @@ Reads the audio input's sample rate, channel count, and supported codecs with `g
 </script>
 
 <AudioProperties
-	{partID}
-	{resourceName}
 	{client}
 	api={ResourceTriplets.AudioInput}
 />

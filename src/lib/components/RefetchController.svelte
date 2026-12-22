@@ -1,18 +1,11 @@
-<script
-	lang="ts"
-	module
->
-	const REFETCHING_NOTICE_DELAY_MS = 250
-</script>
-
 <script lang="ts">
 	import type { QueryObserverResult } from '@tanstack/svelte-query'
 
 	import { mdiCheck, mdiPause, mdiPlay, mdiRefresh } from '@mdi/js'
 	import { Select } from '@viamrobotics/prime-controls'
 	import { Icon } from '@viamrobotics/prime-ui'
-	import { tick } from 'svelte'
 
+	import { useManualRefetch } from './manual-refetch.svelte.ts'
 	import {
 		type RefetchInterval,
 		RefetchIntervals,
@@ -38,16 +31,10 @@
 
 	const rateLabelId = $props.id()
 
-	let refetchesInFlight = 0
-	let hasFailedRefetch = false
-	let isDestroyed = false
-	let refetchingNoticeTimeout: number | undefined
-	let idleTimeout: number | undefined
-
-	let refetchState = $state<'idle' | 'success' | 'refetching' | 'failed'>('idle')
-
-	// Read by a screen reader only. The visible "Paused" and "Updates" text is not a live region.
-	let announcement = $state('')
+	const manualRefetch = useManualRefetch(
+		() => queries,
+		() => refetchNotifyDurationMs
+	)
 
 	const isPaused = $derived(refetchInterval.current === RefetchIntervals.MANUAL)
 
@@ -80,73 +67,18 @@
 		refetchInterval.current = interval
 	}
 
-	// Clearing first, then setting after a tick, makes a repeated message announce again.
-	async function announce(message: string) {
-		announcement = ''
-		await tick()
-		announcement = message
-	}
-
 	function togglePause() {
 		if (isPaused) {
 			refetchInterval.current = refetchInterval.resumeInterval
-			refetchState = 'idle'
-			announcement = 'Updates resumed'
+			manualRefetch.clearStatus()
+			manualRefetch.announce('Updates resumed')
 			return
 		}
 
 		refetchInterval.resumeInterval = refetchInterval.current
 		refetchInterval.current = RefetchIntervals.MANUAL
-		announcement = 'Updates paused'
+		manualRefetch.announce('Updates paused')
 	}
-
-	async function refetchQueries() {
-		refetchesInFlight += 1
-		window.clearTimeout(refetchingNoticeTimeout)
-		window.clearTimeout(idleTimeout)
-		// Delayed, so a quick refetch does not flash the status.
-		refetchingNoticeTimeout = window.setTimeout(() => {
-			refetchState = 'refetching'
-			void announce('Refreshing')
-		}, REFETCHING_NOTICE_DELAY_MS)
-
-		// A refetch settles with its error rather than throwing. A rejection counts as failed too.
-		const failures = await Promise.all(
-			queries.map(async (query) => {
-				try {
-					const result = await query.refetch()
-					return result.isError
-				} catch {
-					return true
-				}
-			})
-		)
-
-		if (failures.includes(true)) hasFailedRefetch = true
-		refetchesInFlight -= 1
-		if (refetchesInFlight > 0 || isDestroyed) return
-		window.clearTimeout(refetchingNoticeTimeout)
-		if (hasFailedRefetch) {
-			hasFailedRefetch = false
-			refetchState = 'failed'
-			void announce('Refresh failed')
-			return
-		}
-
-		refetchState = 'success'
-		void announce('Refreshed')
-		idleTimeout = window.setTimeout(() => {
-			refetchState = 'idle'
-		}, refetchNotifyDurationMs)
-	}
-
-	$effect(() => {
-		return () => {
-			isDestroyed = true
-			window.clearTimeout(refetchingNoticeTimeout)
-			window.clearTimeout(idleTimeout)
-		}
-	})
 </script>
 
 <div class="text-default flex min-w-0 items-center gap-2 text-xs">
@@ -166,15 +98,15 @@
 			aria-label="Refresh"
 			class="icon-button size-6"
 			type="button"
-			onclick={refetchQueries}
+			onclick={manualRefetch.refetch}
 		>
 			<Icon
-				icon={refetchState === 'success' ? mdiCheck : mdiRefresh}
+				icon={manualRefetch.status === 'success' ? mdiCheck : mdiRefresh}
 				size="sm"
 			/>
 		</button>
 		<span class="text-subtle-2 shrink-0">
-			{refetchState === 'failed' ? 'Refresh failed' : 'Paused'}
+			{manualRefetch.status === 'failed' ? 'Refresh failed' : 'Paused'}
 		</span>
 	{:else}
 		<span
@@ -191,10 +123,11 @@
 			/>
 		</div>
 	{/if}
+	<!-- The visible "Paused" and "Updates" text is not a live region. -->
 	<span
 		class="sr-only"
 		role="status"
 	>
-		{announcement}
+		{manualRefetch.announcement}
 	</span>
 </div>

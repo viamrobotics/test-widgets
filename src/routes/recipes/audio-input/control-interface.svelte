@@ -10,16 +10,16 @@
 </script>
 
 <WidgetsProvider>
-	<div class="divide-light @container flex min-w-0 flex-col divide-y *:p-2">
+	<div class="@container flex min-w-0 flex-col gap-2 p-2">
 		<AudioInput.Listen
 			{partID}
 			{resourceName}
 		/>
-		<AudioInput.GetProperties
+		<AudioInput.GetAudio
 			{partID}
 			{resourceName}
 		/>
-		<AudioInput.GetAudio
+		<AudioInput.GetProperties
 			{partID}
 			{resourceName}
 		/>

@@ -46,7 +46,7 @@
 
 <article
 	aria-labelledby="{id}-title"
-	class="border-light flex w-full max-w-4xl flex-col border bg-white"
+	class="border-light flex w-full flex-col border bg-white"
 >
 	<header class="border-light flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-3">
 		<span

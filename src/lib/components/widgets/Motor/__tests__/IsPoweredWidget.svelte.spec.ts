@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { MotorClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -22,10 +21,6 @@ vi.mock(
 )
 
 describe('Motor IsPowered widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('renders the IsPowered section heading', () => {
 		renderSubject()
 
@@ -76,30 +71,10 @@ describe('Motor IsPowered widget', () => {
 		expect(screen.getByRole('group', { name: 'Power' })).toHaveTextContent('-')
 	})
 
-	it('asks isPowered every second', () => {
+	it('asks isPowered every 500 ms', () => {
 		renderSubject()
 
-		expect(queryRequest('isPowered').options).toEqual({ refetchInterval: 1000 })
-	})
-
-	it('stops polling isPowered while Pause is pressed', async () => {
-		stageQuery(MotorClient, 'isPowered', { data: [true, 0.5] })
-		renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('isPowered').options).toEqual({ refetchInterval: false })
-	})
-
-	it('refetches isPowered when Refresh is pressed', async () => {
-		stageQuery(MotorClient, 'isPowered', { data: [true, 0.5] })
-		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const fetchesBefore = queryRequest('isPowered').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-
-		expect(queryRequest('isPowered').fetches).toBeGreaterThan(fetchesBefore)
+		expect(queryRequest('isPowered').options).toEqual({ refetchInterval: 500 })
 	})
 
 	it("shows the query error in the section's error indicator", async () => {
@@ -116,7 +91,6 @@ describe('Motor IsPowered widget', () => {
 
 describe('Motor IsPowered widget in a 320 px pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(MotorClient, 'isPowered', { data: [true, 1] })
 	})
 

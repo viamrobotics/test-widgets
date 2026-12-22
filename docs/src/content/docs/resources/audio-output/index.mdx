@@ -19,7 +19,7 @@ Wrap the widgets for one audio output in a single `<WidgetsProvider>`. They find
 
 Each recipe follows the same three-layer order:
 
-1. A glance row. Audio output has no widget that reads one value or always acts, so the recipes have none.
+1. A glance group. Audio output has no widget that reads one value or always acts, so the recipes have none.
 2. The mutators, [`AudioOutput.Play`](#audio-output-play) and [`AudioOutput.PlayStream`](#audio-output-play-stream), the widgets that drive the speaker. The control interface adds [`AudioOutput.HoldToTalk`](#audio-output-hold-to-talk) and [`AudioOutput.PlayFile`](#audio-output-play-file), which plays a file at the device's own format.
 3. The queries, [`AudioOutput.GetProperties`](#audio-output-get-properties), the widget that only reads.
 
@@ -27,7 +27,7 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 ### Test card
 
-Each section is headed by the API method it calls.
+Each section is headed by the API method it calls. The two mutators sit side by side from a 672 px container.
 
 <Code
 	code={testCard}

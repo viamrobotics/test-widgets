@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the SLAM service uses Cloud SLAM, its mapping mode, and its sensor types, using `getProperties`. It is a read, so it joins no conflict group. It takes no config props.
+Shows whether the SLAM service uses Cloud SLAM, its mapping mode, and its sensor types, using `getProperties`. It reads once, retrying until the first answer, and Refresh reads again. It is a read, so it joins no conflict group. It takes no config props.
 -->
 <script lang="ts">
 	import { StatusDot } from '@viamrobotics/prime-ui'
@@ -9,8 +9,8 @@ Shows whether the SLAM service uses Cloud SLAM, its mapping mode, and its sensor
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	interface Props {
@@ -41,15 +41,9 @@ Shows whether the SLAM service uses Cloud SLAM, its mapping mode, and its sensor
 		() => resourceName
 	)
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'slam/getProperties'
-	)
-
-	const propertiesQuery = createResourceQuery(client, 'getProperties', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	// The properties do not change while the service runs, so they are read once.
+	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(propertiesQuery)
 
 	const properties = $derived(propertiesQuery.data)
 
@@ -75,6 +69,12 @@ Shows whether the SLAM service uses Cloud SLAM, its mapping mode, and its sensor
 	api={ResourceTriplets.Slam}
 	queries={[propertiesQuery]}
 >
+	{#snippet actions()}
+		<RefreshButton
+			label="Refresh properties"
+			queries={[propertiesQuery]}
+		/>
+	{/snippet}
 	<div
 		aria-label="Properties"
 		class="field-grid gap-y-1"
@@ -143,10 +143,4 @@ Shows whether the SLAM service uses Cloud SLAM, its mapping mode, and its sensor
 			{/each}
 		</ul>
 	{/if}
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[propertiesQuery]}
-		/>
-	</div>
 </ApiSection>

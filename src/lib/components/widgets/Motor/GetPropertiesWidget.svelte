@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the motor reports its position, using `getProperties`. Other motor widgets read the same answer to decide what they offer. It is a read, so it joins no conflict group.
+Shows whether the motor reports its position, using `getProperties`. Other motor widgets read the same answer to decide what they offer. It reads once, retrying until the first answer, and Refresh reads again. It is a read, so it joins no conflict group.
 -->
 <script lang="ts">
 	import { StatusDot } from '@viamrobotics/prime-ui'
@@ -8,8 +8,8 @@ Shows whether the motor reports its position, using `getProperties`. Other motor
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { MISSING_VALUE } from '#lib/components/missing-value.js'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	interface Props {
@@ -27,15 +27,9 @@ Shows whether the motor reports its position, using `getProperties`. Other motor
 		() => resourceName
 	)
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'motor/getProperties'
-	)
-
-	const propertiesQuery = createResourceQuery(client, 'getProperties', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	// The properties do not change while the motor runs, so they are read once.
+	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(propertiesQuery)
 
 	const positionReporting = $derived(propertiesQuery.data?.positionReporting)
 
@@ -51,6 +45,12 @@ Shows whether the motor reports its position, using `getProperties`. Other motor
 	api={ResourceTriplets.Motor}
 	queries={[propertiesQuery]}
 >
+	{#snippet actions()}
+		<RefreshButton
+			label="Refresh properties"
+			queries={[propertiesQuery]}
+		/>
+	{/snippet}
 	<div class="field-row min-w-0">
 		<span
 			id={labelId}
@@ -72,11 +72,5 @@ Shows whether the motor reports its position, using `getProperties`. Other motor
 			{/if}
 			<span class="readout-value">{positionReportingText}</span>
 		</span>
-	</div>
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[propertiesQuery]}
-		/>
 	</div>
 </ApiSection>

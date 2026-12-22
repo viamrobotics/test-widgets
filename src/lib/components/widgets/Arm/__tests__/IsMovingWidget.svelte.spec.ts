@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { ArmClient } from '@viamrobotics/sdk'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
@@ -22,29 +21,22 @@ vi.mock(
 )
 
 describe('Arm IsMoving widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
-	it('reads isMoving for its arm and keeps a paused poll paused across a remount', async () => {
-		stageQuery(ArmClient, 'isMoving', { data: false })
-		const first = renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
+	it('reads isMoving from its arm and shows the answer', () => {
+		stageQuery(ArmClient, 'isMoving', { data: true })
 
 		renderSubject()
 
 		expect(queryRequest('isMoving')).toMatchObject({
+			clientClass: ArmClient,
 			partID: 'test-part',
 			name: 'test-arm',
-			options: { refetchInterval: false },
 		})
+		expect(screen.getByText('Moving')).toHaveRole('status')
 	})
 })
 
 describe('Arm IsMoving widget in a pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(ArmClient, 'isMoving', { data: true })
 	})
 

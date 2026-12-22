@@ -19,9 +19,9 @@ Wrap the widgets for one vision service in a single `<WidgetsProvider>`. They sh
 
 Each recipe follows the same three-layer order:
 
-1. A glance row with [`Vision.GetProperties`](#vision-get-properties), which reports what the service supports.
+1. A glance group. A vision service has no state to watch, so the recipes have none.
 2. The mutators. A vision service has none, so this layer is empty.
-3. The queries, the widgets that only read: the ones that read a camera, then the ones that read an image you choose. In the control interface, [`Vision.OverlayFeed`](#vision-overlay-feed) leads this layer.
+3. The queries, the widgets that only read: the ones that read a camera, then the ones that read an image you choose, with [`Vision.GetProperties`](#vision-get-properties) last. In the control interface, [`Vision.OverlayFeed`](#vision-overlay-feed) leads this layer.
 
 [`Vision.GetDetections`](#vision-get-detections), [`Vision.GetClassifications`](#vision-get-classifications), and [`Vision.GetObjectPointClouds`](#vision-get-object-point-clouds) need a service that reports the matching support in `GetProperties`. A widget for an unsupported capability still renders, so leave it out of your page when `GetProperties` reports `false`.
 

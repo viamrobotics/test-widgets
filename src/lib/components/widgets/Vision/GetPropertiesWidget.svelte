@@ -1,14 +1,14 @@
 <!--
 @component
-Shows which results the vision service supports, classifications, detections, object point clouds, and 3D detections, with its default camera, using `getProperties`. It polls at a rate the person picks. It is a read, so it joins no conflict group. It takes no config props. A page leaves out the widgets for a result this reports as `false`.
+Shows which results the vision service supports, classifications, detections, object point clouds, and 3D detections, with its default camera, using `getProperties`. It reads once, retrying until the first answer, and Refresh reads again. It is a read, so it joins no conflict group. It takes no config props. A page leaves out the widgets for a result this reports as `false`.
 -->
 <script lang="ts">
 	import { VisionClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import SupportRow from '#lib/components/SupportRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -19,21 +19,15 @@ Shows which results the vision service supports, classifications, detections, ob
 
 	const { partID, resourceName }: Props = $props()
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'vision/getProperties'
-	)
-
 	const client = createResourceClient(
 		VisionClient,
 		() => partID,
 		() => resourceName
 	)
 
-	const propertiesQuery = createResourceQuery(client, 'getProperties', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	// The properties do not change while the service runs, so they are read once.
+	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(propertiesQuery)
 
 	// An empty name means the service has no default camera.
 	const defaultCamera = $derived(propertiesQuery.data?.defaultCamera || undefined)
@@ -45,6 +39,12 @@ Shows which results the vision service supports, classifications, detections, ob
 	api={ResourceTriplets.Vision}
 	queries={[propertiesQuery]}
 >
+	{#snippet actions()}
+		<RefreshButton
+			label="Refresh properties"
+			queries={[propertiesQuery]}
+		/>
+	{/snippet}
 	<div class="field-grid gap-y-1">
 		<SupportRow
 			label="Classifications"
@@ -65,12 +65,6 @@ Shows which results the vision service supports, classifications, detections, ob
 		<ReadoutRow
 			label="Default camera"
 			value={defaultCamera}
-		/>
-	</div>
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[propertiesQuery]}
 		/>
 	</div>
 </ApiSection>

@@ -1,11 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { EncoderClient, EncoderProperties } from '@viamrobotics/sdk'
 import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPropertiesWidget.svelte'
@@ -30,57 +30,21 @@ vi.mock(
 describe('Encoder GetProperties widget', () => {
 	beforeEach(() => {
 		stageQuery(EncoderClient, 'getProperties', { data: supports(false, true) })
-		localStorage.clear()
 	})
 
-	it('polls getProperties at the stored rate and stops when Pause is pressed', async () => {
-		vi.useFakeTimers()
-		onTestFinished(() => {
-			vi.useRealTimers()
-		})
-
+	it('reads getProperties once, without polling', () => {
 		renderSubject()
 
-		vi.advanceTimersByTime(3000)
-		expect(queryRequest('getProperties').fetches, 'fetches while polling').toBe(4)
-
-		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		vi.advanceTimersByTime(3000)
-
-		expect(queryRequest('getProperties').fetches, 'fetches after Pause').toBe(4)
+		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('refetches the properties when Refresh is pressed while paused', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		renderSubject()
-		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
 		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
-	})
-
-	it('keeps the poll rate the person picked when the widget mounts again', async () => {
-		const { unmount } = renderSubject()
-		await userEvent.click(screen.getByRole('combobox', { name: 'Updates' }))
-		await userEvent.click(await screen.findByRole('option', { name: 'every 5 seconds' }))
-		unmount()
-
-		renderSubject()
-
-		expect(screen.getByRole('combobox', { name: 'Updates' })).toHaveTextContent('every 5 seconds')
-	})
-
-	it('draws the poll control after the support rows', () => {
-		renderSubject()
-
-		const lastRow = screen.getByRole('group', { name: 'Angle degrees' })
-		const pause = screen.getByRole('button', { name: 'Pause' })
-
-		expect(
-			lastRow.compareDocumentPosition(pause) & Node.DOCUMENT_POSITION_FOLLOWING,
-			'Pause follows the Angle degrees row'
-		).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 	})
 
 	it.each<FlagRow>([

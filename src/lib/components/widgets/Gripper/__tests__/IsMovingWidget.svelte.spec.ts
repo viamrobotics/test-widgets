@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { GripperClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -8,7 +7,6 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
-import GripperStatusPill from '../GripperStatusPill.svelte'
 import Subject from '../IsMovingWidget.svelte'
 
 const props = { partID: 'test-part', resourceName: 'test-gripper' }
@@ -20,25 +18,18 @@ vi.mock(
 
 describe('Gripper IsMoving widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(GripperClient, 'isMoving', { data: true })
 	})
 
 	it('reads isMoving from its gripper and shows the answer', () => {
 		render(Subject, { props })
 
-		expect(queryRequest('isMoving')).toMatchObject({ name: 'test-gripper', partID: 'test-part' })
+		expect(queryRequest('isMoving')).toMatchObject({
+			clientClass: GripperClient,
+			name: 'test-gripper',
+			partID: 'test-part',
+		})
 		expect(screen.getByText('Moving')).toHaveRole('status')
-	})
-
-	it('keeps a paused rate under gripper/isMoving, which the status pill reads on a remount', async () => {
-		const first = render(Subject, { props })
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
-
-		render(GripperStatusPill, { props })
-
-		expect(screen.getByText('Paused')).toBeInTheDocument()
 	})
 })
 

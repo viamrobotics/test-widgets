@@ -10,7 +10,7 @@
 </script>
 
 <WidgetsProvider>
-	<div class="@container flex flex-col p-2">
+	<div class="@container p-2">
 		<Motion.Move
 			{partID}
 			{resourceName}

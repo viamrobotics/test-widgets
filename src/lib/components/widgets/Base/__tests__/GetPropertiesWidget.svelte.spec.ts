@@ -29,7 +29,6 @@ vi.mock(
 
 describe('Base GetProperties widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(BaseClient, 'getProperties', { data: loaded })
 	})
 
@@ -67,38 +66,19 @@ describe('Base GetProperties widget', () => {
 		expect(screen.queryByText('m')).not.toBeInTheDocument()
 	})
 
-	it('polls getProperties every second by default', () => {
+	it('reads getProperties once, without polling', () => {
 		renderSubject()
-
-		expect(queryRequest('getProperties').options.refetchInterval).toBe(1000)
-	})
-
-	it('stops polling on Pause', async () => {
-		renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 
 		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('refetches once on Refresh', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const before = queryRequest('getProperties').fetches
+		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
-		expect(queryRequest('getProperties').fetches).toBe(before + 1)
-	})
-
-	it('keeps a paused poll across a remount', async () => {
-		const first = renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
-
-		renderSubject()
-
-		expect(screen.getByText('Paused')).toBeInTheDocument()
+		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})
 
 	it("shows the query error in the section's error indicator", () => {
@@ -114,7 +94,6 @@ describe('Base GetProperties widget', () => {
 
 describe('Base GetProperties widget in a 320 px pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(BaseClient, 'getProperties', {
 			data: new baseApi.GetPropertiesResponse({
 				widthMeters: 100.45,

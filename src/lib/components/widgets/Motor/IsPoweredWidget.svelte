@@ -1,14 +1,13 @@
 <!--
 @component
-Shows whether the motor is powered and the power fraction it is running at, using `isPowered`. It is a read, so it joins no conflict group.
+Shows whether the motor is powered and the power fraction it is running at, using `isPowered`. It polls every 500 ms. It is a read, so it joins no conflict group.
 -->
 <script lang="ts">
 	import { StatusDot } from '@viamrobotics/prime-ui'
 	import { MotorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import { STATUS_POLL_INTERVAL_MS } from '#lib/components/status-poll-interval.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import { formatPowerReadout } from './motor-readout-format'
@@ -26,15 +25,9 @@ Shows whether the motor is powered and the power fraction it is running at, usin
 		() => resourceName
 	)
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'motor/isPowered'
-	)
-
-	const isPoweredQuery = createResourceQuery(client, 'isPowered', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	const isPoweredQuery = createResourceQuery(client, 'isPowered', {
+		refetchInterval: STATUS_POLL_INTERVAL_MS,
+	})
 
 	const labelId = $props.id()
 
@@ -71,11 +64,5 @@ Shows whether the motor is powered and the power fraction it is running at, usin
 				{readout}
 			</span>
 		</span>
-	</div>
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[isPoweredQuery]}
-		/>
 	</div>
 </ApiSection>
