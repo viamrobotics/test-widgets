@@ -1,5 +1,11 @@
 # @viamrobotics/test-widgets
 
+## 1.5.1
+
+### Patch Changes
+
+- fd14a7e: Task.Status draws its progress below the pill and keeps that line's height, so nothing moves when progress appears.
+
 ## 1.5.0
 
 ### Minor Changes
