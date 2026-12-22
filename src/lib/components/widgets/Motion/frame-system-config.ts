@@ -1,8 +1,10 @@
+/** The root frame of every machine's frame system. */
+export const WORLD_FRAME = 'world'
+
 /** The subset of a `FrameSystemConfig` entry these helpers read. */
 export interface FrameConfigEntry {
 	frame?: {
 		referenceFrame?: string
-		poseInObserverFrame?: { referenceFrame?: string }
 	}
 }
 
@@ -26,20 +28,6 @@ export function movableFrameNames(config: FrameConfigEntry[] | undefined): strin
 }
 
 /**
- * The parent frame a frame is attached to in the machine's frame system. A
- * frame's parent is the reference frame of the pose that positions it (its
- * observer frame), so `getPose` and `Move` can be expressed relative to it.
- *
- * @param config - The machine's frame system config, or `undefined` while loading.
- * @param frameName - The frame whose parent to look up.
- * @returns The parent frame name, or `'world'` when there is no configured parent.
- */
-export function parentFrame(config: FrameConfigEntry[] | undefined, frameName: string): string {
-	const entry = config?.find((item) => item.frame?.referenceFrame === frameName)
-	return entry?.frame?.poseInObserverFrame?.referenceFrame || 'world'
-}
-
-/**
  * The reference frames a destination pose can be expressed in: the root
  * `'world'` frame first, then every frame in the machine's frame system
  * (already sorted alphabetically by `movableFrameNames`).
@@ -48,6 +36,6 @@ export function parentFrame(config: FrameConfigEntry[] | undefined, frameName: s
  * @returns The selectable reference frame names, always led by `'world'`.
  */
 export function referenceFrameNames(config: FrameConfigEntry[] | undefined): string[] {
-	const frames = movableFrameNames(config).filter((name) => name !== 'world')
-	return ['world', ...frames]
+	const frames = movableFrameNames(config).filter((name) => name !== WORLD_FRAME)
+	return [WORLD_FRAME, ...frames]
 }

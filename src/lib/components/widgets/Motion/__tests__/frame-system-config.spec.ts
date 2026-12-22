@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { movableFrameNames, parentFrame, referenceFrameNames } from '../frame-system-config'
-
-const parentFrameConfig = [
-	{ frame: { referenceFrame: 'arm', poseInObserverFrame: { referenceFrame: 'base' } } },
-	{ frame: { referenceFrame: 'gripper', poseInObserverFrame: { referenceFrame: 'world' } } },
-	{ frame: { referenceFrame: 'orphan' } },
-]
+import { movableFrameNames, referenceFrameNames } from '../frame-system-config'
 
 describe('movableFrameNames', () => {
 	it('returns an empty list when the config is undefined', () => {
@@ -47,32 +41,6 @@ describe('movableFrameNames', () => {
 		]
 
 		expect(movableFrameNames(config)).toEqual(['alpha', 'Beta', 'Zed'])
-	})
-})
-
-describe('parentFrame', () => {
-	it('returns the parent frame the component is attached to', () => {
-		expect(parentFrame(parentFrameConfig, 'arm')).toBe('base')
-	})
-
-	it("falls back to 'world' when the component has no configured parent", () => {
-		expect(parentFrame(parentFrameConfig, 'orphan')).toBe('world')
-	})
-
-	it("falls back to 'world' when the component is not in the config", () => {
-		expect(parentFrame(parentFrameConfig, 'missing')).toBe('world')
-	})
-
-	it("falls back to 'world' when the config is undefined", () => {
-		expect(parentFrame(undefined, 'arm')).toBe('world')
-	})
-
-	it("falls back to 'world' when the parent reference frame is an empty string", () => {
-		const emptyParent = [
-			{ frame: { referenceFrame: 'arm', poseInObserverFrame: { referenceFrame: '' } } },
-		]
-
-		expect(parentFrame(emptyParent, 'arm')).toBe('world')
 	})
 })
 

@@ -78,19 +78,19 @@ describe('Motion Move widget', () => {
 		stagePose(pose)
 	})
 
-	it('selects the first frame and defaults the destination to its parent', async () => {
+	it('selects the first frame and defaults the destination to world', async () => {
 		await renderWidget()
 
 		expect(component()).toHaveTextContent('arm')
-		expect(destination()).toHaveTextContent('base')
+		expect(destination()).toHaveTextContent('world')
 	})
 
-	it('starts on the component it is given, with its parent as the destination', async () => {
+	it('starts on the component it is given, with world as the destination', async () => {
 		await renderWidget({ componentName: 'gripper' })
 
 		expect(component()).toHaveTextContent('gripper')
-		expect(destination()).toHaveTextContent('arm')
-		expect(queryRequest('getPose').args).toEqual(['gripper', 'arm', []])
+		expect(destination()).toHaveTextContent('world')
+		expect(queryRequest('getPose').args).toEqual(['gripper', 'world', []])
 	})
 
 	it('starts on the first frame when the component it is given is not a movable frame', async () => {
@@ -99,42 +99,42 @@ describe('Motion Move widget', () => {
 		expect(component()).toHaveTextContent('arm')
 	})
 
-	it('reads the pose of the first frame in its parent frame', async () => {
+	it('reads the pose of the first frame in the world frame', async () => {
 		await renderWidget()
 
-		expect(queryRequest('getPose').args).toEqual(['arm', 'base', []])
+		expect(queryRequest('getPose').args).toEqual(['arm', 'world', []])
 	})
 
-	it('resets the destination to the parent of the component chosen next', async () => {
+	it('resets the destination to world when another component is chosen', async () => {
 		await renderWidget()
 		await user.click(destination())
-		await user.click(screen.getByRole('option', { name: 'world' }))
+		await user.click(screen.getByRole('option', { name: 'base' }))
 		await expect.poll(() => screen.queryByRole('listbox')).toBeNull()
 
 		await user.click(component())
 		await user.click(screen.getByRole('option', { name: 'gripper' }))
 
-		expect(destination()).toHaveTextContent('arm')
+		expect(destination()).toHaveTextContent('world')
 	})
 
 	it('moves the chosen destination into the pose read', async () => {
 		await renderWidget()
 
 		await user.click(destination())
-		await user.click(screen.getByRole('option', { name: 'world' }))
+		await user.click(screen.getByRole('option', { name: 'base' }))
 
-		expect(queryRequest('getPose').args).toEqual(['arm', 'world', []])
+		expect(queryRequest('getPose').args).toEqual(['arm', 'base', []])
 	})
 
 	it('sends the move for the chosen frame and destination', async () => {
 		await renderWidget()
 		await user.click(destination())
-		await user.click(screen.getByRole('option', { name: 'world' }))
+		await user.click(screen.getByRole('option', { name: 'base' }))
 
 		await user.click(executeButton())
 
 		expect(mutationCall('move').args).toEqual([
-			{ referenceFrame: 'world', pose },
+			{ referenceFrame: 'base', pose },
 			'arm',
 			undefined,
 			undefined,
