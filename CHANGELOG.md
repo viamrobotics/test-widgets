@@ -1,5 +1,17 @@
 # @viamrobotics/test-widgets
 
+## 1.4.2
+
+### Patch Changes
+
+- 2901c79: Require `@viamrobotics/svelte-sdk` 1.6.2, which sends Stop and other commands while the browser reports itself offline.
+- 2901c79: Fix camera stream resolution options and changes being held until reconnect while the browser reports itself offline.
+- 2901c79: Fix a nested `WidgetsProvider` keeping separate resource state, which let queued jogs outlive Stop.
+- 2901c79: Fix widgets that read two queries, such as `Gantry.QuickMove`, staying in their loading or error state after both answered.
+- 2901c79: Fix `Arm.MoveToJointPositions` sending a queued jog after `Arm.Stop` is pressed.
+- 2901c79: Draw a widget's loading bar under its heading, or under the host's header in a pane, not over the title.
+- 2901c79: Fix `Camera.GetPointCloud`, `Camera.GetImages`, and `Vision.GetObjectPointClouds` sharing results, errors, and loading with live views of the same camera.
+
 ## 1.4.1
 
 ### Patch Changes
