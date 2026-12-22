@@ -1,5 +1,17 @@
 # @viamrobotics/test-widgets
 
+## 1.5.0
+
+### Minor Changes
+
+- 0e1219c: `GetProperties` widgets read once and draw a Refresh button instead of polling. The registry lists the arm and encoder ones as height `sm` and the movement sensor one as `md`.
+- 0e1219c: Add `Task.Status`, a phase and progress pill, registered as `status`. `Task.GetTaskStatus` now needs a `WidgetsProvider`.
+- 0e1219c: Status widgets such as `IsMoving` and `IsPowered` poll every 500 ms and no longer draw the poll control.
+
+### Patch Changes
+
+- 0e1219c: Fix eight widgets, such as `AudioInput.Listen` and `Encoder.ZeroPosition`, padding themselves instead of drawing flush.
+
 ## 1.4.2
 
 ### Patch Changes
