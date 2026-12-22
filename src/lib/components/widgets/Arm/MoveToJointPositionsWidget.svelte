@@ -31,7 +31,7 @@ Edits a set of joint angles and sends them with `moveToJointPositions`. It start
 		() => resourceName
 	)
 
-	const { motion: motionGuard } = untrack(() => useArmState(partID, resourceName))
+	const { motion: motionGuard, holdCancel } = untrack(() => useArmState(partID, resourceName))
 
 	const moveToJointPosMutation = createResourceMutation(client, 'moveToJointPositions')
 
@@ -78,6 +78,7 @@ Edits a set of joint angles and sends them with `moveToJointPositions`. It start
 			positions={jointPositionsQuery.data.values}
 			{moveToJointPositions}
 			{jointLimitsDegrees}
+			{holdCancel}
 			isMoving={motionTracking.isTracking}
 		/>
 	{/if}

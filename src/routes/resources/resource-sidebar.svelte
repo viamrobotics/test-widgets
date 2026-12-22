@@ -44,12 +44,12 @@
 	/>
 
 	{#if isLoading}
-		<div class="flex items-center gap-2 px-3">
+		<div class="flex flex-col items-center gap-2 px-3">
+			<p class="text-subtle-2 text-sm">Loading resources...</p>
 			<Progress
 				label="Loading resources"
 				class="w-16 shrink-0"
 			/>
-			<p class="text-subtle-2 text-sm">Loading resources...</p>
 		</div>
 	{:else if error}
 		<div class="px-3">

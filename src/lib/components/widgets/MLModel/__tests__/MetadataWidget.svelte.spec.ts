@@ -121,7 +121,7 @@ describe('ML model Metadata widget', () => {
 		renderSubject()
 
 		expect(screen.getByRole('progressbar')).toHaveAccessibleName('Loading')
-		expect(screen.getByRole('progressbar').closest('[aria-busy]')).toHaveAttribute(
+		expect(screen.getByRole('heading', { name: 'Inputs' }).closest('[aria-busy]')).toHaveAttribute(
 			'aria-busy',
 			'true'
 		)

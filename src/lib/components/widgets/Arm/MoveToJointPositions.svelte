@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { HoldCancelSignal } from '#lib/components/hold-cancel-signal.js'
+
 	import { ToggleButtons } from '@viamrobotics/prime-controls'
 	import AngleUnitToggle from '#lib/components/AngleUnitToggle.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
@@ -20,11 +22,19 @@
 		positions: number[]
 		jointLimitsDegrees: JointLimit[]
 		isMoving?: boolean
+		/** Raised by the arm's Stop. A jog still waiting to be sent is dropped on it. */
+		holdCancel: HoldCancelSignal
 		/** Sends the move. Rejects when it fails. */
 		moveToJointPositions: (jointPositions: number[]) => Promise<void>
 	}
 
-	const { positions, moveToJointPositions, jointLimitsDegrees, isMoving = false }: Props = $props()
+	const {
+		positions,
+		moveToJointPositions,
+		jointLimitsDegrees,
+		isMoving = false,
+		holdCancel,
+	}: Props = $props()
 
 	const targets = useEditedTargets<number>(
 		(index) => positions[index] ?? 0,
@@ -103,6 +113,7 @@
 	{#if isJoggingMode}
 		<JointPositionJogging
 			{positions}
+			{holdCancel}
 			{moveToJointPositions}
 			{jointLimitsDegrees}
 			{useRadians}

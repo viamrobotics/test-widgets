@@ -31,6 +31,8 @@
 
 	const resolutionMutation = createMutation(() => ({
 		mutationKey: [partID, resourceName, 'setOptions'],
+		// The machine can be reachable while the browser reports offline, when the default mode holds the call.
+		networkMode: 'always',
 		mutationFn: async (change: ResolutionChange) => {
 			assertExists(streamClient, 'Expected stream client')
 			if (change.kind === 'set') {
@@ -61,6 +63,9 @@
 		queryKey: [partID, resourceName, 'getOptions'],
 		enabled: streamClient !== undefined,
 		refetchOnWindowFocus: false,
+		networkMode: 'always',
+		// Pinned, because TanStack turns this off under `always`.
+		refetchOnReconnect: true,
 		queryFn: () => {
 			assertExists(streamClient, 'Expected stream client')
 			return streamClient.getOptions(resourceName)

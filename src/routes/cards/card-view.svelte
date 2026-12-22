@@ -72,12 +72,12 @@
 		/>
 		<main class="flex min-w-0 flex-1 flex-col items-center overflow-y-auto p-2 @xl:p-6">
 			{#if isLoading}
-				<div class="flex h-10 items-center justify-center gap-3">
+				<div class="flex h-10 flex-col items-center justify-center gap-3">
+					<p class="text-heading text-sm">Connecting to machine...</p>
 					<Progress
 						label="Connecting to machine"
 						class="w-24 shrink-0"
 					/>
-					<p class="text-heading text-sm">Connecting to machine...</p>
 				</div>
 			{:else if error}
 				<Section.Error {error} />

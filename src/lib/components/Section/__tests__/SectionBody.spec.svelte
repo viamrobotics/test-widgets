@@ -5,16 +5,32 @@
 		isLoading: boolean
 		skeleton: boolean
 		throws?: boolean
+		hasHeading?: boolean
+		hasSubheading?: boolean
 	}
 
-	const { isLoading, skeleton, throws = false }: Props = $props()
+	const {
+		isLoading,
+		skeleton,
+		throws = false,
+		hasHeading = false,
+		hasSubheading = false,
+	}: Props = $props()
 
 	function throwError(): string {
 		throw new Error('bad news bears')
 	}
 </script>
 
-<Section class="flex-col">
+{#snippet subheading()}<Section.Text>Move continuously</Section.Text>{/snippet}
+
+<!-- The smallest gap a widget sets under its heading. -->
+<Section class="flex-col gap-1">
+	{#if hasHeading}
+		<Section.Heading subheading={hasSubheading ? subheading : undefined}>
+			Quick move
+		</Section.Heading>
+	{/if}
 	<Section.Body
 		{isLoading}
 		{skeleton}

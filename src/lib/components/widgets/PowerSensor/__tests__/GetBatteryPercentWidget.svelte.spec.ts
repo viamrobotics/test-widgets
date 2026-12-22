@@ -59,9 +59,10 @@ describe('PowerSensor GetBatteryPercent widget', () => {
 
 		renderSubject()
 
-		const bar = screen.getByRole('progressbar', { name: 'Loading' })
-		expect(bar.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
-		expect(screen.getByRole('group', { name: 'Battery' })).toHaveTextContent('-')
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+		const readout = screen.getByRole('group', { name: 'Battery' })
+		expect(readout).toHaveTextContent('-')
+		expect(readout.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
 	})
 
 	it('reads a dash while the query has failed and no value arrived', () => {

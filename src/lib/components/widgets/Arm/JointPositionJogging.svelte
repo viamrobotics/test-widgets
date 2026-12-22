@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { HoldCancelSignal } from '#lib/components/hold-cancel-signal.js'
 	import type { JogDirection } from '#lib/components/jog-move.js'
 
 	import { Select } from '@viamrobotics/prime-controls'
@@ -27,12 +28,20 @@
 		jointLimitsDegrees: JointLimit[]
 		useRadians: boolean
 		isMoving: boolean
+		/** Raised by the arm's Stop. A jog still waiting to be sent is dropped on it. */
+		holdCancel: HoldCancelSignal
 		/** Sends the move. Rejects when it fails. */
 		moveToJointPositions: (jointPositions: number[]) => Promise<void>
 	}
 
-	const { positions, jointLimitsDegrees, useRadians, isMoving, moveToJointPositions }: Props =
-		$props()
+	const {
+		positions,
+		jointLimitsDegrees,
+		useRadians,
+		isMoving,
+		holdCancel,
+		moveToJointPositions,
+	}: Props = $props()
 
 	const queue = useJogQueue<number>({
 		send: (targetsByJoint) =>
@@ -46,6 +55,8 @@
 	const angleSuffix = $derived(useRadians ? 'rad' : '°')
 
 	$effect(() => queue.dispose)
+
+	$effect(() => holdCancel.subscribe(queue.cancel))
 
 	function heldBackReason(jointIndex: number) {
 		if (isMoving) return MOVING_REASON

@@ -34,12 +34,13 @@ export function useSectionErrors(readSources: () => SectionSources) {
 
 	const queryErrors = $derived.by(() => {
 		const queries = readSources().queries ?? []
-		const next = dedupeErrors(queries.map((query) => query.error))
+		const fetchStatuses = readEach(queries, 'fetchStatus')
+		const next = dedupeErrors(readEach(queries, 'error'))
 		if (next.length > 0) {
 			if (serializeErrors(next) !== serializeErrors(held)) {
 				held = next
 			}
-		} else if (queries.every((query) => query.fetchStatus === 'idle')) {
+		} else if (fetchStatuses.every((fetchStatus) => fetchStatus === 'idle')) {
 			held = []
 		}
 
@@ -56,7 +57,7 @@ export function useSectionErrors(readSources: () => SectionSources) {
 	})
 
 	const isLoading = $derived(
-		errors.length === 0 && (readSources().queries ?? []).some((query) => query.isLoading)
+		errors.length === 0 && readEach(readSources().queries ?? [], 'isLoading').includes(true)
 	)
 
 	return {
@@ -73,6 +74,14 @@ export function useSectionErrors(readSources: () => SectionSources) {
 			}
 		},
 	}
+}
+
+/**
+ * Reads `field` from every query, with no early exit. TanStack Query publishes a change only to a
+ * field that was read before it, so a query that `some` or `every` skips keeps its old value.
+ */
+function readEach<Field extends keyof SectionQuery>(queries: SectionQuery[], field: Field) {
+	return queries.map((query) => query[field])
 }
 
 function serializeErrors(errors: Error[]) {

@@ -8,6 +8,7 @@
 
 	import { Section } from './Section'
 	import { claimSectionHostScope } from './Section/section-scope-context.svelte'
+	import SectionHostLoading from './Section/SectionHostLoading.svelte'
 
 	type Props = HTMLAttributes<HTMLElement> & {
 		/** Names the control in its heading and in its error announcements, such as "Quick move". */
@@ -22,9 +23,8 @@
 
 	const { title, sectionErrors, heading, headingClass, children, ...rest }: Props = $props()
 
-	// Inside a host's `Section.Scope`, the host's header draws the title and the errors.
+	// Inside a host's `Section.Scope`, the host's header draws the title, the errors, and the loading bar.
 	const hostScope = claimSectionHostScope()
-	const isUnderHostHeader = hostScope !== undefined
 
 	$effect(() => {
 		// Registering writes the scope's contributors, so it must not subscribe this effect to them.
@@ -38,7 +38,9 @@
 	errorReporter={sectionErrors}
 	{...rest}
 >
-	{#if !isUnderHostHeader}
+	{#if hostScope}
+		<SectionHostLoading {hostScope} />
+	{:else}
 		<Section.Heading class={headingClass}>
 			{#if heading}
 				{@render heading()}

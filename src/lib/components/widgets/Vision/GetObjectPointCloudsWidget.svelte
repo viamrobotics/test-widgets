@@ -1,6 +1,6 @@
 <!--
 @component
-Fetches the objects the vision service segmented from a camera's point cloud and lists them, using `getObjectPointClouds`. The fetch runs only on the button press, because object point clouds are large and slow, and a press during a fetch is held back. It is a read, so it joins no conflict group. It takes `cameraName`, which fixes the camera and removes the Camera row. It needs a service that reports object point cloud support in `getProperties`, and a camera that can return a point cloud.
+Fetches the objects the vision service segmented from a camera's point cloud and lists them, using `getObjectPointClouds`. The fetch runs only on the button press, because object point clouds are large and slow, and a press during a fetch is held back. The list changes only on a press, even while a live feed reads the same camera. It is a read, so it joins no conflict group. It takes `cameraName`, which fixes the camera and removes the Camera row. It needs a service that reports object point cloud support in `getProperties`, and a camera that can return a point cloud.
 -->
 <script
 	module
@@ -10,10 +10,12 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 </script>
 
 <script lang="ts">
+	import type { PointCloudObject } from '@viamrobotics/sdk'
+
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'
 	import { VisionClient } from '@viamrobotics/sdk'
-	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
+	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { Section } from '#lib/components/Section/index.js'
@@ -35,6 +37,10 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 		cameraName?: string
 	}
 
+	interface ObjectsSnapshot extends Required<Props> {
+		objects: PointCloudObject[]
+	}
+
 	const { partID, resourceName, cameraName }: Props = $props()
 
 	const cameraChoice = createCameraChoice(() => partID)
@@ -47,27 +53,44 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 
 	const requestedCameraName = $derived(cameraName ?? cameraChoice.cameraName)
 
-	// Object point clouds are large and slow, so they are fetched only when the button is pressed.
-	const objectsQuery = createResourceQuery(
-		client,
-		'getObjectPointClouds',
-		(): Parameters<VisionClient['getObjectPointClouds']> => [requestedCameraName],
-		{ enabled: false }
-	)
+	// A read the user asks for, so it is a mutation. A query would share its errors and loading with a live view.
+	const objectsMutation = createResourceMutation(client, 'getObjectPointClouds')
 
+	// A copy, because the mutation drops its data on each press.
+	let snapshot = $state.raw<ObjectsSnapshot>()
+	// Not the mutation's `isPending`, which resets if the vision service changes while a fetch is in flight.
+	let isGettingObjects = $state(false)
 	let hasLastFetchFailed = $state(false)
 
+	// Objects belong to the service and camera they came from, so they hide when either changes.
+	const objects = $derived(
+		snapshot?.partID === partID &&
+			snapshot.resourceName === resourceName &&
+			snapshot.cameraName === requestedCameraName
+			? snapshot.objects
+			: undefined
+	)
+
 	const statusText = $derived.by(() => {
-		if (objectsQuery.isFetching) return 'Getting object point clouds.'
+		if (isGettingObjects) return 'Getting object point clouds.'
 		return hasLastFetchFailed ? 'Get object point clouds failed' : ''
 	})
 
 	// The button stays focusable while a fetch is in flight, so a press then is dropped here.
 	async function fetchObjects() {
-		if (objectsQuery.isFetching) return
+		if (isGettingObjects) return
+		isGettingObjects = true
 		hasLastFetchFailed = false
-		const { error } = await objectsQuery.refetch()
-		hasLastFetchFailed = Boolean(error)
+		const source = { partID, resourceName, cameraName: requestedCameraName }
+		try {
+			const fetched = await objectsMutation.mutateAsync([source.cameraName])
+			snapshot = { ...source, objects: fetched }
+		} catch {
+			// The mutation's error reaches the section's indicator.
+			hasLastFetchFailed = true
+		} finally {
+			isGettingObjects = false
+		}
 	}
 </script>
 
@@ -75,14 +98,14 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 	class="min-w-0 grow flex-col gap-2"
 	method="GetObjectPointClouds"
 	api={ResourceTriplets.Vision}
-	queries={[objectsQuery]}
+	mutations={[objectsMutation]}
 >
 	<div class="flex flex-col gap-2">
 		{#if cameraName === undefined}
 			<CameraSelect choice={cameraChoice} />
 		{/if}
 		<div class="flex justify-end">
-			<HeldBack reason={objectsQuery.isFetching ? BUSY_REASON : undefined}>
+			<HeldBack reason={isGettingObjects ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
 						class="button button-dark button-compact"
@@ -103,10 +126,10 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 	</div>
 
 	<ObjectList
-		objects={objectsQuery.data ?? []}
+		objects={objects ?? []}
 		withPreview
 	/>
-	{#if objectsQuery.data === undefined}
+	{#if objects === undefined}
 		<Section.Text>
 			Press Get object point clouds to fetch. The query is large and slow.
 		</Section.Text>

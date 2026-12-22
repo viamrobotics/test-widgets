@@ -17,7 +17,7 @@ Fetches images from the camera and previews each one with its source name, MIME 
 
 	import { TextField } from '@viamrobotics/prime-controls'
 	import { CameraClient } from '@viamrobotics/sdk'
-	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
+	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import { useAddToDatasetAction } from '#lib/add-image-to-dataset.js'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
@@ -76,12 +76,8 @@ Fetches images from the camera and previews each one with its source name, MIME 
 		return hasLastFetchFailed ? 'Get images failed' : ''
 	})
 
-	const imagesQuery = createResourceQuery(
-		client,
-		'getImages',
-		() => filterArgs,
-		() => ({ enabled: false, refetchInterval: false })
-	)
+	// A read the user asks for, so it is a mutation. A query would share its errors and loading with a live view.
+	const imagesMutation = createResourceMutation(client, 'getImages')
 
 	$effect(() => revokePreviews)
 
@@ -137,13 +133,10 @@ Fetches images from the camera and previews each one with its source name, MIME 
 		isGettingImages = true
 		hasLastFetchFailed = false
 		try {
-			const { data, error } = await imagesQuery.refetch()
-			if (error || !data) {
-				hasLastFetchFailed = true
-				return
-			}
-
-			await showImages(data)
+			await showImages(await imagesMutation.mutateAsync(filterArgs))
+		} catch {
+			// The mutation's error reaches the section's indicator.
+			hasLastFetchFailed = true
 		} finally {
 			isGettingImages = false
 		}
@@ -179,7 +172,7 @@ Fetches images from the camera and previews each one with its source name, MIME 
 	class="grow flex-col gap-3"
 	method="GetImages"
 	api={ResourceTriplets.Camera}
-	queries={[imagesQuery]}
+	mutations={[imagesMutation]}
 >
 	<div class="flex flex-col gap-2">
 		<TextField

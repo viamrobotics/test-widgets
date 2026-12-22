@@ -42,7 +42,7 @@ describe('Servo GetPosition widget', () => {
 		renderSubject()
 
 		expect(screen.getByRole('progressbar')).toHaveAccessibleName('Loading')
-		expect(screen.getByRole('progressbar').closest('[aria-busy]')).toHaveAttribute(
+		expect(screen.getByRole('group', { name: 'Position' }).closest('[aria-busy]')).toHaveAttribute(
 			'aria-busy',
 			'true'
 		)

@@ -1,6 +1,6 @@
 <!--
 @component
-Fetches one point cloud from the camera and previews it, using `getPointCloud`, with an Add to dataset action. The fetch runs only on the button press, and a press during a fetch is dropped. It is a read, so it joins no conflict group. It needs a camera that reports point cloud support, which `Camera.GetProperties` shows as `supportsPcd`. It takes no config props.
+Fetches one point cloud from the camera and previews it, using `getPointCloud`, with an Add to dataset action. The fetch runs only on the button press, and a press during a fetch is dropped. The preview changes only on a press, even while a live view polls the same camera. It is a read, so it joins no conflict group. It needs a camera that reports point cloud support, which `Camera.GetProperties` shows as `supportsPcd`. It takes no config props.
 -->
 <script
 	module
@@ -11,7 +11,7 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 
 <script lang="ts">
 	import { CameraClient } from '@viamrobotics/sdk'
-	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
+	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import { useAddToDatasetAction } from '#lib/add-image-to-dataset.js'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
@@ -25,6 +25,10 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 		resourceName: string
 	}
 
+	interface PointCloudSnapshot extends Props {
+		data: Uint8Array
+	}
+
 	const { partID, resourceName }: Props = $props()
 
 	const client = createResourceClient(
@@ -33,11 +37,8 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 		() => resourceName
 	)
 
-	// Disabled so nothing is fetched until the button is pressed.
-	const pointCloudQuery = createResourceQuery(client, 'getPointCloud', () => ({
-		enabled: false,
-		refetchInterval: false,
-	}))
+	// A read the user asks for, so it is a mutation. A query would share its errors and loading with a live view.
+	const pointCloudMutation = createResourceMutation(client, 'getPointCloud')
 
 	const readAddToDatasetAction = useAddToDatasetAction(() => ({
 		partID,
@@ -45,17 +46,31 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 		methodName: 'getPointCloud',
 	}))
 
+	// A copy, because the mutation drops its data on each press.
+	let snapshot = $state.raw<PointCloudSnapshot>()
+	// Not the mutation's `isPending`, which resets if the camera changes while a fetch is in flight.
 	let isGettingPointCloud = $state(false)
 	let hasLastFetchFailed = $state(false)
+
+	// A point cloud belongs to the camera it came from, so it hides when the camera changes.
+	const pointCloud = $derived(
+		snapshot?.partID === partID && snapshot.resourceName === resourceName
+			? snapshot.data
+			: undefined
+	)
 
 	// The button stays focusable while a fetch is in flight, so a press then is dropped here.
 	async function fetchPointCloud() {
 		if (isGettingPointCloud) return
 		isGettingPointCloud = true
 		hasLastFetchFailed = false
+		const camera = { partID, resourceName }
 		try {
-			const { error } = await pointCloudQuery.refetch()
-			if (error) hasLastFetchFailed = true
+			const data = await pointCloudMutation.mutateAsync([])
+			snapshot = { ...camera, data }
+		} catch {
+			// The mutation's error reaches the section's indicator.
+			hasLastFetchFailed = true
 		} finally {
 			isGettingPointCloud = false
 		}
@@ -71,7 +86,7 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 	class="grow flex-col gap-3"
 	method="GetPointCloud"
 	api={ResourceTriplets.Camera}
-	queries={[pointCloudQuery]}
+	mutations={[pointCloudMutation]}
 >
 	<div class="flex flex-col gap-2">
 		<HeldBack reason={isGettingPointCloud ? BUSY_REASON : undefined}>
@@ -95,10 +110,10 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 		<StatusLine text={statusText} />
 	</div>
 
-	{#if pointCloudQuery.data !== undefined}
+	{#if pointCloud !== undefined}
 		<PcdWidget
 			label={resourceName}
-			data={pointCloudQuery.data}
+			data={pointCloud}
 			addToDataset={readAddToDatasetAction()}
 		/>
 	{/if}

@@ -21,7 +21,9 @@
 		title="Quick move"
 		{sectionErrors}
 	>
-		<button type="button">Forward</button>
+		<Section.Body isLoading={sectionErrors.isLoading}>
+			<button type="button">Forward</button>
+		</Section.Body>
 	</ControlSection>
 {/snippet}
 
@@ -31,6 +33,7 @@
 			<h3><Section.Method /></h3>
 			<Section.Docs />
 			<Section.Errors />
+			<Section.Loading />
 		</div>
 		<div data-testid="pane-body">
 			{#if showBody}

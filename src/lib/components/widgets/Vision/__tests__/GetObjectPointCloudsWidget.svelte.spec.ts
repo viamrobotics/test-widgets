@@ -2,14 +2,14 @@ import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { VisionClient } from '@viamrobotics/sdk'
 import {
-	holdRefetches,
+	mutationCall,
+	mutationCalls,
 	type QueryData,
-	queryRequest,
-	refetchCall,
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetObjectPointCloudsWidget.svelte'
@@ -21,23 +21,33 @@ import {
 
 const props = { partID: 'test-part', resourceName: 'test-vision' }
 
-function objectsQuery() {
-	return queryRequest('getObjectPointClouds')
-}
-
 function queryButton() {
 	return screen.getByRole('button', { name: 'Get object point clouds' })
 }
 
-async function renderFetched(objects: Parameters<typeof stageObjects>[0]) {
-	stageObjects(objects)
-	const view = render(Subject, { props })
+async function fetchObjects(objects: QueryData<VisionClient, 'getObjectPointClouds'>) {
 	await userEvent.click(queryButton())
+	await mutationCall('getObjectPointClouds').resolve(objects)
+}
+
+async function renderFetched(objects: Parameters<typeof fetchObjects>[0]) {
+	const view = render(Subject, { props })
+	await fetchObjects(objects)
 	return view
 }
 
-function stageObjects(data: QueryData<VisionClient, 'getObjectPointClouds'>) {
-	stageQuery(VisionClient, 'getObjectPointClouds', { data })
+// Every live feed of the service and camera reads the one query for its objects.
+async function landLiveRound(
+	round: Parameters<typeof stageQuery<VisionClient, 'getObjectPointClouds'>>[2] = {
+		data: [objectWithBoxAndSphere, objectWithMissingValues],
+	}
+) {
+	stageQuery(VisionClient, 'getObjectPointClouds', round)
+	await tick()
+}
+
+function previewButtons() {
+	return screen.queryAllByRole('button', { name: /^Preview Object/u })
 }
 
 vi.mock(
@@ -56,12 +66,11 @@ describe('<GetObjectPointCloudsWidget>', () => {
 	it('fetches nothing until Get object point clouds is pressed', async () => {
 		render(Subject, { props })
 
-		expect(objectsQuery().options.enabled).toBe(false)
-		expect(objectsQuery().fetches).toBe(0)
+		expect(mutationCalls(), 'before the press').toEqual([])
 
 		await userEvent.click(queryButton())
 
-		expect(objectsQuery().fetches).toBe(1)
+		expect(mutationCalls()).toHaveLength(1)
 	})
 
 	it('reads Objects as - with the fetch hint before a fetch', () => {
@@ -80,25 +89,31 @@ describe('<GetObjectPointCloudsWidget>', () => {
 		expect(screen.queryByText(/Press Get object point clouds/u)).not.toBeInTheDocument()
 	})
 
-	it('renders its own Camera row and sends the first camera by default', () => {
+	it('renders its own Camera row and sends the first camera by default', async () => {
 		render(Subject, { props })
 
+		await userEvent.click(queryButton())
+
 		expect(screen.getByRole('combobox', { name: 'Camera' })).toBeInTheDocument()
-		expect(objectsQuery().args).toEqual(['cam-1'])
+		expect(mutationCall('getObjectPointClouds').args).toEqual(['cam-1'])
 	})
 
-	it('hides the Camera row and sends cameraName when a host sets it', () => {
+	it('hides the Camera row and sends cameraName when a host sets it', async () => {
 		render(Subject, { props: { ...props, cameraName: 'cam-2' } })
 
+		await userEvent.click(queryButton())
+
 		expect(screen.queryByRole('combobox', { name: 'Camera' })).not.toBeInTheDocument()
-		expect(objectsQuery().args).toEqual(['cam-2'])
+		expect(mutationCall('getObjectPointClouds').args).toEqual(['cam-2'])
 	})
 
-	it('sends the empty name for the default camera when a host sets it', () => {
+	it('sends the empty name for the default camera when a host sets it', async () => {
 		render(Subject, { props: { ...props, cameraName: '' } })
 
+		await userEvent.click(queryButton())
+
 		expect(screen.queryByRole('combobox', { name: 'Camera' })).not.toBeInTheDocument()
-		expect(objectsQuery().args).toEqual([''])
+		expect(mutationCall('getObjectPointClouds').args).toEqual([''])
 	})
 
 	it('lists each object with its point count and its geometry folders', async () => {
@@ -121,6 +136,46 @@ describe('<GetObjectPointCloudsWidget>', () => {
 		)
 
 		expect(within(second).getByRole('button', { name: 'bare (box)' })).toBeInTheDocument()
+	})
+
+	it('keeps the fetched objects when a live feed reads the same camera', async () => {
+		await renderFetched([objectWithNoPoints])
+		await vi.waitFor(() => expect(previewButtons()).toHaveLength(1))
+
+		await landLiveRound()
+
+		expect(previewButtons()).toHaveLength(1)
+	})
+
+	it('replaces the objects on the next press', async () => {
+		await renderFetched([objectWithNoPoints])
+		await landLiveRound()
+
+		await fetchObjects([objectWithBoxAndSphere, objectWithMissingValues])
+
+		await vi.waitFor(() => expect(previewButtons()).toHaveLength(2))
+	})
+
+	it('stays ready to press while a live feed reads the same camera', async () => {
+		await renderFetched([objectWithNoPoints])
+
+		await landLiveRound({ data: [objectWithNoPoints], refetching: true })
+
+		expect(queryButton()).not.toBeDisabled()
+		expect(screen.getByTestId('status-line')).not.toHaveTextContent('Getting object point clouds.')
+	})
+
+	it.each([
+		{ changed: 'camera', next: { cameraName: 'cam-2' } },
+		{ changed: 'vision service', next: { resourceName: 'other-vision' } },
+	])('drops the objects when the $changed changes', async ({ next }) => {
+		const { rerender } = render(Subject, { props: { ...props, cameraName: 'cam-1' } })
+		await fetchObjects([objectWithNoPoints])
+		await vi.waitFor(() => expect(previewButtons()).toHaveLength(1))
+
+		await rerender(next)
+
+		expect(previewButtons()).toHaveLength(0)
 	})
 
 	it('draws no scene until an object is previewed', async () => {
@@ -162,11 +217,7 @@ describe('<GetObjectPointCloudsWidget>', () => {
 	})
 
 	it('holds Get object point clouds back while a fetch is in flight', async () => {
-		holdRefetches('getObjectPointClouds')
-		stageObjects([objectWithNoPoints])
-		render(Subject, { props })
-		await userEvent.click(queryButton())
-		await refetchCall('getObjectPointClouds').resolve()
+		await renderFetched([objectWithNoPoints])
 		const button = queryButton()
 		await userEvent.click(button)
 
@@ -179,25 +230,30 @@ describe('<GetObjectPointCloudsWidget>', () => {
 			'Wait for the object point clouds in flight to finish.'
 		)
 
-		expect(objectsQuery().fetches).toBe(2)
+		expect(mutationCalls()).toHaveLength(2)
 	})
 
 	it('says it is getting object point clouds while a fetch is in flight', async () => {
-		holdRefetches('getObjectPointClouds')
-		stageObjects([objectWithNoPoints])
-		render(Subject, { props })
-		await userEvent.click(queryButton())
-		await refetchCall('getObjectPointClouds').resolve()
+		await renderFetched([objectWithNoPoints])
 		await userEvent.click(queryButton())
 
 		expect(screen.getByTestId('status-line')).toHaveTextContent('Getting object point clouds.')
 	})
 
-	it('shows the query error in the section error indicator', async () => {
-		holdRefetches('getObjectPointClouds')
+	it('shows no error when a live feed of the same camera fails', async () => {
+		await renderFetched([objectWithNoPoints])
+
+		await landLiveRound({ error: new Error('no camera') })
+
+		expect(
+			screen.getByRole('button', { name: 'GetObjectPointClouds: No errors' })
+		).toBeInTheDocument()
+	})
+
+	it('shows the error of a failed fetch in the section error indicator', async () => {
 		render(Subject, { props })
 		await userEvent.click(queryButton())
-		await refetchCall('getObjectPointClouds').reject(new Error('no camera'))
+		await mutationCall('getObjectPointClouds').reject(new Error('no camera'))
 
 		expect(
 			screen.getByRole('button', { name: 'GetObjectPointClouds: 1 error, copy to clipboard' })
@@ -205,10 +261,10 @@ describe('<GetObjectPointCloudsWidget>', () => {
 	})
 
 	it('says a failed fetch failed', async () => {
-		stageQuery(VisionClient, 'getObjectPointClouds', { error: new Error('no camera') })
 		render(Subject, { props })
-
 		await userEvent.click(queryButton())
+
+		await mutationCall('getObjectPointClouds').reject(new Error('no camera'))
 
 		await vi.waitFor(() =>
 			expect(screen.getByTestId('status-line')).toHaveTextContent('Get object point clouds failed')

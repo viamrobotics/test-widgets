@@ -155,6 +155,27 @@ describe('<Section.Loading>', () => {
 	})
 })
 
+describe('<Section.Loading> above a <ControlSection>', () => {
+	it("draws the control's first load in the host header, and nowhere else", () => {
+		render(HostedControl, { queries: [loadingQuery()] })
+
+		expect(header().getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+		expect(body().queryByRole('progressbar')).not.toBeInTheDocument()
+		expect(body().getByRole('button', { name: 'Forward' }).closest('[aria-busy]')).toHaveAttribute(
+			'aria-busy',
+			'true'
+		)
+	})
+
+	it('hides once the control has loaded', async () => {
+		const { rerender } = render(HostedControl, { queries: [loadingQuery()] })
+
+		await rerender({ queries: [successQuery()] })
+
+		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+	})
+})
+
 describe('createSectionScope through a host <Section.Scope>', () => {
 	it("keeps the scope's own method over the method a section registers", () => {
 		render(Hosted, { scopeMethod: 'GetPosition' })

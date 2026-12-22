@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import Lookup from './fixtures/ResourceWidgetStateLookup.svelte'
 import LookupProbe from './fixtures/ResourceWidgetStateLookupProbe.svelte'
+import NestedProviders from './fixtures/ResourceWidgetStateNestedProviders.svelte'
 import Pair from './fixtures/ResourceWidgetStatePair.svelte'
 import Probe, { createdCount } from './fixtures/ResourceWidgetStateProbe.svelte'
 import TwoProviders from './fixtures/ResourceWidgetStateTwoProviders.svelte'
@@ -46,6 +47,14 @@ describe('defineResourceState', () => {
 		render(TwoProviders, { partID: 'part-1', resourceName: 'arm-1', onstate })
 
 		expect(states.get('first')).not.toBe(states.get('second'))
+	})
+
+	it('shares one state for the same resource with a provider nested in another', () => {
+		const { states, onstate } = collectStates()
+
+		render(NestedProviders, { partID: 'part-1', resourceName: 'arm-1', onstate })
+
+		expect(states.get('inner')).toBe(states.get('outer'))
 	})
 
 	it('keeps a state after the widget that first asked for it unmounts', async () => {

@@ -67,7 +67,8 @@ describe('Motor IsPowered widget', () => {
 	it('draws a dash readout under a busy loading bar before the first reply', () => {
 		renderSubject()
 
-		expect(screen.getByRole('progressbar').closest('[aria-busy]')).toHaveAttribute(
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+		expect(screen.getByRole('group', { name: 'Power' }).closest('[aria-busy]')).toHaveAttribute(
 			'aria-busy',
 			'true'
 		)

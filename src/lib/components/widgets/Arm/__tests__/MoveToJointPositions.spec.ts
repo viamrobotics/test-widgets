@@ -2,6 +2,7 @@ import type { ComponentProps } from 'svelte'
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { createHoldCancelSignal } from '#lib/components/hold-cancel-signal.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { JointLimit } from '../joint-position-limits'
@@ -22,6 +23,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 	return render(Subject, {
 		positions: [],
 		moveToJointPositions: vi.fn(),
+		holdCancel: createHoldCancelSignal(),
 		jointLimitsDegrees: jointLimitsForCount(positions.length),
 		...props,
 	})

@@ -5,11 +5,11 @@ import userEvent from '@testing-library/user-event'
 import { CameraClient, commonApi } from '@viamrobotics/sdk'
 import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import {
-	holdRefetches,
-	queryRequest,
-	refetchCall,
+	mutationCall,
+	mutationCalls,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetImagesWidget.svelte'
@@ -54,10 +54,6 @@ function singleResponse(sourceName: string, mimeType: string, image: Uint8Array)
 	}
 }
 
-function stageImages(data: ImagesResponse) {
-	stageQuery(CameraClient, 'getImages', { data })
-}
-
 async function encodePng(width: number, height: number): Promise<Uint8Array> {
 	const canvas = document.createElement('canvas')
 	canvas.width = width
@@ -74,12 +70,15 @@ function pressGetImages() {
 	return userEvent.click(screen.getByRole('button', { name: 'Get images' }))
 }
 
-async function renderWithFetchInFlight() {
-	stageImages(twoSourceResponse())
-	render(Host, { props: { widget: Subject } })
+async function fetchImages(response: ImagesResponse) {
 	await pressGetImages()
+	await mutationCall('getImages').resolve(response)
+}
+
+async function renderWithFetchInFlight() {
+	render(Host, { props: { widget: Subject } })
+	await fetchImages(twoSourceResponse())
 	await screen.findByRole('group', { name: 'GetImages color' })
-	holdRefetches('getImages')
 	await pressGetImages()
 }
 
@@ -96,11 +95,9 @@ vi.mock('@viamrobotics/svelte-sdk', async () => ({
 
 describe('Camera GetImages widget', () => {
 	it('fetches nothing before Get images is pressed', () => {
-		stageImages(twoSourceResponse())
-
 		render(Host, { props: { widget: Subject } })
 
-		expect(queryRequest('getImages').fetches).toBe(0)
+		expect(mutationCalls()).toEqual([])
 	})
 
 	it('says no images were fetched before the first response', () => {
@@ -111,10 +108,9 @@ describe('Camera GetImages widget', () => {
 	})
 
 	it('draws one frame per returned image with its metadata line', async () => {
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
 
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 
 		expect(await screen.findByRole('group', { name: 'GetImages color' })).toBeInTheDocument()
 		expect(screen.getByRole('group', { name: 'GetImages depth' })).toBeInTheDocument()
@@ -124,20 +120,21 @@ describe('Camera GetImages widget', () => {
 	})
 
 	it('reads - for the epoch capture time the SDK puts in for a missing one', async () => {
-		stageImages({ ...twoSourceResponse(), metadata: { capturedAt: timestampOf(new Date(0)) } })
 		render(Host, { props: { widget: Subject } })
 
-		await pressGetImages()
+		await fetchImages({
+			...twoSourceResponse(),
+			metadata: { capturedAt: timestampOf(new Date(0)) },
+		})
 
 		expect(await screen.findByText('color · image/jpeg · -')).toBeInTheDocument()
 		expect(screen.getByText('depth · image/png · -')).toBeInTheDocument()
 	})
 
 	it("keeps the drawn frames' preview URLs readable", async () => {
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
 
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 		const [first] = await screen.findAllByRole('img')
 
 		const response = await fetch(first?.getAttribute('src') ?? '')
@@ -145,22 +142,20 @@ describe('Camera GetImages widget', () => {
 	})
 
 	it("revokes the drawn frames' preview URLs on the next fetch", async () => {
-		stageImages(twoSourceResponse())
 		const revoke = vi.spyOn(URL, 'revokeObjectURL')
 		render(Host, { props: { widget: Subject } })
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 		const images = await screen.findAllByRole('img')
 		const drawn = images.map((image) => image.getAttribute('src'))
 
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 
 		await vi.waitFor(() => expect(revoke.mock.calls.flat()).toEqual(drawn))
 	})
 
 	it("holds a loaded image's own width and height as the frame ratio", async () => {
-		stageImages(singleResponse('color', 'image/png', await encodePng(4, 2)))
 		render(Host, { props: { widget: Subject } })
-		await pressGetImages()
+		await fetchImages(singleResponse('color', 'image/png', await encodePng(4, 2)))
 		const frame = await screen.findByRole('group', { name: 'GetImages color' })
 		expect(frameBox(frame).style.aspectRatio, 'before the image loads').toBe('16 / 9')
 
@@ -168,10 +163,11 @@ describe('Camera GetImages widget', () => {
 	})
 
 	it('draws a Viam depth frame as a PNG preview', async () => {
-		stageImages(singleResponse('depth', VIAM_DEPTH_MIME_TYPE, encodeDepthFrame(2, 1, [100, 200])))
 		render(Host, { props: { widget: Subject } })
 
-		await pressGetImages()
+		await fetchImages(
+			singleResponse('depth', VIAM_DEPTH_MIME_TYPE, encodeDepthFrame(2, 1, [100, 200]))
+		)
 
 		const preview = await screen.findByRole('img', { name: 'depth image' })
 		const response = await fetch(preview.getAttribute('src') ?? '')
@@ -180,10 +176,9 @@ describe('Camera GetImages widget', () => {
 	})
 
 	it('says a Viam depth frame it cannot decode cannot be previewed', async () => {
-		stageImages(singleResponse('depth', VIAM_DEPTH_MIME_TYPE, colorBytes))
 		render(Host, { props: { widget: Subject } })
 
-		await pressGetImages()
+		await fetchImages(singleResponse('depth', VIAM_DEPTH_MIME_TYPE, colorBytes))
 
 		expect(await screen.findByText('This image cannot be previewed')).toBeInTheDocument()
 		expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -204,9 +199,8 @@ describe('Camera GetImages widget', () => {
 			downloads.push(this.download)
 		})
 
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 		await screen.findByRole('group', { name: 'GetImages depth' })
 		const depthFrame = within(openFrameOptions('GetImages depth'))
 
@@ -224,9 +218,8 @@ describe('Camera GetImages widget', () => {
 	it('adds a depth frame to the dataset with its own mime type', async () => {
 		const user = userEvent.setup()
 		const onaddimage = vi.fn<(imageData: ImageData) => void>()
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject, onaddimage } })
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 
 		await screen.findByRole('group', { name: 'GetImages depth' })
 		const depthFrame = within(openFrameOptions('GetImages depth'))
@@ -246,24 +239,33 @@ describe('Camera GetImages widget', () => {
 	})
 
 	it('hides Add to dataset when the app provides no dataset context', async () => {
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
 
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 
 		await screen.findByRole('group', { name: 'GetImages color' })
 		const options = within(openFrameOptions('GetImages color'))
 		expect(options.queryByRole('button', { name: 'Add to dataset' })).not.toBeInTheDocument()
 	})
 
-	it('writes Get images failed to the status line when the fetch returns an error', async () => {
-		stageQuery(CameraClient, 'getImages', { error: new Error('no images') })
+	it('writes Get images failed to the status line when the fetch fails', async () => {
 		render(Host, { props: { widget: Subject } })
-
 		await pressGetImages()
+
+		await mutationCall('getImages').reject(new Error('no images'))
 
 		expect(await screen.findByText('Get images failed')).toBeInTheDocument()
 		expect(screen.getByText('No images yet. Press Get images to fetch them.')).toBeInTheDocument()
+	})
+
+	it('shows no error when a live feed of the same camera fails', async () => {
+		render(Host, { props: { widget: Subject } })
+		await fetchImages(twoSourceResponse())
+
+		stageQuery(CameraClient, 'getImages', { error: new Error('no images') })
+		await tick()
+
+		expect(screen.getByRole('button', { name: 'GetImages: No errors' })).toBeInTheDocument()
 	})
 
 	it('says Getting images. while a fetch is in flight', async () => {
@@ -277,7 +279,7 @@ describe('Camera GetImages widget', () => {
 
 		await pressGetImages()
 
-		expect(queryRequest('getImages').fetches).toBe(2)
+		expect(mutationCalls()).toHaveLength(2)
 	})
 
 	it('holds Get images back with its reason while a fetch is in flight', async () => {
@@ -291,25 +293,20 @@ describe('Camera GetImages widget', () => {
 	})
 
 	it('releases Get images once the fetch settles', async () => {
-		holdRefetches('getImages')
 		render(Host, { props: { widget: Subject } })
-		await pressGetImages()
-		stageImages(twoSourceResponse())
 
-		await refetchCall('getImages').resolve()
+		await fetchImages(twoSourceResponse())
 
 		await screen.findByRole('group', { name: 'GetImages color' })
 		expect(screen.getByRole('button', { name: 'Get images' })).not.toBeDisabled()
 	})
 
 	it('replaces the earlier frames with the frames of a later fetch', async () => {
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 		await screen.findByRole('group', { name: 'GetImages color' })
-		stageImages(singleResponse('thermal', 'image/jpeg', colorBytes))
 
-		await pressGetImages()
+		await fetchImages(singleResponse('thermal', 'image/jpeg', colorBytes))
 
 		await screen.findByRole('group', { name: 'GetImages thermal' })
 		expect(screen.queryByRole('group', { name: 'GetImages color' })).not.toBeInTheDocument()
@@ -324,47 +321,43 @@ describe('Camera GetImages widget', () => {
 	})
 
 	it('asks for every source while the Sources field is empty', async () => {
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
 		expect(screen.getByRole('textbox', { name: 'Sources' })).toHaveValue('')
 
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 
-		expect(queryRequest('getImages').args).toEqual([])
+		expect(mutationCall('getImages').args).toEqual([])
 	})
 
 	it('splits typed source names on commas, trims them, and drops empty ones', async () => {
 		const user = userEvent.setup()
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
 
 		await user.type(screen.getByRole('textbox', { name: 'Sources' }), ' depth , thermal,, ')
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 
-		expect(queryRequest('getImages').args).toEqual([['depth', 'thermal']])
+		expect(mutationCall('getImages').args).toEqual([['depth', 'thermal']])
 	})
 
 	it('asks for every source again once the field is cleared', async () => {
 		const user = userEvent.setup()
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
 		const sources = screen.getByRole('textbox', { name: 'Sources' })
 		await user.type(sources, 'depth')
-		await pressGetImages()
-		expect(queryRequest('getImages').args, 'after the first fetch').toEqual([['depth']])
+		await fetchImages(twoSourceResponse())
+		expect(mutationCall('getImages').args, 'after the first fetch').toEqual([['depth']])
 
 		await user.clear(sources)
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 
-		expect(queryRequest('getImages').args).toEqual([])
+		expect(mutationCall('getImages').args).toEqual([])
 	})
 })
 
 describe('Camera GetImages widget in a 320 px pane', () => {
 	it('fits two returned frames within the pane', async () => {
-		stageImages(twoSourceResponse())
 		render(Host, { props: { widget: Subject } })
-		await pressGetImages()
+		await fetchImages(twoSourceResponse())
 
 		const frame = await screen.findByRole('group', { name: 'GetImages color' })
 		await document.fonts.ready

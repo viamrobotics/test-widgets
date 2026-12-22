@@ -52,12 +52,10 @@ describe('Motor GetPosition widget', () => {
 	it('draws a dash readout under a busy loading bar before the first position reply', () => {
 		renderSubject()
 
-		expect(screen.getByRole('progressbar').closest('[aria-busy]')).toHaveAttribute(
-			'aria-busy',
-			'true'
-		)
-
-		expect(screen.getByRole('group', { name: 'Position' })).toHaveTextContent('-')
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
+		const readout = screen.getByRole('group', { name: 'Position' })
+		expect(readout).toHaveTextContent('-')
+		expect(readout.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
 	})
 
 	it('shows - and no rev unit when the motor does not report position', () => {
