@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the task is idle or running as a badge, with its progress beside it, using `getTaskStatus`. The progress draws only while the task reports a fraction. `Task.GetTaskStatus` shows the rest of the reply. It polls every 500 ms. While a `Task.GetTaskStatus` for the same task is mounted, it draws from that widget's reads, and says so when they are paused. It only reads, so it joins no conflict group.
+Shows whether the task is idle or running as a badge, with its progress below it, using `getTaskStatus`. The progress draws only while the task reports a fraction. `Task.GetTaskStatus` shows the rest of the reply. It polls every 500 ms. While a `Task.GetTaskStatus` for the same task is mounted, it draws from that widget's reads, and says so when they are paused. It only reads, so it joins no conflict group.
 -->
 <script lang="ts">
 	import { Progress } from '@viamrobotics/prime-ui'
@@ -62,29 +62,34 @@ Shows whether the task is idle or running as a badge, with its progress beside i
 	{sectionErrors}
 >
 	<Section.Body isLoading={sectionErrors.isLoading}>
-		<div class="flex items-center gap-2">
-			<span
-				class={['badge', phaseTone]}
-				role="status"
-			>
-				{phaseText}
-			</span>
-			{#if progressPercent !== undefined}
-				<Progress
-					value={progressPercent}
-					label="Task progress"
-					class="w-12 shrink-0"
-				/>
+		<div class="flex flex-col gap-2">
+			<div class="flex items-center gap-2">
 				<span
-					class="font-roboto-mono text-default text-xs"
-					aria-hidden="true"
+					class={['badge', phaseTone]}
+					role="status"
 				>
-					{formatNumeric(progressPercent, 0)}%
+					{phaseText}
 				</span>
-			{/if}
+				{#if isPaused}
+					<span class="text-subtle-2 text-xs">Updates paused</span>
+				{/if}
+			</div>
+			<!-- The line keeps its height with no progress, so nothing moves when a run starts or ends. -->
+			<div class="flex h-4 items-center gap-2">
+				{#if progressPercent !== undefined}
+					<Progress
+						value={progressPercent}
+						label="Task progress"
+						class="min-w-12 grow"
+					/>
+					<span
+						class="font-roboto-mono text-default w-8 shrink-0 text-right text-xs"
+						aria-hidden="true"
+					>
+						{formatNumeric(progressPercent, 0)}%
+					</span>
+				{/if}
+			</div>
 		</div>
-		{#if isPaused}
-			<p class="text-subtle-2 text-xs">Updates paused</p>
-		{/if}
 	</Section.Body>
 </ControlSection>

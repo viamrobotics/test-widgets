@@ -6,6 +6,7 @@ import {
 	queryRequests,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
@@ -147,13 +148,19 @@ describe('Task Status', () => {
 
 	it('says updates are paused only while GetTaskStatus is paused', async () => {
 		render(InWidgetsProvider, { props: { component: [Subject, GetTaskStatusWidget], props } })
-		expect(screen.queryByText('Updates paused', { selector: 'p' })).not.toBeInTheDocument()
+		expect(
+			screen.queryByText('Updates paused', { selector: ':not([role=status])' })
+		).not.toBeInTheDocument()
 
 		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		expect(screen.getByText('Updates paused', { selector: 'p' })).toBeInTheDocument()
+		expect(
+			screen.getByText('Updates paused', { selector: ':not([role=status])' })
+		).toBeInTheDocument()
 
 		await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
-		expect(screen.queryByText('Updates paused', { selector: 'p' })).not.toBeInTheDocument()
+		expect(
+			screen.queryByText('Updates paused', { selector: ':not([role=status])' })
+		).not.toBeInTheDocument()
 	})
 
 	it('drops the paused note once the paused GetTaskStatus unmounts', async () => {
@@ -164,7 +171,9 @@ describe('Task Status', () => {
 
 		await rerender({ component: [Subject] })
 
-		expect(screen.queryByText('Updates paused', { selector: 'p' })).not.toBeInTheDocument()
+		expect(
+			screen.queryByText('Updates paused', { selector: ':not([role=status])' })
+		).not.toBeInTheDocument()
 	})
 
 	it('keeps its own poll beside a GetTaskStatus for another task', () => {
@@ -175,6 +184,22 @@ describe('Task Status', () => {
 })
 
 describe('Task Status in a 320 px pane', () => {
+	it('keeps its height and the place of its badge when progress appears', async () => {
+		stagePhase(taskApi.Phase.IDLE)
+		const { root } = await renderInPane(Subject)
+		const heightBefore = root.getBoundingClientRect().height
+		const badgeBefore = screen.getByText('Idle').getBoundingClientRect()
+
+		stagePhase(taskApi.Phase.RUNNING, 1)
+		await tick()
+
+		const bar = screen.getByRole('progressbar', { name: 'Task progress' }).getBoundingClientRect()
+		const badge = screen.getByText('Running').getBoundingClientRect()
+		expect(root.getBoundingClientRect().height, 'the widget height').toBe(heightBefore)
+		expect(badge.top, 'the badge top').toBe(badgeBefore.top)
+		expect(bar.top, 'the bar is below the badge').toBeGreaterThanOrEqual(badge.bottom)
+	})
+
 	it('does not scroll horizontally at full progress', async () => {
 		stagePhase(taskApi.Phase.RUNNING, 1)
 
