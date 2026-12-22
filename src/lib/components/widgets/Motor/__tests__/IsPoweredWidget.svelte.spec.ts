@@ -21,10 +21,6 @@ vi.mock(
 )
 
 describe('Motor IsPowered widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('renders the IsPowered section heading', () => {
 		renderSubject()
 
@@ -95,7 +91,6 @@ describe('Motor IsPowered widget', () => {
 
 describe('Motor IsPowered widget in a 320 px pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(MotorClient, 'isPowered', { data: [true, 1] })
 	})
 

@@ -14,6 +14,11 @@ import Subject from '../TaskStatusPill.svelte'
 
 const props = { partID: 'test-part', resourceName: 'test-task' }
 
+const otherTaskStatus = {
+	component: GetTaskStatusWidget,
+	props: { ...props, resourceName: 'other-task' },
+}
+
 function stagePhase(phase: taskApi.Phase, fraction?: number) {
 	stageQuery(TaskClient, 'getTaskStatus', {
 		data: new taskApi.GetTaskStatusResponse({
@@ -110,13 +115,60 @@ describe('Task Status', () => {
 		expect(pollIntervals(), 'after Pause').toEqual([false, false])
 	})
 
-	it('keeps its own poll beside a GetTaskStatus for another task', () => {
-		const other = {
-			component: GetTaskStatusWidget,
-			props: { ...props, resourceName: 'other-task' },
-		}
+	it('polls every 500 ms again once GetTaskStatus unmounts', async () => {
+		const { rerender } = render(InWidgetsProvider, {
+			props: { component: [Subject, GetTaskStatusWidget], props },
+		})
 
-		render(InWidgetsProvider, { props: { component: [Subject, other], props } })
+		await rerender({ component: [Subject] })
+
+		expect(pollIntervals().at(0)).toBe(500)
+	})
+
+	it('stays off its own poll while one of two GetTaskStatus widgets is still mounted', async () => {
+		const { rerender } = render(InWidgetsProvider, {
+			props: { component: [Subject, GetTaskStatusWidget, GetTaskStatusWidget], props },
+		})
+
+		await rerender({ component: [Subject, GetTaskStatusWidget] })
+
+		expect(pollIntervals().at(0)).toBe(false)
+	})
+
+	it('polls again once GetTaskStatus moves to another task', async () => {
+		const { rerender } = render(InWidgetsProvider, {
+			props: { component: [Subject, GetTaskStatusWidget], props },
+		})
+
+		await rerender({ component: [Subject, otherTaskStatus] })
+
+		expect(pollIntervals().at(0)).toBe(500)
+	})
+
+	it('says updates are paused only while GetTaskStatus is paused', async () => {
+		render(InWidgetsProvider, { props: { component: [Subject, GetTaskStatusWidget], props } })
+		expect(screen.queryByText('Updates paused', { selector: 'p' })).not.toBeInTheDocument()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+		expect(screen.getByText('Updates paused', { selector: 'p' })).toBeInTheDocument()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
+		expect(screen.queryByText('Updates paused', { selector: 'p' })).not.toBeInTheDocument()
+	})
+
+	it('drops the paused note once the paused GetTaskStatus unmounts', async () => {
+		const { rerender } = render(InWidgetsProvider, {
+			props: { component: [Subject, GetTaskStatusWidget], props },
+		})
+		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+
+		await rerender({ component: [Subject] })
+
+		expect(screen.queryByText('Updates paused', { selector: 'p' })).not.toBeInTheDocument()
+	})
+
+	it('keeps its own poll beside a GetTaskStatus for another task', () => {
+		render(InWidgetsProvider, { props: { component: [Subject, otherTaskStatus], props } })
 
 		expect(pollIntervals()).toEqual([500, 1000])
 	})

@@ -21,10 +21,6 @@ vi.mock(
 )
 
 describe('Motor IsMoving widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('reads isMoving from its motor and shows the answer', () => {
 		stageQuery(MotorClient, 'isMoving', { data: true })
 
@@ -41,7 +37,6 @@ describe('Motor IsMoving widget', () => {
 
 describe('Motor IsMoving widget in a 320 px pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(MotorClient, 'isMoving', { data: true })
 	})
 

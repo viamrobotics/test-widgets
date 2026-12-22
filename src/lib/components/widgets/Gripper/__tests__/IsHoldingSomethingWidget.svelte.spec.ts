@@ -22,7 +22,6 @@ vi.mock(
 
 describe('Gripper IsHoldingSomething', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(GripperClient, 'isHoldingSomething', { data: false })
 	})
 

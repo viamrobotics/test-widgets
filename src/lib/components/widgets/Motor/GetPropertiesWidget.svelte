@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the motor reports its position, using `getProperties`. Other motor widgets read the same answer to decide what they offer. It reads once, and Refresh reads again. It is a read, so it joins no conflict group.
+Shows whether the motor reports its position, using `getProperties`. Other motor widgets read the same answer to decide what they offer. It reads once, retrying until the first answer, and Refresh reads again. It is a read, so it joins no conflict group.
 -->
 <script lang="ts">
 	import { StatusDot } from '@viamrobotics/prime-ui'
@@ -9,6 +9,7 @@ Shows whether the motor reports its position, using `getProperties`. Other motor
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	interface Props {
@@ -28,6 +29,7 @@ Shows whether the motor reports its position, using `getProperties`. Other motor
 
 	// The properties do not change while the motor runs, so they are read once.
 	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(propertiesQuery)
 
 	const positionReporting = $derived(propertiesQuery.data?.positionReporting)
 

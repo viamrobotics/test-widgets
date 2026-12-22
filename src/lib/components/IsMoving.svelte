@@ -54,7 +54,7 @@
 	{api}
 >
 	<span
-		class={['badge w-fit', isMoving && 'badge-success']}
+		class={['badge w-fit', isMoving ? 'badge-success' : 'badge-neutral']}
 		role="status"
 	>
 		{stateText}

@@ -5,7 +5,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPropertiesWidget.svelte'
@@ -41,10 +41,6 @@ vi.mock(
 )
 
 describe('MovementSensor GetProperties widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('reads getProperties once, without polling', () => {
 		stageProperties({})
 		renderSubject()

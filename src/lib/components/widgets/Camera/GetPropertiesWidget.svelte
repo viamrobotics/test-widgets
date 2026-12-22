@@ -1,6 +1,6 @@
 <!--
 @component
-Shows what the camera supports, using `getProperties`: point cloud support, frame rate, MIME types, intrinsics, and distortion. It is a read, so it joins no conflict group. It reads once, and Refresh reads again. It takes no config props.
+Shows what the camera supports, using `getProperties`: point cloud support, frame rate, MIME types, intrinsics, and distortion. It is a read, so it joins no conflict group. It reads once, retrying until the first answer, and Refresh reads again. It takes no config props.
 -->
 <script lang="ts">
 	import { CameraClient } from '@viamrobotics/sdk'
@@ -9,6 +9,7 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import SupportRow from '#lib/components/SupportRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -27,6 +28,7 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 
 	// The properties do not change while the camera runs, so they are read once.
 	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(propertiesQuery)
 
 	const properties = $derived(propertiesQuery.data)
 	const intrinsics = $derived(properties?.intrinsicParameters)

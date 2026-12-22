@@ -4,7 +4,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../IsMovingWidget.svelte'
@@ -21,10 +21,6 @@ vi.mock(
 )
 
 describe('Base IsMoving widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('reads isMoving from its base and shows the answer', () => {
 		stageQuery(BaseClient, 'isMoving', { data: true })
 

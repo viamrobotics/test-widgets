@@ -218,6 +218,21 @@ describe('resourceWidgets sizes at the class floor', () => {
 			}
 		)
 
+		// DoCommand draws no heading to measure.
+		it.each(classFloorCases.filter(({ key }) => key !== 'doCommand'))(
+			'draws the heading of $triplet $key flush with its box, since the host adds the padding',
+			async (testCase) => {
+				stageReads(testCase)
+
+				const box = await renderAt(testCase, WIDTH_CLASS_PX[testCase.definition.size.width.min])
+
+				const heading = box.querySelector('h2, h3, h4')
+				const insetPx =
+					(heading?.getBoundingClientRect().left ?? Number.NaN) - box.getBoundingClientRect().left
+				expect(Math.round(insetPx)).toBe(0)
+			}
+		)
+
 		it.each(classFloorCases)(
 			'renders $triplet $key inside its $definition.size.height height band',
 			async (testCase) => {

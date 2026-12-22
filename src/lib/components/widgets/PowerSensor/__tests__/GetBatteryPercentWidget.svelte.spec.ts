@@ -33,7 +33,6 @@ vi.mock(
 
 describe('PowerSensor GetBatteryPercent widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageProperties()
 	})
 
@@ -155,7 +154,6 @@ describe('PowerSensor GetBatteryPercent widget', () => {
 
 describe('PowerSensor GetBatteryPercent widget in a 320 px pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageProperties(true)
 	})
 

@@ -5,7 +5,7 @@ import {
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { ResourceTriplets } from '#lib/resource-triplet.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../IsMoving.svelte'
 
@@ -26,10 +26,6 @@ vi.mock(
 )
 
 describe('IsMoving', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it.each([
 		{ data: true, state: 'Moving', success: true },
 		{ data: false, state: 'Idle', success: false },

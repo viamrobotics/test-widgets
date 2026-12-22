@@ -19,6 +19,7 @@ differ only in their client and API triplet.
 	import ApiSection from './ApiSection.svelte'
 	import ReadoutRow from './ReadoutRow.svelte'
 	import RefreshButton from './RefreshButton.svelte'
+	import { useRetryUntilRead } from './retry-until-read.svelte.ts'
 
 	interface Props {
 		client: ResourceClientContext<AudioInClient | AudioOutClient>
@@ -34,6 +35,7 @@ differ only in their client and API triplet.
 		'getProperties',
 		{ refetchInterval: false }
 	)
+	useRetryUntilRead(query)
 
 	const properties = $derived(query.data)
 	// One readout, so a long list is cut short at the box's edge instead of overflowing the pane.

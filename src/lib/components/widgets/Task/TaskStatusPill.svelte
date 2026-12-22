@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the task is idle or running as a badge, with its progress beside it, using `getTaskStatus`. The progress draws only while the task reports a fraction. `Task.GetTaskStatus` shows the rest of the reply. It polls every 500 ms. While a `Task.GetTaskStatus` for the same task is mounted, it draws from that widget's reads and follows its Pause. It only reads, so it joins no conflict group.
+Shows whether the task is idle or running as a badge, with its progress beside it, using `getTaskStatus`. The progress draws only while the task reports a fraction. `Task.GetTaskStatus` shows the rest of the reply. It polls every 500 ms. While a `Task.GetTaskStatus` for the same task is mounted, it draws from that widget's reads, and says so when they are paused. It only reads, so it joins no conflict group.
 -->
 <script lang="ts">
 	import { Progress } from '@viamrobotics/prime-ui'
@@ -42,6 +42,10 @@ Shows whether the task is idle or running as a badge, with its progress beside i
 
 	const sectionErrors = useSectionErrors(() => ({ queries: [statusQuery] }))
 
+	const isPaused = $derived(
+		taskState().statusPollers > 0 && taskState().pausedStatusPollers === taskState().statusPollers
+	)
+
 	const phase = $derived(statusQuery.data?.phase)
 	const phaseText = $derived(phase === undefined ? MISSING_VALUE : taskPhaseLabel(phase))
 	const phaseTone = $derived(phase === TaskPhase.RUNNING ? 'badge-success' : 'badge-neutral')
@@ -79,5 +83,8 @@ Shows whether the task is idle or running as a badge, with its progress beside i
 				</span>
 			{/if}
 		</div>
+		{#if isPaused}
+			<p class="text-subtle-2 text-xs">Updates paused</p>
+		{/if}
 	</Section.Body>
 </ControlSection>

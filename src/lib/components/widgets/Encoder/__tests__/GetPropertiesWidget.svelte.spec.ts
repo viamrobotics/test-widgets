@@ -30,7 +30,6 @@ vi.mock(
 describe('Encoder GetProperties widget', () => {
 	beforeEach(() => {
 		stageQuery(EncoderClient, 'getProperties', { data: supports(false, true) })
-		localStorage.clear()
 	})
 
 	it('reads getProperties once, without polling', () => {

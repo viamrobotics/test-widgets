@@ -21,10 +21,6 @@ vi.mock(
 )
 
 describe('Arm IsMoving widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('reads isMoving from its arm and shows the answer', () => {
 		stageQuery(ArmClient, 'isMoving', { data: true })
 
@@ -41,7 +37,6 @@ describe('Arm IsMoving widget', () => {
 
 describe('Arm IsMoving widget in a pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(ArmClient, 'isMoving', { data: true })
 	})
 

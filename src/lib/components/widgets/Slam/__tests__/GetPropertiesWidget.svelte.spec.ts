@@ -5,7 +5,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPropertiesWidget.svelte'
 
@@ -33,10 +33,6 @@ vi.mock(
 )
 
 describe('SLAM GetProperties widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('shows the query error in the section indicator', async () => {
 		stageQuery(SlamClient, 'getProperties', { error: new Error('slam unreachable') })
 

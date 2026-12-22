@@ -59,7 +59,6 @@ vi.mock(
 
 describe('Switch position widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stagePositions(numberedTwenty)
 	})
 
@@ -216,10 +215,6 @@ describe('Switch position widget', () => {
 })
 
 describe('Switch position widget in a 320 px pane', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it('draws 3 labeled positions as the toggle group', async () => {
 		stagePositions(labeledThree)
 

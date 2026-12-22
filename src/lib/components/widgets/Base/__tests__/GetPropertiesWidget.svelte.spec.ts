@@ -29,7 +29,6 @@ vi.mock(
 
 describe('Base GetProperties widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(BaseClient, 'getProperties', { data: loaded })
 	})
 
@@ -95,7 +94,6 @@ describe('Base GetProperties widget', () => {
 
 describe('Base GetProperties widget in a 320 px pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(BaseClient, 'getProperties', {
 			data: new baseApi.GetPropertiesResponse({
 				widthMeters: 100.45,

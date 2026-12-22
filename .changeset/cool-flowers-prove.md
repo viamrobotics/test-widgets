@@ -2,4 +2,4 @@
 '@viamrobotics/test-widgets': minor
 ---
 
-Add `Task.Status`, a phase and progress pill. `Task.GetTaskStatus` now needs a `WidgetsProvider`.
+Add `Task.Status`, a phase and progress pill, registered as `status`. `Task.GetTaskStatus` now needs a `WidgetsProvider`.

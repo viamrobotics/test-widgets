@@ -24,7 +24,6 @@ vi.mock(
 describe('Motor GetProperties widget', () => {
 	beforeEach(() => {
 		stageQuery(MotorClient, 'getProperties', { data: { positionReporting: true } })
-		localStorage.clear()
 	})
 
 	it('renders the GetProperties section heading', () => {

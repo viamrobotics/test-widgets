@@ -5,7 +5,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetPropertiesWidget.svelte'
 import Host from './fixtures/GetWidgetHost.svelte'
@@ -47,10 +47,6 @@ vi.mock(
 )
 
 describe('Camera GetProperties widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it.each([
 		{ readout: 'Point cloud', text: 'Supported' },
 		{ readout: 'Frame rate', text: '30' },

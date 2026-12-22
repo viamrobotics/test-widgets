@@ -26,10 +26,6 @@ vi.mock(
 )
 
 describe('Arm GetProperties widget', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
 	it.each([
 		{ manual: true, cartesian: false, manualText: 'Yes', cartesianText: 'No' },
 		{ manual: false, cartesian: true, manualText: 'No', cartesianText: 'Yes' },
@@ -91,7 +87,6 @@ describe('Arm GetProperties widget', () => {
 
 describe('Arm GetProperties widget in a pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageProperties(true, true)
 	})
 

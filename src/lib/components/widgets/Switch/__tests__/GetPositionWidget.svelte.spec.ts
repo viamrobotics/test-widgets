@@ -22,7 +22,6 @@ vi.mock(
 
 describe('Switch GetPosition widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(SwitchClient, 'getPosition', { data: 1 })
 	})
 

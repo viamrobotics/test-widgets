@@ -1,6 +1,6 @@
 <!--
 @component
-Shows the base's width, turning radius, and wheel circumference in meters, using `getProperties`. It is a read, so it joins no conflict group. It reads once, and Refresh reads again.
+Shows the base's width, turning radius, and wheel circumference in meters, using `getProperties`. It is a read, so it joins no conflict group. It reads once, retrying until the first answer, and Refresh reads again.
 -->
 <script lang="ts">
 	import { BaseClient } from '@viamrobotics/sdk'
@@ -8,6 +8,7 @@ Shows the base's width, turning radius, and wheel circumference in meters, using
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -26,6 +27,7 @@ Shows the base's width, turning radius, and wheel circumference in meters, using
 
 	// The properties do not change while the base runs, so they are read once.
 	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(propertiesQuery)
 
 	const properties = $derived(propertiesQuery.data)
 

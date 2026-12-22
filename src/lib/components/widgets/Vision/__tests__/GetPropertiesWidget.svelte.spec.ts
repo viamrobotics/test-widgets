@@ -30,7 +30,6 @@ vi.mock(
 
 describe('GetPropertiesWidget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(VisionClient, 'getProperties', { data: noSupport })
 	})
 

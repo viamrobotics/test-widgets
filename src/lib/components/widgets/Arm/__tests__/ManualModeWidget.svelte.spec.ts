@@ -73,7 +73,6 @@ vi.mock(
 
 describe('Arm ManualModeWidget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		vi.useFakeTimers()
 	})
 

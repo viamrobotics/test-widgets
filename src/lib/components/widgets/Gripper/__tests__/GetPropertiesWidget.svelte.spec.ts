@@ -26,7 +26,6 @@ vi.mock(
 
 describe('Gripper GetProperties widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageSupport(true)
 	})
 

@@ -6,7 +6,9 @@ import { fireEvent, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioInClient } from '@viamrobotics/sdk'
 import {
+	holdRefetches,
 	queryRequest,
+	refetchCall,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { ResourceTriplets } from '#lib/resource-triplet.js'
@@ -52,7 +54,6 @@ vi.mock(
 
 describe('AudioProperties', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageProperties({ supportedCodecs: ['opus'], sampleRateHz: 44_100, numChannels: 2 })
 	})
 
@@ -127,6 +128,19 @@ describe('AudioProperties', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
 		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
+	})
+
+	it('shows a failed Refresh in the error indicator and keeps the last properties', async () => {
+		holdRefetches('getProperties')
+		await renderSubject()
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
+
+		await refetchCall('getProperties').reject(new Error('properties unavailable'))
+
+		expect(
+			screen.getByRole('button', { name: 'GetProperties: 1 error, copy to clipboard' })
+		).toBeInTheDocument()
+		expect(screen.getByRole('group', { name: 'Channels' }).textContent.trim()).toBe('2')
 	})
 
 	it("shows the query error in the section's error indicator", async () => {

@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the task is idle or running, when the run started, its progress, and the outcome of its last run, using `getTaskStatus`. It is a read, so it joins no conflict group. It polls, with Pause and Refresh to control the rate. While it is mounted, `Task.Status` draws from its reads and follows its Pause. It takes no config props.
+Shows whether the task is idle or running, when the run started, its progress, and the outcome of its last run, using `getTaskStatus`. It is a read, so it joins no conflict group. It polls, with Pause and Refresh to control the rate. While it is mounted, `Task.Status` draws from its reads and says so when they are paused. It takes no config props.
 -->
 <script lang="ts">
 	import { Progress } from '@viamrobotics/prime-ui'
@@ -9,7 +9,10 @@ Shows whether the task is idle or running, when the run started, its progress, a
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { formatTimestampClock } from '#lib/components/format-timestamp-clock.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
+	import {
+		createRefetchIntervalStore,
+		RefetchIntervals,
+	} from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -43,7 +46,8 @@ Shows whether the task is idle or running, when the run started, its progress, a
 		useTaskState(
 			() => partID,
 			() => resourceName
-		)
+		),
+		() => refetchInterval.current === RefetchIntervals.MANUAL
 	)
 
 	const status = $derived(statusQuery.data)

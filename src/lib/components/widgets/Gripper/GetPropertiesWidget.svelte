@@ -1,12 +1,13 @@
 <!--
 @component
-Shows whether the gripper supports percent open, using `getProperties`. `Gripper.PercentOpen`, `Gripper.GetPercentOpen`, and `Gripper.SetPercentOpen` read the same answer to decide what they offer. It is a read, so it joins no conflict group. It reads once, and Refresh reads again. It takes no config props.
+Shows whether the gripper supports percent open, using `getProperties`. `Gripper.PercentOpen`, `Gripper.GetPercentOpen`, and `Gripper.SetPercentOpen` read the same answer to decide what they offer. It is a read, so it joins no conflict group. It reads once, retrying until the first answer, and Refresh reads again. It takes no config props.
 -->
 <script lang="ts">
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import RefreshButton from '#lib/components/RefreshButton.svelte'
+	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import SupportRow from '#lib/components/SupportRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -25,6 +26,7 @@ Shows whether the gripper supports percent open, using `getProperties`. `Gripper
 
 	// The properties do not change while the gripper runs, so they are read once.
 	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
+	useRetryUntilRead(propertiesQuery)
 </script>
 
 <ApiSection

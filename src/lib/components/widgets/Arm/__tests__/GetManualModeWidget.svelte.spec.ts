@@ -29,7 +29,6 @@ vi.mock(
 
 describe('Arm GetManualMode widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageManualModeSupport(true)
 		stageQuery(ArmClient, 'getManualMode', { data: true })
 	})
@@ -137,7 +136,6 @@ describe('Arm GetManualMode widget', () => {
 
 describe('Arm GetManualMode widget in a pane', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageManualModeSupport(true)
 		stageQuery(ArmClient, 'getManualMode', { data: true })
 	})

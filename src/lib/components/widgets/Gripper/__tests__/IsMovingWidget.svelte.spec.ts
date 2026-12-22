@@ -18,14 +18,17 @@ vi.mock(
 
 describe('Gripper IsMoving widget', () => {
 	beforeEach(() => {
-		localStorage.clear()
 		stageQuery(GripperClient, 'isMoving', { data: true })
 	})
 
 	it('reads isMoving from its gripper and shows the answer', () => {
 		render(Subject, { props })
 
-		expect(queryRequest('isMoving')).toMatchObject({ name: 'test-gripper', partID: 'test-part' })
+		expect(queryRequest('isMoving')).toMatchObject({
+			clientClass: GripperClient,
+			name: 'test-gripper',
+			partID: 'test-part',
+		})
 		expect(screen.getByText('Moving')).toHaveRole('status')
 	})
 })

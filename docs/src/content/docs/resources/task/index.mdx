@@ -26,7 +26,7 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 ### Test card
 
-Each section is headed by the API method it calls. From a 672 px container, [`Task.Status`](#task-status) and [`Task.Stop`](#task-stop) are a rail down the right side, with Stop on top. In a narrower container they are a row above the rest.
+Each section but [`Task.Status`](#task-status) is headed by the API method it calls. From a 672 px container, [`Task.Status`](#task-status) and [`Task.Stop`](#task-stop) are a rail down the right side, with Stop on top. In a narrower container they are a row above the rest.
 
 <Code
 	code={testCard}
@@ -36,7 +36,7 @@ Each section is headed by the API method it calls. From a 672 px container, [`Ta
 
 ## Shared status read
 
-[`Task.Status`](#task-status) and [`Task.GetTaskStatus`](#task-get-task-status) share one read. Beside [`Task.GetTaskStatus`](#task-get-task-status), the pill polls nothing itself, so Pause there holds both still.
+[`Task.Status`](#task-status) and [`Task.GetTaskStatus`](#task-get-task-status) share one read. Beside [`Task.GetTaskStatus`](#task-get-task-status), the pill polls nothing itself, so Pause there holds both still. The pill then reads "Updates paused".
 
 ## Conflict groups
 
