@@ -34,27 +34,19 @@ describe('GetPropertiesWidget', () => {
 		stageQuery(VisionClient, 'getProperties', { data: noSupport })
 	})
 
-	it('polls once a second, and stops polling when Pause is pressed', async () => {
+	it('reads getProperties once, without polling', () => {
 		render(Subject, { props })
-		expect(queryRequest('getProperties').options, 'before Pause').toMatchObject({
-			refetchInterval: 1000,
-		})
 
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('getProperties').options, 'after Pause').toMatchObject({
-			refetchInterval: false,
-		})
+		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('reads GetProperties again on Refresh while paused', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		render(Subject, { props })
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
-		expect(queryRequest('getProperties').fetches, 'fetches after Refresh').toBe(fetchesBefore + 1)
+		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})
 
 	it.each([

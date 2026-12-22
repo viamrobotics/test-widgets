@@ -118,7 +118,7 @@ Shows the live position next to a two-step reset, so a person sees the value the
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
 		title="Zero position"
-		class="min-w-0 grow flex-col gap-3 p-2"
+		class="min-w-0 grow flex-col gap-3"
 		{sectionErrors}
 	>
 		<!-- Reset to zero needs no read, so the body stays drawn and pressable on the first load. -->

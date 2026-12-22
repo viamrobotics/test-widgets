@@ -36,7 +36,7 @@
 			/>
 		</div>
 		<div
-			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-3 @2xl:divide-x @2xl:divide-y-0"
+			class="divide-light grid grid-cols-1 divide-y *:p-2 @4xl:grid-cols-3 @4xl:divide-x @4xl:divide-y-0"
 		>
 			<MovementSensor.GetLinearVelocity
 				{partID}

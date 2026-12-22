@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { powerSensorApi, PowerSensorClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -99,20 +98,14 @@ describe('PowerSensor GetBatteryPercent widget', () => {
 		}
 	)
 
-	it('polls getBatteryPercent every second until Pause is pressed', async () => {
+	it('polls getBatteryPercent every 500 ms for a sensor that reports it', () => {
 		stageQuery(PowerSensorClient, 'getBatteryPercent', { data: [87.25, true] })
+
 		renderSubject()
 
 		expect(queryRequest('getBatteryPercent').options).toMatchObject({
 			enabled: true,
-			refetchInterval: 1000,
-		})
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('getBatteryPercent').options).toMatchObject({
-			enabled: true,
-			refetchInterval: false,
+			refetchInterval: 500,
 		})
 	})
 

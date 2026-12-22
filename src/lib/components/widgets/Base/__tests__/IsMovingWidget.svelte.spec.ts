@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { BaseClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -26,21 +25,17 @@ describe('Base IsMoving widget', () => {
 		localStorage.clear()
 	})
 
-	it('reads isMoving from the base and keeps its paused rate under base/isMoving across a remount', async () => {
+	it('reads isMoving from its base and shows the answer', () => {
 		stageQuery(BaseClient, 'isMoving', { data: true })
-		const first = renderSubject()
-		expect(screen.getByText('Moving')).toHaveRole('status')
-		expect(queryRequest('isMoving')).toMatchObject({ name: 'test-base', partID: 'test-part' })
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
 
 		renderSubject()
 
-		expect(queryRequest('isMoving').options.refetchInterval, 'the remounted query').toBe(false)
-		expect(
-			localStorage.getItem('control-card-refresh/test-part/test-base/base/isMoving'),
-			'the stored rate'
-		).toBe('false')
+		expect(queryRequest('isMoving')).toMatchObject({
+			clientClass: BaseClient,
+			partID: 'test-part',
+			name: 'test-base',
+		})
+		expect(screen.getByText('Moving')).toHaveRole('status')
 	})
 })
 

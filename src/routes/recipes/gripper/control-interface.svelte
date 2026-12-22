@@ -13,7 +13,7 @@
 	<div class="@container flex min-w-0 flex-col gap-2 p-2">
 		<div
 			aria-label="At a glance"
-			class="flex flex-wrap items-start justify-between gap-2"
+			class="flex flex-wrap items-start gap-2 *:grow-0 *:last:ml-auto"
 			role="group"
 		>
 			<Gripper.Status

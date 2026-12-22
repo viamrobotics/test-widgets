@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { GantryClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -81,28 +80,11 @@ describe('IsMoving', () => {
 		)
 	})
 
-	it('stops asking for a poll after Pause', async () => {
+	it('polls every 500 ms', () => {
 		stageQuery(GantryClient, 'isMoving', { data: false })
-		renderSubject()
-		expect(queryRequest('isMoving').options.refetchInterval, 'before Pause').toBe(1000)
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('isMoving').options.refetchInterval, 'after Pause').toBe(false)
-	})
-
-	it('keeps a paused rate under gantry/isMoving across a remount', async () => {
-		stageQuery(GantryClient, 'isMoving', { data: false })
-		const first = renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
 
 		renderSubject()
 
-		expect(queryRequest('isMoving').options.refetchInterval, 'the remounted query').toBe(false)
-		expect(
-			localStorage.getItem('control-card-refresh/test-part/test-gantry/gantry/isMoving'),
-			'the stored rate'
-		).toBe('false')
+		expect(queryRequest('isMoving').options.refetchInterval).toBe(500)
 	})
 })

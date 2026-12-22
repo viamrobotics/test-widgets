@@ -159,10 +159,10 @@ describe('Arm ManualModeWidget', () => {
 	})
 
 	it.each([
-		{ isSupported: true, enabled: true, fetches: 4 },
+		{ isSupported: true, enabled: true, fetches: 7 },
 		{ isSupported: false, enabled: false, fetches: 0 },
 	])(
-		'asks getManualMode with enabled $enabled and refetchInterval 1000 when supported is $isSupported',
+		'asks getManualMode with enabled $enabled and refetchInterval 500 when supported is $isSupported',
 		async ({ isSupported, enabled, fetches }) => {
 			stageManualMode({ supportManualMode: isSupported })
 
@@ -170,36 +170,13 @@ describe('Arm ManualModeWidget', () => {
 			await vi.advanceTimersByTimeAsync(3000)
 
 			expect(queryRequest('getManualMode').options).toMatchObject({
-				refetchInterval: 1000,
+				refetchInterval: 500,
 				enabled,
 			})
 
 			expect(queryRequest('getManualMode').fetches).toBe(fetches)
 		}
 	)
-
-	it('stops polling getManualMode on Pause', async () => {
-		stageManualMode()
-		renderSubject()
-
-		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const fetchesAtPause = queryRequest('getManualMode').fetches
-		await vi.advanceTimersByTimeAsync(3000)
-
-		expect(queryRequest('getManualMode').options.refetchInterval).toBe(false)
-		expect(queryRequest('getManualMode').fetches).toBe(fetchesAtPause)
-	})
-
-	it('refetches getManualMode on Refresh', async () => {
-		stageManualMode()
-		renderSubject()
-		await fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const fetchesBeforeRefresh = queryRequest('getManualMode').fetches
-
-		await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-
-		expect(queryRequest('getManualMode').fetches).toBe(fetchesBeforeRefresh + 1)
-	})
 
 	it('sends setManualMode(true, 90) when Enter counts down to 0', async () => {
 		stageManualMode()

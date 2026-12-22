@@ -121,11 +121,10 @@ Lists the configs the discovery service found, using `discoverResources`, groupe
 
 <ConnectionStatus {partID}>
 	{#snippet connected()}
-		<!-- The container sits outside the section padding, so a 672 px pane reaches `@2xl`. -->
 		<div class="@container min-w-0">
 			<ControlSection
 				title="Resource preview"
-				class="min-w-0 flex-col gap-2 p-2"
+				class="min-w-0 flex-col gap-2"
 				{sectionErrors}
 			>
 				<RefetchController

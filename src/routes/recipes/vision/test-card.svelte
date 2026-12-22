@@ -12,13 +12,6 @@
 <WidgetsProvider>
 	<div class="divide-light @container flex flex-col divide-y">
 		<div class="p-2">
-			<Vision.GetProperties
-				{partID}
-				{resourceName}
-			/>
-		</div>
-
-		<div class="p-2">
 			<Vision.CaptureAllFromCamera
 				{partID}
 				{resourceName}
@@ -50,6 +43,12 @@
 				{resourceName}
 			/>
 			<Vision.GetClassifications
+				{partID}
+				{resourceName}
+			/>
+		</div>
+		<div class="p-2">
+			<Vision.GetProperties
 				{partID}
 				{resourceName}
 			/>

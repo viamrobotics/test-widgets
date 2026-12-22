@@ -3,13 +3,11 @@
 	import type { HTMLAttributes } from 'svelte/elements'
 
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
-	import { untrack } from 'svelte'
 
 	import ApiSection from './ApiSection.svelte'
 	import { MISSING_VALUE } from './missing-value.ts'
 	import { type Client, type Resource } from './movable-resource.ts'
-	import { createRefetchIntervalStore } from './refetch-interval-store.svelte.js'
-	import RefetchController from './RefetchController.svelte'
+	import { STATUS_POLL_INTERVAL_MS } from './status-poll-interval.ts'
 
 	interface Props extends HTMLAttributes<HTMLElement> {
 		client: Client
@@ -27,16 +25,6 @@
 		class: className,
 	}: Props = $props()
 
-	// The resource's name in its API triplet, such as `arm` for `rdk:component:arm`. A widget
-	// never changes its `api`, and the store takes its scope once.
-	const resource = untrack(() => api.slice(api.lastIndexOf(':') + 1))
-
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		`${resource}/isMoving`
-	)
-
 	const client = $derived(
 		createResourceClient<Resource>(
 			clientClass,
@@ -46,7 +34,9 @@
 	)
 
 	const query = $derived(
-		createResourceQuery(client, 'isMoving', () => ({ refetchInterval: refetchInterval.current }))
+		createResourceQuery(client, 'isMoving', {
+			refetchInterval: STATUS_POLL_INTERVAL_MS,
+		})
 	)
 
 	const isMoving = $derived(query.data)
@@ -70,10 +60,4 @@
 		{stateText}
 	</span>
 	{@render children?.()}
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[query]}
-		/>
-	</div>
 </ApiSection>

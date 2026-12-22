@@ -10,54 +10,63 @@
 </script>
 
 <WidgetsProvider>
-	<div class="divide-light @container flex flex-col divide-y">
-		<div
-			aria-label="At a glance"
-			class="flex flex-wrap items-start justify-between gap-2 p-2"
-			role="group"
-		>
-			<Base.IsMoving
-				{partID}
-				{resourceName}
-			/>
-			<Base.Stop
-				{partID}
-				{resourceName}
-			/>
-		</div>
+	<div class="@container">
+		<div class="flex flex-col @2xl:flex-row-reverse">
+			<div
+				aria-label="At a glance"
+				class="border-light flex flex-wrap items-start gap-2 border-b p-2 *:grow-0 @2xl:shrink-0 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch @2xl:border-b-0 @2xl:border-l"
+				role="group"
+			>
+				<Base.IsMoving
+					{partID}
+					{resourceName}
+				/>
+				<div class="ml-auto @2xl:order-first @2xl:ml-0">
+					<Base.Stop
+						{partID}
+						{resourceName}
+					/>
+				</div>
+			</div>
 
-		<div
-			aria-label="Mutators"
-			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0 @4xl:grid-cols-3"
-			role="group"
-		>
-			<Base.Spin
-				{partID}
-				{resourceName}
-			/>
-			<Base.MoveStraight
-				{partID}
-				{resourceName}
-			/>
-			<Base.QuickMove
-				{partID}
-				{resourceName}
-			/>
-			<Base.SetPower
-				{partID}
-				{resourceName}
-			/>
-			<Base.SetVelocity
-				{partID}
-				{resourceName}
-			/>
-		</div>
-
-		<div class="p-2">
-			<Base.GetProperties
-				{partID}
-				{resourceName}
-			/>
+			<div class="divide-light @container flex min-w-0 grow flex-col divide-y">
+				<div
+					class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+				>
+					<Base.QuickMove
+						{partID}
+						{resourceName}
+					/>
+					<Base.SetPower
+						{partID}
+						{resourceName}
+					/>
+				</div>
+				<div
+					class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-x @2xl:divide-y-0"
+				>
+					<Base.Spin
+						{partID}
+						{resourceName}
+					/>
+					<Base.MoveStraight
+						{partID}
+						{resourceName}
+					/>
+				</div>
+				<div class="p-2">
+					<Base.SetVelocity
+						{partID}
+						{resourceName}
+					/>
+				</div>
+				<div class="p-2">
+					<Base.GetProperties
+						{partID}
+						{resourceName}
+					/>
+				</div>
+			</div>
 		</div>
 	</div>
 </WidgetsProvider>

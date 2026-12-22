@@ -48,28 +48,19 @@ describe('SLAM GetProperties widget', () => {
 		expect(screen.getByText(/slam unreachable/iu)).toBeInTheDocument()
 	})
 
-	it('polls getProperties every second', () => {
-		renderSubject()
-
-		expect(queryRequest('getProperties').options.refetchInterval).toBe(1000)
-	})
-
-	it('stops polling getProperties while Pause is pressed', async () => {
+	it('reads getProperties once, without polling', () => {
 		stageProperties()
 		renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 
 		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('refetches getProperties when Refresh is pressed', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		stageProperties()
 		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
 		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})

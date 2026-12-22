@@ -10,8 +10,8 @@
 </script>
 
 <WidgetsProvider>
-	<div class="divide-light @container mx-auto flex w-full max-w-4xl flex-col divide-y">
-		<div class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-2 @2xl:divide-y-0">
+	<div class="@container flex min-w-0 flex-col gap-2 p-2">
+		<div class="grid min-w-0 grid-cols-1 gap-2 @2xl:grid-cols-2 @2xl:items-start">
 			<InputController.WebGamepad
 				{partID}
 				{resourceName}
@@ -21,11 +21,9 @@
 				{resourceName}
 			/>
 		</div>
-		<div class="p-2">
-			<InputController.GetEvents
-				{partID}
-				{resourceName}
-			/>
-		</div>
+		<InputController.GetEvents
+			{partID}
+			{resourceName}
+		/>
 	</div>
 </WidgetsProvider>

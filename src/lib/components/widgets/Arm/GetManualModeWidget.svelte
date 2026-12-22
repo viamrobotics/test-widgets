@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the arm is in manual mode, read with `getManualMode`. It reads `getProperties` once and only polls the mode for an arm that reports manual mode. It joins no conflict group and is a query, so it stays live while a move is in flight. The mode polls, and the refresh controls pause it or read once.
+Shows whether the arm is in manual mode, read with `getManualMode`. It reads `getProperties` once and only polls the mode for an arm that reports manual mode. It joins no conflict group and is a query, so it stays live while a move is in flight. The mode polls every 500 ms.
 -->
 <script
 	lang="ts"
@@ -15,8 +15,7 @@ Shows whether the arm is in manual mode, read with `getManualMode`. It reads `ge
 	import { ArmClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import { STATUS_POLL_INTERVAL_MS } from '#lib/components/status-poll-interval.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import { MANUAL_MODE_UNSUPPORTED_HINT } from './arm-widget-reasons'
@@ -31,12 +30,6 @@ Shows whether the arm is in manual mode, read with `getManualMode`. It reads `ge
 	const labelId = $props.id()
 	const hintId = `${labelId}-hint`
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'arm/getManualMode'
-	)
-
 	const client = createResourceClient(
 		ArmClient,
 		() => partID,
@@ -49,7 +42,7 @@ Shows whether the arm is in manual mode, read with `getManualMode`. It reads `ge
 	const supportsManualMode = $derived(propertiesQuery.data?.supportManualMode === true)
 
 	const manualModeQuery = createResourceQuery(client, 'getManualMode', () => ({
-		refetchInterval: refetchInterval.current,
+		refetchInterval: STATUS_POLL_INTERVAL_MS,
 		enabled: supportsManualMode,
 	}))
 
@@ -96,13 +89,5 @@ Shows whether the arm is in manual mode, read with `getManualMode`. It reads `ge
 		>
 			{MANUAL_MODE_UNSUPPORTED_HINT}
 		</p>
-	{/if}
-	{#if supportsManualMode}
-		<div class="mt-auto">
-			<RefetchController
-				{refetchInterval}
-				queries={[manualModeQuery]}
-			/>
-		</div>
 	{/if}
 </ApiSection>

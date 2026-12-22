@@ -148,7 +148,7 @@ Plays the microphone through the browser while it runs, using `getAudio`, and dr
 		<div class="@container">
 			<ControlSection
 				title="Listen"
-				class="min-w-0 flex-col gap-2 px-2 py-2"
+				class="min-w-0 flex-col gap-2"
 				{sectionErrors}
 			>
 				<div class="grid grid-cols-1 gap-2 @2xl:grid-cols-2 @2xl:gap-x-4">

@@ -1,6 +1,6 @@
 <!--
 @component
-Shows what the camera supports, using `getProperties`: point cloud support, frame rate, MIME types, intrinsics, and distortion. It is a read, so it joins no conflict group, and it polls at a rate the person picks. It takes no config props.
+Shows what the camera supports, using `getProperties`: point cloud support, frame rate, MIME types, intrinsics, and distortion. It is a read, so it joins no conflict group. It reads once, and Refresh reads again. It takes no config props.
 -->
 <script lang="ts">
 	import { CameraClient } from '@viamrobotics/sdk'
@@ -8,8 +8,7 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
+	import RefreshButton from '#lib/components/RefreshButton.svelte'
 	import SupportRow from '#lib/components/SupportRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -26,15 +25,8 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 		() => resourceName
 	)
 
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'camera/getProperties'
-	)
-
-	const propertiesQuery = createResourceQuery(client, 'getProperties', () => ({
-		refetchInterval: refetchInterval.current,
-	}))
+	// The properties do not change while the camera runs, so they are read once.
+	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
 
 	const properties = $derived(propertiesQuery.data)
 	const intrinsics = $derived(properties?.intrinsicParameters)
@@ -86,6 +78,12 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	api={ResourceTriplets.Camera}
 	queries={[propertiesQuery]}
 >
+	{#snippet actions()}
+		<RefreshButton
+			label="Refresh properties"
+			queries={[propertiesQuery]}
+		/>
+	{/snippet}
 	<div
 		aria-label="Properties"
 		class="field-grid gap-y-1"
@@ -128,11 +126,5 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 		{#each distortionParameters as parameter, index (index)}
 			{@render cell(numberText(parameter), String(index + 1))}
 		{/each}
-	</div>
-	<div class="mt-auto">
-		<RefetchController
-			{refetchInterval}
-			queries={[propertiesQuery]}
-		/>
 	</div>
 </ApiSection>

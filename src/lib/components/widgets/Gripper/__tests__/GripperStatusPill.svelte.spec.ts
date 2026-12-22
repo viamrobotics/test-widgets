@@ -1,5 +1,4 @@
 import { render, screen, within } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { GripperClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -9,8 +8,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GripperStatusPill.svelte'
-import IsHoldingSomethingWidget from '../IsHoldingSomethingWidget.svelte'
-import IsMovingWidget from '../IsMovingWidget.svelte'
 
 const props = { partID: 'test-part', resourceName: 'test-gripper' }
 
@@ -116,52 +113,11 @@ describe('Gripper Status', () => {
 		expect(pill().getAllByRole('status')[0]).toHaveTextContent('Moving')
 	})
 
-	it('polls both reads every second by default', () => {
+	it('polls both reads every 500 ms', () => {
 		renderSubject()
 
-		expect(queryRequest('isMoving').options.refetchInterval).toBe(1000)
-		expect(queryRequest('isHoldingSomething').options.refetchInterval).toBe(1000)
-	})
-
-	it('stops both polls on Pause', async () => {
-		renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('isMoving').options.refetchInterval).toBe(false)
-		expect(queryRequest('isHoldingSomething').options.refetchInterval).toBe(false)
-	})
-
-	it('refetches both reads on Refresh', async () => {
-		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const movingBefore = queryRequest('isMoving').fetches
-		const holdingBefore = queryRequest('isHoldingSomething').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-
-		expect(queryRequest('isMoving').fetches).toBe(movingBefore + 1)
-		expect(queryRequest('isHoldingSomething').fetches).toBe(holdingBefore + 1)
-	})
-
-	it('hands its pause to the IsMoving widget when that mounts after it', async () => {
-		const first = renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
-
-		render(IsMovingWidget, { props })
-
-		expect(screen.getByText('Paused')).toBeInTheDocument()
-	})
-
-	it('hands its pause to the IsHoldingSomething widget when that mounts after it', async () => {
-		const first = renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
-
-		render(IsHoldingSomethingWidget, { props })
-
-		expect(screen.getByText('Paused')).toBeInTheDocument()
+		expect(queryRequest('isMoving').options.refetchInterval).toBe(500)
+		expect(queryRequest('isHoldingSomething').options.refetchInterval).toBe(500)
 	})
 
 	it("shows a failed read in the section's error indicator", () => {

@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { GripperClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -41,38 +40,10 @@ describe('Gripper IsHoldingSomething', () => {
 		expect(status).toHaveClass(tone)
 	})
 
-	it('polls isHoldingSomething every second by default', () => {
+	it('polls isHoldingSomething every 500 ms', () => {
 		renderSubject()
 
-		expect(queryRequest('isHoldingSomething').options.refetchInterval).toBe(1000)
-	})
-
-	it('stops polling on Pause', async () => {
-		renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('isHoldingSomething').options.refetchInterval).toBe(false)
-	})
-
-	it('refetches isHoldingSomething on Refresh', async () => {
-		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const before = queryRequest('isHoldingSomething').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-
-		expect(queryRequest('isHoldingSomething').fetches).toBe(before + 1)
-	})
-
-	it('keeps the poll rate paused when the widget mounts again', async () => {
-		const first = renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
-
-		renderSubject()
-
-		expect(screen.getByText('Paused')).toBeInTheDocument()
+		expect(queryRequest('isHoldingSomething').options.refetchInterval).toBe(500)
 	})
 
 	it("shows a failed read in the section's error indicator", () => {

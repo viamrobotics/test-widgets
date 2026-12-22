@@ -85,7 +85,7 @@ Shows the voltage, current, and power readings together, using `getVoltage`, `ge
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
 		title="Reading history"
-		class="min-w-0 grow flex-col gap-3 p-2"
+		class="min-w-0 grow flex-col gap-3"
 		{sectionErrors}
 	>
 		<Section.Body isLoading={sectionErrors.isLoading}>

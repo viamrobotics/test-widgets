@@ -254,7 +254,7 @@ Forwards a connected browser gamepad to the input controller as `triggerEvent` c
 	{#snippet connected()}
 		<ControlSection
 			title="Web gamepad"
-			class="min-w-0 flex-col gap-2 p-2"
+			class="min-w-0 flex-col gap-2"
 			{sectionErrors}
 		>
 			{#if isWebgamepad}

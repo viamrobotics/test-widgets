@@ -1,6 +1,6 @@
 <!--
 @component
-Shows whether the task is idle or running, when the run started, its progress, and the outcome of its last run, using `getTaskStatus`. It is a read, so it joins no conflict group. It polls, with Pause and Refresh to control the rate. It takes no config props.
+Shows whether the task is idle or running, when the run started, its progress, and the outcome of its last run, using `getTaskStatus`. It is a read, so it joins no conflict group. It polls, with Pause and Refresh to control the rate. While it is mounted, `Task.Status` draws from its reads and follows its Pause. It takes no config props.
 -->
 <script lang="ts">
 	import { Progress } from '@viamrobotics/prime-ui'
@@ -14,6 +14,7 @@ Shows whether the task is idle or running, when the run started, its progress, a
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import { taskPhaseLabel } from './task-phase-label'
+	import { useStatusPollOwnership, useTaskState } from './task-state.svelte'
 
 	interface Props {
 		partID: string
@@ -37,6 +38,13 @@ Shows whether the task is idle or running, when the run started, its progress, a
 	const statusQuery = createResourceQuery(client, 'getTaskStatus', () => ({
 		refetchInterval: refetchInterval.current,
 	}))
+
+	useStatusPollOwnership(
+		useTaskState(
+			() => partID,
+			() => resourceName
+		)
+	)
 
 	const status = $derived(statusQuery.data)
 

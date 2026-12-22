@@ -63,10 +63,10 @@ describe('Switch position widget', () => {
 		stagePositions(numberedTwenty)
 	})
 
-	it('polls the position every second', async () => {
+	it('polls the position every 500 ms', async () => {
 		await renderSubject()
 
-		expect(queryRequest('getPosition').options.refetchInterval).toBe(1000)
+		expect(queryRequest('getPosition').options.refetchInterval).toBe(500)
 	})
 
 	it('reads the count once, without polling', async () => {
@@ -76,24 +76,6 @@ describe('Switch position widget', () => {
 		expect(request.args).toBeUndefined()
 		expect(request.options.refetchInterval).toBeUndefined()
 		expect(request.fetches).toBe(1)
-	})
-
-	it('stops polling on Pause', async () => {
-		await renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('getPosition').options.refetchInterval).toBe(false)
-	})
-
-	it('refetches the position on Refresh', async () => {
-		await renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const fetchesBefore = queryRequest('getPosition').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-
-		expect(queryRequest('getPosition').fetches).toBe(fetchesBefore + 1)
 	})
 
 	it('draws the progress bar in a busy section and no control before the first position read', async () => {

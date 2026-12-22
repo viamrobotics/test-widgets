@@ -114,50 +114,20 @@ describe('AudioProperties', () => {
 		expect(pane.scrollWidth, 'the pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 
-	it('polls getProperties every second until Pause is pressed', async () => {
+	it('reads getProperties once, without polling', async () => {
 		await renderSubject()
 
-		expect(queryRequest('getProperties').options).toEqual({ refetchInterval: 1000 })
-		expect(screen.getByText('Updates')).toBeInTheDocument()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('getProperties').options).toEqual({ refetchInterval: false })
-		expect(screen.getByText('Paused')).toBeInTheDocument()
+		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('refetches getProperties when Refresh is pressed while paused', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		await renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
 		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})
-
-	it.each([
-		['audio input', ResourceTriplets.AudioInput, ResourceTriplets.AudioOutput],
-		['audio output', ResourceTriplets.AudioOutput, ResourceTriplets.AudioInput],
-	])(
-		'stays paused for the %s after a remount while the other API stays live',
-		async (_name, api, otherApi) => {
-			const first = await renderSubject(api)
-			await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-			first.unmount()
-
-			const remounted = await renderSubject(api)
-
-			expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument()
-			expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
-
-			remounted.unmount()
-			await renderSubject(otherApi)
-
-			expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
-			expect(queryRequest('getProperties').options.refetchInterval).toBe(1000)
-		}
-	)
 
 	it("shows the query error in the section's error indicator", async () => {
 		stageQuery(AudioInClient, 'getProperties', { error: new Error('properties unavailable') })

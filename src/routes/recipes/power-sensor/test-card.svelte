@@ -12,7 +12,7 @@
 <WidgetsProvider>
 	<div class="divide-light @container flex flex-col divide-y">
 		<div
-			class="divide-light grid grid-cols-1 divide-y *:p-2 @2xl:grid-cols-4 @2xl:divide-x @2xl:divide-y-0"
+			class="*:border-light grid grid-cols-1 overflow-clip *:-mr-px *:-mb-px *:border-r *:border-b *:p-2 @2xl:grid-cols-2 @4xl:grid-cols-4"
 		>
 			<PowerSensor.GetVoltage
 				{partID}

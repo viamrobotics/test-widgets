@@ -18,7 +18,7 @@ Wrap the widgets for one ML model service in a single `<WidgetsProvider>`. They 
 
 The recipe follows the same three-layer order:
 
-1. A glance row. The service has no state worth a row of its own, so the recipe skips it.
+1. A glance group. The service has no state worth a row of its own, so the recipe skips it.
 2. The mutators. [`MLModel.Infer`](#ml-model-infer) runs the model and changes nothing on the machine, so it sits with the queries.
 3. The queries, here [`MLModel.Metadata`](#ml-model-metadata) then [`MLModel.Infer`](#ml-model-infer). `Infer` reads the input and output shapes that `Metadata` reports.
 

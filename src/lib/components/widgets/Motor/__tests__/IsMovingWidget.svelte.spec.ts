@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { MotorClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -26,25 +25,17 @@ describe('Motor IsMoving widget', () => {
 		localStorage.clear()
 	})
 
-	it('hands the IsMoving component the motor client, and keeps its poll rate under motor/isMoving across a remount', async () => {
-		stageQuery(MotorClient, 'isMoving', { data: false })
-		const first = renderSubject()
-		expect(queryRequest('isMoving'), 'the isMoving read').toMatchObject({
-			clientClass: MotorClient,
-			name: 'test-motor',
-			partID: 'test-part',
-		})
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
+	it('reads isMoving from its motor and shows the answer', () => {
+		stageQuery(MotorClient, 'isMoving', { data: true })
 
 		renderSubject()
 
-		expect(queryRequest('isMoving').options.refetchInterval, 'the remounted query').toBe(false)
-		expect(
-			localStorage.getItem('control-card-refresh/test-part/test-motor/motor/isMoving'),
-			'the stored rate'
-		).toBe('false')
+		expect(queryRequest('isMoving')).toMatchObject({
+			clientClass: MotorClient,
+			partID: 'test-part',
+			name: 'test-motor',
+		})
+		expect(screen.getByText('Moving')).toHaveRole('status')
 	})
 })
 
@@ -54,7 +45,7 @@ describe('Motor IsMoving widget in a 320 px pane', () => {
 		stageQuery(MotorClient, 'isMoving', { data: true })
 	})
 
-	it('fits the Moving badge and the poll control without scrolling', async () => {
+	it('fits the Moving badge without scrolling', async () => {
 		const { pane, root } = await renderInPane(Subject)
 
 		expect(screen.getByText('Moving')).toBeVisible()

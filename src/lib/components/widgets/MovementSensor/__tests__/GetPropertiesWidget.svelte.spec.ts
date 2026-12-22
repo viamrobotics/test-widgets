@@ -45,30 +45,21 @@ describe('MovementSensor GetProperties widget', () => {
 		localStorage.clear()
 	})
 
-	it('polls the properties every second by default', () => {
-		renderSubject()
-
-		expect(queryRequest('getProperties').options).toEqual({ refetchInterval: 1000 })
-	})
-
-	it('stops polling on Pause', async () => {
+	it('reads getProperties once, without polling', () => {
 		stageProperties({})
 		renderSubject()
 
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('getProperties').options).toEqual({ refetchInterval: false })
+		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('refetches its query on Refresh', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		stageProperties({})
 		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const { fetches } = queryRequest('getProperties')
+		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
-		expect(queryRequest('getProperties').fetches).toBe(fetches + 1)
+		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})
 
 	it('draws one row per method in the board order, each with its label and support', () => {

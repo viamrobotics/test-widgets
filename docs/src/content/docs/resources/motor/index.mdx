@@ -19,15 +19,15 @@ Wrap the widgets for one motor in a single `<WidgetsProvider>`. They find each o
 
 Each recipe follows the same three-layer order:
 
-1. A glance row with [`Motor.IsMoving`](#motor-is-moving) and [`Motor.Stop`](#motor-stop), the motor's state and the one action that always works.
+1. A glance group with [`Motor.IsMoving`](#motor-is-moving), [`Motor.IsPowered`](#motor-is-powered), and [`Motor.Stop`](#motor-stop), the motor's state and the one action that always works.
 2. The mutators, the widgets that move the motor.
-3. The queries, the widgets that only read.
+3. The queries, the widgets that only read. In the test card, a read sits beside the write it answers.
 
 Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
 
 ### Test card
 
-Each section is headed by the API method it calls. Paired widgets sit side by side from a 672 px container.
+Each section is headed by the API method it calls. From a 672 px container, the two state readings and [`Motor.Stop`](#motor-stop) are a rail down the right side, with Stop on top. In a narrower container they are a row above the rest. Paired widgets sit side by side once the column beside the rail is 672 px wide.
 
 <Code
 	code={testCard}

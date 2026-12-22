@@ -10,7 +10,7 @@
 </script>
 
 <WidgetsProvider>
-	<div class="divide-light @container mx-auto flex w-full max-w-4xl flex-col divide-y *:p-2">
+	<div class="divide-light @container flex flex-col divide-y *:p-2">
 		<InputController.TriggerEvent
 			{partID}
 			{resourceName}

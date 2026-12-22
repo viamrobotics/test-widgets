@@ -1,5 +1,4 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { ArmClient } from '@viamrobotics/sdk'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
@@ -114,54 +113,15 @@ describe('Arm GetManualMode widget', () => {
 		{ supported: true, enabled: true },
 		{ supported: false, enabled: false },
 	])(
-		'polls getManualMode every second with enabled $enabled when support is $supported',
+		'polls getManualMode every 500 ms with enabled $enabled when support is $supported',
 		({ supported, enabled }) => {
 			stageManualModeSupport(supported)
 
 			renderSubject()
 
-			expect(queryRequest('getManualMode').options).toEqual({ refetchInterval: 1000, enabled })
+			expect(queryRequest('getManualMode').options).toEqual({ refetchInterval: 500, enabled })
 		}
 	)
-
-	it('stops polling on Pause', async () => {
-		renderSubject()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
-		expect(queryRequest('getManualMode').options).toEqual({
-			refetchInterval: false,
-			enabled: true,
-		})
-	})
-
-	it('refetches getManualMode on Refresh', async () => {
-		renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const fetchesBefore = queryRequest('getManualMode').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-
-		expect(queryRequest('getManualMode').fetches).toBe(fetchesBefore + 1)
-	})
-
-	it('keeps a paused poll paused across a remount', async () => {
-		const first = renderSubject()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
-
-		renderSubject()
-
-		expect(screen.getByText('Paused')).toBeInTheDocument()
-	})
-
-	it('draws no poll control when the arm does not support manual mode', () => {
-		stageManualModeSupport(false)
-
-		renderSubject()
-
-		expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
-	})
 
 	it("shows the query error in the section's error indicator", async () => {
 		stageQuery(ArmClient, 'getManualMode', { error: new Error('arm manual mode unreadable') })

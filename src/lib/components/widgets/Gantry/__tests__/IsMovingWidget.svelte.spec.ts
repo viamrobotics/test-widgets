@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/svelte'
-import userEvent from '@testing-library/user-event'
 import { GantryClient } from '@viamrobotics/sdk'
 import {
 	queryRequest,
@@ -26,18 +25,17 @@ describe('Gantry IsMoving widget', () => {
 		localStorage.clear()
 	})
 
-	it('reads isMoving for its gantry and keeps a paused rate under gantry/isMoving across a remount', async () => {
+	it('reads isMoving from its gantry and shows the answer', () => {
 		stageQuery(GantryClient, 'isMoving', { data: true })
-		const first = renderSubject()
-		expect(queryRequest('isMoving')).toMatchObject({ partID: 'test-part', name: 'test-gantry' })
-		expect(screen.getByText('Moving')).toHaveRole('status')
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
 
 		renderSubject()
 
-		expect(screen.getByText('Paused')).toBeInTheDocument()
-		expect(queryRequest('isMoving').options.refetchInterval, 'the remounted query').toBe(false)
+		expect(queryRequest('isMoving')).toMatchObject({
+			clientClass: GantryClient,
+			partID: 'test-part',
+			name: 'test-gantry',
+		})
+		expect(screen.getByText('Moving')).toHaveRole('status')
 	})
 })
 

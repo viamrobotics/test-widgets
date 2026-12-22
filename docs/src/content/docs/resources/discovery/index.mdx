@@ -17,7 +17,7 @@ The `Discovery` widgets list the resources a Viam discovery service can find.
 
 Wrap the widgets for one discovery service in a single `<WidgetsProvider>`. They find each other through it by `partID` and `resourceName`. Both widgets are queries, so no conflict group exists and both stay live.
 
-A discovery service has no glance row and no mutators, so each recipe is the query layer alone. Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+A discovery service has no glance group and no mutators, so each recipe is the query layer alone. Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
 
 ### Test card
 

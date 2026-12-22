@@ -44,12 +44,19 @@ describe('Gripper GetProperties widget', () => {
 		}
 	)
 
-	it('stops polling getProperties on Pause', async () => {
+	it('reads getProperties once, without polling', () => {
 		renderSubject()
 
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-
 		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
+	})
+
+	it('reads getProperties again on Refresh', async () => {
+		renderSubject()
+		const fetchesBefore = queryRequest('getProperties').fetches
+
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
+
+		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})
 
 	it("shows the read's error in the section's indicator", () => {

@@ -157,32 +157,21 @@ describe('Camera GetProperties widget', () => {
 		]).toEqual([1, 5])
 	})
 
-	it('polls once a second by default', () => {
+	it('reads getProperties once, without polling', () => {
 		stageProperties(fullResponse)
 		render(Host, { props: { widget: Subject } })
-
-		expect(queryRequest('getProperties').options.refetchInterval).toBe(1000)
-	})
-
-	it('stops the poll on Pause', async () => {
-		stageProperties(fullResponse)
-		render(Host, { props: { widget: Subject } })
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 
 		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('refetches on Refresh while paused', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		stageProperties(fullResponse)
 		render(Host, { props: { widget: Subject } })
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		const request = queryRequest('getProperties')
-		const before = request.fetches
+		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
-		expect(request.fetches).toBe(before + 1)
+		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
 	})
 
 	it('keeps the widget within 320 px', async () => {
@@ -193,23 +182,5 @@ describe('Camera GetProperties widget', () => {
 
 		const pane = screen.getByTestId('pane')
 		expect(pane.scrollWidth, 'pane content').toBeLessThanOrEqual(pane.clientWidth)
-	})
-
-	it('pins the poll control to the foot of the widget', async () => {
-		stageProperties(fullResponse)
-		render(Host, { props: { widget: Subject, height: 900 } })
-		await document.fonts.ready
-
-		const root = screen.getByTestId('pane').firstElementChild
-		if (!root) throw new Error('The widget drew nothing')
-		const pause = screen.getByRole('button', { name: 'Pause' })
-		const footGap = () => root.getBoundingClientRect().bottom - pause.getBoundingClientRect().bottom
-
-		const padding = Number.parseFloat(getComputedStyle(root).paddingBottom)
-		await expect
-			.poll(footGap, {
-				message: "the Pause button sits within one control height of the widget's bottom padding",
-			})
-			.toBeLessThan(padding + pause.getBoundingClientRect().height)
 	})
 })

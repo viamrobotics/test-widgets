@@ -62,43 +62,21 @@ describe('Arm GetProperties widget', () => {
 		expect(screen.getByRole('progressbar')).toHaveAccessibleName('Loading')
 	})
 
-	it('polls getProperties every second by default', () => {
+	it('reads getProperties once, without polling', () => {
 		stageProperties(false, false)
 		renderWidget()
-
-		expect(queryRequest('getProperties').options.refetchInterval).toBe(1000)
-	})
-
-	it('stops polling on Pause', async () => {
-		stageProperties(false, false)
-		renderWidget()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 
 		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
 	})
 
-	it('refetches getProperties on Refresh', async () => {
+	it('reads getProperties again on Refresh', async () => {
 		stageProperties(false, false)
 		renderWidget()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
 		const fetchesBefore = queryRequest('getProperties').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh properties' }))
 
 		expect(queryRequest('getProperties').fetches).toBe(fetchesBefore + 1)
-	})
-
-	it('keeps a paused poll paused across a remount', async () => {
-		stageProperties(false, false)
-		const first = renderWidget()
-		await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
-		first.unmount()
-
-		renderWidget()
-
-		expect(queryRequest('getProperties').options.refetchInterval).toBe(false)
-		expect(screen.getByText('Paused')).toBeInTheDocument()
 	})
 
 	it('shows the query error in the section indicator', () => {

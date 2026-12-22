@@ -19,7 +19,7 @@ Wrap the widgets for one audio input in a single `<WidgetsProvider>`. The audio 
 
 Each recipe follows the same three-layer order:
 
-1. A glance row. Audio input has no widget that reads a single value, so the recipes have none.
+1. A glance group. Audio input has no widget that reads a single value, so the recipes have none.
 2. The mutators. Audio input has none, because capturing audio changes nothing on the device.
 3. The queries, [`AudioInput.GetAudio`](#audio-input-get-audio) and [`AudioInput.GetProperties`](#audio-input-get-properties), the widgets that only read.
 
@@ -37,7 +37,7 @@ Each section is headed by the API method it calls. Paired widgets sit side by si
 
 ### Control interface
 
-[`AudioInput.Listen`](#audio-input-listen) first, for hearing the microphone live, then the same two widgets, stacked, for a narrow pane. [`AudioInput.GetProperties`](#audio-input-get-properties) shows the sample rate, channels, and codecs the device reports. The codecs are the choices [`AudioInput.GetAudio`](#audio-input-get-audio) offers.
+[`AudioInput.Listen`](#audio-input-listen) first, for hearing the microphone live, then the same two widgets, stacked. [`AudioInput.GetProperties`](#audio-input-get-properties) shows the sample rate, channels, and codecs the device reports. The codecs are the choices [`AudioInput.GetAudio`](#audio-input-get-audio) offers.
 
 <Code
 	code={controlInterface}

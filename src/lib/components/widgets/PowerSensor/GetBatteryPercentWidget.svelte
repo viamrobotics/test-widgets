@@ -1,14 +1,13 @@
 <!--
 @component
-Shows the sensor's battery percent, using `getBatteryPercent`, and polls it with Pause and Refresh controls and a rate picker. It first reads `getProperties` and polls only when the sensor reports a battery percent, so a sensor that does not, or a machine whose RDK predates `getProperties`, shows that it reports none. It is a read, so it joins no conflict group.
+Shows the sensor's battery percent, using `getBatteryPercent`, and polls it every 500 ms. It first reads `getProperties` and polls only when the sensor reports a battery percent, so a sensor that does not, or a machine whose RDK predates `getProperties`, shows that it reports none. It is a read, so it joins no conflict group.
 -->
 <script lang="ts">
 	import { PowerSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
-	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { Section } from '#lib/components/Section/index.js'
+	import { STATUS_POLL_INTERVAL_MS } from '#lib/components/status-poll-interval.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import BatteryReading from './BatteryReading.svelte'
@@ -19,12 +18,6 @@ Shows the sensor's battery percent, using `getBatteryPercent`, and polls it with
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const refetchInterval = createRefetchIntervalStore(
-		() => partID,
-		() => resourceName,
-		'power-sensor/getBatteryPercent'
-	)
 
 	const client = createResourceClient(
 		PowerSensorClient,
@@ -45,7 +38,7 @@ Shows the sensor's battery percent, using `getBatteryPercent`, and polls it with
 
 	const query = createResourceQuery(client, 'getBatteryPercent', () => ({
 		enabled: isSupported,
-		refetchInterval: refetchInterval.current,
+		refetchInterval: STATUS_POLL_INTERVAL_MS,
 	}))
 </script>
 
@@ -62,11 +55,5 @@ Shows the sensor's battery percent, using `getBatteryPercent`, and polls it with
 			data={query.data}
 			{isChargingSupported}
 		/>
-		<div class="mt-auto">
-			<RefetchController
-				{refetchInterval}
-				queries={[query]}
-			/>
-		</div>
 	{/if}
 </ApiSection>
