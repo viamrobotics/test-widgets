@@ -1,5 +1,11 @@
 # @viamrobotics/test-widgets
 
+## 1.5.2
+
+### Patch Changes
+
+- 73dc659: `Motion.Move` defaults its destination frame to `world`, where it used the component's parent frame.
+
 ## 1.5.1
 
 ### Patch Changes
