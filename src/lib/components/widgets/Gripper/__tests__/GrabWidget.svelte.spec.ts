@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -52,6 +53,7 @@ describe('Gripper Grab widget', () => {
 		await fireEvent.click(grab())
 
 		expect(screen.getByText('Grabbing')).toBeInTheDocument()
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('holds Grab back and says why while its call is in flight', async () => {
@@ -72,6 +74,7 @@ describe('Gripper Grab widget', () => {
 		await mutationCall('grab').reject(new Error('gripper refused'))
 
 		expect(await screen.findByText('Grab failed')).toBeInTheDocument()
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
 	it('sends nothing for a second press while its call is in flight', async () => {
@@ -88,9 +91,7 @@ describe('Gripper Grab widget', () => {
 		await fireEvent.click(grab())
 		await mutationCall('grab').reject(new Error('gripper refused to grab'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Grab: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Grab: 1 error, show details' }))
 
 		expect(screen.getByText(/gripper refused to grab/iu)).toBeInTheDocument()
 	})

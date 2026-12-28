@@ -134,9 +134,7 @@ describe('Servo Move widget', () => {
 		await userEvent.click(executeButton())
 
 		await mutationCall('move').reject(new Error('servo refused to move'))
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Move: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Move: 1 error, show details' }))
 
 		expect(screen.getByText(/servo refused to move/iu)).toBeInTheDocument()
 	})

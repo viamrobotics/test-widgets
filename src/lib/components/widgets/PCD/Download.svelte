@@ -30,7 +30,7 @@
 <HeldBack reason={blockedReason}>
 	{#snippet children(heldBack)}
 		<button
-			class="button button-xs"
+			class="button button-compact"
 			type="button"
 			{...heldBack}
 			onclick={downloadRawData}

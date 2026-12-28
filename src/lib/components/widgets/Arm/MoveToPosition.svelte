@@ -108,14 +108,14 @@
 			role="group"
 		>
 			<button
-				class="button button-xs"
+				class="button button-compact"
 				type="button"
 				onclick={resetToZero}
 			>
 				Set fields to 0
 			</button>
 			<button
-				class="button button-xs"
+				class="button button-compact"
 				type="button"
 				onclick={() => {
 					targets.resetAll()

@@ -135,8 +135,8 @@ describe('Motor GetPosition widget', () => {
 		stageQuery(MotorClient, 'getPosition', { error: new Error('motor position unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetPosition: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetPosition: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/motor position unavailable/iu)).toBeInTheDocument()
@@ -146,8 +146,8 @@ describe('Motor GetPosition widget', () => {
 		stageQuery(MotorClient, 'getProperties', { error: new Error('properties unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetPosition: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetPosition: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/properties unavailable/iu)).toBeInTheDocument()

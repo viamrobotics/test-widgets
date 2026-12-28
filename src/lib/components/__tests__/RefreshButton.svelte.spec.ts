@@ -1,7 +1,7 @@
 import '../../../app.css'
 
 import { mdiCheck, mdiRefresh } from '@mdi/js'
-import { render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { flush } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { tick } from 'svelte'
@@ -66,6 +66,32 @@ describe('RefreshButton', () => {
 
 		expect(refetch).not.toHaveBeenCalled()
 		expect(button).toHaveAttribute('aria-disabled', 'true')
+		expect(button).toHaveAccessibleDescription('The machine is not connected.')
+	})
+
+	it('shows its label in a tooltip that a screen reader does not read again', async () => {
+		const { button } = renderSubject()
+
+		await fireEvent.focusIn(button)
+
+		expect(await screen.findByRole('tooltip')).toHaveTextContent('Refresh properties')
+		expect(button).toHaveAccessibleDescription('')
+	})
+
+	it('shows only why it is held back in the tooltip while disconnected', async () => {
+		render(Subject, {
+			props: {
+				label: 'Refresh properties',
+				queries: [{ ...createMockQuery(vi.fn()), isEnabled: false }],
+			},
+		})
+		const button = screen.getByRole('button', { name: 'Refresh properties' })
+
+		await fireEvent.focusIn(button)
+
+		const tooltip = await screen.findByRole('tooltip')
+		expect(tooltip).toHaveTextContent('The machine is not connected.')
+		expect(tooltip).not.toHaveTextContent('Refresh properties')
 		expect(button).toHaveAccessibleDescription('The machine is not connected.')
 	})
 

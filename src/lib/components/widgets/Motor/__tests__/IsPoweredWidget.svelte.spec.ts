@@ -81,9 +81,7 @@ describe('Motor IsPowered widget', () => {
 		stageQuery(MotorClient, 'isPowered', { error: new Error('power state unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'IsPowered: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'IsPowered: 1 error, show details' }))
 
 		expect(screen.getByText(/power state unavailable/iu)).toBeInTheDocument()
 	})

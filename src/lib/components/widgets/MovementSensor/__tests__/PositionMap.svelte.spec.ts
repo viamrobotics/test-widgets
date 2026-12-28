@@ -220,7 +220,7 @@ describe('MovementSensor PositionMap widget', () => {
 
 		await renderInPane(Subject)
 
-		await fireEvent.focusIn(screen.getByRole('button', { name: 'Map: 1 error, copy to clipboard' }))
+		await fireEvent.click(screen.getByRole('button', { name: 'Map: 1 error, show details' }))
 
 		expect(screen.getByText(/properties failed/u)).toBeInTheDocument()
 	})
@@ -230,7 +230,7 @@ describe('MovementSensor PositionMap widget', () => {
 		stageQuery(MovementSensorClient, 'getPosition', { error: new Error('position failed') })
 		await renderInPane(Subject)
 
-		await fireEvent.focusIn(screen.getByRole('button', { name: 'Map: 1 error, copy to clipboard' }))
+		await fireEvent.click(screen.getByRole('button', { name: 'Map: 1 error, show details' }))
 
 		expect(screen.getByText(/position failed/u)).toBeInTheDocument()
 	})

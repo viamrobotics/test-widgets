@@ -27,6 +27,7 @@
 		startLabel?: RootProps['startLabel']
 		startAutomatically?: boolean
 		fps?: RootProps['fps']
+		emptyReason?: RootProps['emptyReason']
 		captureFrame?: ScreenshotProps['captureFrame']
 		pictureInPicture?: PictureInPictureProps['pictureInPicture']
 		addToDataset?: AddToDatasetProps['addToDataset']
@@ -54,6 +55,7 @@
 		startLabel,
 		startAutomatically = $bindable(),
 		fps,
+		emptyReason,
 		captureFrame,
 		pictureInPicture,
 		addToDataset,
@@ -157,6 +159,7 @@
 		{running}
 		{startLabel}
 		{fps}
+		{emptyReason}
 		{onstart}
 	>
 		{#if hasActions}

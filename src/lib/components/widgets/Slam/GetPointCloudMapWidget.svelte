@@ -87,7 +87,10 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={statusText}
+			isFailure={!pointCloudMapQuery.isFetching && hasLastFetchFailed}
+		/>
 	</div>
 
 	{#if pointCloudMapQuery.data !== undefined}

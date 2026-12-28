@@ -54,9 +54,7 @@ describe('Base SetPower widget', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /execute/iu }))
 		await mutationCall('setPower').reject(new Error('base refused setPower'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'SetPower: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'SetPower: 1 error, show details' }))
 
 		expect(screen.getByText(/base refused setPower/iu)).toBeInTheDocument()
 	})

@@ -163,9 +163,7 @@ describe('Gantry Home widget', () => {
 		await pressHome()
 
 		await mutationCall('home').reject(new Error('homing failed'))
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Home: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Home: 1 error, show details' }))
 
 		expect(screen.getByText(/homing failed/iu)).toBeInTheDocument()
 	})

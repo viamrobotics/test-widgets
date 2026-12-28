@@ -9,7 +9,7 @@ import { pressGet } from './fixtures/get-button'
 
 const MISSING_NAME_REASON = 'Enter a digital interrupt name.'
 
-const ERROR_INDICATOR = 'GetDigitalInterruptValue: 1 error, copy to clipboard'
+const ERROR_INDICATOR = 'GetDigitalInterruptValue: 1 error, show details'
 
 function renderSubject() {
 	return renderInPane(Subject, { resourceName: 'test-board' })

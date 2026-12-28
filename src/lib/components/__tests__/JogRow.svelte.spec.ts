@@ -2,7 +2,7 @@ import '../../../app.css'
 
 import type { ComponentProps } from 'svelte'
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -44,6 +44,16 @@ function renderRow(overrides: Partial<JogRowProps> = {}) {
 function numberBox(text: string) {
 	const { x, y } = screen.getByText(text).getBoundingClientRect()
 	return { x, y }
+}
+
+const warning = 'The axis reads past its limit.'
+
+function queryTooltipTexts() {
+	return screen.queryAllByRole('tooltip').map((tooltip) => tooltip.textContent.trim())
+}
+
+function rowHeight() {
+	return screen.getByRole('group', { name: 'Axis 0' }).getBoundingClientRect().height
 }
 
 function queryDecrease() {
@@ -97,9 +107,9 @@ describe('JogRow', () => {
 	})
 
 	it.each<{ status: JogMoveStatus; badgeClass: string; hasDots: boolean }>([
-		{ status: 'sending', badgeClass: 'bg-pending-light', hasDots: true },
-		{ status: 'sent', badgeClass: 'bg-success-light', hasDots: false },
-		{ status: 'failed', badgeClass: 'bg-danger-light', hasDots: false },
+		{ status: 'sending', badgeClass: 'readout-pending', hasDots: true },
+		{ status: 'sent', badgeClass: 'readout-success', hasDots: false },
+		{ status: 'failed', badgeClass: 'readout-danger', hasDots: false },
 	])(
 		'draws a $status move as a badge with its target in place of the value',
 		({ status, badgeClass, hasDots }) => {
@@ -456,6 +466,105 @@ describe('JogRow', () => {
 			renderRow(overrides)
 
 			expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+		})
+	})
+
+	describe('a warning', () => {
+		it('shows while the pointer is over the value', async () => {
+			renderRow({ warning })
+			const user = userEvent.setup()
+
+			await user.hover(screen.getByText('412.50'))
+
+			await waitFor(() => {
+				expect(queryTooltipTexts()).toEqual([warning])
+			})
+		})
+
+		it.each([
+			{ stepper: 'decrease', button: queryDecrease },
+			{ stepper: 'increase', button: queryIncrease },
+		])('shows while the enabled $stepper stepper has focus', async ({ button }) => {
+			renderRow({ warning })
+
+			button().focus()
+
+			await waitFor(() => {
+				expect(queryTooltipTexts()).toEqual([warning])
+			})
+		})
+
+		it('leaves a focused held-back stepper showing its own reason alone', async () => {
+			renderRow({ warning, value: 1000 })
+
+			queryIncrease().focus()
+
+			await waitFor(() => {
+				expect(queryTooltipTexts()).toEqual(['Axis 0 is already at its highest value.'])
+			})
+		})
+
+		it('describes both steppers', () => {
+			renderRow({ warning })
+
+			expect(queryDecrease()).toHaveAccessibleDescription(warning)
+			expect(queryIncrease()).toHaveAccessibleDescription(warning)
+		})
+
+		it('describes a held-back stepper after its reason', () => {
+			renderRow({ warning, value: 1000 })
+
+			expect(queryIncrease()).toHaveAccessibleDescription(
+				`Axis 0 is already at its highest value. ${warning}`
+			)
+		})
+
+		it('marks the idle value', () => {
+			renderRow({ warning })
+
+			expect(screen.getByText('412.50').parentElement).toHaveClass('readout-warning')
+		})
+
+		it('gives way to a move, with no border and no tooltip', async () => {
+			renderRow({ warning, move: { target: 422.5, status: 'queuing' } })
+			const user = userEvent.setup()
+
+			queryIncrease().focus()
+			await user.hover(screen.getByText('422.50'))
+
+			expect(screen.getByTestId('jog-move')).not.toHaveClass('readout-warning')
+			expect(queryTooltipTexts()).toEqual([])
+		})
+
+		it.each<JogRowCase>([
+			{ name: 'idle', overrides: {} },
+			{ name: 'queuing', overrides: { move: { target: 422.5, status: 'queuing' } } },
+			{ name: 'sending', overrides: { move: { target: 422.5, status: 'sending' } } },
+			{ name: 'sent', overrides: { move: { target: 422.5, status: 'sent' } } },
+			{ name: 'failed', overrides: { move: { target: 422.5, status: 'failed' } } },
+		])('keeps the row and the readout height while $name', async ({ overrides }) => {
+			const heights = () => ({
+				row: rowHeight(),
+				readout: screen.getByText('mm').parentElement?.getBoundingClientRect().height,
+			})
+			renderRow()
+			await document.fonts.ready
+			const plain = heights()
+			cleanup()
+
+			renderRow(overrides)
+			const unwarned = heights()
+			cleanup()
+			renderRow({ ...overrides, warning })
+
+			expect([unwarned, heights()]).toEqual([plain, plain])
+		})
+
+		it('draws no tooltip trigger and no hidden copy without one', () => {
+			renderRow()
+
+			expect(screen.getByText('412.50').closest('[data-tooltip-trigger]')).toBeNull()
+			expect(screen.getByRole('group', { name: 'Axis 0' }).querySelector('.sr-only')).toBeNull()
 		})
 	})
 

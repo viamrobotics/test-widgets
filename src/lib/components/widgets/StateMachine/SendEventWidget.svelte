@@ -46,22 +46,23 @@ Sends one of the machine's events, using `sendEvent`. The events come from `getD
 
 	const guard = createInFlightGuard()
 
-	let statusText = $state('')
+	let status = $state({ text: '', isFailure: false })
 
 	const events = $derived(definitionQuery.data?.events ?? [])
 	const busyReason = $derived(guard.isBusy ? BUSY_REASON : undefined)
 
 	async function send(event: string) {
 		const outcome = await guard.run(async () => {
-			statusText = `Sending ${event}`
+			status = { text: `Sending ${event}`, isFailure: false }
 			const result = await sendMutation.mutateAsync([event])
 			const path = formatStatePath(result.path)
-			statusText = result.handled
+			const text = result.handled
 				? `${event} handled, now in ${path ?? 'no state'}`
 				: `${event} ignored in ${path ?? 'no state'}`
+			status = { text, isFailure: false }
 		})
 
-		if (outcome === 'failed') statusText = `${event} failed`
+		if (outcome === 'failed') status = { text: `${event} failed`, isFailure: true }
 	}
 </script>
 
@@ -97,5 +98,8 @@ Sends one of the machine's events, using `sendEvent`. The events come from `getD
 			{/each}
 		</div>
 	{/if}
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={status.text}
+		isFailure={status.isFailure}
+	/>
 </ApiSection>

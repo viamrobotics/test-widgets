@@ -61,9 +61,7 @@ describe('Arm Stop widget', () => {
 		await pressStop()
 
 		await mutationCall('stop').reject(new Error('arm refused to stop'))
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Stop: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Stop: 1 error, show details' }))
 
 		expect(screen.getByText(/arm refused to stop/iu)).toBeInTheDocument()
 	})
@@ -82,10 +80,12 @@ describe('Arm Stop widget', () => {
 		await pressStop()
 		await mutationCall('stop').reject(new Error('arm refused to stop'))
 		expect(screen.getByTestId('status-line').textContent?.trim()).toBe('Stop failed')
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 
 		await pressStop()
 
 		expect(screen.getByTestId('status-line').textContent?.trim()).not.toBe('Stop failed')
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 })
 

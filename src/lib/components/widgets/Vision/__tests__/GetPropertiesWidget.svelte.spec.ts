@@ -109,7 +109,7 @@ describe('GetPropertiesWidget', () => {
 		render(Subject, { props })
 
 		expect(screen.getByRole('button', { name: /^GetProperties: / })).toHaveAccessibleName(
-			'GetProperties: 1 error, copy to clipboard'
+			'GetProperties: 1 error, show details'
 		)
 	})
 })

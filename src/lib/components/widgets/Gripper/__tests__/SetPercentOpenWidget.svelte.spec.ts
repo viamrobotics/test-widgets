@@ -72,7 +72,7 @@ describe('Gripper SetPercentOpen widget', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'SetPercentOpen: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'SetPercentOpen: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -84,6 +84,7 @@ describe('Gripper SetPercentOpen widget', () => {
 
 		expect(mutationCall('setPercentOpen').args).toEqual([0.42])
 		expect(statusLine()).toHaveTextContent('Moving to 42%')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('holds Execute back with a reason until a percent is entered', () => {
@@ -123,5 +124,6 @@ describe('Gripper SetPercentOpen widget', () => {
 		await mutationCall('setPercentOpen').reject(new Error('gripper jammed'))
 
 		await expect.poll(() => statusLine().textContent).toContain('Set percent open failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 })

@@ -76,7 +76,7 @@ describe('Motor ResetZeroPosition widget', () => {
 		await mutationCall('resetZeroPosition').reject(new Error('motor refused to reset'))
 
 		expect(
-			screen.getByRole('button', { name: 'ResetZeroPosition: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'ResetZeroPosition: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

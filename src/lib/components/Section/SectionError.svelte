@@ -65,7 +65,7 @@
 		</Banner.Description>
 		<Banner.Actions>
 			<Tooltip>
-				<Tooltip.Trigger>
+				<Tooltip.Trigger class="flex shrink-0">
 					<button
 						aria-label="Copy error"
 						class="icon-button"

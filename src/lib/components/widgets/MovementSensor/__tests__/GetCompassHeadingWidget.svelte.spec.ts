@@ -110,8 +110,8 @@ describe('MovementSensor GetCompassHeading widget', () => {
 		})
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetCompassHeading: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetCompassHeading: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/compass heading unavailable/iu)).toBeInTheDocument()

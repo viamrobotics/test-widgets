@@ -99,6 +99,7 @@ describe('Task Run widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Run finished')
+			expect(statusLine()).not.toHaveClass('text-danger-dark')
 		})
 	})
 
@@ -110,6 +111,7 @@ describe('Task Run widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Run failed')
+			expect(statusLine()).toHaveClass('text-danger-dark')
 		})
 	})
 
@@ -121,5 +123,6 @@ describe('Task Run widget', () => {
 
 		expect(mutationCalls()).toHaveLength(0)
 		expect(statusLine()).toHaveTextContent('Input is not valid JSON')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 })

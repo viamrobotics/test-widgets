@@ -60,7 +60,7 @@
 	<HeldBack reason={forwardReason}>
 		{#snippet children(heldBack)}
 			<button
-				class={['button button-xs touch-none', heldDirection === 'forward' && 'button-dark']}
+				class={['button button-compact touch-none', heldDirection === 'forward' && 'button-dark']}
 				type="button"
 				{...heldBack}
 				aria-describedby={describedBy(heldBack['aria-describedby'])}
@@ -84,7 +84,7 @@
 	<HeldBack reason={backwardReason}>
 		{#snippet children(heldBack)}
 			<button
-				class={['button button-xs touch-none', heldDirection === 'backward' && 'button-dark']}
+				class={['button button-compact touch-none', heldDirection === 'backward' && 'button-dark']}
 				type="button"
 				{...heldBack}
 				aria-describedby={describedBy(heldBack['aria-describedby'])}

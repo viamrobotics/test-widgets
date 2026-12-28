@@ -404,7 +404,10 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		isFailure={!inferMutation.isPending && Boolean(inferMutation.error)}
+	/>
 	{#if isHintShown}
 		<p
 			id={incompleteHintId}

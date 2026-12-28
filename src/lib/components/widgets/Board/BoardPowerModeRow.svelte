@@ -79,7 +79,7 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 		durationSeconds === undefined ? undefined : Math.floor(durationSeconds)
 	)
 
-	const statusText = $derived(statusFor())
+	const status = $derived(statusFor())
 
 	function buildArguments(): Parameters<BoardClient['setPowerMode']> {
 		if (!isOfflineDeep) return [PowerMode.NORMAL]
@@ -106,10 +106,10 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 	}
 
 	function statusFor() {
-		if (guard.isBusy) return `Sending ${modeLabel}.`
-		if (isArmed) return armedStatus()
-		if (isLastSendFailed) return 'Set power mode failed'
-		return ''
+		if (guard.isBusy) return { text: `Sending ${modeLabel}.`, isFailure: false }
+		if (isArmed) return { text: armedStatus(), isFailure: false }
+		if (isLastSendFailed) return { text: 'Set power mode failed', isFailure: true }
+		return { text: '', isFailure: false }
 	}
 </script>
 
@@ -171,7 +171,10 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 				{blockedReason}
 				onconfirm={send}
 			/>
-			<StatusLine text={statusText} />
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+			/>
 		</div>
 	</Section.Body>
 </ControlSection>

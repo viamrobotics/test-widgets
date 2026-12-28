@@ -419,6 +419,47 @@ describe('MediaFrame actions', () => {
 		}
 	)
 
+	it('holds back every action with the reason its caller gives, until there is something to capture', async () => {
+		const user = userEvent.setup()
+		const captureFrame = vi.fn(async () => pngCapture)
+		const { rerender } = await renderOpen({
+			props: {
+				emptyReason: 'Fetch a point cloud first.',
+				pictureInPicture: { key: 'camera-1' },
+				addToDataset: addToDataset(),
+				captureFrame,
+			},
+		})
+
+		await tick()
+		for (const name of ['Screenshot', 'Picture-in-picture', 'Add to dataset']) {
+			expect(screen.getByRole('button', { name })).toHaveAccessibleDescription(
+				'Fetch a point cloud first.'
+			)
+		}
+
+		await user.click(screen.getByRole('button', { name: 'Screenshot' }))
+		expect(captureFrame).not.toHaveBeenCalled()
+
+		await rerender({ emptyReason: undefined })
+		expect(screen.getByRole('button', { name: 'Screenshot' })).not.toHaveAttribute('aria-disabled')
+	})
+
+	it('gives the splash reason over the reason its caller gives', async () => {
+		await renderOpen({
+			props: {
+				running: false,
+				emptyReason: 'Fetch a point cloud first.',
+				onstart: () => {},
+				captureFrame: async () => pngCapture,
+			},
+		})
+
+		expect(screen.getByRole('button', { name: 'Screenshot' })).toHaveAccessibleDescription(
+			'Press Start feed first.'
+		)
+	})
+
 	it.each(['Screenshot', 'Add to dataset'])(
 		'takes no capture and opens no dialog when %s is pressed on the splash',
 		async (name) => {

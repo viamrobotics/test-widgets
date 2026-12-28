@@ -126,8 +126,8 @@ describe('Arm GetManualMode widget', () => {
 		stageQuery(ArmClient, 'getManualMode', { error: new Error('arm manual mode unreadable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetManualMode: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetManualMode: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/arm manual mode unreadable/iu)).toBeInTheDocument()

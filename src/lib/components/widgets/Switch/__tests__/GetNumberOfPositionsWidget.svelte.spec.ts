@@ -55,8 +55,8 @@ describe('Switch GetNumberOfPositions widget', () => {
 		stageQuery(SwitchClient, 'getNumberOfPositions', { error: new Error('switch unreachable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetNumberOfPositions: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetNumberOfPositions: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/switch unreachable/iu)).toBeInTheDocument()

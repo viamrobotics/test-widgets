@@ -256,7 +256,7 @@ describe('<GetObjectPointCloudsWidget>', () => {
 		await mutationCall('getObjectPointClouds').reject(new Error('no camera'))
 
 		expect(
-			screen.getByRole('button', { name: 'GetObjectPointClouds: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetObjectPointClouds: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

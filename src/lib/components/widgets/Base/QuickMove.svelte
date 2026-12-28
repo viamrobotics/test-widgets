@@ -402,7 +402,7 @@
 								<button
 									aria-label="{label} ({key})"
 									class={[
-										'button button-xs h-8.5 w-15 touch-none',
+										'button button-compact h-8.5 w-15 touch-none',
 										isHeld(direction) && 'button-dark',
 									]}
 									type="button"
@@ -436,7 +436,7 @@
 				<HeldBack reason={keyboardHeldBackReason}>
 					{#snippet children(heldBack)}
 						<button
-							class={['button button-xs', capture.isCaptured && 'button-dark']}
+							class={['button button-compact', capture.isCaptured && 'button-dark']}
 							type="button"
 							aria-pressed={capture.isCaptured}
 							{...heldBack}

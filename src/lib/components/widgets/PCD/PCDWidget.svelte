@@ -190,7 +190,7 @@
 			/>
 		</MediaFrame.Options>
 	{/if}
-	<div>
+	<div class="flex">
 		<Download {data} />
 	</div>
 	{@render children?.()}

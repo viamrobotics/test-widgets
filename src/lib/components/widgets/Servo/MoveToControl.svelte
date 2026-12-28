@@ -263,7 +263,10 @@ Moves the servo to an angle chosen on a slider, using `move`, and offers a butto
 					Enter a Max from {lowestUserMax}° to {SERVO_MAX_DEGREES_CAP}°.
 				</Hint>
 			{/if}
-			<StatusLine text={statusText} />
+			<StatusLine
+				text={statusText}
+				isFailure={movingTo === undefined && failedText !== ''}
+			/>
 		</div>
 	</Section.Body>
 {/snippet}

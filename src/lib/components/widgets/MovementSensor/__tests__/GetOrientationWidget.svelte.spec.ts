@@ -138,8 +138,8 @@ describe('MovementSensor GetOrientation widget', () => {
 		})
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetOrientation: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetOrientation: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/orientation unavailable/iu)).toBeInTheDocument()

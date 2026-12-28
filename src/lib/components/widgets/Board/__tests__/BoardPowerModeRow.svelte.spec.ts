@@ -238,9 +238,12 @@ describe('Board PowerMode', () => {
 			expect(statusText(), 'status after the failure').toBe('Set power mode failed')
 		})
 
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
 		await userEvent.click(executeButton())
 
 		expect(statusText()).toBe('Sending Normal.')
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('reports a failed send to the section indicator', async () => {
@@ -250,7 +253,7 @@ describe('Board PowerMode', () => {
 		await mutationCall(METHOD).reject(new Error('board unreachable'))
 
 		expect(
-			await screen.findByRole('button', { name: 'Power mode: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'Power mode: 1 error, show details' })
 		).toBeVisible()
 	})
 

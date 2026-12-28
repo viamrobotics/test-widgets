@@ -68,7 +68,7 @@ describe('PowerSensor ReadingHistory widget', () => {
 		await renderInPane(Subject)
 
 		expect(
-			screen.getByRole('button', { name: 'Reading history: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Reading history: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

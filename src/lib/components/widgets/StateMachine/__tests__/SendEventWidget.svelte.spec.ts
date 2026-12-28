@@ -96,6 +96,7 @@ describe('StateMachine SendEvent widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('stop ignored in idle')
+			expect(statusLine()).not.toHaveClass('text-danger-dark')
 		})
 	})
 
@@ -107,6 +108,7 @@ describe('StateMachine SendEvent widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('start failed')
+			expect(statusLine()).toHaveClass('text-danger-dark')
 		})
 	})
 })

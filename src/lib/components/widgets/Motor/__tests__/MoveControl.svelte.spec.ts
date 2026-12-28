@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MotorClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
-import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationMethods,
@@ -139,6 +139,7 @@ describe('Motor Move control', () => {
 		await userEvent.click(execute())
 
 		expect(statusText()).toBe(pending)
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('does not mark Go for busy while a move is pending', async () => {
@@ -172,6 +173,7 @@ describe('Motor Move control', () => {
 			await mutationCall(method).reject(new Error('refused'))
 
 			await expect.poll(statusText).toBe('Move failed')
+			expect(statusLine()).toHaveClass('text-danger-dark')
 		}
 	)
 
@@ -191,6 +193,7 @@ describe('Motor Move control', () => {
 		await mutationCall('resetZeroPosition').reject(new Error('refused'))
 
 		await expect.poll(statusText).toBe('Reset zero failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
 	it('clears the last result when the next move starts', async () => {
@@ -202,6 +205,7 @@ describe('Motor Move control', () => {
 		await userEvent.click(execute())
 
 		expect(statusText()).toBe('Moving 1 rev at 10 RPM')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it.each(modes)('explains an empty distance under the $mode field', async ({ mode, empty }) => {
@@ -352,9 +356,7 @@ describe('Motor Move control', () => {
 
 		await mutationCall('goTo').reject(new Error('motor refused to move'))
 
-		expect(
-			screen.getByRole('button', { name: 'Move: 1 error, copy to clipboard' })
-		).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Move: 1 error, show details' })).toBeInTheDocument()
 	})
 
 	describe('maxRpm', () => {

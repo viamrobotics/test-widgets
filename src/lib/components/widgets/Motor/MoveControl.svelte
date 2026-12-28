@@ -80,7 +80,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 	let distance = $state<number | undefined>(DEFAULT_DISTANCE)
 	let rpm = $state<number | undefined>(DEFAULT_RPM)
 	// What the last move or zero reset came to. The pending text below shows while a call is in flight.
-	let outcomeText = $state('')
+	let lastOutcome = $state({ text: '', isFailure: false })
 
 	const motion = $derived(motionOf().motion)
 
@@ -137,7 +137,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 		return ''
 	})
 
-	const statusText = $derived(moveStatus === '' ? outcomeText : moveStatus)
+	const status = $derived(moveStatus === '' ? lastOutcome : { text: moveStatus, isFailure: false })
 
 	async function move() {
 		if (moveReason !== undefined || validDistance === undefined || validRpm === undefined) return
@@ -145,7 +145,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 		const distanceToSend = validDistance
 		const isRelative = mode === RELATIVE_MODE
 		const outcome = await motion.run(() => {
-			outcomeText = ''
+			lastOutcome = { text: '', isFailure: false }
 			return isRelative
 				? goForMutation.mutateAsync([rpmToSend, distanceToSend])
 				: goToMutation.mutateAsync([rpmToSend, distanceToSend])
@@ -153,23 +153,26 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 
 		if (outcome === undefined) return
 		if (outcome === 'failed') {
-			outcomeText = 'Move failed'
+			lastOutcome = { text: 'Move failed', isFailure: true }
 			return
 		}
 
 		const target = isRelative ? `${distanceToSend} rev` : `to ${distanceToSend} rev`
-		outcomeText = `Moved ${target} at ${rpmToSend} RPM`
+		lastOutcome = { text: `Moved ${target} at ${rpmToSend} RPM`, isFailure: false }
 	}
 
 	async function resetZero() {
 		if (resetZeroReason !== undefined) return
 		const outcome = await motion.run(() => {
-			outcomeText = ''
+			lastOutcome = { text: '', isFailure: false }
 			return resetZeroMutation.mutateAsync([ZERO_OFFSET])
 		})
 
 		if (outcome === undefined) return
-		outcomeText = outcome === 'succeeded' ? 'Zero reset' : 'Reset zero failed'
+		lastOutcome = {
+			text: outcome === 'succeeded' ? 'Zero reset' : 'Reset zero failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 </script>
 
@@ -211,7 +214,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 					<HeldBack reason={resetZeroReason}>
 						{#snippet children(heldBack)}
 							<button
-								class="button button-dark button-xs"
+								class="button button-dark button-compact"
 								type="button"
 								{...heldBack}
 								onclick={resetZero}
@@ -246,7 +249,10 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 						</HeldBack>
 					</div>
 				</div>
-				<StatusLine text={statusText} />
+				<StatusLine
+					text={status.text}
+					isFailure={status.isFailure}
+				/>
 			</div>
 		{/if}
 	</Section.Body>

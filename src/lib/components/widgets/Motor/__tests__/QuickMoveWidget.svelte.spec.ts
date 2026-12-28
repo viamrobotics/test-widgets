@@ -196,7 +196,7 @@ describe('Motor QuickMove control', () => {
 			await mutationCall('setPower').reject(new Error('motor refused to move'))
 
 			expect(
-				screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
+				screen.getByRole('button', { name: 'Quick move: 1 error, show details' })
 			).toBeInTheDocument()
 		})
 
@@ -208,7 +208,7 @@ describe('Motor QuickMove control', () => {
 			await mutationCall('setRPM').reject(new Error('motor refused to move'))
 
 			expect(
-				screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
+				screen.getByRole('button', { name: 'Quick move: 1 error, show details' })
 			).toBeInTheDocument()
 		})
 
@@ -222,7 +222,7 @@ describe('Motor QuickMove control', () => {
 			await mutationCall('stop').reject(new Error('motor refused to stop'))
 
 			expect(
-				screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
+				screen.getByRole('button', { name: 'Quick move: 1 error, show details' })
 			).toBeInTheDocument()
 		})
 	})

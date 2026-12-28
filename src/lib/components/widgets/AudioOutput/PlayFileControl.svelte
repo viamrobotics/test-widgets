@@ -91,9 +91,12 @@ Plays a chosen audio file through the speaker with `play`, at the sample rate an
 		return fileCodec === undefined ? 'Choose a file in a supported audio format.' : undefined
 	})
 
+	const isFailureShown = $derived(
+		!isFilePlaying && (filePlayer.status === 'error' || readError !== null)
+	)
 	const statusText = $derived.by(() => {
 		if (isFilePlaying) return 'Playing.'
-		return filePlayer.status === 'error' || readError !== null ? 'Play failed' : ''
+		return isFailureShown ? 'Play failed' : ''
 	})
 
 	// The button stays focusable while held back, so a press then is dropped here.
@@ -166,7 +169,10 @@ Plays a chosen audio file through the speaker with `play`, at the sample rate an
 						{/snippet}
 					</HeldBack>
 				</div>
-				<StatusLine text={statusText} />
+				<StatusLine
+					text={statusText}
+					isFailure={isFailureShown}
+				/>
 			</div>
 		</ControlSection>
 	{/snippet}

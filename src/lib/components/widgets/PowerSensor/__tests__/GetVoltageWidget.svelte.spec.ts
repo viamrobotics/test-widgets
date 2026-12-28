@@ -65,9 +65,7 @@ describe('PowerSensor GetVoltage widget', () => {
 		stageQuery(PowerSensorClient, 'getVoltage', { error: new Error('voltage unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetVoltage: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'GetVoltage: 1 error, show details' }))
 
 		expect(screen.getByText(/voltage unavailable/iu)).toBeInTheDocument()
 	})

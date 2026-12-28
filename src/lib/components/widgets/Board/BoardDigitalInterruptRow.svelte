@@ -44,7 +44,7 @@ persist per board. The status line shows the latest row text.
 
 	function removeInterrupt(name: string) {
 		interrupts.remove(name)
-		statusReports.report(name, '')
+		statusReports.report(name, '', false)
 	}
 </script>
 
@@ -69,10 +69,13 @@ persist per board. The status line shows the latest row text.
 					{refetchInterval}
 					{polledQueries}
 					onremove={() => removeInterrupt(name)}
-					onstatuschange={(text) => statusReports.report(name, text)}
+					onstatuschange={(text, isFailure) => statusReports.report(name, text, isFailure)}
 				/>
 			{/each}
-			<StatusLine text={statusReports.text} />
+			<StatusLine
+				text={statusReports.text}
+				isFailure={statusReports.isFailure}
+			/>
 		</div>
 	</Section.Body>
 	{#if interrupts.names.length > 0}

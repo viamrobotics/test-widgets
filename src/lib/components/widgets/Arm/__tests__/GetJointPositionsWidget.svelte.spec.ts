@@ -114,7 +114,7 @@ describe('Arm GetJointPositions widget', () => {
 		renderWidget()
 
 		expect(
-			screen.getByRole('button', { name: 'GetJointPositions: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetJointPositions: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

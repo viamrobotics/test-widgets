@@ -70,12 +70,10 @@
 >
 	{#if !isUnderHostHeader}
 		<Section.Heading {subheading}>
-			<Section.Method
-				{method}
-				{api}
-			/>
+			<Section.Method {method} />
 			{#snippet aside()}
 				<Section.Errors />
+				<Section.Docs />
 				{#if actions}
 					<div class="ml-auto flex items-center gap-1">
 						{@render actions()}

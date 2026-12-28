@@ -90,8 +90,8 @@
 					/>
 				</Panes.TabList>
 				<div class="flex shrink-0 items-center gap-1">
-					<Section.Docs />
 					<Section.Errors />
+					<Section.Docs />
 					{#if paneState.isFloating}
 						<Panes.MoveTrigger
 							aria-label="Dock {label}"

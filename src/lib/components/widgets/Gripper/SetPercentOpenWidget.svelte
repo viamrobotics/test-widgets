@@ -55,7 +55,7 @@ Moves the gripper to a percent open typed in a field, from 0% closed to 100% ope
 	const { motion } = untrack(() => useGripperState(partID, resourceName))
 
 	let percent = $state<number | undefined>()
-	let statusText = $state('')
+	let status = $state({ text: '', isFailure: false })
 
 	const isPercentValid = $derived(
 		percent !== undefined && Number.isFinite(percent) && percent >= 0 && percent <= PERCENT
@@ -82,12 +82,15 @@ Moves the gripper to a percent open typed in a field, from 0% closed to 100% ope
 		if (heldBackReason !== undefined || percent === undefined) return
 		const target = percent
 		const outcome = await motion.run(() => {
-			statusText = `Moving to ${target}%`
+			status = { text: `Moving to ${target}%`, isFailure: false }
 			return setPercentOpenMutation.mutateAsync([target / PERCENT])
 		})
 
 		if (outcome === undefined) return
-		statusText = outcome === 'succeeded' ? `Moved to ${target}%` : 'Set percent open failed'
+		status = {
+			text: outcome === 'succeeded' ? `Moved to ${target}%` : 'Set percent open failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 </script>
 
@@ -148,5 +151,8 @@ Moves the gripper to a percent open typed in a field, from 0% closed to 100% ope
 			{PERCENT_OPEN_UNSUPPORTED_HINT}
 		</p>
 	{/if}
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={status.text}
+		isFailure={status.isFailure}
+	/>
 </ApiSection>

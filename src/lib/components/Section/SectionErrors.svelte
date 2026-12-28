@@ -1,8 +1,13 @@
 <script lang="ts">
-	import { mdiAlertCircle, mdiAlertCircleOutline, mdiCheck } from '@mdi/js'
-	import { Icon, Tooltip } from '@viamrobotics/prime-ui'
+	import { mdiAlertCircle, mdiAlertCircleOutline, mdiContentCopy } from '@mdi/js'
+	import { Icon, Popover } from '@viamrobotics/prime-ui'
 
-	import { RESULT_MS } from '../clipboard-result'
+	import {
+		COPY_RESULT_ICON,
+		COPY_RESULT_TEXT,
+		type CopyResult,
+		RESULT_MS,
+	} from '../clipboard-result'
 	import { errorKey } from './error-key'
 	import { useSectionScope } from './section-scope-context.svelte'
 
@@ -15,7 +20,9 @@
 
 	const { errors: ownErrors, label: ownLabel }: Props = $props()
 
-	let copiedTimer: ReturnType<typeof setTimeout> | undefined
+	const titleId = $props.id()
+
+	let resultTimer: ReturnType<typeof setTimeout> | undefined
 	// The cue replays and the live region re-announces only when the held set changes to a non-empty
 	// one, so a steady failing poll fires once and each new distinct error or failed attempt fires again.
 	let lastKeys = ''
@@ -23,7 +30,7 @@
 
 	const scope = useSectionScope()
 
-	let copied = $state(false)
+	let copyResult = $state<CopyResult>()
 
 	const errors = $derived(ownErrors ?? scope?.errors ?? [])
 	const count = $derived(errors.length)
@@ -43,14 +50,11 @@
 
 	const label = $derived.by(() => {
 		const prefix = method ? `${method}: ` : ''
-		if (copied) return `${prefix}Copied ${summary}`
-		return `${prefix}${hasErrors ? `${summary}, copy to clipboard` : summary}`
+		return `${prefix}${hasErrors ? `${summary}, show details` : summary}`
 	})
 
-	const iconPath = $derived.by(() => {
-		if (copied) return mdiCheck
-		return hasErrors ? mdiAlertCircle : mdiAlertCircleOutline
-	})
+	const copyIcon = $derived(copyResult ? COPY_RESULT_ICON[copyResult] : mdiContentCopy)
+	const copyResultText = $derived(copyResult ? COPY_RESULT_TEXT[copyResult] : '')
 
 	const arrival = $derived.by(() => {
 		const keys = errors.map((error) => errorKey(error)).join('\0\0')
@@ -62,21 +66,26 @@
 		return arrivals
 	})
 
-	async function copy() {
-		if (!hasErrors) return
-		try {
-			await globalThis.navigator.clipboard.writeText(text)
-			copied = true
-			clearTimeout(copiedTimer)
-			copiedTimer = setTimeout(() => {
-				copied = false
-			}, RESULT_MS)
-		} catch (error) {
-			console.error('Failed to copy errors to clipboard', error)
-		}
+	function showCopyResult(next: CopyResult) {
+		copyResult = next
+		clearTimeout(resultTimer)
+		resultTimer = setTimeout(() => {
+			copyResult = undefined
+		}, RESULT_MS)
 	}
 
-	$effect(() => () => clearTimeout(copiedTimer))
+	async function copy() {
+		try {
+			await globalThis.navigator.clipboard.writeText(text)
+		} catch {
+			showCopyResult('failed')
+			return
+		}
+
+		showCopyResult('copied')
+	}
+
+	$effect(() => () => clearTimeout(resultTimer))
 </script>
 
 <span
@@ -87,44 +96,70 @@
 		{announcement}
 	{/key}
 </span>
-<Tooltip>
-	<Tooltip.Trigger>
-		<button
-			aria-label={label}
-			class={[
-				// The pseudo-element pads the hit area to 24px (WCAG 2.5.8) without growing the heading row.
-				'relative inline-flex items-center gap-0.5 p-0.5 after:absolute after:-inset-0.5',
-				{
-					'text-subtle-2': !hasErrors && !copied,
-					'text-danger-dark hover:bg-medium': hasErrors && !copied,
-					'text-success-dark': copied,
-				},
-			]}
-			type="button"
-			onclick={copy}
-		>
-			{#key arrival}
-				<span class={['inline-flex rounded-full', arrival > 0 && 'arrival']}>
-					<Icon icon={iconPath} />
-				</span>
-			{/key}
+<Popover>
+	<Popover.Trigger
+		aria-label={label}
+		class={[
+			'icon-button',
+			hasErrors
+				? 'text-danger-dark hover:text-danger-dark active:text-danger-dark h-6 w-auto min-w-6 gap-0.5 px-1'
+				: 'size-6',
+		]}
+	>
+		{#key arrival}
+			<span class={['inline-flex rounded-full', arrival > 0 && 'arrival']}>
+				<Icon
+					icon={hasErrors ? mdiAlertCircle : mdiAlertCircleOutline}
+					size="sm"
+				/>
+			</span>
+		{/key}
+		{#if hasErrors}
+			<span class="font-roboto-mono text-xs leading-none">{count}</span>
+		{/if}
+	</Popover.Trigger>
+	<Popover.Content
+		aria-labelledby={titleId}
+		class={[
+			'text-default flex max-h-(--bits-popover-content-available-height) max-w-(--bits-popover-content-available-width) flex-col gap-2 overflow-y-auto text-xs',
+			hasErrors && 'w-80',
+		]}
+	>
+		<div class="flex items-center justify-between gap-2">
+			<p
+				id={titleId}
+				class="font-semibold"
+			>
+				{summary}
+			</p>
 			{#if hasErrors}
-				<span class="font-roboto-mono text-xs leading-none">{count}</span>
+				<!-- Above the errors, so opening the panel focuses it at the top and the arrow keys scroll from there. -->
+				<button
+					class="button button-compact"
+					type="button"
+					onclick={copy}
+				>
+					<Icon
+						icon={copyIcon}
+						size="sm"
+					/>
+					{copyResultText || 'Copy'}
+				</button>
 			{/if}
-		</button>
-	</Tooltip.Trigger>
-	<Tooltip.Content class="flex min-w-0 flex-col gap-1">
-		<div class="text-gray-5 flex justify-between gap-3">
-			<span>{summary}</span>
-			{#if hasErrors}
-				<span class="shrink-0">{copied ? 'Copied' : 'Click to copy'}</span>
-			{/if}
+			<span
+				class="sr-only"
+				aria-live="polite"
+			>
+				{copyResultText}
+			</span>
 		</div>
 		{#each errors as error (errorKey(error))}
-			<p class="font-roboto-mono wrap-anywhere">{error.name}: {error.message}</p>
+			<p class="font-roboto-mono wrap-anywhere whitespace-pre-wrap">
+				{error.name}: {error.message}
+			</p>
 		{/each}
-	</Tooltip.Content>
-</Tooltip>
+	</Popover.Content>
+</Popover>
 
 <style>
 	@keyframes arrival {

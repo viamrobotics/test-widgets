@@ -242,6 +242,16 @@ describe('Gripper GoToInputs widget', () => {
 		expect(tooltips[0]).toHaveTextContent(DRIFT_MESSAGE)
 	})
 
+	it('shows what to enter at once when the focused field is emptied', async () => {
+		renderSubject()
+
+		await userEvent.clear(field(1))
+
+		expect(await screen.findByRole('tooltip')).toHaveTextContent(
+			'Enter a value for Input 1 to execute.'
+		)
+	})
+
 	it('opens only the reset tooltip when the reset button takes focus during drift', async () => {
 		renderSubject()
 		await driftInput0()
@@ -273,9 +283,7 @@ describe('Gripper GoToInputs widget', () => {
 		await fireEvent.click(executeButton())
 		await mutationCall('goToInputs').reject(new Error('gripper refused goToInputs'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GoToInputs: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'GoToInputs: 1 error, show details' }))
 
 		expect(screen.getByText(/gripper refused goToInputs/iu)).toBeInTheDocument()
 	})

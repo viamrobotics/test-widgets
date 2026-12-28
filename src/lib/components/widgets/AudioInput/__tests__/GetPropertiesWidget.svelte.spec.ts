@@ -24,7 +24,7 @@ describe('Audio input GetProperties widget', () => {
 	it('links the GetProperties heading to the audio input docs', () => {
 		renderSubject()
 
-		expect(screen.getByRole('link', { name: 'GetProperties' })).toHaveAttribute(
+		expect(screen.getByRole('link', { name: 'GetProperties docs' })).toHaveAttribute(
 			'href',
 			'https://docs.viam.com/reference/apis/components/audio-in/#getproperties'
 		)

@@ -48,7 +48,7 @@ Runs the task once, using `run`, with the JSON input the reader types. It ignore
 		new PersistedState(`task-run-input/${partID}/${resourceName}`, DEFAULT_INPUT)
 	)
 
-	let statusText = $state('')
+	let status = $state({ text: '', isFailure: false })
 	let result = $state<TaskResult>()
 
 	const input = $derived(persisted.current)
@@ -76,18 +76,21 @@ Runs the task once, using `run`, with the JSON input the reader types. It ignore
 
 	async function run() {
 		if (inputError) {
-			statusText = 'Input is not valid JSON'
+			status = { text: 'Input is not valid JSON', isFailure: false }
 			return
 		}
 		const parsedInput = Struct.fromJsonString(input)
 		const outcome = await guard.run(async () => {
-			statusText = 'Running'
+			status = { text: 'Running', isFailure: false }
 			result = undefined
 			result = await runMutation.mutateAsync([parsedInput])
 		})
 
 		if (outcome === undefined) return
-		statusText = outcome === 'succeeded' ? 'Run finished' : 'Run failed'
+		status = {
+			text: outcome === 'succeeded' ? 'Run finished' : 'Run failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 </script>
 
@@ -142,7 +145,10 @@ Runs the task once, using `run`, with the JSON input the reader types. It ignore
 				</button>
 			{/snippet}
 		</HeldBack>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={status.text}
+			isFailure={status.isFailure}
+		/>
 	</div>
 
 	<ReadoutRow

@@ -107,10 +107,14 @@ Shows the live position next to a two-step reset, so a person sees the value the
 		return outcome
 	}
 
+	const isResetFailureShown = $derived(
+		!resetGuard.isBusy && !isArmed && encoderState.lastResetOutcome === 'failed'
+	)
+
 	const statusText = $derived.by(() => {
 		if (resetGuard.isBusy) return 'Resetting to zero.'
 		if (isArmed) return 'Confirm to zero the position.'
-		if (encoderState.lastResetOutcome === 'failed') return 'Reset failed'
+		if (isResetFailureShown) return 'Reset failed'
 		return ''
 	})
 </script>
@@ -145,7 +149,10 @@ Shows the live position next to a two-step reset, so a person sees the value the
 						onconfirm={reset}
 					/>
 				</div>
-				<StatusLine text={statusText} />
+				<StatusLine
+					text={statusText}
+					isFailure={isResetFailureShown}
+				/>
 				<div class="mt-auto">
 					<RefetchController
 						{refetchInterval}

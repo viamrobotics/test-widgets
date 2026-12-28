@@ -21,7 +21,7 @@ import { inputEditor } from './fixtures/do-command-input-editor'
 
 const arm = { namespace: 'rdk', type: 'component', subtype: 'arm', name: 'my-arm' }
 
-const ONE_ERROR = 'DoCommand: 1 error, copy to clipboard'
+const ONE_ERROR = 'DoCommand: 1 error, show details'
 
 const NO_ERRORS = 'DoCommand: No errors'
 
@@ -85,6 +85,7 @@ describe('DoCommand', () => {
 		await failExecute()
 
 		await expect.poll(statusText).toBe('Execute failed')
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 	})
 
 	it('sends the parsed input when Execute is pressed', async () => {
@@ -172,6 +173,7 @@ describe('DoCommand', () => {
 		expect(await screen.findByRole('button', { name: ONE_ERROR })).toBeInTheDocument()
 		expect(mutationCalls()).toHaveLength(0)
 		await expect.poll(statusText).toBe('Execute failed')
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('leaves valid JSON input unmarked', () => {

@@ -205,7 +205,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			moveToPosition: {
 				component: Arm.MoveToPosition,
 				kind: 'api',
-				size: { width: { min: 'xs', max: '2xl' }, height: 'xl' },
+				size: { width: { min: 'xs', max: 'fill' }, height: 'xl' },
 			},
 			getJointPositions: {
 				component: Arm.GetJointPositions,
@@ -656,7 +656,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			move: {
 				component: Motion.Move,
 				kind: 'api',
-				size: { width: { min: 'xs', max: '2xl' }, height: 'xl' },
+				size: { width: { min: 'xs', max: 'fill' }, height: 'xl' },
 			},
 		},
 	},

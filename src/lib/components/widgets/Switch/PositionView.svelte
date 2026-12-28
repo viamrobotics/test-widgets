@@ -41,17 +41,20 @@ Picks the switch's position, using `setPosition`, and reads the current position
 
 	const { position } = untrack(() => useSwitchState(partID, resourceName))
 
-	let statusText = $state('')
+	let status = $state({ text: '', isFailure: false })
 
 	// No optimistic write: the selection follows GetPosition, re-read once SetPosition settles.
 	async function onSelect(index: number, label: string) {
 		const outcome = await position.run(() => {
-			statusText = `Sending ${label}.`
+			status = { text: `Sending ${label}.`, isFailure: false }
 			return setPositionMutation.mutateAsync([index])
 		})
 
 		if (outcome === undefined) return
-		statusText = outcome === 'succeeded' ? `Set to ${label}.` : 'Set position failed'
+		status = {
+			text: outcome === 'succeeded' ? `Set to ${label}.` : 'Set position failed',
+			isFailure: outcome !== 'succeeded',
+		}
 		void positionQuery.refetch()
 	}
 </script>
@@ -73,7 +76,10 @@ Picks the switch's position, using `setPosition`, and reads the current position
 				isBusy={position.isBusy}
 				onselect={(index) => onSelect(index, labels[index] ?? String(index))}
 			/>
-			<StatusLine text={statusText} />
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+			/>
 		</div>
 	{/if}
 </ApiSection>

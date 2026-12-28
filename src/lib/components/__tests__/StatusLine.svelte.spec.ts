@@ -22,4 +22,18 @@ describe('<StatusLine>', () => {
 		expect(region).toHaveTextContent('Moving to position')
 		expect(region).toHaveAttribute('aria-live', 'polite')
 	})
+
+	it('draws a failure in red', () => {
+		const { getByTestId } = render(StatusLine, {
+			props: { text: 'Move failed', isFailure: true },
+		})
+
+		expect(getByTestId('status-line')).toHaveClass('text-danger-dark')
+	})
+
+	it('draws progress without red', () => {
+		const { getByTestId } = render(StatusLine, { props: { text: 'Moving to position' } })
+
+		expect(getByTestId('status-line')).not.toHaveClass('text-danger-dark')
+	})
 })

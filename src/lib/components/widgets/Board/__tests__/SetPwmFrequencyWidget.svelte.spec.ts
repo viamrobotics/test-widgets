@@ -144,8 +144,8 @@ describe('Board SetPWMFrequency widget', () => {
 
 		await userEvent.click(executeButton())
 		await mutationCall('setPWMFrequency').reject(new Error('board refused'))
-		await fireEvent.focusIn(
-			await screen.findByRole('button', { name: 'SetPWMFrequency: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			await screen.findByRole('button', { name: 'SetPWMFrequency: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/board refused/iu)).toBeInTheDocument()

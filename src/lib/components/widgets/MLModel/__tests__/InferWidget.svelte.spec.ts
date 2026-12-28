@@ -297,7 +297,7 @@ describe('MLModelService Infer widget', () => {
 		renderSubject()
 
 		expect(
-			await screen.findByRole('button', { name: 'Infer: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'Infer: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -477,9 +477,7 @@ describe('MLModelService Infer widget', () => {
 		await mutationCall('infer').reject(new Error('model refused'))
 
 		expect(screen.getByRole('heading', { name: 'Infer' })).toBeInTheDocument()
-		expect(
-			screen.getByRole('button', { name: 'Infer: 1 error, copy to clipboard' })
-		).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Infer: 1 error, show details' })).toBeInTheDocument()
 	})
 })
 

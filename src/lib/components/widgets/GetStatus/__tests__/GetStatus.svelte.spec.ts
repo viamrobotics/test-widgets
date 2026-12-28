@@ -38,7 +38,7 @@ describe('GetStatus', () => {
 		render(Subject, { partID: 'part-id', resource: generic })
 
 		expect(
-			await screen.findByRole('button', { name: 'GetStatus: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'GetStatus: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

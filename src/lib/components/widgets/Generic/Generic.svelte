@@ -31,12 +31,10 @@
 >
 	<div class="flex flex-col py-2 pl-4">
 		<Section.Heading>
-			<Section.Method
-				method="DoCommand"
-				{api}
-			/>
+			<Section.Method method="DoCommand" />
 			{#snippet aside()}
 				<Section.Errors />
+				<Section.Docs />
 			{/snippet}
 		</Section.Heading>
 	</div>

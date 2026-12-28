@@ -49,7 +49,7 @@
 	const robotClient = useRobotClient(() => partID)
 
 	let parseError = $state<Error>()
-	let statusText = $state('')
+	let status = $state({ text: '', isFailure: false })
 
 	// Pre-fill the editor with the frame's current pose in the destination frame.
 	const poseArgs = $derived<Parameters<RobotClient['getPose']>>([frameName, destination, []])
@@ -74,16 +74,19 @@
 			args = parseMoveArgs(frameName, input)
 		} catch (error) {
 			parseError = toError(error)
-			statusText = MOVE_FAILED
+			status = { text: MOVE_FAILED, isFailure: false }
 			return
 		}
 
-		statusText = MOVING
+		status = { text: MOVING, isFailure: false }
 		try {
 			const isSuccess = await move.mutateAsync(args)
-			statusText = isSuccess ? 'Move succeeded' : 'Move returned false'
+			status = {
+				text: isSuccess ? 'Move succeeded' : 'Move returned false',
+				isFailure: false,
+			}
 		} catch {
-			statusText = MOVE_FAILED
+			status = { text: MOVE_FAILED, isFailure: true }
 		} finally {
 			void poseQuery.refetch()
 		}
@@ -108,7 +111,8 @@
 			{destination}
 			{currentPose}
 			isPending={move.isPending}
-			{statusText}
+			statusText={status.text}
+			isFailure={status.isFailure}
 			storageKey={`${partID}/${resourceName}/motion-move`}
 			onexecute={executeMove}
 		/>

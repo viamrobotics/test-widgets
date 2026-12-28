@@ -274,7 +274,7 @@ describe('Audio input GetAudio widget', () => {
 	})
 
 	it('says the capture failed when the stream throws', async () => {
-		stubGetAudio(() =>
+		const getAudio = stubGetAudio(() =>
 			(async function* () {
 				yield await Promise.reject<AudioChunk>(new Error('device unplugged'))
 			})()
@@ -287,6 +287,17 @@ describe('Audio input GetAudio widget', () => {
 		await expect
 			.poll(() => screen.getByTestId('status-line').textContent.trim())
 			.toBe('Capture failed')
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
+		getAudio.mockImplementation(() =>
+			(async function* () {
+				yield await new Promise<AudioChunk>(() => {})
+			})()
+		)
+		await userEvent.click(startButton())
+
+		await expect.poll(() => screen.getByTestId('status-line').textContent.trim()).toBe('Capturing.')
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('requests the duration and previous timestamp it is given with the default codec', async () => {

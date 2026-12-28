@@ -20,15 +20,22 @@ const STORAGE_KEY = 'test-part/test-motion/motion-move'
 let user: ReturnType<typeof userEvent.setup>
 
 const outcomes: Outcome[] = [
-	{ name: 'returns true', statusText: 'Move succeeded', settle: (call) => call.resolve(true) },
+	{
+		name: 'returns true',
+		statusText: 'Move succeeded',
+		isFailure: false,
+		settle: (call) => call.resolve(true),
+	},
 	{
 		name: 'returns false',
 		statusText: 'Move returned false',
+		isFailure: false,
 		settle: (call) => call.resolve(false),
 	},
 	{
 		name: 'rejects',
 		statusText: 'Move failed',
+		isFailure: true,
 		settle: (call) => call.reject(new Error('no path')),
 	},
 ]
@@ -36,6 +43,7 @@ const outcomes: Outcome[] = [
 interface Outcome {
 	name: string
 	statusText: string
+	isFailure: boolean
 	settle: (call: MutationCall) => Promise<void>
 }
 
@@ -122,16 +130,21 @@ describe('Motion move form', () => {
 		await user.click(executeButton())
 
 		expect(statusLine()).toHaveTextContent('Moving')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
-	it.each(outcomes)('says "$statusText" when move $name', async ({ statusText, settle }) => {
-		renderSubject()
-		await user.click(executeButton())
+	it.each(outcomes)(
+		'says "$statusText" when move $name',
+		async ({ statusText, isFailure, settle }) => {
+			renderSubject()
+			await user.click(executeButton())
 
-		await settle(mutationCall('move'))
+			await settle(mutationCall('move'))
 
-		expect(statusLine()).toHaveTextContent(statusText)
-	})
+			expect(statusLine()).toHaveTextContent(statusText)
+			expect(statusLine().classList.contains('text-danger-dark')).toBe(isFailure)
+		}
+	)
 
 	it.each(outcomes)('reads the pose again when move $name', async ({ settle }) => {
 		renderSubject()
@@ -150,6 +163,7 @@ describe('Motion move form', () => {
 		await user.click(executeButton())
 
 		expect(statusLine()).toHaveTextContent('Move failed')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 		expect(mutationCalls()).toHaveLength(0)
 	})
 
@@ -159,8 +173,6 @@ describe('Motion move form', () => {
 
 		await user.click(executeButton())
 
-		expect(
-			screen.getByRole('button', { name: 'Move: 1 error, copy to clipboard' })
-		).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Move: 1 error, show details' })).toBeInTheDocument()
 	})
 })

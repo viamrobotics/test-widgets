@@ -114,7 +114,7 @@ describe('Board PWMFrequency widget', () => {
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '11')
 		await userEvent.click(queryButton())
 		await mutationCall('getPWMFrequency').reject(new Error('board refused'))
-		await screen.findByRole('button', { name: 'PWMFrequency: 1 error, copy to clipboard' })
+		await screen.findByRole('button', { name: 'PWMFrequency: 1 error, show details' })
 
 		expect(frequency()).toHaveTextContent('- Hz')
 	})
@@ -125,8 +125,8 @@ describe('Board PWMFrequency widget', () => {
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '11')
 		await userEvent.click(queryButton())
 		await mutationCall('getPWMFrequency').reject(new Error('board refused'))
-		await fireEvent.focusIn(
-			await screen.findByRole('button', { name: 'PWMFrequency: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			await screen.findByRole('button', { name: 'PWMFrequency: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/board refused/iu)).toBeInTheDocument()

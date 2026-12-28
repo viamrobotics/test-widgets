@@ -73,7 +73,7 @@ async function settleLayout() {
 }
 
 function copyIndicator() {
-	return screen.getByRole('button', { name: 'Resource preview: 1 error, copy to clipboard' })
+	return screen.getByRole('button', { name: 'Resource preview: 1 error, show details' })
 }
 
 vi.mock(
@@ -446,7 +446,7 @@ describe('DiscoveryControls', () => {
 		await userEvent.click(within(block('fake1')).getByRole('button', { name: 'Copy resource' }))
 
 		expect(
-			await screen.findByRole('button', { name: 'Resource preview: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'Resource preview: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -458,14 +458,12 @@ describe('DiscoveryControls', () => {
 
 		render(Pane)
 		await userEvent.click(within(block('fake1')).getByRole('button', { name: 'Copy resource' }))
-		await screen.findByRole('button', { name: 'Resource preview: 1 error, copy to clipboard' })
+		await screen.findByRole('button', { name: 'Resource preview: 1 error, show details' })
 
 		await userEvent.click(within(block('fake1')).getByRole('button', { name: 'Copy resource' }))
 
 		await expect
-			.poll(() =>
-				screen.queryByRole('button', { name: 'Resource preview: 1 error, copy to clipboard' })
-			)
+			.poll(() => screen.queryByRole('button', { name: 'Resource preview: 1 error, show details' }))
 			.not.toBeInTheDocument()
 	})
 

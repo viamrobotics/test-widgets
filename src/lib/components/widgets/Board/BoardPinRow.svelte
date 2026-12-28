@@ -42,7 +42,7 @@ with SetGpio, SetPwm, and SetPwmFrequency. The status line shows the latest row 
 
 	function removePin(name: string) {
 		pins.remove(name)
-		statusReports.report(name, '')
+		statusReports.report(name, '', false)
 	}
 </script>
 
@@ -67,10 +67,13 @@ with SetGpio, SetPwm, and SetPwmFrequency. The status line shows the latest row 
 					{refetchInterval}
 					{polledQueries}
 					onremove={() => removePin(name)}
-					onstatuschange={(text) => statusReports.report(name, text)}
+					onstatuschange={(text, isFailure) => statusReports.report(name, text, isFailure)}
 				/>
 			{/each}
-			<StatusLine text={statusReports.text} />
+			<StatusLine
+				text={statusReports.text}
+				isFailure={statusReports.isFailure}
+			/>
 		</div>
 	</Section.Body>
 	{#if pins.names.length > 0}

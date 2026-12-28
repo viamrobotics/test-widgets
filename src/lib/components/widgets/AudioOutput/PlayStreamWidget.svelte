@@ -179,9 +179,10 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 
 	const stopBlockedReason = $derived(isStreaming ? undefined : 'No stream is running.')
 
+	const isFailureShown = $derived(!isStreaming && (stream.status === 'error' || readError !== null))
 	const statusText = $derived.by(() => {
 		if (isStreaming) return 'Streaming.'
-		return stream.status === 'error' || readError !== null ? 'Stream failed' : ''
+		return isFailureShown ? 'Stream failed' : ''
 	})
 
 	// Both buttons stay focusable while held back, so a press then is dropped in the handler.
@@ -323,7 +324,10 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={statusText}
+			isFailure={isFailureShown}
+		/>
 		{#if isStreamShown}
 			<div class="field-grid gap-y-1">
 				<ReadoutRow

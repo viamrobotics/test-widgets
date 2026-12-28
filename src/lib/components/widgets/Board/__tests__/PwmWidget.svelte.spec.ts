@@ -117,7 +117,7 @@ describe('Board PWM widget', () => {
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '11')
 		await userEvent.click(queryButton())
 		await mutationCall('getPWM').reject(new Error('board refused'))
-		await screen.findByRole('button', { name: 'PWM: 1 error, copy to clipboard' })
+		await screen.findByRole('button', { name: 'PWM: 1 error, show details' })
 
 		expect(dutyCycle()).toHaveTextContent('- %')
 	})
@@ -128,9 +128,7 @@ describe('Board PWM widget', () => {
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '11')
 		await userEvent.click(queryButton())
 		await mutationCall('getPWM').reject(new Error('board refused'))
-		await fireEvent.focusIn(
-			await screen.findByRole('button', { name: 'PWM: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(await screen.findByRole('button', { name: 'PWM: 1 error, show details' }))
 
 		expect(screen.getByText(/board refused/iu)).toBeInTheDocument()
 	})

@@ -192,7 +192,7 @@ describe('SLAM GetInternalState widget', () => {
 		await refetchCall('getInternalState').reject(new Error('slam unreachable'))
 
 		expect(
-			screen.getByRole('button', { name: 'GetInternalState: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetInternalState: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

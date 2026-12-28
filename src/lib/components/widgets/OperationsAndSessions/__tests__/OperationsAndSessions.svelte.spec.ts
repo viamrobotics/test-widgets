@@ -75,7 +75,7 @@ describe('OperationsAndSessions', () => {
 		await renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'Operations and sessions: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Operations and sessions: 1 error, show details' })
 		).toBeInTheDocument()
 
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
@@ -94,7 +94,7 @@ describe('OperationsAndSessions', () => {
 		await mutationCall('cancelOperation').reject(new Error('cancel refused'))
 
 		expect(
-			screen.getByRole('button', { name: 'Operations and sessions: 3 errors, copy to clipboard' })
+			screen.getByRole('button', { name: 'Operations and sessions: 3 errors, show details' })
 		).toBeInTheDocument()
 	})
 

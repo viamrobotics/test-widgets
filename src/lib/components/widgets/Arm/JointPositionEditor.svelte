@@ -9,12 +9,12 @@
 	import type { EditedTargets } from '#lib/components/useEditedTargets.js'
 
 	import { mdiPlayCircleOutline } from '@mdi/js'
-	import { FieldStates, Icon, Tooltip } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import ResetToCurrentButton from '#lib/components/ResetToCurrentButton.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { degreesToRadians, formatNumeric } from '#lib/format.js'
-	import { SvelteSet } from 'svelte/reactivity'
 
 	import type { StatusIndicator } from '../../status-indicator.ts'
 
@@ -42,14 +42,9 @@
 
 	const instanceId = $props.id()
 	const quickSetLabelId = `${instanceId}-quick-set`
-	function messageId(index: number) {
-		return `${instanceId}-joint-${index}-message`
-	}
 
-	// Which joints' tooltips are open. An open tooltip describes the slider itself, so the hidden copy of its message goes while it is open.
-	const openTooltips = new SvelteSet<number>()
-
-	let statusText = $state('')
+	let hasFailed = $state(false)
+	const statusText = $derived(hasFailed ? 'Move failed' : '')
 
 	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
 
@@ -102,12 +97,12 @@
 
 	async function execute() {
 		if (movingReason !== undefined) return
-		statusText = ''
+		hasFailed = false
 		try {
 			await moveToJointPositions(positions.map((_, index) => targets.target(index)))
 		} catch {
 			// The section's error indicator carries the error itself.
-			statusText = 'Move failed'
+			hasFailed = true
 		}
 	}
 
@@ -122,20 +117,14 @@
 	{#each [...positions.keys()] as index (index)}
 		{@const indicator = statusIndicator(index)}
 		{@const current = formatAngle(positions[index] ?? 0)}
-		{@const isTooltipOpen = openTooltips.has(index)}
 		<div class="flex items-center gap-1">
-			<!-- The tooltip anchors on the slider alone. The reset button beside it has its own tooltip. -->
-			<Tooltip
-				bind:open={
-					() => isTooltipOpen,
-					(open) => {
-						if (open) openTooltips.add(index)
-						else openTooltips.delete(index)
-					}
-				}
-				disabled={!indicator}
+			<!-- The message anchors on the slider alone. The reset button beside it has its own tooltip. -->
+			<FieldMessage
+				class="flex-1"
+				message={indicator?.message}
+				state={indicator?.state}
 			>
-				<Tooltip.Trigger class="block min-w-0 flex-1">
+				{#snippet children(field)}
 					<JointPositionSlider
 						label="Joint {index}"
 						bind:value={
@@ -148,11 +137,10 @@
 						maxDegrees={resolveSliderMax(index)}
 						{useRadians}
 						state={indicator?.state}
-						describedBy={indicator && !isTooltipOpen ? messageId(index) : undefined}
+						describedBy={field['aria-describedby']}
 					/>
-				</Tooltip.Trigger>
-				<Tooltip.Content>{indicator?.message}</Tooltip.Content>
-			</Tooltip>
+				{/snippet}
+			</FieldMessage>
 			<ResetToCurrentButton
 				label="joint {index}"
 				{current}
@@ -161,15 +149,6 @@
 					targets.reset(index)
 				}}
 			/>
-			{#if indicator && !isTooltipOpen}
-				<!-- The tooltip is not in the page until it opens, so the slider is described by this copy until then. -->
-				<span
-					id={messageId(index)}
-					class="sr-only"
-				>
-					{indicator.message}
-				</span>
-			{/if}
 		</div>
 	{/each}
 </div>
@@ -187,14 +166,14 @@
 		role="group"
 	>
 		<button
-			class="button button-xs"
+			class="button button-compact"
 			type="button"
 			onclick={resetToZero}
 		>
 			Set fields to 0
 		</button>
 		<button
-			class="button button-xs"
+			class="button button-compact"
 			type="button"
 			onclick={() => {
 				targets.resetAll()
@@ -228,4 +207,7 @@
 		{/if}
 	</span>
 </div>
-<StatusLine text={statusText} />
+<StatusLine
+	text={statusText}
+	isFailure={hasFailed}
+/>

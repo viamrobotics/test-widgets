@@ -117,7 +117,7 @@ describe('PowerSensor GetReadings widget', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'GetReadings: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetReadings: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

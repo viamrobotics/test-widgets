@@ -1,3 +1,5 @@
+import '../../../app.css'
+
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { describe, expect, it } from 'vitest'
 
@@ -12,8 +14,16 @@ import {
 import Subject from './ApiSectionError.spec.svelte'
 import Queried from './ApiSectionQueries.spec.svelte'
 
+// The width of a widget in the narrowest test card.
+const NARROW_CARD_PX = 302
+
 function notFoundQuery() {
 	return failedQuery(notFound())
+}
+
+function box(element: Element) {
+	const { left, right, top, bottom } = element.getBoundingClientRect()
+	return { left, right, centerY: (top + bottom) / 2 }
 }
 
 function indicator(name: string) {
@@ -30,20 +40,45 @@ describe('<ApiSection>', () => {
 		expect(screen.getByText('still standing')).toBeInTheDocument()
 	})
 
-	it('links the method heading to its docs and renders the subheading and content', () => {
+	it('names the method in plain text, with a docs link beside it, over the subheading and content', () => {
 		render(Subject)
 
 		expect(screen.getByRole('heading', { name: 'GetPosition' })).toBeInTheDocument()
-		expect(screen.getByRole('link', { name: 'GetPosition' })).toHaveAttribute(
+		expect(screen.queryByRole('link', { name: 'GetPosition' })).not.toBeInTheDocument()
+		expect(screen.getByRole('link', { name: 'GetPosition docs' })).toHaveAttribute(
 			'href',
 			'https://docs.viam.com/reference/apis/components/servo/#getposition'
 		)
 
 		expect(screen.getByRole('button', { name: 'GetPosition: No errors' })).toBeInTheDocument()
-		expect(screen.queryByRole('link', { name: 'GetPosition docs' })).not.toBeInTheDocument()
 		expect(screen.getByText('Where the servo is')).toBeInTheDocument()
 		expect(screen.getByText('Updates automatically')).toBeInTheDocument()
 	})
+
+	it.each([
+		{ state: 'no errors', queries: [successQuery()], name: 'GetPosition: No errors' },
+		{
+			state: 'an error',
+			queries: [notFoundQuery()],
+			name: 'GetPosition: 1 error, show details',
+		},
+	])(
+		'reads title, indicator, docs link on one center line with $state',
+		async ({ queries, name }) => {
+			const { container } = render(Queried, { queries })
+			container.style.width = `${NARROW_CARD_PX}px`
+			await document.fonts.ready
+
+			const title = box(screen.getByRole('heading', { name: 'GetPosition' }))
+			const errors = box(indicator(name))
+			const docs = box(screen.getByRole('link', { name: 'GetPosition docs' }))
+
+			expect(errors.left).toBeGreaterThanOrEqual(title.right)
+			expect(docs.left).toBeGreaterThanOrEqual(errors.right)
+			expect(errors.centerY).toBeCloseTo(title.centerY, 0)
+			expect(docs.centerY).toBeCloseTo(title.centerY, 0)
+		}
+	)
 
 	it('spreads extra props onto its section element', () => {
 		render(Queried, { queries: [successQuery()] })
@@ -57,7 +92,7 @@ describe('<ApiSection>', () => {
 		expect(screen.getByText('content')).toBeInTheDocument()
 		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 
-		await fireEvent.focusIn(indicator('GetPosition: 1 error, copy to clipboard'))
+		await fireEvent.click(indicator('GetPosition: 1 error, show details'))
 
 		expect(screen.getByText('ConnectionError: Resource not found')).toBeInTheDocument()
 	})
@@ -67,7 +102,7 @@ describe('<ApiSection>', () => {
 			queries: [notFoundQuery(), failedQuery(namedError('ConnectionError', 'Resource unhealthy'))],
 		})
 
-		await fireEvent.focusIn(indicator('GetPosition: 2 errors, copy to clipboard'))
+		await fireEvent.click(indicator('GetPosition: 2 errors, show details'))
 
 		expect(screen.getByText('ConnectionError: Resource not found')).toBeInTheDocument()
 		expect(screen.getByText('ConnectionError: Resource unhealthy')).toBeInTheDocument()
@@ -78,7 +113,7 @@ describe('<ApiSection>', () => {
 		lastError.name = 'RpcError'
 		render(Queried, { queries: [successQuery()], lastError })
 
-		await fireEvent.focusIn(indicator('GetPosition: 1 error, copy to clipboard'))
+		await fireEvent.click(indicator('GetPosition: 1 error, show details'))
 
 		expect(screen.getByText('RpcError: base is not powered')).toBeInTheDocument()
 	})
@@ -102,14 +137,14 @@ describe('<ApiSection>', () => {
 
 		await rerender({ queries: [loadingQuery()] })
 
-		expect(indicator('GetPosition: 1 error, copy to clipboard')).toBeInTheDocument()
+		expect(indicator('GetPosition: 1 error, show details')).toBeInTheDocument()
 		expect(screen.getByText('content')).toBeInTheDocument()
 		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 	})
 
 	it('clears the error once every query succeeds', async () => {
 		const { rerender } = render(Queried, { queries: [notFoundQuery(), successQuery()] })
-		expect(indicator('GetPosition: 1 error, copy to clipboard')).toBeInTheDocument()
+		expect(indicator('GetPosition: 1 error, show details')).toBeInTheDocument()
 
 		await rerender({ queries: [successQuery(), successQuery()] })
 
@@ -119,7 +154,7 @@ describe('<ApiSection>', () => {
 
 	it('clears the error once the failing query recovers, even beside a disabled query', async () => {
 		const { rerender } = render(Queried, { queries: [notFoundQuery(), disabledQuery()] })
-		expect(indicator('GetPosition: 1 error, copy to clipboard')).toBeInTheDocument()
+		expect(indicator('GetPosition: 1 error, show details')).toBeInTheDocument()
 
 		await rerender({ queries: [successQuery(), disabledQuery()] })
 

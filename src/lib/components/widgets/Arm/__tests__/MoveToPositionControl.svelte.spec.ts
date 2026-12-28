@@ -74,7 +74,7 @@ describe('MoveToPositionControl', () => {
 		await mutationCall('moveToPosition').reject(new Error('move failed'))
 
 		expect(
-			screen.getByRole('button', { name: 'MoveToPosition: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'MoveToPosition: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

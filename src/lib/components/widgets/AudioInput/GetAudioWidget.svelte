@@ -113,9 +113,10 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 
 	const hasReadouts = $derived(capture.status !== 'idle')
 
+	const isFailureShown = $derived(!isStreaming && capture.status === 'error')
 	const statusText = $derived.by(() => {
 		if (isStreaming) return 'Capturing.'
-		return capture.status === 'error' ? 'Capture failed' : ''
+		return isFailureShown ? 'Capture failed' : ''
 	})
 </script>
 
@@ -196,7 +197,10 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={statusText}
+			isFailure={isFailureShown}
+		/>
 	</div>
 
 	{#if hasReadouts}

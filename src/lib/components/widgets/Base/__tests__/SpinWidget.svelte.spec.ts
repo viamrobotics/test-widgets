@@ -35,9 +35,7 @@ describe('Base Spin widget', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /execute/iu }))
 		await mutationCall('spin').reject(new Error('base refused spin'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Spin: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Spin: 1 error, show details' }))
 
 		expect(screen.getByText(/base refused spin/iu)).toBeInTheDocument()
 	})

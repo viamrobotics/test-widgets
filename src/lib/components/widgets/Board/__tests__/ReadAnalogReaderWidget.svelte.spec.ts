@@ -9,7 +9,7 @@ import { pressGet } from './fixtures/get-button'
 
 const MISSING_NAME_REASON = 'Enter an analog reader name.'
 
-const ERROR_INDICATOR = 'ReadAnalogReader: 1 error, copy to clipboard'
+const ERROR_INDICATOR = 'ReadAnalogReader: 1 error, show details'
 
 const analogReading = { value: 512, minRange: 0, maxRange: 1023, stepSize: 1 }
 

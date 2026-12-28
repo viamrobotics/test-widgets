@@ -213,6 +213,13 @@ describe('Audio output Play widget', () => {
 		await waitFor(() => {
 			expect(screen.getByTestId('status-line').textContent.trim()).toBe('Play failed')
 		})
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
+		play.mockReturnValue(new Promise(() => {}))
+		await userEvent.click(playButton())
+
+		await waitFor(() => expect(screen.getByTestId('status-line')).toHaveTextContent('Playing.'))
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('says Play failed when the file read rejects, and sends nothing', async () => {
@@ -282,10 +289,10 @@ describe('Audio output Play widget', () => {
 		await userEvent.click(playButton())
 
 		const indicator = await screen.findByRole('button', {
-			name: 'Play: 1 error, copy to clipboard',
+			name: 'Play: 1 error, show details',
 		})
 
-		await fireEvent.focusIn(indicator)
+		await fireEvent.click(indicator)
 		expect(screen.getByText(/speaker unavailable/iu)).toBeInTheDocument()
 		expect(screen.getAllByText(/speaker unavailable/iu)).toHaveLength(1)
 	})

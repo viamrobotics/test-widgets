@@ -444,7 +444,7 @@ describe('AudioOutput.HoldToTalk', () => {
 		await fireEvent.pointerDown(talkButton(), { button: 0 })
 
 		expect(
-			await screen.findByRole('button', { name: 'Hold to talk: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'Hold to talk: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -455,6 +455,14 @@ describe('AudioOutput.HoldToTalk', () => {
 		await fireEvent.pointerDown(talkButton(), { button: 0 })
 
 		await vi.waitFor(() => expect(statusLine()).toHaveTextContent('Hold to talk failed'))
+		expect(statusLine()).toHaveClass('text-danger-dark')
+
+		getUserMedia.mockReturnValue(new Promise(() => {}))
+		await fireEvent.pointerUp(talkButton(), { button: 0 })
+		await fireEvent.pointerDown(talkButton(), { button: 0 })
+
+		await vi.waitFor(() => expect(statusLine()).toHaveTextContent('Talking.'))
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('keeps Hold to talk enabled and unpressed after a denied microphone', async () => {
@@ -474,10 +482,10 @@ describe('AudioOutput.HoldToTalk', () => {
 		await fireEvent.pointerDown(talkButton(), { button: 0 })
 
 		const indicator = await screen.findByRole('button', {
-			name: 'Hold to talk: 1 error, copy to clipboard',
+			name: 'Hold to talk: 1 error, show details',
 		})
 
-		await fireEvent.focusIn(indicator)
+		await fireEvent.click(indicator)
 		expect(screen.getByText(/speaker unplugged/iu)).toBeInTheDocument()
 	})
 

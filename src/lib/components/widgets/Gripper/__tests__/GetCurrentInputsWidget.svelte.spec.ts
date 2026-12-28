@@ -108,7 +108,7 @@ describe('Gripper GetCurrentInputs widget', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'GetCurrentInputs: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetCurrentInputs: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

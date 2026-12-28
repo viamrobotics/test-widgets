@@ -181,6 +181,13 @@ describe('PlayFile', () => {
 		await vi.waitFor(() =>
 			expect(screen.getByTestId('status-line')).toHaveTextContent('Play failed')
 		)
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
+		play.mockReturnValue(new Promise(() => {}))
+		await user.click(playButton())
+
+		await vi.waitFor(() => expect(screen.getByTestId('status-line')).toHaveTextContent('Playing.'))
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it("shows a failed Play in the section's error indicator under the Play a file heading", async () => {
@@ -191,7 +198,7 @@ describe('PlayFile', () => {
 		await user.click(playButton())
 
 		expect(
-			await screen.findByRole('button', { name: 'Play a file: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'Play a file: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

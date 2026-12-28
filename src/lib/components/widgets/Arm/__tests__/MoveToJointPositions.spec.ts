@@ -176,7 +176,10 @@ describe('Arm move-to-joint-positions', () => {
 	})
 
 	it('writes "Move failed" to the status line when the move is rejected', async () => {
-		const moveToJointPositions = vi.fn().mockRejectedValue(new Error('arm offline'))
+		const moveToJointPositions = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('arm offline'))
+			.mockReturnValue(new Promise(() => {}))
 		await renderJointPositionsEditor({
 			positions: [0],
 			moveToJointPositions,
@@ -187,6 +190,11 @@ describe('Arm move-to-joint-positions', () => {
 		await user.click(screen.getByRole('button', { name: /move arm/iu }))
 
 		expect(screen.getByTestId('status-line').textContent?.trim()).toBe('Move failed')
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	describe('a typed value past the joint limit', () => {
@@ -197,6 +205,31 @@ describe('Arm move-to-joint-positions', () => {
 			expect(jointReadout(0)).toHaveAttribute('aria-invalid', 'true')
 			expect(jointReadout(0)).toHaveAccessibleDescription(expect.stringContaining(message))
 			expect(screen.getByRole('slider', { name: 'Joint 0' })).toHaveAccessibleDescription(message)
+		})
+
+		it('says so at once below the slider while its readout has focus', async () => {
+			await renderJointPositionsEditor({
+				positions: [0],
+				jointLimitsDegrees: [{ minDegrees: -90, maxDegrees: 90 }],
+			})
+
+			jointReadout(0).focus()
+			typeJointValue(0, '120')
+
+			expect(await screen.findByRole('tooltip')).toHaveTextContent(
+				'Joint 0 is outside its limits, -90.00° to 90.00°.'
+			)
+		})
+
+		it('describes the focused readout while the message is open', async () => {
+			await renderWithNarrowLimit()
+
+			await fireEvent.focusIn(jointReadout(0))
+			await screen.findByRole('tooltip')
+
+			expect(jointReadout(0)).toHaveAccessibleDescription(
+				'° Joint 0 is outside its limits, -90.00° to 90.00°.'
+			)
 		})
 
 		it('is not clamped', async () => {

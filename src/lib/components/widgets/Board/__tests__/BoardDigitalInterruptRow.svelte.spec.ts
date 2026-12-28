@@ -143,13 +143,14 @@ describe('Board DigitalInterrupt', () => {
 			stageFailedRead()
 
 			expect(
-				screen.getByRole('button', { name: 'Digital interrupt: 1 error, copy to clipboard' })
+				screen.getByRole('button', { name: 'Digital interrupt: 1 error, show details' })
 			).toBeVisible()
 		})
 
 		it('resumes polling once a Retry succeeds', async () => {
 			await renderWithNames('d1')
 			stageFailedRead()
+			expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 			const fetchesBefore = requestFor('d1').fetches
 
 			await pressRetryAfter(() => {
@@ -163,6 +164,7 @@ describe('Board DigitalInterrupt', () => {
 			expect(requestFor('d1').fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(valueReadout(), 'value').toHaveTextContent('1204')
 			expect(statusText(), 'status line').toBe('')
+			expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 		})
 
 		it('keeps polling stopped when a Retry fails', async () => {

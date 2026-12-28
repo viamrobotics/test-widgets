@@ -67,7 +67,7 @@ describe('Gripper GetPercentOpen widget', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'GetPercentOpen: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetPercentOpen: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

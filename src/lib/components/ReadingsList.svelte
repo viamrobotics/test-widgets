@@ -19,70 +19,71 @@
 	const dataJSON = $derived(JSON.stringify(data, null, 2))
 </script>
 
-{#if sortedData.length === 0}
-	<p class="text-subtle-2 text-xs">No readings</p>
-{:else}
-	<div class="text-xs">
-		{#if showCopy}
-			<div class="text-subtle-2 absolute top-1.5 right-1.5">
-				<CopyButton
-					data={dataJSON}
-					ariaLabel="Copy JSON"
-				/>
-			</div>
-		{/if}
-		<div class="@container">
-			<div class="font-roboto-mono field-grid gap-y-2">
-				{#each sortedData as [key, value], index (key)}
-					{@const valueString = JSON.stringify(value, null, 2)}
-					{@const labelId = `${listId}-${index}`}
-					{#if value === null || (typeof value !== 'object' && typeof value !== 'string')}
-						<ReadoutRow
-							label={key}
-							value={valueString}
-						/>
-					{:else}
-						<div class="@3xs:field-row flex flex-col gap-1 @3xs:items-start">
-							<span
-								id={labelId}
-								title={key}
-								class="control-label min-w-0 shrink-0 truncate py-1"
+<div class="text-xs">
+	{#if showCopy && sortedData.length > 0}
+		<div class="text-subtle-2 absolute top-1.5 right-1.5">
+			<CopyButton
+				data={dataJSON}
+				ariaLabel="Copy JSON"
+			/>
+		</div>
+	{/if}
+	<div class="@container">
+		<div class="font-roboto-mono field-grid gap-y-1">
+			{#each sortedData as [key, value], index (key)}
+				{@const valueString = JSON.stringify(value, null, 2)}
+				{@const labelId = `${listId}-${index}`}
+				{#if value === null || (typeof value !== 'object' && typeof value !== 'string')}
+					<ReadoutRow
+						label={key}
+						value={valueString}
+					/>
+				{:else}
+					<div class="@3xs:field-row flex flex-col gap-1 @3xs:items-start">
+						<span
+							id={labelId}
+							title={key}
+							class="control-label min-w-0 shrink-0 truncate py-1"
+						>
+							{key}
+						</span>
+						{#if typeof value === 'object'}
+							<div
+								aria-labelledby={labelId}
+								class="border-light bg-extralight min-w-0 flex-1 border px-3 py-2 wrap-break-word"
+								role="group"
 							>
-								{key}
-							</span>
-							{#if typeof value === 'object'}
-								<div
-									aria-labelledby={labelId}
-									class="border-light bg-extralight min-w-0 flex-1 border px-3 py-2 wrap-break-word"
-									role="group"
-								>
-									<pre class="whitespace-pre-wrap"><code>{valueString}</code></pre>
-								</div>
-							{:else if value.startsWith('data:image/')}
-								<div
-									aria-labelledby={labelId}
-									class="min-w-0 flex-1"
-									role="group"
-								>
-									<img
-										class="max-h-80 max-w-full"
-										src={value}
-										alt={key}
-									/>
-								</div>
-							{:else}
-								<div
-									aria-labelledby={labelId}
-									class="text-default min-w-0 flex-1 py-1 wrap-break-word"
-									role="group"
-								>
-									{truncate(valueString, { length: 300 })}
-								</div>
-							{/if}
-						</div>
-					{/if}
-				{/each}
-			</div>
+								<pre class="whitespace-pre-wrap"><code>{valueString}</code></pre>
+							</div>
+						{:else if value.startsWith('data:image/')}
+							<div
+								aria-labelledby={labelId}
+								class="min-w-0 flex-1"
+								role="group"
+							>
+								<img
+									class="max-h-80 max-w-full"
+									src={value}
+									alt={key}
+								/>
+							</div>
+						{:else}
+							<div
+								aria-labelledby={labelId}
+								class="text-default min-w-0 flex-1 py-1 wrap-break-word"
+								role="group"
+							>
+								{truncate(valueString, { length: 300 })}
+							</div>
+						{/if}
+					</div>
+				{/if}
+			{:else}
+				<ReadoutRow
+					label="Readings"
+					value={undefined}
+				/>
+			{/each}
 		</div>
 	</div>
-{/if}
+</div>

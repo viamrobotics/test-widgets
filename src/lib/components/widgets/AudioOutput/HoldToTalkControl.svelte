@@ -64,10 +64,11 @@ Sends the microphone to the speaker for as long as its button is held, streaming
 	})
 
 	const hasFailed = $derived(talk.errorSources.some((source) => source.error !== null))
+	const isFailureShown = $derived(!talk.isHeld && !talk.isSending && hasFailed)
 	const statusText = $derived.by(() => {
 		if (talk.isHeld) return 'Talking.'
 		if (talk.isSending) return 'Sending.'
-		return hasFailed ? 'Hold to talk failed' : ''
+		return isFailureShown ? 'Hold to talk failed' : ''
 	})
 
 	// The button stays focusable while held back, so a press then is dropped here.
@@ -138,7 +139,10 @@ Sends the microphone to the speaker for as long as its button is held, streaming
 					</button>
 				{/snippet}
 			</HeldBack>
-			<StatusLine text={statusText} />
+			<StatusLine
+				text={statusText}
+				isFailure={isFailureShown}
+			/>
 		</ControlSection>
 	{/snippet}
 </ConnectionStatus>

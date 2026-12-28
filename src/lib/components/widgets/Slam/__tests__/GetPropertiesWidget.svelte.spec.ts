@@ -37,8 +37,8 @@ describe('SLAM GetProperties widget', () => {
 		stageQuery(SlamClient, 'getProperties', { error: new Error('slam unreachable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetProperties: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetProperties: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/slam unreachable/iu)).toBeInTheDocument()

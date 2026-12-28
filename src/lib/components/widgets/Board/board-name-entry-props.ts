@@ -13,6 +13,6 @@ export interface BoardNameEntryProps {
 	/** Where the row registers its polled queries for the list's Refresh. */
 	polledQueries: PolledQueries
 	onremove: () => void
-	/** Receives the row's status text, an empty string when it has none. */
-	onstatuschange: (text: string) => void
+	/** Receives the row's status text, an empty string when it has none, and whether it reports a failure. */
+	onstatuschange: (text: string, isFailure: boolean) => void
 }

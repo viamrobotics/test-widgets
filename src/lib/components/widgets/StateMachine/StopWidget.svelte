@@ -27,18 +27,18 @@ Stops the state machine, using `stop`. The machine stays in its state, answers `
 
 	let latestPress = 0
 
-	let statusText = $state('')
+	let status = $state({ text: '', isFailure: false })
 
 	// Only the newest press writes the status, since Stop can overlap itself.
 	async function sendStop() {
 		latestPress += 1
 		const press = latestPress
-		statusText = ''
+		status = { text: '', isFailure: false }
 		try {
 			await stopMutation.mutateAsync([])
-			if (press === latestPress) statusText = 'Stopped'
+			if (press === latestPress) status = { text: 'Stopped', isFailure: false }
 		} catch {
-			if (press === latestPress) statusText = 'Stop failed'
+			if (press === latestPress) status = { text: 'Stop failed', isFailure: true }
 		}
 	}
 
@@ -54,5 +54,8 @@ Stops the state machine, using `stop`. The machine stays in its state, answers `
 	mutations={[stopMutation]}
 >
 	<StopButton onstop={stop} />
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={status.text}
+		isFailure={status.isFailure}
+	/>
 </ApiSection>

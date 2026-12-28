@@ -182,7 +182,7 @@ describe('Camera GetPointCloud widget', () => {
 		expect(await screen.findByText('Get point cloud failed')).toBeInTheDocument()
 		expect(screen.getByRole('button', { name: 'Get point cloud' })).not.toBeDisabled()
 		expect(
-			screen.getByRole('button', { name: 'GetPointCloud: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetPointCloud: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

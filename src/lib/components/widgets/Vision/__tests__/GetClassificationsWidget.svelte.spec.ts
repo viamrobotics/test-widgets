@@ -131,6 +131,7 @@ describe('GetClassifications widget', () => {
 		await userEvent.click(executeButton())
 
 		expect(screen.getByTestId('status-line')).toHaveTextContent('Getting classifications.')
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('says a failed fetch failed', async () => {
@@ -141,6 +142,7 @@ describe('GetClassifications widget', () => {
 		await mutationCall('getClassifications').reject(new Error('model failed to load'))
 
 		expect(screen.getByTestId('status-line')).toHaveTextContent('Get classifications failed')
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 	})
 
 	it('reads - before Execute', () => {
@@ -155,8 +157,8 @@ describe('GetClassifications widget', () => {
 		await userEvent.click(executeButton())
 		await mutationCall('getClassifications').reject(new Error('model failed to load'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetClassifications: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetClassifications: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/model failed to load/iu)).toBeInTheDocument()

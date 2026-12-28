@@ -189,6 +189,7 @@ describe('Servo Quick move widget', () => {
 		await settle()
 
 		expect(statusText()).toBe('Move failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
 	it('replaces "Move failed" with the next move once it is sent', async () => {
@@ -202,6 +203,7 @@ describe('Servo Quick move widget', () => {
 		await waitOutDebounce()
 
 		expect(statusLine()).toHaveTextContent('Moving to 50°')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it("shows the move error in the section's error indicator", async () => {
@@ -211,9 +213,7 @@ describe('Servo Quick move widget', () => {
 
 		await mutationCall('move').reject(new Error('servo refused to move'))
 		await settle()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Quick move: 1 error, show details' }))
 
 		expect(screen.getByText(/servo refused to move/iu)).toBeInTheDocument()
 	})
@@ -222,9 +222,7 @@ describe('Servo Quick move widget', () => {
 		stageQuery(ServoClient, 'getPosition', { error: new Error('servo position unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Quick move: 1 error, show details' }))
 
 		expect(screen.getByText(/servo position unavailable/iu)).toBeInTheDocument()
 	})

@@ -8,10 +8,15 @@
 	interface Props {
 		/**
 		 * RDK method name in PascalCase. Leave it out to read the enclosing `Section.Scope`'s method,
-		 * or its title when it hosts a control that calls no single method. Passing it with `api`
-		 * renders the name as a link to its docs, as sections before `Section.Docs` did.
+		 * or its title when it hosts a control that calls no single method.
 		 */
 		method?: string
+		/**
+		 * With `method`, renders the name as a link to its docs.
+		 *
+		 * @deprecated Render `Section.Docs` inside a `Section.Scope` instead. It will be removed in an
+		 * upcoming release.
+		 */
 		api?: ResourceTriplet
 	}
 
@@ -19,8 +24,7 @@
 
 	const scope = useSectionScope()
 
-	const name = $derived(method ?? scope?.method)
-	const title = $derived(name ? undefined : scope?.title)
+	const name = $derived(method ?? scope?.method ?? scope?.title)
 
 	// Method names are the camelCase form of the PascalCase heading (GetPosition → getPosition).
 	const href = $derived(
@@ -39,6 +43,4 @@
 	</a>
 {:else if name}
 	<span class="font-mono">{name}</span>
-{:else if title}
-	<span class="font-mono">{title}</span>
 {/if}

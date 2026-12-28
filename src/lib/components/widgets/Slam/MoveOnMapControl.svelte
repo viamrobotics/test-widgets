@@ -169,6 +169,7 @@ Moves a base to an end position on the map through a motion service, using `move
 				isMoving={moveOnMapGuard.isBusy}
 				{isWaitingForPosition}
 				{statusText}
+				isFailure={lastFailedAction !== undefined}
 			/>
 		</div>
 	</Section.Body>

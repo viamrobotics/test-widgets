@@ -5,7 +5,7 @@ import type { Component, ComponentProps } from 'svelte'
 import { render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { robotApi } from '@viamrobotics/sdk'
-import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	stageRobotQuery,
@@ -70,6 +70,7 @@ describe('OperationsAndSessions kill failure', () => {
 		await failKill()
 
 		await expect.poll(statusText).toBe('Kill failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
 	it('clears the line on the next successful read', async () => {
@@ -104,6 +105,7 @@ describe('OperationsAndSessions kill failure', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Kill method1' }))
 
 		expect(statusText()).toBe('')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('cancels the operation of the row whose Kill was clicked', async () => {

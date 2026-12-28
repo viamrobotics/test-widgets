@@ -551,7 +551,7 @@ describe('CameraControls', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'Start point cloud' }))
 
 		expect(
-			controlsSection().getByRole('button', { name: 'Live feed: 1 error, copy to clipboard' })
+			controlsSection().getByRole('button', { name: 'Live feed: 1 error, show details' })
 		).toBeInTheDocument()
 
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
@@ -604,10 +604,10 @@ describe('CameraControls', () => {
 		await userEvent.click(optionsFor('Image').getByRole('button', { name: /screenshot/iu }))
 
 		const indicator = await controlsSection().findByRole('button', {
-			name: 'Live feed: 1 error, copy to clipboard',
+			name: 'Live feed: 1 error, show details',
 		})
 
-		await fireEvent.focusIn(indicator)
+		await fireEvent.click(indicator)
 		expect(
 			screen.getByText(`Error: GetImages returned no image for ${resourceName}`)
 		).toBeInTheDocument()
@@ -629,10 +629,10 @@ describe('CameraControls', () => {
 		await userEvent.click(optionsFor('Image').getByRole('button', { name: /picture-in-picture/iu }))
 
 		const indicator = await controlsSection().findByRole('button', {
-			name: 'Live feed: 1 error, copy to clipboard',
+			name: 'Live feed: 1 error, show details',
 		})
 
-		await fireEvent.focusIn(indicator)
+		await fireEvent.click(indicator)
 		expect(screen.getByText('Error: pip denied')).toBeInTheDocument()
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
 	})
@@ -644,7 +644,7 @@ describe('CameraControls', () => {
 
 		expect(
 			await controlsSection().findByRole('button', {
-				name: 'Live feed: 1 error, copy to clipboard',
+				name: 'Live feed: 1 error, show details',
 			})
 		).toBeInTheDocument()
 	})
@@ -654,7 +654,7 @@ describe('CameraControls', () => {
 
 		render(Subject, { props: { partID, resourceName, autoplay: true } })
 
-		await controlsSection().findByRole('button', { name: 'Live feed: 1 error, copy to clipboard' })
+		await controlsSection().findByRole('button', { name: 'Live feed: 1 error, show details' })
 		expect(screen.queryByText('Error: camera offline')).not.toBeInTheDocument()
 	})
 
@@ -688,7 +688,7 @@ describe('CameraControls', () => {
 
 		expect(
 			await controlsSection().findByRole('button', {
-				name: 'Live feed: 1 error, copy to clipboard',
+				name: 'Live feed: 1 error, show details',
 			})
 		).toBeInTheDocument()
 	})
@@ -696,7 +696,7 @@ describe('CameraControls', () => {
 	it('draws no error text over the feed for a dropped Live stream', async () => {
 		renderDroppedLiveStream()
 
-		await controlsSection().findByRole('button', { name: 'Live feed: 1 error, copy to clipboard' })
+		await controlsSection().findByRole('button', { name: 'Live feed: 1 error, show details' })
 		expect(screen.queryByText('Error: stream dropped')).not.toBeInTheDocument()
 	})
 
@@ -722,7 +722,7 @@ describe('CameraControls', () => {
 
 	it('clears the held stream error when Start feed restarts the Live stream', async () => {
 		renderDroppedLiveStream()
-		await controlsSection().findByRole('button', { name: 'Live feed: 1 error, copy to clipboard' })
+		await controlsSection().findByRole('button', { name: 'Live feed: 1 error, show details' })
 		stageStream({})
 
 		await userEvent.click(await screen.findByRole('button', { name: 'Start feed' }))
@@ -1245,7 +1245,7 @@ describe('CameraControls stream resolution', () => {
 
 		expect(
 			await controlsSection().findByRole('button', {
-				name: 'Live feed: 1 error, copy to clipboard',
+				name: 'Live feed: 1 error, show details',
 			})
 		).toBeInTheDocument()
 	})
@@ -1366,10 +1366,10 @@ describe('CameraControls screenshot', () => {
 		)
 
 		const indicator = await controlsSection().findByRole('button', {
-			name: 'Live feed: 1 error, copy to clipboard',
+			name: 'Live feed: 1 error, show details',
 		})
 
-		await fireEvent.focusIn(indicator)
+		await fireEvent.click(indicator)
 		expect(
 			screen.getByText(`Error: GetImages returned no image for ${resourceName}`)
 		).toBeInTheDocument()

@@ -33,7 +33,7 @@ describe('Generic widget', () => {
 	])('links its DoCommand heading to the docs of %s', async (_label, isComponent, href) => {
 		await renderGeneric(isComponent)
 
-		expect(screen.getByRole('link', { name: 'DoCommand' })).toHaveAttribute('href', href)
+		expect(screen.getByRole('link', { name: 'DoCommand docs' })).toHaveAttribute('href', href)
 	})
 
 	it.each([

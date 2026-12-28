@@ -218,7 +218,10 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 
 	const isAnyReadStopped = $derived(dutyQuery.isError || frequencyQuery.isError)
 
-	const statusText = $derived(statusTextFor())
+	const status = $derived(statusFor())
+	// Split so the row reports only on a change: each report makes it the list's latest.
+	const statusText = $derived(status.text)
+	const isStatusFailure = $derived(status.isFailure)
 
 	$effect(() => polledQueries.register(name, () => [dutyQuery, frequencyQuery]))
 
@@ -238,7 +241,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 	})
 
 	$effect(() => {
-		onstatuschange(statusText)
+		onstatuschange(statusText, isStatusFailure)
 	})
 
 	function controlIn(slot: HTMLDivElement | undefined) {
@@ -395,14 +398,22 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 		releaseFrequencyHold()
 	}
 
-	function statusTextFor() {
-		if (guard.isBusy && sendingText !== '') return `Sending ${sendingText}.`
-		if (isReadingLevel) return `Reading ${name} level.`
-		if (isDutyDragging) return `Release to send ${name} duty cycle ${dutyShown}%`
-		if (guard.isBusy) return PIN_BUSY_REASON
-		if (failedAction !== '') return `${failedAction} failed`
-		if (isAnyReadStopped) return `${name} is not polling`
-		return ''
+	function statusFor() {
+		if (guard.isBusy && sendingText !== '') return neutralStatus(`Sending ${sendingText}.`)
+		if (isReadingLevel) return neutralStatus(`Reading ${name} level.`)
+		if (isDutyDragging) return neutralStatus(`Release to send ${name} duty cycle ${dutyShown}%`)
+		if (guard.isBusy) return neutralStatus(PIN_BUSY_REASON)
+		if (failedAction !== '') return failureStatus(`${failedAction} failed`)
+		if (isAnyReadStopped) return failureStatus(`${name} is not polling`)
+		return neutralStatus('')
+	}
+
+	function neutralStatus(text: string) {
+		return { text, isFailure: false }
+	}
+
+	function failureStatus(text: string) {
+		return { text, isFailure: true }
 	}
 </script>
 
@@ -413,7 +424,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 )}
 	<button
 		aria-label={`Retry ${label} of pin ${name}`}
-		class="button button-dark button-xs"
+		class="button button-dark button-compact"
 		type="button"
 		onclick={(event) => retryKeepingFocus(event.currentTarget, onRetry, () => controlIn(slot()))}
 	>
@@ -473,7 +484,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 				{#snippet children(heldBack)}
 					<button
 						aria-label={`Read level of pin ${name}`}
-						class="button button-dark button-xs"
+						class="button button-dark button-compact"
 						type="button"
 						{...heldBack}
 						onclick={readLevel}
@@ -485,7 +496,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 			<HeldBack reason={busyReason}>
 				{#snippet children(heldBack)}
 					<button
-						class="button button-dark button-xs"
+						class="button button-dark button-compact"
 						type="button"
 						{...heldBack}
 						onclick={() => sendLevel(true)}
@@ -497,7 +508,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 			<HeldBack reason={busyReason}>
 				{#snippet children(heldBack)}
 					<button
-						class="button button-dark button-xs"
+						class="button button-dark button-compact"
 						type="button"
 						{...heldBack}
 						onclick={() => sendLevel(false)}
@@ -568,7 +579,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 					{#snippet children(heldBack)}
 						<button
 							aria-label={`Set frequency of pin ${name}`}
-							class="button button-dark button-xs"
+							class="button button-dark button-compact"
 							type="button"
 							{...heldBack}
 							onclick={sendFrequency}

@@ -47,6 +47,11 @@
 		 * badge's corner, so such a host passes no `fps`.
 		 */
 		optionsCorner?: keyof typeof OPTIONS_CORNER_CLASSES
+		/**
+		 * Why a started frame has nothing to capture yet, as a sentence. It holds back Screenshot,
+		 * picture-in-picture, and Add to dataset. The splash's own reason comes first.
+		 */
+		emptyReason?: string
 		/** Picks what the media shows, such as a camera. Drawn first in the options panel. */
 		source?: Snippet
 		/**
@@ -66,6 +71,7 @@
 		onstart,
 		startLabel = 'Start feed',
 		fps,
+		emptyReason,
 		source,
 		children,
 		optionsCorner = 'bottom-right',
@@ -82,7 +88,7 @@
 	let isOptionsOpen = $state(false)
 
 	const isShowingSplash = $derived(onstart !== undefined && !running)
-	const notStartedReason = $derived(isShowingSplash ? `Press ${startLabel} first.` : undefined)
+	const blockedReason = $derived(isShowingSplash ? `Press ${startLabel} first.` : emptyReason)
 	const currentFit = $derived<MediaFit>(fit?.current ?? 'keep-ratio')
 	// Every fit but Keep ratio fills the height its host gives the frame, so nothing scrolls.
 	const isFillingFrame = $derived(currentFit !== 'keep-ratio')
@@ -92,7 +98,7 @@
 
 	provideMediaFrame({
 		readLabel: () => label,
-		readNotStartedReason: () => notStartedReason,
+		readBlockedReason: () => blockedReason,
 		setStatus(message) {
 			status = message
 		},

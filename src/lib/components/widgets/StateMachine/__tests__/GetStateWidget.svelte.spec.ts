@@ -100,9 +100,7 @@ describe('StateMachine GetState widget', () => {
 		stageQuery(StateMachineClient, 'getState', { error: new Error('machine unreachable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetState: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'GetState: 1 error, show details' }))
 
 		expect(screen.getByText(/machine unreachable/iu)).toBeInTheDocument()
 	})

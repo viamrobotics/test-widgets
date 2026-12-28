@@ -435,7 +435,12 @@ describe('ArmJogControl', () => {
 
 			await vi.waitFor(() => {
 				expect(screen.getByTestId('status-line')).toHaveTextContent('Move failed')
+				expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 			})
+
+			await user.click(stepper('+10 mm, X'))
+
+			expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 		})
 
 		it('badges the row as failed at its target', async () => {
@@ -446,7 +451,7 @@ describe('ArmJogControl', () => {
 
 			expect({
 				text: rowBadge('X').textContent.trim(),
-				isFailed: rowBadge('X').classList.contains('bg-danger-light'),
+				isFailed: rowBadge('X').classList.contains('readout-danger'),
 			}).toEqual({ text: '310.00 mm', isFailed: true })
 		})
 	})
@@ -564,8 +569,6 @@ describe('ArmJogControl', () => {
 		stageQuery(ArmClient, 'getProperties', { error: new Error('properties failed') })
 		renderSubject()
 
-		expect(
-			screen.getByRole('button', { name: 'Jog: 1 error, copy to clipboard' })
-		).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Jog: 1 error, show details' })).toBeInTheDocument()
 	})
 })

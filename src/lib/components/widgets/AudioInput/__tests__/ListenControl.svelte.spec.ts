@@ -476,7 +476,7 @@ describe('AudioInput.Listen', () => {
 		feed.push(pcm16Chunk([0x00, 0x40, 0x00], 1))
 
 		expect(
-			await screen.findByRole('button', { name: 'Listen: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'Listen: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

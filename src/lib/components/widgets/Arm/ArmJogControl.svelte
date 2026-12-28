@@ -166,7 +166,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 		livePose === undefined ? undefined : orientationVectorToRollPitchYaw(livePose)
 	)
 
-	const statusText = $derived.by(() => {
+	const status = $derived.by(() => {
 		const rowEntries = [...starts.keys()]
 			.map((key) => queue.entryFor(key))
 			.filter((entry) => entry !== undefined)
@@ -174,10 +174,12 @@ Moves the end effector in small steps along or about one axis, in the world fram
 		const sending = rowEntries.find((entry) => entry.status === 'sending')
 		const sendingStart = sending && starts.get(sending.key)
 		if (sending !== undefined && sendingStart !== undefined) {
-			return `Moving ${sendingStart.label} to ${formatTarget(sendingStart, sending.delta)}`
+			const text = `Moving ${sendingStart.label} to ${formatTarget(sendingStart, sending.delta)}`
+			return { text, isFailure: false }
 		}
 
-		return rowEntries.some((entry) => entry.status === 'failed') ? 'Move failed' : ''
+		const hasFailed = rowEntries.some((entry) => entry.status === 'failed')
+		return { text: hasFailed ? 'Move failed' : '', isFailure: hasFailed }
 	})
 
 	const isStepperBlocked = $derived(motionGuard.isBusy || isManualMode)
@@ -420,7 +422,10 @@ Moves the end effector in small steps along or about one axis, in the world fram
 							{MANUAL_MODE_TEXT}
 						</p>
 					{/if}
-					<StatusLine text={statusText} />
+					<StatusLine
+						text={status.text}
+						isFailure={status.isFailure}
+					/>
 					<Folder
 						title="Orientation"
 						open={false}

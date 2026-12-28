@@ -1,9 +1,16 @@
-import { fireEvent, render, screen, within } from '@testing-library/svelte'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '../../../../app.css'
 
+import { render, screen, within } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+
+import { useFakeClock } from '../../__tests__/fixtures/fake-clock'
+import { RESULT_MS } from '../../clipboard-result'
 import Subject from '../SectionErrors.svelte'
 import { namedError, notFound } from './fixtures/section-errors'
 import Scoped from './SectionErrorsScoped.spec.svelte'
+
+const MIN_TARGET_PX = 24
 
 function notPowered() {
 	return namedError('RpcError', 'base is not powered')
@@ -11,6 +18,23 @@ function notPowered() {
 
 function glyph() {
 	return screen.getByRole('button').firstElementChild
+}
+
+function indicator() {
+	return screen.getByRole('button', { name: /error/u })
+}
+
+async function openPanel(user: Pick<typeof userEvent, 'click'> = userEvent) {
+	await user.click(indicator())
+	return screen.findByRole('dialog')
+}
+
+function copyButton(panel: HTMLElement) {
+	return within(panel).getByRole('button')
+}
+
+function panelStatus(panel: HTMLElement) {
+	return panel.querySelector('[aria-live="polite"]')
 }
 
 function liveRegion() {
@@ -31,14 +55,6 @@ function watchMutationTypes(node: Node) {
 }
 
 describe('<SectionErrors>', () => {
-	beforeEach(() => {
-		vi.useFakeTimers()
-	})
-
-	afterEach(() => {
-		vi.useRealTimers()
-	})
-
 	it('names the idle button "No errors"', () => {
 		render(Subject, { errors: [] })
 
@@ -51,13 +67,13 @@ describe('<SectionErrors>', () => {
 		expect(screen.getByRole('button', { name: 'No errors' }).textContent).not.toMatch(/\d/u)
 	})
 
-	it('reads "No errors" with no copy hint in the idle tooltip', async () => {
+	it('reads "No errors" with no Copy button in the idle panel', async () => {
 		render(Subject, { errors: [] })
 
-		await fireEvent.focusIn(screen.getByRole('button', { name: 'No errors' }))
+		const panel = await openPanel()
 
-		expect(screen.getByRole('tooltip')).toHaveTextContent('No errors')
-		expect(screen.queryByText('Click to copy')).not.toBeInTheDocument()
+		expect(panel).toHaveTextContent('No errors')
+		expect(within(panel).queryByRole('button')).not.toBeInTheDocument()
 	})
 
 	it('prefixes its name with the enclosing scope method', () => {
@@ -69,16 +85,14 @@ describe('<SectionErrors>', () => {
 	it('keeps the name of the errors a caller passes, without the enclosing scope method', () => {
 		render(Scoped, { method: 'IsMoving', errors: [notFound()] })
 
-		expect(screen.getByRole('button', { name: '1 error, copy to clipboard' })).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: '1 error, show details' })).toBeInTheDocument()
 		expect(liveRegion().textContent).toBe('1 error')
 	})
 
 	it('names the indicator and its announcement with label when it has its own errors', () => {
 		render(Subject, { errors: [notFound()], label: 'Stop' })
 
-		expect(
-			screen.getByRole('button', { name: 'Stop: 1 error, copy to clipboard' })
-		).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Stop: 1 error, show details' })).toBeInTheDocument()
 
 		expect(liveRegion().textContent).toBe('Stop failed')
 	})
@@ -98,39 +112,95 @@ describe('<SectionErrors>', () => {
 	it('names the count in the accessible name', () => {
 		render(Subject, { errors: [notFound(), notPowered()] })
 
-		const button = screen.getByRole('button', { name: '2 errors, copy to clipboard' })
+		const button = screen.getByRole('button', { name: '2 errors, show details' })
 		expect(button).toHaveTextContent('2')
 	})
 
-	it('lists each error in the tooltip', async () => {
+	it('keeps the 24 px target height and widens to fit the count', async () => {
+		const { rerender } = render(Subject, { errors: [] })
+		const idle = indicator().getBoundingClientRect()
+
+		await rerender({ errors: [notFound(), notPowered()] })
+
+		const failing = indicator().getBoundingClientRect()
+		expect(idle.height, 'the 24 px target size').toBe(MIN_TARGET_PX)
+		expect(failing.height, 'the 24 px target size').toBe(MIN_TARGET_PX)
+		expect(failing.width).toBeGreaterThan(idle.width)
+		expect(indicator().scrollWidth).toBeLessThanOrEqual(indicator().clientWidth)
+	})
+
+	it('lists every error in full in the panel a click opens', async () => {
 		render(Subject, { errors: [notFound(), notPowered()] })
 
-		await fireEvent.focusIn(screen.getByRole('button'))
+		const panel = await openPanel()
 
-		expect(screen.getByText('ConnectionError: Resource not found')).toBeInTheDocument()
-		expect(screen.getByText('RpcError: base is not powered')).toBeInTheDocument()
-		expect(screen.getByText('Click to copy')).toBeInTheDocument()
+		expect(within(panel).getByText('ConnectionError: Resource not found')).toBeInTheDocument()
+		expect(within(panel).getByText('RpcError: base is not powered')).toBeInTheDocument()
+	})
+
+	it.each(['{Enter}', ' '])('opens the panel from the keyboard with "%s"', async (key) => {
+		render(Subject, { errors: [notFound()] })
+
+		await userEvent.tab()
+		await userEvent.keyboard(key)
+
+		const panel = await screen.findByRole('dialog')
+		expect(within(panel).getByText('ConnectionError: Resource not found')).toBeInTheDocument()
+	})
+
+	it('shows no panel on hover or focus alone', async () => {
+		render(Subject, { errors: [notFound()] })
+
+		await userEvent.hover(indicator())
+		await userEvent.tab()
+
+		expect(indicator()).toHaveFocus()
+		expect(indicator()).toHaveAttribute('aria-expanded', 'false')
+		expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+	})
+
+	it('returns focus to the indicator on Escape', async () => {
+		render(Subject, { errors: [notFound()] })
+		const panel = await openPanel()
+		await vi.waitFor(() => {
+			expect(copyButton(panel)).toHaveFocus()
+		})
+
+		await userEvent.keyboard('{Escape}')
+
+		await vi.waitFor(() => {
+			expect(indicator()).toHaveFocus()
+		})
+
+		expect(indicator()).toHaveAttribute('aria-expanded', 'false')
+	})
+
+	it('scrolls a long error inside the panel', async () => {
+		render(Subject, { errors: [namedError('RpcError', 'stack frame '.repeat(2000))] })
+
+		const panel = await openPanel()
+
+		await expect.poll(() => panel.getBoundingClientRect().height).toBeLessThan(window.innerHeight)
+		expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight)
+		panel.scrollTop = panel.scrollHeight
+		expect(panel.scrollTop).toBeGreaterThan(0)
 	})
 
 	it.each([
 		{ errors: [notFound()], summary: '1 error' },
 		{ errors: [notFound(), notPowered()], summary: '2 errors' },
-	])('heads the tooltip with "$summary"', async ({ errors, summary }) => {
+	])('titles the panel "$summary"', async ({ errors, summary }) => {
 		render(Subject, { errors })
 
-		await fireEvent.focusIn(screen.getByRole('button'))
-
-		expect(within(screen.getByRole('tooltip')).getByText(summary)).toBeInTheDocument()
+		expect(await openPanel()).toHaveAccessibleName(summary)
 	})
 
 	it('shows the enclosing scope errors when none are passed', async () => {
 		render(Scoped, { method: 'Open', scopeErrors: [notPowered()] })
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Open: 1 error, copy to clipboard' })
-		)
+		await userEvent.click(screen.getByRole('button', { name: 'Open: 1 error, show details' }))
 
-		expect(screen.getByText('RpcError: base is not powered')).toBeInTheDocument()
+		expect(await screen.findByText('RpcError: base is not powered')).toBeInTheDocument()
 	})
 
 	it('announces the method that failed when one scope error is held', () => {
@@ -145,66 +215,50 @@ describe('<SectionErrors>', () => {
 		expect(liveRegion().textContent).toBe('2 errors in Open')
 	})
 
-	describe('on click', () => {
-		it('copies every line to the clipboard', async () => {
+	describe('Copy', () => {
+		it('copies every error to the clipboard', async () => {
 			const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
 			render(Subject, { errors: [notFound(), notPowered()] })
 
-			await fireEvent.click(screen.getByRole('button'))
+			await userEvent.click(copyButton(await openPanel()))
 
-			expect(writeText).toHaveBeenCalledWith(
+			expect(writeText).toHaveBeenCalledExactlyOnceWith(
 				'ConnectionError: Resource not found\nRpcError: base is not powered'
 			)
 		})
 
-		it('shows the copied state', async () => {
-			vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-			render(Subject, { errors: [notFound(), notPowered()] })
-			await fireEvent.focusIn(screen.getByRole('button'))
-
-			await fireEvent.click(screen.getByRole('button'))
-			await vi.advanceTimersByTimeAsync(0)
-
-			expect(screen.getByRole('button', { name: 'Copied 2 errors' })).toBeInTheDocument()
-			expect(screen.getByText('Copied')).toBeInTheDocument()
-		})
-
-		it('restores the copy state once the confirmation passes', async () => {
-			vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-			render(Subject, { errors: [notFound(), notPowered()] })
-			await fireEvent.click(screen.getByRole('button'))
-			await vi.advanceTimersByTimeAsync(0)
-
-			await vi.advanceTimersByTimeAsync(750)
-
-			expect(
-				screen.getByRole('button', { name: '2 errors, copy to clipboard' })
-			).toBeInTheDocument()
-		})
-
-		it('logs the failure and keeps the copy state when the clipboard rejects', async () => {
-			const failure = new Error('clipboard denied')
-			vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(failure)
-			const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+		it.each([
+			{ outcome: 'Copied', write: () => Promise.resolve() },
+			{ outcome: 'Copy failed', write: () => Promise.reject(new Error('clipboard denied')) },
+		])('shows and announces "$outcome" once the write settles', async ({ outcome, write }) => {
+			vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(write)
 			render(Subject, { errors: [notFound()] })
+			const panel = await openPanel()
+			expect(panelStatus(panel)?.textContent.trim()).toBe('')
 
-			await fireEvent.click(screen.getByRole('button'))
-			await vi.advanceTimersByTimeAsync(0)
+			await userEvent.click(copyButton(panel))
 
-			expect(logError).toHaveBeenCalledWith('Failed to copy errors to clipboard', failure)
-			expect(screen.getByRole('button', { name: '1 error, copy to clipboard' })).toBeInTheDocument()
+			await vi.waitFor(() => {
+				expect(copyButton(panel)).toHaveAccessibleName(outcome)
+			})
+
+			expect(panelStatus(panel)).toHaveTextContent(outcome)
 		})
-	})
 
-	it('does not copy while idle', async () => {
-		const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-		render(Subject, { errors: [] })
+		it('goes back to Copy once the result time passes', async () => {
+			const user = useFakeClock()
+			vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+			render(Subject, { errors: [notFound()] })
+			const panel = await openPanel(user)
+			await user.click(copyButton(panel))
+			await vi.advanceTimersByTimeAsync(0)
+			expect(copyButton(panel), 'the result shows first').toHaveAccessibleName('Copied')
 
-		await fireEvent.click(screen.getByRole('button'))
-		await vi.advanceTimersByTimeAsync(0)
+			await vi.advanceTimersByTimeAsync(RESULT_MS)
 
-		expect(writeText).not.toHaveBeenCalled()
-		expect(screen.getByRole('button', { name: 'No errors' })).toBeInTheDocument()
+			expect(copyButton(panel)).toHaveAccessibleName('Copy')
+			expect(panelStatus(panel)?.textContent.trim()).toBe('')
+		})
 	})
 
 	it('draws the arrival cue when the first error arrives', async () => {

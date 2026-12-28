@@ -46,7 +46,7 @@
 	{@const isPending = operation.id === pendingOperationId}
 	<!-- HeldBack draws its own tooltip while the kill is pending, so this one steps aside. -->
 	<Tooltip disabled={isPending}>
-		<Tooltip.Trigger>
+		<Tooltip.Trigger class="flex shrink-0">
 			<HeldBack reason={isPending ? KILL_PENDING_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button

@@ -28,7 +28,7 @@
 
 	const isLoading = $derived(pip.readyState === 'loading' && pip.key === pictureInPicture.key)
 	const blockedReason = $derived(
-		frame.notStartedReason ??
+		frame.blockedReason ??
 			(isLoading ? 'Wait for picture-in-picture to finish loading.' : undefined)
 	)
 
@@ -62,7 +62,7 @@
 	<HeldBack reason={blockedReason}>
 		{#snippet children(heldBack)}
 			<button
-				class="button button-xs"
+				class="button button-compact"
 				type="button"
 				{...heldBack}
 				onclick={togglePictureInPicture}

@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { SwitchClient } from '@viamrobotics/sdk'
+import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -126,6 +127,7 @@ describe('Switch position widget', () => {
 		await pick('12')
 
 		await expectStatus('Sending 12.')
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('reads Sending with the label while a labeled position is in flight', async () => {
@@ -163,6 +165,7 @@ describe('Switch position widget', () => {
 		await mutationCall('setPosition').reject(new Error('switch unreachable'))
 
 		await expectStatus('Set position failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
 	it('takes another pick after the call fails', async () => {
@@ -209,7 +212,7 @@ describe('Switch position widget', () => {
 		await arrange()
 
 		expect(
-			screen.getByRole('button', { name: 'SetPosition: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'SetPosition: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

@@ -73,5 +73,8 @@ Sets the current position as the new zero position in one press, with `resetPosi
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		isFailure={!resetGuard.isBusy && encoderState.lastResetOutcome === 'failed'}
+	/>
 </ApiSection>
