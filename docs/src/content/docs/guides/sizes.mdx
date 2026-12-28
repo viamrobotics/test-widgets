@@ -18,7 +18,7 @@ interface WidgetSize {
 
 ## Width
 
-A width class is named for Tailwind's container sizes. Most widgets switch layout at exactly these widths through `@xs:` and `@2xl:` container classes. `Base.QuickMove` switches at 448 px, and `Arm.ManualMode` at 584 px.
+A width class is named for Tailwind's container sizes. Most widgets switch layout at exactly these widths through `@xs:` and `@2xl:` container classes. `Base.QuickMove` switches at 448 px, and `Arm.ManualMode` at 584 px. The pose fields in `Arm.MoveToPosition` and `Motion.Move` switch at 720 px and again at 1448 px.
 
 `min` is the class floor. A box narrower than it makes the widget overflow. `max` is the class past which the widget adds only empty space, and `fill` means it takes any width. `WIDTH_CLASS_PX` maps each class to px:
 

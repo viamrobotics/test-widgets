@@ -36,6 +36,21 @@ async function renderFocused(props: ComponentProps<typeof Host> = {}) {
 	return result
 }
 
+/** The events a finger's tap fires, in the order a browser sends them. */
+async function tap(target: HTMLElement) {
+	const touch = { pointerType: 'touch', isPrimary: true }
+	await fireEvent.pointerOver(target, touch)
+	await fireEvent.pointerEnter(target, touch)
+	await fireEvent.pointerDown(target, touch)
+	await fireEvent.pointerUp(target, touch)
+	await fireEvent.pointerOut(target, touch)
+	await fireEvent.pointerLeave(target, touch)
+	await fireEvent.mouseDown(target)
+	target.focus()
+	await fireEvent.mouseUp(target)
+	await fireEvent.click(target)
+}
+
 function columnEdges(fieldName: string) {
 	const label = screen.getByText(fieldName, { selector: 'label' })
 	const row = label.closest('.field-row')
@@ -127,6 +142,33 @@ describe('FieldMessage', () => {
 			expect(await screen.findByRole('tooltip')).toHaveTextContent(message)
 		})
 
+		it.each(everyState)('opens a $state on a tap', async ({ state }) => {
+			render(Host, { message, state })
+
+			await tap(field())
+
+			expect(await screen.findByRole('tooltip')).toHaveTextContent(message)
+		})
+
+		it('closes once a tapped field loses focus', async () => {
+			render(Host, { message, state: FieldStates.Warn })
+			await tap(field())
+			await screen.findByRole('tooltip')
+
+			field().blur()
+			await tick()
+
+			expect(messageTooltipState()).toBe('closed')
+		})
+
+		it('opens nothing on a tap with no message', async () => {
+			render(Host)
+
+			await tap(field())
+
+			expect(messageTooltipState()).toBe('closed')
+		})
+
 		it('opens below the field', async () => {
 			render(Host, error)
 
@@ -182,6 +224,14 @@ describe('FieldMessage', () => {
 			await renderFocused(error)
 
 			await userEvent.hover(screen.getByRole('button', { name: 'Reset Pin' }))
+
+			expect(messageTooltipState()).toBe('closed')
+		})
+
+		it('stays closed when the button is tapped', async () => {
+			render(Host, { message, state: FieldStates.Warn })
+
+			await tap(screen.getByRole('button', { name: 'Reset Pin' }))
 
 			expect(messageTooltipState()).toBe('closed')
 		})

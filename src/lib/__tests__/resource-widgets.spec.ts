@@ -1,6 +1,7 @@
 import { ResourceName } from '@viamrobotics/sdk'
 import { describe, expect, it } from 'vitest'
 
+import { POSE_TWO_COLUMN_PX } from '../components/pose-editor-breakpoints.ts'
 import {
 	Arm,
 	AudioInput,
@@ -168,6 +169,19 @@ function camelCase(member: string): string {
 }
 
 describe('resourceWidgets', () => {
+	it.each([
+		{
+			label: 'Arm.MoveToPosition',
+			entry: resourceWidgets[ResourceTriplets.Arm].widgets.moveToPosition,
+		},
+		{ label: 'Motion.Move', entry: resourceWidgets[ResourceTriplets.Motion].widgets.move },
+	])('lets $label grow wide enough for every pose field layout', ({ entry }) => {
+		const { max } = entry.size.width
+		const maxWidth = max === 'fill' ? Number.POSITIVE_INFINITY : WIDTH_CLASS_PX[max]
+
+		expect(maxWidth).toBeGreaterThanOrEqual(POSE_TWO_COLUMN_PX)
+	})
+
 	it.each(resourceCases)(
 		'maps each $label namespace member to the camelCase key holding that component',
 		({ namespace, triplet }) => {

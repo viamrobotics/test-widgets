@@ -2,8 +2,8 @@
 @component
 Shows one field's message in a tooltip below the field, so a message never moves the layout. An
 `error` opens at once when it arrives while the field has focus. A `warn` or an `info` opens only on
-hover or focus. Pass the same state to the field, which draws its border whether or not the tooltip
-is open.
+hover, focus, or a tap. Pass the same state to the field, which draws its border whether or not the
+tooltip is open.
 
 Spread the snippet's attributes on the field, or pass its `aria-describedby` on to a field that
 takes the id another way. A `NumberField` joins its own `hint` and `suffix` to it.
@@ -62,22 +62,39 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 	let isFieldFocused = false
 	let wasError = false
 
+	// Kept from the press, because a click does not say in every browser that a finger made it.
+	let isTouchPress = false
+
 	const hasMessage = $derived(message !== undefined)
 	const isError = $derived(hasMessage && fieldState === FieldStates.Error)
 	const attributes = $derived<FieldMessageAttributes>({
 		'aria-describedby': hasMessage ? messageId : undefined,
 	})
 
-	function engageInnerTooltip(target: EventTarget | null, box: HTMLElement) {
+	function isInInnerTooltip(target: EventTarget | null, box: HTMLElement) {
 		const trigger =
 			target instanceof Element ? target.closest<HTMLElement>('[data-tooltip-trigger]') : null
-		isInnerTooltipEngaged =
-			trigger !== null && trigger !== box && !Object.hasOwn(trigger.dataset, 'disabled')
+		return trigger !== null && trigger !== box && !Object.hasOwn(trigger.dataset, 'disabled')
+	}
+
+	function engageInnerTooltip(target: EventTarget | null, box: HTMLElement) {
+		isInnerTooltipEngaged = isInInnerTooltip(target, box)
 		if (isInnerTooltipEngaged) isOpen = false
 	}
 
 	function releaseInnerTooltip() {
 		isInnerTooltipEngaged = false
+	}
+
+	// The tooltip ignores touch, so a tap opens the message here.
+	function openOnTap(target: EventTarget | null, box: HTMLElement) {
+		const isTap = isTouchPress
+		isTouchPress = false
+		if (!isTap || !hasMessage || isInInnerTooltip(target, box)) return
+		// The tooltip's own click handler runs after this one and closes it.
+		queueMicrotask(() => {
+			isOpen = hasMessage
+		})
 	}
 
 	function openForNewError() {
@@ -117,6 +134,12 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 			engageInnerTooltip(event.target, event.currentTarget)
 		}}
 		onpointerleave={releaseInnerTooltip}
+		onpointerdown={(event) => {
+			isTouchPress = event.pointerType === 'touch'
+		}}
+		onclick={(event) => {
+			openOnTap(event.target, event.currentTarget)
+		}}
 	>
 		{@render children(attributes)}
 		{#if hasMessage}
