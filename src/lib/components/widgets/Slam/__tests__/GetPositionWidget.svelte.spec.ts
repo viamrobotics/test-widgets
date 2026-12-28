@@ -90,8 +90,8 @@ describe('SLAM GetPosition widget', () => {
 		stageQuery(SlamClient, 'getPosition', { error: new Error('slam position unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetPosition: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetPosition: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/slam position unavailable/iu)).toBeInTheDocument()

@@ -29,7 +29,7 @@
 				<Banner.Title>Error: something went wrong</Banner.Title>
 				<Banner.Actions>
 					<button
-						class="button button-xs"
+						class="button button-compact"
 						type="button"
 						onclick={() => {
 							isErrorExpanded = false

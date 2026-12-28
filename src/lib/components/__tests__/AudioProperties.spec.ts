@@ -138,7 +138,7 @@ describe('AudioProperties', () => {
 		await refetchCall('getProperties').reject(new Error('properties unavailable'))
 
 		expect(
-			screen.getByRole('button', { name: 'GetProperties: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetProperties: 1 error, show details' })
 		).toBeInTheDocument()
 		expect(screen.getByRole('group', { name: 'Channels' }).textContent.trim()).toBe('2')
 	})
@@ -147,8 +147,8 @@ describe('AudioProperties', () => {
 		stageQuery(AudioInClient, 'getProperties', { error: new Error('properties unavailable') })
 
 		await renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetProperties: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetProperties: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/properties unavailable/iu)).toBeInTheDocument()

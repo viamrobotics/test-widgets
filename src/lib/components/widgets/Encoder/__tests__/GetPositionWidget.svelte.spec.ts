@@ -180,8 +180,8 @@ describe('Encoder GetPosition widget', () => {
 		stageQuery(EncoderClient, 'getPosition', { error: new Error('encoder position unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetPosition: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetPosition: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/encoder position unavailable/iu)).toBeInTheDocument()

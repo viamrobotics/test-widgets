@@ -42,6 +42,12 @@
 	const THETA_DEGREES = { step: 0.1, suffix: '°', min: -180, max: 180 }
 	const THETA_RADIANS = { step: 0.01, suffix: 'rad', min: -Math.PI, max: Math.PI }
 
+	// A reset button holds its longest value's width, so a live value never moves the row. Few machines reach ten meters, and the other kinds end at their own bounds.
+	const LONGEST_POSITION = '-9999.99'
+	const LONGEST_UNIT_VECTOR = '-1.00'
+	const LONGEST_THETA_DEGREES = '-180.00'
+	const LONGEST_THETA_RADIANS = '-3.14'
+
 	export interface PoseFieldStatus {
 		current: number
 		isEdited: boolean
@@ -55,9 +61,9 @@
 
 	import { mdiBackupRestore } from '@mdi/js'
 	import { type NumberFieldAction, Point, type PointValue } from '@viamrobotics/prime-controls'
-	import { Hint } from '@viamrobotics/prime-ui'
 	import AngleUnitToggle from '#lib/components/AngleUnitToggle.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import PasteButton from '#lib/components/PasteButton.svelte'
 	import { degreesToRadians, formatNumeric, radiansToDegrees } from '#lib/format.js'
 	import { parsePastedPose } from '#lib/parse-pasted-pose.js'
@@ -76,11 +82,7 @@
 
 	const { pose, heading, fieldStatus, onfieldreset, onposechange }: Props = $props()
 
-	const uid = $props.id()
-	const headingId = `${uid}-heading`
-	function statusId(key: PoseKey) {
-		return `${uid}-${key}-status`
-	}
+	const headingId = $props.id()
 
 	let useRadians = $state(false)
 
@@ -158,6 +160,16 @@
 		theta: useRadians ? ' rad' : '°',
 	})
 
+	const longestValues = $derived<Record<PoseKey, string>>({
+		x: LONGEST_POSITION,
+		y: LONGEST_POSITION,
+		z: LONGEST_POSITION,
+		oX: LONGEST_UNIT_VECTOR,
+		oY: LONGEST_UNIT_VECTOR,
+		oZ: LONGEST_UNIT_VECTOR,
+		theta: useRadians ? LONGEST_THETA_RADIANS : LONGEST_THETA_DEGREES,
+	})
+
 	function statusIndicator(key: PoseKey): StatusIndicator | undefined {
 		const status = fieldStatus?.(key)
 		if (status?.drift !== undefined) {
@@ -188,6 +200,8 @@
 		return {
 			icon: mdiBackupRestore,
 			label: `Reset ${FIELD_LABELS[key]} to ${current}`,
+			text: current,
+			longestText: `${longestValues[key]}${units[key]}`,
 			disabled: !status.isEdited,
 			onclick: () => {
 				onfieldreset(key)
@@ -195,29 +209,27 @@
 		}
 	}
 
-	function positionResetAction(axis: PointAxis) {
-		const key = POSITION_KEYS[axis]
+	function resolveResetAction(keys: Partial<Record<PointAxis, PoseKey>>, axis: PointAxis) {
+		const key = keys[axis]
 		return key ? resetAction(key) : undefined
 	}
 </script>
 
-{#snippet fieldDetails(key: PoseKey)}
-	{@const indicator = indicators[key]}
-	{#if indicator}
-		<Hint
-			id={statusId(key)}
-			state={indicator.state}
-		>
-			{indicator.message}
-		</Hint>
-	{/if}
-{/snippet}
-
-{#snippet pointDetails(keys: Partial<Record<PointAxis, PoseKey>>, axis: PointAxis)}
+{#snippet fieldWithMessage(
+	keys: Partial<Record<PointAxis, PoseKey>>,
+	axis: PointAxis,
+	field: Snippet<[describedBy?: string]>
+)}
 	{@const key = keys[axis]}
-	{#if key}
-		{@render fieldDetails(key)}
-	{/if}
+	{@const indicator = key ? indicators[key] : undefined}
+	<FieldMessage
+		message={indicator?.message}
+		state={indicator?.state}
+	>
+		{#snippet children(message)}
+			{@render field(message['aria-describedby'])}
+		{/snippet}
+	</FieldMessage>
 {/snippet}
 
 <div class="@container flex min-w-0 flex-col gap-2">
@@ -244,10 +256,10 @@
 		</div>
 	</div>
 
-	<!-- The widths are POSE_AXES_ROW_PX and POSE_TWO_COLUMN_PX in pose-editor-breakpoints.ts: an axes row on one line from 26.5rem, and two columns of that width from 53.5rem. -->
+	<!-- The widths are POSE_AXES_ROW_PX and POSE_TWO_COLUMN_PX in pose-editor-breakpoints.ts: an axes row on one line from 45rem, and two columns of that width from 90.5rem. -->
 	<div
 		aria-labelledby={headingId}
-		class="grid grid-cols-1 items-start gap-2 @min-[53.5rem]:grid-cols-2"
+		class="grid grid-cols-1 items-start gap-2 @min-[90.5rem]:grid-cols-2"
 		role="group"
 	>
 		<Point
@@ -259,17 +271,17 @@
 			}
 			label="Position, mm"
 			stacking="manual"
-			axesClass="flex-col @min-[26.5rem]:flex-row"
+			axesClass="flex-col @min-[45rem]:flex-row"
 			step={POSITION_STEP}
 			axes={{
-				x: { state: indicators.x?.state, describedBy: indicators.x && statusId('x') },
-				y: { state: indicators.y?.state, describedBy: indicators.y && statusId('y') },
-				z: { state: indicators.z?.state, describedBy: indicators.z && statusId('z') },
+				x: { state: indicators.x?.state },
+				y: { state: indicators.y?.state },
+				z: { state: indicators.z?.state },
 			}}
-			resolveAction={fieldStatus && onfieldreset ? positionResetAction : undefined}
+			resolveAction={(axis) => resolveResetAction(POSITION_KEYS, axis)}
 		>
-			{#snippet details(axis)}
-				{@render pointDetails(POSITION_KEYS, axis)}
+			{#snippet wrapField(axis, field)}
+				{@render fieldWithMessage(POSITION_KEYS, axis, field)}
 			{/snippet}
 		</Point>
 
@@ -282,34 +294,22 @@
 			}
 			label="Orientation"
 			stacking="manual"
-			axesClass="flex-col @min-[26.5rem]:flex-row"
+			axesClass="flex-col @min-[45rem]:flex-row"
 			labels={ORIENTATION_LABELS}
 			step={ORIENTATION_STEP}
 			axes={{
-				x: {
-					...UNIT_VECTOR_BOUNDS,
-					state: indicators.oX?.state,
-					describedBy: indicators.oX && statusId('oX'),
-				},
-				y: {
-					...UNIT_VECTOR_BOUNDS,
-					state: indicators.oY?.state,
-					describedBy: indicators.oY && statusId('oY'),
-				},
-				z: {
-					...UNIT_VECTOR_BOUNDS,
-					state: indicators.oZ?.state,
-					describedBy: indicators.oZ && statusId('oZ'),
-				},
+				x: { ...UNIT_VECTOR_BOUNDS, state: indicators.oX?.state },
+				y: { ...UNIT_VECTOR_BOUNDS, state: indicators.oY?.state },
+				z: { ...UNIT_VECTOR_BOUNDS, state: indicators.oZ?.state },
 				w: {
 					...(useRadians ? THETA_RADIANS : THETA_DEGREES),
 					state: indicators.theta?.state,
-					describedBy: indicators.theta && statusId('theta'),
 				},
 			}}
+			resolveAction={(axis) => resolveResetAction(ORIENTATION_KEYS, axis)}
 		>
-			{#snippet details(axis)}
-				{@render pointDetails(ORIENTATION_KEYS, axis)}
+			{#snippet wrapField(axis, field)}
+				{@render fieldWithMessage(ORIENTATION_KEYS, axis, field)}
 			{/snippet}
 		</Point>
 	</div>

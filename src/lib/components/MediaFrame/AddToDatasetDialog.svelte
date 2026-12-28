@@ -151,7 +151,7 @@
 	<HeldBack reason={blockedReason}>
 		{#snippet children(heldBack)}
 			<Dialog.Trigger
-				class="button button-xs"
+				class="button button-compact"
 				{...heldBack}
 			>
 				<Icon

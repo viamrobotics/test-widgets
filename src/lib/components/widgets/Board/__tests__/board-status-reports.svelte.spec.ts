@@ -19,37 +19,42 @@ describe('createBoardStatusReports', () => {
 	it('reads the latest report across rows', () => {
 		const reports = createBoardStatusReports()
 
-		reports.report('d1', 'Reading d1')
-		reports.report('d2', 'Reading d2')
+		reports.report('d1', 'Reading d1', false)
+		reports.report('d2', 'Reading d2', false)
 
 		expect(reports.text).toBe('Reading d2')
 	})
 
 	it('moves a row to latest when it reports again', () => {
 		const reports = createBoardStatusReports()
-		reports.report('d1', 'Reading d1')
-		reports.report('d2', 'Reading d2')
+		reports.report('d1', 'Reading d1', false)
+		reports.report('d2', 'Reading d2', false)
 
-		reports.report('d1', 'd1 failed')
+		reports.report('d1', 'd1 failed', true)
 
 		expect(reports.text).toBe('d1 failed')
+		expect(reports.isFailure).toBe(true)
+
+		reports.report('d2', 'Reading d2', false)
+
+		expect(reports.isFailure, 'once a later row reports progress').toBe(false)
 	})
 
 	it('falls back to the earlier report when the latest row reports an empty string', () => {
 		const reports = createBoardStatusReports()
-		reports.report('d1', 'Reading d1')
-		reports.report('d2', 'Reading d2')
+		reports.report('d1', 'Reading d1', false)
+		reports.report('d2', 'Reading d2', false)
 
-		reports.report('d2', '')
+		reports.report('d2', '', false)
 
 		expect(reports.text).toBe('Reading d1')
 	})
 
 	it('reads an empty string once every row has cleared', () => {
 		const reports = createBoardStatusReports()
-		reports.report('d1', 'Reading d1')
+		reports.report('d1', 'Reading d1', false)
 
-		reports.report('d1', '')
+		reports.report('d1', '', false)
 
 		expect(reports.text).toBe('')
 	})
@@ -61,7 +66,7 @@ describe('createBoardStatusReports', () => {
 			$effect.root(() => {
 				$effect(() => {
 					runs += 1
-					reports.report('d1', 'Reading d1')
+					reports.report('d1', 'Reading d1', false)
 				})
 			})
 		)
@@ -85,7 +90,7 @@ describe('createBoardStatusReports', () => {
 
 		flushSync()
 
-		reports.report('d1', 'Reading d1')
+		reports.report('d1', 'Reading d1', false)
 		flushSync()
 
 		expect(seen).toEqual(['', 'Reading d1'])

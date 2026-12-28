@@ -238,7 +238,10 @@ Captures one frame from a camera through the vision service on a button press, u
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={statusText}
+			isFailure={!captureQuery.isFetching && hasLastCaptureFailed}
+		/>
 	</div>
 
 	{#if image}

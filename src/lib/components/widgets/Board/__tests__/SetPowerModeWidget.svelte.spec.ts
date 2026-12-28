@@ -19,7 +19,7 @@ const BUSY_MESSAGE = 'Wait for the power mode call in flight to finish.'
 
 const WARNING = 'The board may stop answering until it wakes.'
 
-const ERROR_INDICATOR = 'SetPowerMode: 1 error, copy to clipboard'
+const ERROR_INDICATOR = 'SetPowerMode: 1 error, show details'
 
 function renderSubject() {
 	return renderInPane(Subject, { resourceName: 'test-board' })

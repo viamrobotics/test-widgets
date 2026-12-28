@@ -30,7 +30,6 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { type JogRange, queuedTarget, useJogQueue } from '#lib/components/useJogQueue.svelte.js'
 	import { formatNumeric } from '#lib/format.js'
-	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
 	import { useGripperState } from './gripper-state'
@@ -151,7 +150,10 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 				onseek={seek}
 				onseekend={endSeek}
 			/>
-			<StatusLine text={statusText} />
+			<StatusLine
+				text={statusText}
+				isFailure={entry?.status === 'failed'}
+			/>
 		</div>
 	</Section.Body>
 {/snippet}
@@ -162,17 +164,6 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 		class="grow flex-col gap-2"
 		{sectionErrors}
 	>
-		{#snippet heading()}
-			<Section.Method
-				method="SetPercentOpen"
-				api={ResourceTriplets.Gripper}
-			/>
-			<span>/</span>
-			<Section.Method
-				method="GetPercentOpen"
-				api={ResourceTriplets.Gripper}
-			/>
-		{/snippet}
 		{@render controls()}
 	</ControlSection>
 {/if}

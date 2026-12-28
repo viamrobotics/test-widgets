@@ -5,6 +5,7 @@
 	import { Select } from '@viamrobotics/prime-controls'
 	import { Icon } from '@viamrobotics/prime-ui'
 
+	import HeldBack from './HeldBack.svelte'
 	import { useManualRefetch } from './manual-refetch.svelte.ts'
 	import {
 		type RefetchInterval,
@@ -94,17 +95,25 @@
 		/>
 	</button>
 	{#if isPaused}
-		<button
-			aria-label="Refresh"
-			class="icon-button size-6"
-			type="button"
-			onclick={manualRefetch.refetch}
+		<HeldBack
+			reason={undefined}
+			label="Refresh"
 		>
-			<Icon
-				icon={manualRefetch.status === 'success' ? mdiCheck : mdiRefresh}
-				size="sm"
-			/>
-		</button>
+			{#snippet children(heldBack)}
+				<button
+					aria-label="Refresh"
+					class="icon-button size-6"
+					type="button"
+					{...heldBack}
+					onclick={manualRefetch.refetch}
+				>
+					<Icon
+						icon={manualRefetch.status === 'success' ? mdiCheck : mdiRefresh}
+						size="sm"
+					/>
+				</button>
+			{/snippet}
+		</HeldBack>
 		<span class="text-subtle-2 shrink-0">
 			{manualRefetch.status === 'failed' ? 'Refresh failed' : 'Paused'}
 		</span>

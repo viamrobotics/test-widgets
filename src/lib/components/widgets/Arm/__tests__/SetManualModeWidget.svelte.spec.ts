@@ -69,6 +69,11 @@ describe('Arm SetManualModeWidget', () => {
 		await tick()
 
 		expect(statusText()).toBe('Set manual mode failed')
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
+		await fireEvent.click(setButton())
+
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('reads getProperties once', () => {
@@ -287,8 +292,8 @@ describe('Arm SetManualModeWidget', () => {
 		await fireEvent.click(setButton())
 
 		await mutationCall('setManualMode').reject(new Error('arm refused manual mode'))
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'SetManualMode: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'SetManualMode: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/arm refused manual mode/iu)).toBeInTheDocument()

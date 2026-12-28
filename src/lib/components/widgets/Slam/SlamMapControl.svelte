@@ -161,7 +161,7 @@ Draws the SLAM service's 2D map with the base's pose and its current plan, using
 					<Banner.Title>Could not read the SLAM properties</Banner.Title>
 					<Banner.Actions>
 						<button
-							class="button button-dark button-xs"
+							class="button button-dark button-compact"
 							type="button"
 							onclick={() => void propertiesQuery.refetch()}
 						>

@@ -57,9 +57,7 @@ describe('PowerSensor GetPower widget', () => {
 		stageQuery(PowerSensorClient, 'getPower', { error: new Error('power unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetPower: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'GetPower: 1 error, show details' }))
 
 		expect(screen.getByText(/power unavailable/iu)).toBeInTheDocument()
 	})

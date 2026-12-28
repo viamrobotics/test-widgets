@@ -122,7 +122,10 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={statusText}
+			isFailure={!isGettingObjects && hasLastFetchFailed}
+		/>
 	</div>
 
 	<ObjectList

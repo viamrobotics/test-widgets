@@ -19,7 +19,7 @@ const VALUE_HINT = 'Enter a whole number to execute.'
 
 const BUSY_REASON = 'Wait for the call in flight on this pin to finish.'
 
-const ERROR_INDICATOR = 'WriteAnalog: 1 error, copy to clipboard'
+const ERROR_INDICATOR = 'WriteAnalog: 1 error, show details'
 
 function renderSubject(pin?: string) {
 	return renderInPane(Subject, {

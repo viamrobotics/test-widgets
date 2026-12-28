@@ -60,7 +60,7 @@
 	{announcement}
 </span>
 <Tooltip>
-	<Tooltip.Trigger>
+	<Tooltip.Trigger class="flex shrink-0">
 		<button
 			aria-label={ariaLabel}
 			class="icon-button size-6"

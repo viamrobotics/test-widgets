@@ -12,7 +12,7 @@ import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetGpioWidget.svelte'
 import { missingPinReason, PIN_BUSY_REASON } from '../pin-held-back-reason'
 
-const ERROR_INDICATOR = 'GetGPIO: 1 error, copy to clipboard'
+const ERROR_INDICATOR = 'GetGPIO: 1 error, show details'
 
 function renderSubject(pin?: string) {
 	return renderInPane<BoardPinWidgetExtraProps>(Subject, {

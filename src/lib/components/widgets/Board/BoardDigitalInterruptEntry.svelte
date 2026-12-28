@@ -61,7 +61,7 @@ Status text goes to `onstatuschange` and every error to the enclosing section's 
 	})
 
 	$effect(() => {
-		onstatuschange(statusText)
+		onstatuschange(statusText, countQuery.isError)
 	})
 
 	function interruptArgs(): NamedEntryArgs {
@@ -97,7 +97,7 @@ Status text goes to `onstatuschange` and every error to the enclosing section's 
 			{#if countQuery.isError}
 				<button
 					aria-label={`Retry value of digital interrupt ${name}`}
-					class="button button-dark button-xs"
+					class="button button-dark button-compact"
 					type="button"
 					onclick={(event) => retryKeepingFocus(event.currentTarget, retry, () => readoutRow)}
 				>

@@ -62,8 +62,8 @@ describe('<ApiSection> inside a host <Section.Scope>', () => {
 
 		await rerender({ mutationError: notPowered() })
 
-		const indicator = header().getByRole('button', { name: 'SetPower: 1 error, copy to clipboard' })
-		await fireEvent.focusIn(indicator)
+		const indicator = header().getByRole('button', { name: 'SetPower: 1 error, show details' })
+		await fireEvent.click(indicator)
 		expect(screen.getByText('RpcError: motor is not powered')).toBeInTheDocument()
 	})
 
@@ -102,10 +102,10 @@ describe('<ControlSection>', () => {
 		await rerender({ mutationError: notPowered() })
 
 		const indicator = header().getByRole('button', {
-			name: 'Quick move: 1 error, copy to clipboard',
+			name: 'Quick move: 1 error, show details',
 		})
 
-		await fireEvent.focusIn(indicator)
+		await fireEvent.click(indicator)
 		expect(screen.getByText('RpcError: motor is not powered')).toBeInTheDocument()
 	})
 
@@ -150,7 +150,7 @@ describe('<Section.Loading>', () => {
 
 		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
 		expect(
-			header().getByRole('button', { name: 'SetPower: 1 error, copy to clipboard' })
+			header().getByRole('button', { name: 'SetPower: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })
@@ -212,12 +212,9 @@ describe('<ApiSection> nested in another <ApiSection>', () => {
 		await rerender({ innerError: notPowered() })
 
 		expect(
-			inner().getByRole('button', { name: 'IsPowered: 1 error, copy to clipboard' })
+			inner().getByRole('button', { name: 'IsPowered: 1 error, show details' })
 		).toBeInTheDocument()
 
-		expect(indicatorNames()).toEqual([
-			'IsMoving: No errors',
-			'IsPowered: 1 error, copy to clipboard',
-		])
+		expect(indicatorNames()).toEqual(['IsMoving: No errors', 'IsPowered: 1 error, show details'])
 	})
 })

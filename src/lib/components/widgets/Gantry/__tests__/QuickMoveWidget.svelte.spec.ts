@@ -312,9 +312,7 @@ describe('Gantry QuickMove control', () => {
 		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
 		renderSubject()
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Quick move: 1 error, show details' }))
 
 		expect(screen.getByText(/lengths unavailable/iu)).toBeInTheDocument()
 	})
@@ -372,6 +370,7 @@ describe('Gantry QuickMove control', () => {
 		await settle()
 
 		expect(statusLine()).toHaveTextContent('Move failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
 	it('replaces "Move failed" with the next move once it is sent', async () => {
@@ -383,6 +382,7 @@ describe('Gantry QuickMove control', () => {
 		await tap('+10 mm, Axis 0')
 
 		expect(statusLine()).toHaveTextContent('Moving Axis 0 to 21.00 mm')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('badges the axis with the target of the move in flight', async () => {
@@ -532,7 +532,7 @@ describe('Gantry QuickMove control', () => {
 		await settle()
 
 		expect(
-			screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Quick move: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

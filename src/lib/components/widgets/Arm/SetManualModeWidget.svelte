@@ -58,7 +58,8 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 
 	let isManualMode = $state(true)
 	let enabledForSeconds = $state<number | undefined>(DEFAULT_ENABLED_FOR_SECONDS)
-	let statusText = $state('')
+	let hasFailed = $state(false)
+	const statusText = $derived(hasFailed ? 'Set manual mode failed' : '')
 
 	const supportsManualMode = $derived(propertiesQuery.data?.supportManualMode === true)
 
@@ -100,14 +101,14 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 	async function sendManualMode() {
 		if (blockedReason !== undefined) return
 		const outcome = await manualModeGuard.run(() => {
-			statusText = ''
+			hasFailed = false
 			return setManualModeMutation.mutateAsync([
 				isManualMode,
 				enabledForSeconds ?? EMPTY_FIELD_SECONDS,
 			])
 		})
 
-		if (outcome === 'failed') statusText = 'Set manual mode failed'
+		if (outcome === 'failed') hasFailed = true
 	}
 
 	function execute() {
@@ -201,5 +202,8 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		isFailure={hasFailed}
+	/>
 </ApiSection>

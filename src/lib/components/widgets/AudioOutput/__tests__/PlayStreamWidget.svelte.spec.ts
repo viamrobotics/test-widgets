@@ -433,10 +433,10 @@ describe('AudioOutput PlayStream widget', () => {
 		await userEvent.click(startButton())
 
 		const indicator = await screen.findByRole('button', {
-			name: 'PlayStream: 1 error, copy to clipboard',
+			name: 'PlayStream: 1 error, show details',
 		})
 
-		await fireEvent.focusIn(indicator)
+		await fireEvent.click(indicator)
 		expect(screen.getAllByText(/no sink/iu)).toHaveLength(1)
 	})
 
@@ -450,6 +450,13 @@ describe('AudioOutput PlayStream widget', () => {
 		await waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Stream failed')
 		})
+		expect(statusLine()).toHaveClass('text-danger-dark')
+
+		playStream.mockReturnValue(new Promise(() => {}))
+		await userEvent.click(startButton())
+
+		await waitFor(() => expect(statusLine()).toHaveTextContent('Streaming.'))
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('writes Stream failed to the status line when the file read rejects', async () => {

@@ -29,7 +29,7 @@ const FREQUENCY_REASON = 'Enter a whole number of hertz.'
 
 const DUTY_HINT = 'Enter a duty cycle from 0 to 100.'
 
-const ERROR_INDICATOR = 'Pin: 1 error, copy to clipboard'
+const ERROR_INDICATOR = 'Pin: 1 error, show details'
 
 const writeActions: WriteAction[] = [
 	{
@@ -303,6 +303,7 @@ describe('Board Pin', () => {
 			expect(read.control(), 'control').not.toBeInTheDocument()
 			expect(screen.queryByText('no pin named 11'), 'error text').not.toBeInTheDocument()
 			expect(statusText(), 'status line').toBe('11 is not polling')
+			expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 		})
 
 		it('resumes polling when Retry succeeds', async () => {
@@ -529,10 +530,13 @@ describe('Board Pin', () => {
 				expect(statusText(), 'status after the failure').toBe('Set 11 high failed')
 			})
 
+			expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
 			await userEvent.click(button('Low'))
 			await finishWrite('setGPIO')
 
 			expect(statusText()).toBe('')
+			expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 		})
 
 		it.each(errorSources)('reports a failed $label to the section indicator', async (source) => {

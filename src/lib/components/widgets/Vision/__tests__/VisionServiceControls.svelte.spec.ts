@@ -367,7 +367,7 @@ describe('VisionServiceControls', () => {
 		renderSubject()
 
 		expect(screen.queryByRole('radio', { name: 'Object point clouds' })).not.toBeInTheDocument()
-		expect(screen.getByRole('heading', { name: 'CaptureAllFromCamera' })).toBeInTheDocument()
+		expect(screen.getByRole('heading', { name: 'Overlay feed' })).toBeInTheDocument()
 		expect(imageGroup()).toBeInTheDocument()
 	})
 
@@ -377,7 +377,8 @@ describe('VisionServiceControls', () => {
 		renderSubject()
 
 		expect(screen.queryByRole('radio', { name: 'Object point clouds' })).not.toBeInTheDocument()
-		expect(screen.queryByRole('heading', { name: 'GetObjectPointClouds' })).not.toBeInTheDocument()
+		expect(screen.getByRole('heading', { name: 'Overlay feed' })).toBeInTheDocument()
+		expect(imageGroup()).toBeInTheDocument()
 	})
 
 	it('opens on Detections mode when GetProperties reports object point clouds supported', () => {
@@ -386,14 +387,14 @@ describe('VisionServiceControls', () => {
 		renderSubject()
 
 		expect(screen.getByRole('radio', { name: 'Detections' })).toBeChecked()
-		expect(screen.getByRole('heading', { name: 'CaptureAllFromCamera' })).toBeInTheDocument()
+		expect(screen.getByRole('heading', { name: 'Overlay feed' })).toBeInTheDocument()
 		expect(screen.queryByRole('group', { name: 'GetObjectPointClouds' })).not.toBeInTheDocument()
 	})
 
 	it('swaps the capture for the object point clouds splash in Object point clouds mode', async () => {
 		await renderInObjectPointCloudsMode()
 
-		expect(screen.getByRole('heading', { name: 'GetObjectPointClouds' })).toBeInTheDocument()
+		expect(screen.getByRole('heading', { name: 'Overlay feed' })).toBeInTheDocument()
 		expect(screen.getByRole('button', { name: 'Start object point clouds' })).toBeInTheDocument()
 		expect(screen.queryByRole('group', { name: 'CaptureAllFromCamera' })).not.toBeInTheDocument()
 	})
@@ -555,7 +556,7 @@ describe('VisionServiceControls', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'CaptureAllFromCamera: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Overlay feed: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -566,7 +567,7 @@ describe('VisionServiceControls', () => {
 		await startPointClouds()
 
 		expect(
-			screen.getByRole('button', { name: 'GetObjectPointClouds: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Overlay feed: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

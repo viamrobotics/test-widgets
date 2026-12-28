@@ -51,7 +51,7 @@ describe('Gripper IsHoldingSomething', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'IsHoldingSomething: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'IsHoldingSomething: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

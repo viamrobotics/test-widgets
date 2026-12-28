@@ -189,7 +189,10 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 				class="max-w-20"
 				items={STEP_ITEMS}
 			/>
-			<StatusLine text={statusText} />
+			<StatusLine
+				text={statusText}
+				isFailure={entry?.status === 'failed'}
+			/>
 		</div>
 	</Section.Body>
 {/snippet}

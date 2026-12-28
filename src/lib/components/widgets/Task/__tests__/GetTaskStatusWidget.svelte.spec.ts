@@ -91,8 +91,8 @@ describe('Task GetTaskStatus widget', () => {
 		stageQuery(TaskClient, 'getTaskStatus', { error: new Error('task unreachable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetTaskStatus: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetTaskStatus: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/task unreachable/iu)).toBeInTheDocument()

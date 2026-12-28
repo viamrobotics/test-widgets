@@ -45,7 +45,7 @@ row text.
 
 	function removeReader(name: string) {
 		readers.remove(name)
-		statusReports.report(name, '')
+		statusReports.report(name, '', false)
 	}
 </script>
 
@@ -70,10 +70,13 @@ row text.
 					{refetchInterval}
 					{polledQueries}
 					onremove={() => removeReader(name)}
-					onstatuschange={(text) => statusReports.report(name, text)}
+					onstatuschange={(text, isFailure) => statusReports.report(name, text, isFailure)}
 				/>
 			{/each}
-			<StatusLine text={statusReports.text} />
+			<StatusLine
+				text={statusReports.text}
+				isFailure={statusReports.isFailure}
+			/>
 		</div>
 	</Section.Body>
 	{#if readers.names.length > 0}

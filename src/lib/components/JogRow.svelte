@@ -50,6 +50,12 @@
 		describedBy?: string
 		/** The move this row started. While it shows, the readout draws its target in the move status colors. */
 		move?: JogMove
+		/**
+		 * What is wrong with the live value, as a sentence. The idle readout takes a warning border and
+		 * shows it in a tooltip below, on hover and while an enabled stepper has focus. Both steppers
+		 * are described by it.
+		 */
+		warning?: string
 		formatValue: (value: number) => string
 		/** Fires once when a hold starts on an enabled stepper. */
 		onpress: (direction: JogDirection) => void
@@ -80,6 +86,7 @@
 		busyDirection,
 		describedBy,
 		move,
+		warning,
 		onseek,
 		onseekend,
 	}: Props = $props()
@@ -87,8 +94,10 @@
 	const instanceId = $props.id()
 	const labelId = `${instanceId}-label`
 	const seekReasonId = `${instanceId}-seek-reason`
+	const warningId = `${instanceId}-warning`
 
 	let heldDirection: JogDirection | undefined
+	let focusedDirection = $state<JogDirection>()
 
 	// A degree sign sits flush against its number. Every other unit takes a space.
 	const unitsWithoutSpace = new Set(['°'])
@@ -113,6 +122,11 @@
 
 		return isRowBusy ? BUSY_REASON : undefined
 	})
+
+	// A held-back stepper shows its own reason, so its focus opens no warning.
+	const isEnabledStepperFocused = $derived(
+		focusedDirection !== undefined && !isStepperDisabled(focusedDirection)
+	)
 
 	const unitSeparator = $derived(separatorFor(unit))
 
@@ -148,9 +162,9 @@
 		return heldBackReason(direction) !== undefined
 	}
 
-	// The row's own description and HeldBack's reason both describe the button.
-	function describedByIds(reasonId: string | undefined) {
-		return [describedBy, reasonId].filter((id) => id !== undefined).join(' ') || undefined
+	// The row's own description comes first, then what each control adds to it.
+	function describedByIds(...ids: (string | undefined)[]) {
+		return [describedBy, ...ids].filter((id) => id !== undefined).join(' ') || undefined
 	}
 
 	function press(direction: JogDirection) {
@@ -240,10 +254,19 @@
 			<!-- The name starts with the visible text, so a voice command that reads the button matches it (WCAG 2.5.3). -->
 			<button
 				aria-label="{stepperText(direction)}, {label}"
-				class="button button-xs shrink-0 touch-none"
+				class="button button-compact shrink-0 touch-none"
 				type="button"
 				{...heldBack}
-				aria-describedby={describedByIds(heldBack['aria-describedby'])}
+				aria-describedby={describedByIds(
+					heldBack['aria-describedby'],
+					warning === undefined ? undefined : warningId
+				)}
+				onfocus={() => {
+					focusedDirection = direction
+				}}
+				onblur={() => {
+					focusedDirection = undefined
+				}}
 				{@attach pressAndHold({
 					onPress: () => {
 						press(direction)
@@ -265,6 +288,8 @@
 		{formatValue}
 		{unit}
 		{move}
+		{warning}
+		isStepperFocused={isEnabledStepperFocused}
 	/>
 {/snippet}
 
@@ -330,5 +355,13 @@
 				{@render stepper('increase')}
 			{/if}
 		</div>
+		{#if warning !== undefined}
+			<span
+				id={warningId}
+				class="sr-only"
+			>
+				{warning}
+			</span>
+		{/if}
 	</div>
 </div>

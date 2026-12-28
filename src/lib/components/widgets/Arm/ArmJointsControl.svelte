@@ -176,16 +176,20 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 			.filter((entry) => entry !== undefined)
 	)
 
-	const jogStatusText = $derived.by(() => {
+	const jogStatus = $derived.by(() => {
 		const sending = jointEntries.find((entry) => entry.status === 'sending')
 		if (sending !== undefined) {
-			return `Moving ${jointLabel(sending.key)} to ${formatDegrees(queuedTarget(sending))}${DEGREES_UNIT}`
+			const target = `${formatDegrees(queuedTarget(sending))}${DEGREES_UNIT}`
+			return { text: `Moving ${jointLabel(sending.key)} to ${target}`, isFailure: false }
 		}
 
-		return jointEntries.some((entry) => entry.status === 'failed') ? 'Move failed' : ''
+		const hasFailed = jointEntries.some((entry) => entry.status === 'failed')
+		return { text: hasFailed ? 'Move failed' : '', isFailure: hasFailed }
 	})
 
-	const statusText = $derived(heldControl === undefined ? jogStatusText : movingText(heldControl))
+	const status = $derived(
+		heldControl === undefined ? jogStatus : { text: movingText(heldControl), isFailure: false }
+	)
 
 	// Why the joint rows are held back, when a hint below says so. Otherwise the row says the move is busy.
 	const jogBlockedReason = $derived.by(() => {
@@ -368,7 +372,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 	>
 		{#snippet children(heldBack)}
 			<button
-				class="button button-xs touch-none"
+				class="button button-compact touch-none"
 				type="button"
 				{...heldBack}
 				{@attach pressAndHold({
@@ -439,7 +443,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 						<HeldBack reason={setHomeReason}>
 							{#snippet children(heldBack)}
 								<button
-									class="button button-xs"
+									class="button button-compact"
 									type="button"
 									{...heldBack}
 									onclick={() => {
@@ -465,7 +469,10 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 						{LOADING_LIMITS_TEXT}
 					</p>
 				{/if}
-				<StatusLine text={statusText} />
+				<StatusLine
+					text={status.text}
+					isFailure={status.isFailure}
+				/>
 				<ArmStepsFolder
 					{steps}
 					fields={['joint']}

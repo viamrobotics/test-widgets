@@ -101,7 +101,7 @@ describe('Servo Move to control', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'Move to: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Move to: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -112,7 +112,7 @@ describe('Servo Move to control', () => {
 		await mutationCall('move').reject(new Error('servo refused to move'))
 
 		expect(
-			screen.getByRole('button', { name: 'Move to: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Move to: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -136,6 +136,7 @@ describe('Servo Move to control', () => {
 		await moveInFlight()
 
 		expect(statusLine()).toHaveTextContent('Moving to 140°')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('returns the thumb to the live position when the move returns', async () => {
@@ -292,6 +293,7 @@ describe('Servo Move to control', () => {
 		await mutationCall('move').reject(new Error('servo refused to move'))
 
 		await expect.poll(() => statusText()).toBe('Move failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
 	it('clears "Move failed" from the status line when the next Move succeeds', async () => {
@@ -305,6 +307,7 @@ describe('Servo Move to control', () => {
 
 		await moveSettled()
 		expect(statusText()).toBe('')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('shows the Max error as visible text that describes the Max field', async () => {

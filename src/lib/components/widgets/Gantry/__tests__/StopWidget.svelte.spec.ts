@@ -35,9 +35,7 @@ describe('Gantry Stop widget', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /^stop$/iu }))
 
 		await mutationCall('stop').reject(new Error('gantry refused to stop'))
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Stop: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Stop: 1 error, show details' }))
 
 		expect(screen.getByText(/gantry refused to stop/iu)).toBeInTheDocument()
 	})

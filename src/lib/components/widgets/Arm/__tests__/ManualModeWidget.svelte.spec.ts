@@ -126,7 +126,7 @@ describe('Arm ManualModeWidget', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'SetManualMode: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'SetManualMode: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -204,7 +204,7 @@ describe('Arm ManualModeWidget', () => {
 		await mutationCall('setManualMode').reject(new Error('arm refused manual mode'))
 
 		expect(
-			screen.getByRole('button', { name: 'SetManualMode: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'SetManualMode: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -217,6 +217,11 @@ describe('Arm ManualModeWidget', () => {
 		await tick()
 
 		expect(statusText()).toBe('Set manual mode failed')
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('shows manual mode on from the polled state', () => {

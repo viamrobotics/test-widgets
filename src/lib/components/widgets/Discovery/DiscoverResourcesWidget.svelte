@@ -106,7 +106,10 @@ Asks the discovery service which resources it can find, using `discoverResources
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={statusText}
+			isFailure={!isBusy && hasLastDiscoveryFailed}
+		/>
 	</div>
 
 	<ReadoutRow

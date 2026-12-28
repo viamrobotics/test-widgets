@@ -114,8 +114,8 @@ describe('MovementSensor GetPosition widget', () => {
 		stageQuery(MovementSensorClient, 'getPosition', { error: new Error('position unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetPosition: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetPosition: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/position unavailable/iu)).toBeInTheDocument()

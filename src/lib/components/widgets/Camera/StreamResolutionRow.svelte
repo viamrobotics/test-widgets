@@ -155,7 +155,7 @@
 		<HeldBack reason={resetBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					class="button button-xs button-dark"
+					class="button button-compact button-dark"
 					type="button"
 					{...heldBack}
 					onclick={resetResolution}
@@ -173,7 +173,7 @@
 		<HeldBack reason={executeBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					class="button button-xs button-dark"
+					class="button button-compact button-dark"
 					type="button"
 					{...heldBack}
 					onclick={executeResolution}

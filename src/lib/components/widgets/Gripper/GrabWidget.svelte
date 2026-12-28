@@ -29,16 +29,19 @@ Closes the gripper to grab, using `grab`. It shares the motion group with Open, 
 	const grabMutation = createResourceMutation(client, 'grab')
 	const { motion } = untrack(() => useGripperState(partID, resourceName))
 
-	let statusText = $state('')
+	let status = $state({ text: '', isFailure: false })
 
 	async function grab() {
 		const outcome = await motion.run(() => {
-			statusText = 'Grabbing'
+			status = { text: 'Grabbing', isFailure: false }
 			return grabMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
-		statusText = outcome === 'succeeded' ? 'Grab finished' : 'Grab failed'
+		status = {
+			text: outcome === 'succeeded' ? 'Grab finished' : 'Grab failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 </script>
 
@@ -54,5 +57,8 @@ Closes the gripper to grab, using `grab`. It shares the motion group with Open, 
 			ongrab={grab}
 		/>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={status.text}
+		isFailure={status.isFailure}
+	/>
 </ApiSection>

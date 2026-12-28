@@ -60,6 +60,7 @@ Lists the detections the vision service finds in an image the person chooses, us
 	<ChosenImageInput
 		blockedReason={detectionsMutation.isPending ? BUSY_REASON : undefined}
 		{statusText}
+		isFailure={detectionsMutation.isError}
 		onexecute={execute}
 	/>
 	{#if result}

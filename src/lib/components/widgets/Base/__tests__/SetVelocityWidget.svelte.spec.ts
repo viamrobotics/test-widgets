@@ -38,8 +38,8 @@ describe('Base SetVelocity widget', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /execute/iu }))
 		await mutationCall('setVelocity').reject(new Error('base refused setVelocity'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'SetVelocity: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'SetVelocity: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/base refused setVelocity/iu)).toBeInTheDocument()

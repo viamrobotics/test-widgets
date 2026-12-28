@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { MISSING_VALUE } from '../missing-value'
 import Subject from '../ReadingsList.svelte'
 
 const TRUNCATE_LENGTH = 300
@@ -62,10 +63,12 @@ describe('<ReadingsList>', () => {
 		expect(container.querySelector('pre')).toBeNull()
 	})
 
-	it('says there are no readings when there are none', () => {
+	it('draws one empty Readings row and no Copy JSON button when there are no readings', () => {
 		render(Subject, { data: {} })
-		expect(screen.getByText('No readings')).toBeInTheDocument()
-		expect(screen.queryByRole('group')).toBeNull()
+
+		expect(screen.getAllByRole('group')).toHaveLength(1)
+		expect(screen.getByRole('group', { name: 'Readings' })).toHaveTextContent(MISSING_VALUE)
+		expect(screen.queryByRole('button', { name: 'Copy JSON' })).toBeNull()
 	})
 
 	it('draws the Copy JSON button by default', () => {

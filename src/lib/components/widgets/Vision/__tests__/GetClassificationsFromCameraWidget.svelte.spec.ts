@@ -124,6 +124,6 @@ describe('GetClassificationsFromCamera widget', () => {
 
 		expect(
 			screen.getByRole('button', { name: /^GetClassificationsFromCamera: / })
-		).toHaveAccessibleName('GetClassificationsFromCamera: 1 error, copy to clipboard')
+		).toHaveAccessibleName('GetClassificationsFromCamera: 1 error, show details')
 	})
 })

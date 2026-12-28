@@ -64,7 +64,7 @@ describe('Gripper GetProperties widget', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'GetProperties: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetProperties: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

@@ -108,7 +108,10 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		isFailure={!internalStateQuery.isFetching && hasLastDownloadFailed}
+	/>
 	<ReadoutRow
 		label="Last download"
 		value={lastDownloadText}

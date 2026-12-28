@@ -54,7 +54,16 @@ must have each named digital interrupt configured and must support streaming tic
 	let interruptNames = $state('')
 	let isStreaming = $state(false)
 	let streamError = $state<Error | null>(null)
-	let statusText = $state('')
+	const STATUS_TEXT = {
+		idle: '',
+		streaming: 'Streaming',
+		ended: 'Stream ended',
+		failed: 'Stream failed',
+		stopped: 'Stream stopped',
+	}
+
+	let phase = $state<keyof typeof STATUS_TEXT>('idle')
+	const statusText = $derived(STATUS_TEXT[phase])
 	let controller = $state.raw<AbortController>()
 	const queue = $state<KeyedTick[]>([])
 
@@ -113,7 +122,7 @@ must have each named digital interrupt configured and must support streaming tic
 		controller = current
 		isStreaming = true
 		streamError = null
-		statusText = 'Streaming'
+		phase = 'streaming'
 		queue.length = 0
 
 		try {
@@ -131,7 +140,7 @@ must have each named digital interrupt configured and must support streaming tic
 			if (controller === current) {
 				controller = undefined
 				isStreaming = false
-				statusText = streamError === null ? 'Stream ended' : 'Stream failed'
+				phase = streamError === null ? 'ended' : 'failed'
 			}
 		}
 	}
@@ -141,7 +150,7 @@ must have each named digital interrupt configured and must support streaming tic
 		controller?.abort()
 		controller = undefined
 		isStreaming = false
-		statusText = 'Stream stopped'
+		phase = 'stopped'
 	}
 
 	$effect(() => {
@@ -200,7 +209,10 @@ must have each named digital interrupt configured and must support streaming tic
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		isFailure={phase === 'failed'}
+	/>
 	{#if newestFirst.length > 0}
 		<ul
 			aria-label="Last {MAX_TICKS} ticks, newest first"

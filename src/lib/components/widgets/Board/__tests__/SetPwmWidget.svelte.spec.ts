@@ -166,8 +166,8 @@ describe('Board SetPWM widget', () => {
 
 		await userEvent.click(executeButton())
 		await mutationCall('setPWM').reject(new Error('board refused'))
-		await fireEvent.focusIn(
-			await screen.findByRole('button', { name: 'SetPWM: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			await screen.findByRole('button', { name: 'SetPWM: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/board refused/iu)).toBeInTheDocument()

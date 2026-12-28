@@ -46,7 +46,7 @@ describe('Motor SetRPM widget', () => {
 		await mutationCall('setRPM').reject(new Error('motor refused to move'))
 
 		expect(
-			screen.getByRole('button', { name: 'SetRPM: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'SetRPM: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

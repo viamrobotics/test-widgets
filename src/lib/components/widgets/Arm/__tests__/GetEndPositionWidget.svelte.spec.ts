@@ -138,7 +138,7 @@ describe('Arm GetEndPosition widget', () => {
 		renderWidget()
 
 		expect(
-			screen.getByRole('button', { name: 'GetEndPosition: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetEndPosition: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

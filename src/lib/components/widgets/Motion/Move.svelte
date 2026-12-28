@@ -59,6 +59,8 @@
 		currentPose?: Pose
 		/** The last move's result, or an empty string before the first one. */
 		statusText?: string
+		/** Whether `statusText` reports a failure. */
+		isFailure?: boolean
 		onexecute: (input: MoveInput) => void
 	}
 
@@ -68,6 +70,7 @@
 		currentPose,
 		isPending,
 		statusText = '',
+		isFailure = false,
 		storageKey,
 		onexecute,
 	}: Props = $props()
@@ -207,7 +210,10 @@
 			{/if}
 		</span>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		{isFailure}
+	/>
 
 	<p class="text-subtle-2 text-xs">
 		Move blocks until the motion completes. Stop the component itself to interrupt.

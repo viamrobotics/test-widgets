@@ -36,13 +36,15 @@
 		blockedReason: string | undefined
 		/** The request's state, drawn under Execute. An empty string is the empty state. */
 		statusText: string
+		/** Whether `statusText` reports a failure. */
+		isFailure: boolean
 		/** Runs on Execute with the chosen image. */
 		onexecute: (image: ChosenImage) => void
 		/** Fields drawn between the chooser and Execute. */
 		children?: Snippet
 	}
 
-	const { blockedReason, statusText, onexecute, children }: Props = $props()
+	const { blockedReason, statusText, isFailure, onexecute, children }: Props = $props()
 
 	const readErrorId = $props.id()
 
@@ -154,5 +156,8 @@
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		{isFailure}
+	/>
 </div>

@@ -2,7 +2,7 @@
 @component
 Reads `queries` again on a press, for a section that reads once instead of polling. It sits in the
 section's `actions`. A failed read shows in the section's error indicator. It is held back while the
-machine is not connected.
+machine is not connected. Its tooltip shows the reason then, and `label` otherwise.
 
 ```svelte
 <RefreshButton label="Refresh properties" queries={[propertiesQuery]} />
@@ -37,7 +37,10 @@ machine is not connected.
 	}
 </script>
 
-<HeldBack reason={heldBackReason}>
+<HeldBack
+	reason={heldBackReason}
+	{label}
+>
 	{#snippet children(heldBack)}
 		<button
 			aria-label={label}

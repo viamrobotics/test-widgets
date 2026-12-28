@@ -3,7 +3,7 @@ import '../../../app.css'
 import type { ComponentProps } from 'svelte'
 
 import { mdiCheck, mdiRefresh } from '@mdi/js'
-import { render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { flush } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { PersistedState } from 'runed'
@@ -202,6 +202,17 @@ describe('<RefetchController>', () => {
 
 		expect(width, 'the 24 px minimum target size').toBeGreaterThanOrEqual(HIT_TARGET_PX)
 		expect(height, 'the 24 px minimum target size').toBeGreaterThanOrEqual(HIT_TARGET_PX)
+	})
+
+	it('names Refresh in a tooltip that a screen reader does not read again', async () => {
+		const { props } = createSubjectProps()
+		renderSubject(props)
+		const refresh = await pauseAndGetRefresh()
+
+		await fireEvent.focusIn(refresh)
+
+		expect(await screen.findByRole('tooltip')).toHaveTextContent('Refresh')
+		expect(refresh).toHaveAccessibleDescription('')
 	})
 
 	it.each([

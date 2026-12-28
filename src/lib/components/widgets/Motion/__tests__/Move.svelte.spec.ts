@@ -226,7 +226,7 @@ describe('Motion move', () => {
 			screen
 				.getAllByRole('button', { name: /^Reset / })
 				.map((button) => button.getAttribute('aria-disabled'))
-		).toEqual(['true', 'true', 'true'])
+		).toEqual(Array.from({ length: 7 }, () => 'true'))
 	})
 
 	it('shows no Reset button on an edited field before a current pose is read', async () => {

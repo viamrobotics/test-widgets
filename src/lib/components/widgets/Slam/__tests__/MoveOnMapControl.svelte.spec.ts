@@ -2,7 +2,11 @@ import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { MotionConfiguration, slamApi, SlamClient, SlamPosition } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
-import { executeButton, statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	executeButton,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -140,7 +144,7 @@ describe('Slam MoveOnMap control', () => {
 		renderSubject()
 
 		expect(
-			await screen.findByRole('button', { name: 'Move on map: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'Move on map: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 
@@ -206,6 +210,7 @@ describe('Slam MoveOnMap control', () => {
 		await sentMove()
 
 		expect(statusText()).toBe('Moving on map.')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('drops a second Execute press while MoveOnMap is pending', async () => {
@@ -256,6 +261,7 @@ describe('Slam MoveOnMap control', () => {
 		await move.reject(new Error('no plan'))
 
 		await expect.poll(statusText).toBe('Move on map failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
 	it('clears the failed status on the next Execute press', async () => {
@@ -282,6 +288,7 @@ describe('Slam MoveOnMap control', () => {
 		await user.click(screen.getByRole('button', { name: 'Stop' }))
 
 		await expect.poll(statusText).toBe('')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('says Stop failed when StopPlan rejects', async () => {
@@ -291,5 +298,6 @@ describe('Slam MoveOnMap control', () => {
 		await mutationCall('stopPlan').reject(new Error('no plan'))
 
 		await expect.poll(statusText).toBe('Stop failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 })

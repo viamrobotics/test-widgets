@@ -252,7 +252,7 @@ describe('InputController.WebGamepad', () => {
 		await mutationCall('triggerEvent').reject(new Error('trigger refused'))
 
 		expect(
-			screen.getByRole('button', { name: 'Web gamepad: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Web gamepad: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

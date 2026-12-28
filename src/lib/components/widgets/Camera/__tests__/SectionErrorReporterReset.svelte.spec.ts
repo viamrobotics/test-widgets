@@ -49,9 +49,7 @@ describe('SectionErrorReporterReset', () => {
 			props: { partID, resourceName, error, inSection: true, resetsSectionErrors: false },
 		})
 
-		expect(
-			section().getByRole('button', { name: '1 error, copy to clipboard' })
-		).toBeInTheDocument()
+		expect(section().getByRole('button', { name: '1 error, show details' })).toBeInTheDocument()
 
 		expect(screen.queryByRole('button', { name: 'Copy error' })).not.toBeInTheDocument()
 	})

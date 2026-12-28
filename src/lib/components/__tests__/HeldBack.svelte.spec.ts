@@ -1,3 +1,5 @@
+import '../../../app.css'
+
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
@@ -5,10 +7,26 @@ import { tick } from 'svelte'
 import { describe, expect, it } from 'vitest'
 
 import Host from './fixtures/HeldBackHost.svelte'
+import RowHost from './fixtures/HeldBackRowHost.svelte'
 
 const reason = 'Enter a pin.'
 
+function centerY(element: HTMLElement) {
+	const { top, height } = element.getBoundingClientRect()
+	return top + height / 2
+}
+
 describe('HeldBack', () => {
+	it('keeps the button on the center line of a field beside it in a flex row', async () => {
+		render(RowHost)
+		await document.fonts.ready
+
+		expect(centerY(executeButton())).toBeCloseTo(
+			centerY(screen.getByRole('textbox', { name: 'Pin' })),
+			0
+		)
+	})
+
 	it('leaves the button enabled and undescribed with no reason', () => {
 		render(Host, { reason: undefined })
 

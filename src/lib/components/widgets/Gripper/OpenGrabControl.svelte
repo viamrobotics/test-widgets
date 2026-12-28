@@ -9,7 +9,6 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
-	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
 	import { GRIPPER_BUSY_REASON, useGripperState } from './gripper-state'
@@ -38,7 +37,7 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	}))
 
 	let activeAction = $state<GripperAction | undefined>()
-	let statusText = $state('')
+	let status = $state({ text: '', isFailure: false })
 
 	const isOpenBusy = $derived(motion.isBusy && activeAction === 'open')
 	const isGrabBusy = $derived(motion.isBusy && activeAction === 'grab')
@@ -47,26 +46,32 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	async function open() {
 		const outcome = await motion.run(() => {
 			activeAction = 'open'
-			statusText = 'Opening'
+			status = { text: 'Opening', isFailure: false }
 			return openMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
 		activeAction = undefined
-		statusText = outcome === 'succeeded' ? 'Opened' : 'Open failed'
+		status = {
+			text: outcome === 'succeeded' ? 'Opened' : 'Open failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 
 	async function grab() {
 		const outcome = await motion.run(() => {
 			activeAction = 'grab'
-			statusText = 'Grabbing'
+			status = { text: 'Grabbing', isFailure: false }
 			return grabMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
 		activeAction = undefined
 		// The SDK's Grab resolves with no value, so whether it closed on something is the Holding badge's to say.
-		statusText = outcome === 'succeeded' ? 'Grab finished' : 'Grab failed'
+		status = {
+			text: outcome === 'succeeded' ? 'Grab finished' : 'Grab failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 </script>
 
@@ -81,7 +86,7 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 				<HeldBack reason={busyReason}>
 					{#snippet children(heldBack)}
 						<button
-							class="button button-dark button-xs"
+							class="button button-dark button-compact"
 							type="button"
 							{...heldBack}
 							onclick={open}
@@ -99,7 +104,7 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 				<HeldBack reason={busyReason}>
 					{#snippet children(heldBack)}
 						<button
-							class="button button-dark button-xs"
+							class="button button-dark button-compact"
 							type="button"
 							{...heldBack}
 							onclick={grab}
@@ -115,7 +120,10 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 					{/snippet}
 				</HeldBack>
 			</div>
-			<StatusLine text={statusText} />
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+			/>
 		</div>
 	</Section.Body>
 {/snippet}
@@ -125,16 +133,5 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	class="flex-col gap-3"
 	{sectionErrors}
 >
-	{#snippet heading()}
-		<Section.Method
-			method="Open"
-			api={ResourceTriplets.Gripper}
-		/>
-		<span>/</span>
-		<Section.Method
-			method="Grab"
-			api={ResourceTriplets.Gripper}
-		/>
-	{/snippet}
 	{@render controls()}
 </ControlSection>

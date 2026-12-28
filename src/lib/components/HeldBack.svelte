@@ -9,6 +9,9 @@ it describes the button alone, so the reason is read once. The button keeps focu
 Spread the snippet's attributes on the button. `HeldBack` never blocks input, so the button's click
 handler returns early while the reason is set.
 
+Pass `label`, the button's accessible name, for an icon button that shows its name in the same
+tooltip while it is not held back.
+
 Buttons only. The tooltip trigger wraps its child in a `<span>`, which takes a field out of its
 `field-grid` row. A held-back field takes `aria-disabled` and `aria-describedby` itself.
 
@@ -32,10 +35,15 @@ Buttons only. The tooltip trigger wraps its child in a `<span>`, which takes a f
 		reason: string | undefined
 		/** The id of an element that already shows the reason. Set, no hidden copy is drawn. */
 		reasonId?: string
+		/**
+		 * The button's accessible name, shown in the tooltip while not held back. It is hidden from
+		 * screen readers, which already read the name.
+		 */
+		label?: string
 		children: Snippet<[HeldBackAttributes]>
 	}
 
-	const { reason, reasonId: shownReasonId, children }: Props = $props()
+	const { reason, reasonId: shownReasonId, label, children }: Props = $props()
 
 	const hiddenReasonId = $props.id()
 
@@ -49,18 +57,24 @@ Buttons only. The tooltip trigger wraps its child in a `<span>`, which takes a f
 	})
 
 	$effect(() => {
-		if (reason === undefined) isTooltipOpen = false
+		if (reason === undefined && label === undefined) isTooltipOpen = false
 	})
 </script>
 
 <Tooltip
 	bind:open={isTooltipOpen}
-	disabled={reason === undefined}
+	disabled={reason === undefined && label === undefined}
 >
-	<Tooltip.Trigger>
+	<Tooltip.Trigger class="flex shrink-0">
 		{@render children(attributes)}
 	</Tooltip.Trigger>
-	<Tooltip.Content>{reason}</Tooltip.Content>
+	<Tooltip.Content>
+		{#if reason === undefined}
+			<span aria-hidden="true">{label}</span>
+		{:else}
+			{reason}
+		{/if}
+	</Tooltip.Content>
 </Tooltip>
 {#if reason !== undefined && shownReasonId === undefined && !isTooltipOpen}
 	<!-- The tooltip is not in the page until it opens, so screen readers get the reason here. -->

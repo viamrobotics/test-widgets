@@ -21,11 +21,11 @@ describe('canPlanMotion', () => {
 	})
 
 	it('is false when the arm name appears only as the parent of another frame', () => {
-		const frameSystem: FrameConfigEntry[] = [
-			{ frame: { referenceFrame: 'gripper', poseInObserverFrame: { referenceFrame: 'arm-1' } } },
-		]
+		const gripperOnArm = {
+			frame: { referenceFrame: 'gripper', poseInObserverFrame: { referenceFrame: 'arm-1' } },
+		}
 
-		expect(canPlanMotion(['builtin'], frameSystem, 'arm-1')).toBe(false)
+		expect(canPlanMotion(['builtin'], [gripperOnArm], 'arm-1')).toBe(false)
 	})
 
 	it('is false when the only entries have no reference frame', () => {

@@ -204,13 +204,14 @@ describe('Board AnalogReader', () => {
 			stageFailedRead()
 
 			expect(
-				screen.getByRole('button', { name: 'Analog reader: 1 error, copy to clipboard' })
+				screen.getByRole('button', { name: 'Analog reader: 1 error, show details' })
 			).toBeVisible()
 		})
 
 		it('resumes polling once a Retry succeeds', async () => {
 			await renderWithNames('a1')
 			stageFailedRead()
+			expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 			const fetchesBefore = requestFor('a1').fetches
 
 			await pressRetryAfter(() => {
@@ -224,6 +225,7 @@ describe('Board AnalogReader', () => {
 			expect(requestFor('a1').fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(valueReadout(), 'value').toHaveTextContent('512')
 			expect(statusText(), 'status line').toBe('')
+			expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 		})
 
 		it('keeps polling stopped when a Retry fails', async () => {

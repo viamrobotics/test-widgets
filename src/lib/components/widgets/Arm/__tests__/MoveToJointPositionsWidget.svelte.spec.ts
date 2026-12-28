@@ -134,7 +134,7 @@ describe('Arm move-to-joint-positions widget', () => {
 
 			await mutationCall('moveToJointPositions').resolve()
 
-			expect(screen.queryByRole('button', { name: /error, copy to clipboard/iu })).toBeNull()
+			expect(screen.queryByRole('button', { name: /error, show details/iu })).toBeNull()
 		})
 
 		it('lists the error when the move fails', async () => {
@@ -143,7 +143,7 @@ describe('Arm move-to-joint-positions widget', () => {
 			await mutationCall('moveToJointPositions').reject(new Error('arm offline'))
 
 			expect(
-				screen.getByRole('button', { name: 'MoveToJointPositions: 1 error, copy to clipboard' })
+				screen.getByRole('button', { name: 'MoveToJointPositions: 1 error, show details' })
 			).toBeInTheDocument()
 		})
 	})
@@ -166,7 +166,7 @@ describe('Arm move-to-joint-positions widget', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'MoveToJointPositions: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'MoveToJointPositions: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

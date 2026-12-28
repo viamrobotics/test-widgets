@@ -62,7 +62,7 @@ enclosing section's indicator.
 	})
 
 	$effect(() => {
-		onstatuschange(statusText)
+		onstatuschange(statusText, readQuery.isError)
 	})
 
 	function readerArgs(): NamedEntryArgs {
@@ -102,7 +102,7 @@ enclosing section's indicator.
 			{#if readQuery.isError}
 				<button
 					aria-label={`Retry value of analog reader ${name}`}
-					class="button button-dark button-xs"
+					class="button button-dark button-compact"
 					type="button"
 					onclick={(event) => retryKeepingFocus(event.currentTarget, retry, () => readoutRow)}
 				>

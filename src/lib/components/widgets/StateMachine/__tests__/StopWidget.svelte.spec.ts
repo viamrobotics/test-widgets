@@ -48,6 +48,7 @@ describe('StateMachine Stop widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Stopped')
+			expect(statusLine()).not.toHaveClass('text-danger-dark')
 		})
 	})
 
@@ -59,6 +60,7 @@ describe('StateMachine Stop widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Stop failed')
+			expect(statusLine()).toHaveClass('text-danger-dark')
 		})
 	})
 })

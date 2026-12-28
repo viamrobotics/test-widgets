@@ -87,7 +87,7 @@ describe('GetDetectionsFromCamera widget', () => {
 		render(Subject, { props })
 
 		expect(screen.getByRole('button', { name: /^GetDetectionsFromCamera: / })).toHaveAccessibleName(
-			'GetDetectionsFromCamera: 1 error, copy to clipboard'
+			'GetDetectionsFromCamera: 1 error, show details'
 		)
 	})
 })

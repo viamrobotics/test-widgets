@@ -357,7 +357,7 @@ describe('InputController TriggerEvent widget', () => {
 
 		expect(screen.getByRole('heading', { name: 'TriggerEvent' })).toBeInTheDocument()
 		expect(
-			screen.getByRole('button', { name: 'TriggerEvent: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'TriggerEvent: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

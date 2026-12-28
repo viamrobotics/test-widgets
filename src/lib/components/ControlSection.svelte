@@ -17,11 +17,9 @@
 		sectionErrors?: CollectedErrors
 		headingClass?: ClassValue
 		children: Snippet
-		/** Replaces the title in the heading, such as links to the methods the control calls. */
-		heading?: Snippet
 	}
 
-	const { title, sectionErrors, heading, headingClass, children, ...rest }: Props = $props()
+	const { title, sectionErrors, headingClass, children, ...rest }: Props = $props()
 
 	// Inside a host's `Section.Scope`, the host's header draws the title, the errors, and the loading bar.
 	const hostScope = claimSectionHostScope()
@@ -42,11 +40,7 @@
 		<SectionHostLoading {hostScope} />
 	{:else}
 		<Section.Heading class={headingClass}>
-			{#if heading}
-				{@render heading()}
-			{:else}
-				<span class="font-mono">{title}</span>
-			{/if}
+			<span class="font-mono">{title}</span>
 			{#snippet aside()}
 				{#if sectionErrors}
 					<Section.Errors

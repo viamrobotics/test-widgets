@@ -45,15 +45,16 @@ Enters and exits manual mode with `setManualMode`, and shows the current mode re
 
 	const setManualModeMutation = createResourceMutation(client, 'setManualMode')
 
-	let statusText = $state('')
+	let hasFailed = $state(false)
+	const statusText = $derived(hasFailed ? 'Set manual mode failed' : '')
 
 	async function sendManualMode(manualMode: boolean, enabledFor: number) {
 		const outcome = await manualModeGuard.run(() => {
-			statusText = ''
+			hasFailed = false
 			return setManualModeMutation.mutateAsync([manualMode, enabledFor])
 		})
 
-		if (outcome === 'failed') statusText = 'Set manual mode failed'
+		if (outcome === 'failed') hasFailed = true
 	}
 
 	function setManualMode(manualMode: boolean, enabledFor: number) {
@@ -74,7 +75,10 @@ Enters and exits manual mode with `setManualMode`, and shows the current mode re
 			isPending={manualModeGuard.isBusy}
 			{setManualMode}
 		/>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={statusText}
+			isFailure={hasFailed}
+		/>
 	{:else if isUnsupported}
 		<p class="text-subtle-1 text-xs">{MANUAL_MODE_UNSUPPORTED_HINT}</p>
 	{/if}

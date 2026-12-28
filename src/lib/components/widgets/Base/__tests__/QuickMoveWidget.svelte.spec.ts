@@ -128,9 +128,7 @@ describe('Base QuickMove widget', () => {
 		await user.pointer({ target: forwardPad(), keys: '[MouseLeft>]' })
 		await mutationCall('setPower').reject(new Error('base refused quick setPower'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Quick move: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Quick move: 1 error, show details' }))
 
 		expect(screen.getByText(/base refused quick setPower/iu)).toBeInTheDocument()
 	})

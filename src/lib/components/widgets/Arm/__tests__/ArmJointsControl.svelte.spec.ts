@@ -30,7 +30,7 @@ const HOME_STORAGE_KEY = 'test-part/test-arm/arm-home'
 
 const STEPPER_NAME = /^[−+]5°, Joint \d$/u
 
-const ERROR_INDICATOR_NAME = 'Joints: 1 error, copy to clipboard'
+const ERROR_INDICATOR_NAME = 'Joints: 1 error, show details'
 
 let user: ReturnType<typeof userEvent.setup>
 
@@ -360,7 +360,7 @@ describe('ArmJointsControl', () => {
 
 			await pressAndHold('+5°, Joint 0')
 
-			expect(jointBadge(0)).not.toHaveClass('bg-pending-light')
+			expect(jointBadge(0)).not.toHaveClass('readout-pending')
 		})
 
 		it('sends no move while it stays held', async () => {
@@ -425,7 +425,7 @@ describe('ArmJointsControl', () => {
 
 			await tapAndSend('+5°, Joint 0')
 
-			expect(jointBadge(0)).toHaveClass('bg-pending-light')
+			expect(jointBadge(0)).toHaveClass('readout-pending')
 		})
 
 		it('holds another joint stepper back', async () => {
@@ -711,7 +711,7 @@ describe('ArmJointsControl', () => {
 
 			expect({
 				text: jointBadge(1).textContent.trim(),
-				isFailed: jointBadge(1).classList.contains('bg-danger-light'),
+				isFailed: jointBadge(1).classList.contains('readout-danger'),
 			}).toEqual({ text: '25.00 °', isFailed: true })
 		})
 
@@ -721,6 +721,11 @@ describe('ArmJointsControl', () => {
 			await tapAndSend('+5°, Joint 1')
 
 			expect(screen.getByTestId('status-line')).toHaveTextContent('Move failed')
+			expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
+			await user.click(stepper('+5°, Joint 1'))
+
+			expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 		})
 
 		it('lists the error', async () => {
@@ -738,6 +743,6 @@ describe('ArmJointsControl', () => {
 
 		await tapAndSend('+5°, Joint 1')
 
-		expect(jointBadge(1)).toHaveClass('bg-success-light')
+		expect(jointBadge(1)).toHaveClass('readout-success')
 	})
 })

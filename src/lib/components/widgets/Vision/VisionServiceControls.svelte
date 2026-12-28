@@ -40,7 +40,6 @@ Draws a vision service's camera feed at the full container width, with detection
 	} from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
-	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { tick, untrack } from 'svelte'
 
 	import type { ObjectsScene } from './vision-service-controls.ts'
@@ -194,10 +193,6 @@ Draws a vision service's camera feed at the full container width, with detection
 			: [propertiesQuery, captureAllQuery]
 	)
 
-	const sectionMethod = $derived(
-		isObjectPointCloudsMode ? OBJECT_POINT_CLOUDS_METHOD : CAPTURE_ALL_METHOD
-	)
-
 	// `Default camera` sends an empty name, and the service resolves it to its own default camera.
 	const capturedCameraName = $derived(
 		cameraChoice.cameraName || (propertiesQuery.data?.defaultCamera ?? '')
@@ -302,17 +297,10 @@ Draws a vision service's camera feed at the full container width, with detection
 		<!-- 224 steps of 4 px is the board's 896 px maximum. -->
 		<div class="mx-auto flex w-full max-w-4xl min-w-0 flex-col">
 			<ControlSection
-				title={sectionMethod}
+				title="Overlay feed"
 				class="min-w-0 flex-col gap-2"
 				{sectionErrors}
 			>
-				{#snippet heading()}
-					<Section.Method
-						method={sectionMethod}
-						api={ResourceTriplets.Vision}
-					/>
-				{/snippet}
-
 				{#if supportsObjectPointClouds}
 					<ToggleButtons
 						bind:value={() => mode, selectMode}

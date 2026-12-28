@@ -112,7 +112,7 @@
 			<HeldBack reason={enterReason}>
 				{#snippet children(heldBack)}
 					<button
-						class="button button-dark button-xs"
+						class="button button-dark button-compact"
 						type="button"
 						{...heldBack}
 						onclick={enter}
@@ -134,7 +134,7 @@
 			<HeldBack reason={exitReason}>
 				{#snippet children(heldBack)}
 					<button
-						class="button button-dark button-xs"
+						class="button button-dark button-compact"
 						type="button"
 						{...heldBack}
 						onclick={exit}

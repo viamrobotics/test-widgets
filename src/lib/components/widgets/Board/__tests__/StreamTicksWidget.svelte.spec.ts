@@ -12,7 +12,7 @@ import Subject from '../StreamTicksWidget.svelte'
 
 const LIST_NAME = 'Last 20 ticks, newest first'
 
-const ERROR_INDICATOR = 'StreamTicks: 1 error, copy to clipboard'
+const ERROR_INDICATOR = 'StreamTicks: 1 error, show details'
 
 const NANOSECONDS_PER_MILLISECOND = 1_000_000
 
@@ -264,6 +264,12 @@ describe('Board StreamTicks widget', () => {
 		latestStream().fail(new Error('connection dropped'))
 
 		await vi.waitFor(() => expect(statusLine()).toHaveTextContent('Stream failed'))
+		expect(statusLine()).toHaveClass('text-danger-dark')
+
+		await startStream('d1')
+
+		expect(statusLine()).toHaveTextContent('Streaming')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('announces Stream ended when the stream completes on its own', async () => {

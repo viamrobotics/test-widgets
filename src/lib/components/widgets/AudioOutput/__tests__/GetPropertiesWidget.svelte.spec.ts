@@ -31,7 +31,7 @@ describe('Audio output GetProperties widget', () => {
 	it('links its heading to the audio output docs', () => {
 		render(Subject, { props })
 
-		expect(screen.getByRole('link', { name: 'GetProperties' })).toHaveAttribute(
+		expect(screen.getByRole('link', { name: 'GetProperties docs' })).toHaveAttribute(
 			'href',
 			'https://docs.viam.com/reference/apis/components/audio-out/#getproperties'
 		)

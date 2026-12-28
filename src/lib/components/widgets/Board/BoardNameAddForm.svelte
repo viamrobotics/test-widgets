@@ -35,7 +35,7 @@ stays when `onadd` rejects it.
 	/>
 	<button
 		aria-label={addLabel}
-		class="button button-xs"
+		class="button button-compact"
 		type="submit"
 	>
 		Add

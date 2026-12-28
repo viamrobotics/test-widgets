@@ -25,8 +25,7 @@
 	let isSaving = $state(false)
 
 	const blockedReason = $derived(
-		frame.notStartedReason ??
-			(isSaving ? 'Wait for the screenshot in flight to finish.' : undefined)
+		frame.blockedReason ?? (isSaving ? 'Wait for the screenshot in flight to finish.' : undefined)
 	)
 
 	function downloadCapture(capture: MediaFrameCapture) {
@@ -42,7 +41,7 @@
 
 	async function saveScreenshot() {
 		// A press while the capture is in flight is dropped, never queued.
-		if (isSaving || frame.notStartedReason !== undefined) return
+		if (isSaving || frame.blockedReason !== undefined) return
 		isSaving = true
 		frame.setStatus('Saving screenshot')
 		try {
@@ -61,7 +60,7 @@
 <HeldBack reason={blockedReason}>
 	{#snippet children(heldBack)}
 		<button
-			class="button button-xs"
+			class="button button-compact"
 			type="button"
 			{...heldBack}
 			onclick={saveScreenshot}

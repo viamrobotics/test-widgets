@@ -49,10 +49,8 @@
 		refetchInterval: refetchInterval.current,
 	}))
 
-	const killStatusText = $derived(
-		killFailedAtRead && killFailedAtRead.readAt === operationsQuery.dataUpdatedAt
-			? 'Kill failed'
-			: ''
+	const isKillFailureShown = $derived(
+		killFailedAtRead !== undefined && killFailedAtRead.readAt === operationsQuery.dataUpdatedAt
 	)
 
 	const operations = $derived(operationsQuery.data ?? [])
@@ -103,7 +101,10 @@
 		{:else if operationsQuery.isLoading}
 			<Progress label="Loading operations" />
 		{/if}
-		<StatusLine text={killStatusText} />
+		<StatusLine
+			text={isKillFailureShown ? 'Kill failed' : ''}
+			isFailure={isKillFailureShown}
+		/>
 	</div>
 	<div class="flex min-w-0 flex-col gap-2">
 		<h4 class="text-default text-sm font-semibold">Sessions</h4>

@@ -70,7 +70,8 @@
 	const inputError = $derived(findParseError(displayInput))
 
 	// A press on bad input fails with the parse error, for as long as that text stays in the editor.
-	const lastError = $derived(pressedInvalidInput === displayInput ? inputError : commandError)
+	const isInputRefused = $derived(pressedInvalidInput === displayInput)
+	const lastError = $derived(isInputRefused ? inputError : commandError)
 	const statusText = $derived(lastError ? 'Execute failed' : '')
 
 	if (hostScope === undefined) provideSectionScope(createSectionScope(buildOwnSources))
@@ -171,7 +172,10 @@
 						</button>
 					{/snippet}
 				</HeldBack>
-				<StatusLine text={statusText} />
+				<StatusLine
+					text={statusText}
+					isFailure={!isInputRefused && commandError !== null}
+				/>
 			</div>
 
 			<div class="flex min-w-0 flex-col gap-2 py-2 @2xl:flex-1">

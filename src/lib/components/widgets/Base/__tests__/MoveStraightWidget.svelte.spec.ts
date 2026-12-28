@@ -63,8 +63,8 @@ describe('Base MoveStraight widget', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /execute/iu }))
 		await mutationCall('moveStraight').reject(new Error('base refused moveStraight'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'MoveStraight: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'MoveStraight: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/base refused moveStraight/iu)).toBeInTheDocument()

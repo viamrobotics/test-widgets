@@ -49,8 +49,6 @@ describe('Motor GoForView', () => {
 
 		await mutationCall('goFor').reject(new Error('motor refused to move'))
 
-		expect(
-			screen.getByRole('button', { name: 'GoFor: 1 error, copy to clipboard' })
-		).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'GoFor: 1 error, show details' })).toBeInTheDocument()
 	})
 })

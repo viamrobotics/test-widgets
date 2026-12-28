@@ -86,6 +86,7 @@ Lists the top classifications the vision service gives an image the person choos
 	<ChosenImageInput
 		{blockedReason}
 		{statusText}
+		isFailure={classificationsMutation.isError}
 		onexecute={execute}
 	>
 		<NumberField

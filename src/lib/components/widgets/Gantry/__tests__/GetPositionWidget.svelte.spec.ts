@@ -87,8 +87,8 @@ describe('Gantry GetPosition widget', () => {
 		stageQuery(GantryClient, 'getPosition', { error: new Error('gantry position unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetPosition: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			screen.getByRole('button', { name: 'GetPosition: 1 error, show details' })
 		)
 
 		expect(screen.getByText(/gantry position unavailable/iu)).toBeInTheDocument()

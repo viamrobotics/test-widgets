@@ -86,6 +86,12 @@ describe('Button Push widget', () => {
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Push failed')
 		})
+		expect(statusLine()).toHaveClass('text-danger-dark')
+
+		await pressPush()
+
+		expect(statusLine()).toHaveTextContent('Pushing')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('takes a press again once the Push settles', async () => {
@@ -135,9 +141,7 @@ describe('Button Push widget', () => {
 		await pressPush()
 		await mutationCall('push').reject(new Error('button unreachable'))
 
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'Push: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'Push: 1 error, show details' }))
 
 		expect(screen.getByText(/button unreachable/iu)).toBeInTheDocument()
 	})

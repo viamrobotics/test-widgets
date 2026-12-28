@@ -100,5 +100,8 @@ Sends the gantry to its origin with `home`, and shows whether the last call repo
 		</HeldBack>
 		<HomedReadout isHomed={lastHomed} />
 	</div>
-	<StatusLine text={failedText} />
+	<StatusLine
+		text={failedText}
+		isFailure={failedText !== ''}
+	/>
 </ApiSection>

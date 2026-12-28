@@ -135,7 +135,7 @@ describe('ML model Metadata widget', () => {
 
 		renderSubject()
 
-		await screen.findByRole('button', { name: 'Metadata: 1 error, copy to clipboard' })
+		await screen.findByRole('button', { name: 'Metadata: 1 error, show details' })
 		expect(screen.queryByRole('heading', { name: 'Inputs' })).not.toBeInTheDocument()
 		expect(screen.queryByRole('heading', { name: 'Outputs' })).not.toBeInTheDocument()
 		expect(screen.queryByText('None')).not.toBeInTheDocument()
@@ -209,8 +209,8 @@ describe('ML model Metadata widget', () => {
 		stageMetadataError(new Error('model metadata unavailable'))
 
 		renderSubject()
-		await fireEvent.focusIn(
-			await screen.findByRole('button', { name: 'Metadata: 1 error, copy to clipboard' })
+		await fireEvent.click(
+			await screen.findByRole('button', { name: 'Metadata: 1 error, show details' })
 		)
 
 		expect(screen.getByRole('heading', { name: 'Metadata' })).toBeInTheDocument()

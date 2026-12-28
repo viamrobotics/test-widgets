@@ -252,7 +252,10 @@ Plays the microphone through the browser while it runs, using `getAudio`, and dr
 								{/snippet}
 							</HeldBack>
 						</div>
-						<StatusLine text={statusText} />
+						<StatusLine
+							text={statusText}
+							isFailure={Boolean(listener.error)}
+						/>
 					</div>
 
 					{#if meterLevels.length > 0}

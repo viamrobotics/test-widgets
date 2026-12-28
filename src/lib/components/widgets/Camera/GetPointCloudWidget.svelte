@@ -89,25 +89,30 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 	mutations={[pointCloudMutation]}
 >
 	<div class="flex flex-col gap-2">
-		<HeldBack reason={isGettingPointCloud ? BUSY_REASON : undefined}>
-			{#snippet children(heldBack)}
-				<button
-					class="button button-dark button-compact"
-					type="button"
-					{...heldBack}
-					onclick={fetchPointCloud}
-				>
-					{#if isGettingPointCloud}
-						<span
-							class="progress-dots"
-							aria-hidden="true"
-						></span>
-					{/if}
-					Get point cloud
-				</button>
-			{/snippet}
-		</HeldBack>
-		<StatusLine text={statusText} />
+		<div class="flex">
+			<HeldBack reason={isGettingPointCloud ? BUSY_REASON : undefined}>
+				{#snippet children(heldBack)}
+					<button
+						class="button button-dark button-compact"
+						type="button"
+						{...heldBack}
+						onclick={fetchPointCloud}
+					>
+						{#if isGettingPointCloud}
+							<span
+								class="progress-dots"
+								aria-hidden="true"
+							></span>
+						{/if}
+						Get point cloud
+					</button>
+				{/snippet}
+			</HeldBack>
+		</div>
+		<StatusLine
+			text={statusText}
+			isFailure={hasLastFetchFailed}
+		/>
 	</div>
 
 	{#if pointCloud !== undefined}

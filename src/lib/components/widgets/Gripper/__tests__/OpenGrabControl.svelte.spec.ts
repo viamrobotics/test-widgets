@@ -144,11 +144,11 @@ describe('Gripper Open / Grab control', () => {
 	})
 
 	it.each([
-		{ method: 'open', button: 'Open', settles: 'resolve', text: 'Opened' },
-		{ method: 'open', button: 'Open', settles: 'reject', text: 'Open failed' },
-		{ method: 'grab', button: 'Grab', settles: 'resolve', text: 'Grab finished' },
-		{ method: 'grab', button: 'Grab', settles: 'reject', text: 'Grab failed' },
-	])('reads $text when $method $settles', async ({ method, button, settles, text }) => {
+		{ method: 'open', button: 'Open', settles: 'resolve', text: 'Opened', isFailure: false },
+		{ method: 'open', button: 'Open', settles: 'reject', text: 'Open failed', isFailure: true },
+		{ method: 'grab', button: 'Grab', settles: 'resolve', text: 'Grab finished', isFailure: false },
+		{ method: 'grab', button: 'Grab', settles: 'reject', text: 'Grab failed', isFailure: true },
+	])('reads $text when $method $settles', async ({ method, button, settles, text, isFailure }) => {
 		renderSubject()
 		await userEvent.click(screen.getByRole('button', { name: button }))
 
@@ -157,6 +157,7 @@ describe('Gripper Open / Grab control', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent(text)
+			expect(statusLine().classList.contains('text-danger-dark')).toBe(isFailure)
 		})
 	})
 
@@ -171,6 +172,7 @@ describe('Gripper Open / Grab control', () => {
 		await userEvent.click(open())
 
 		expect(statusLine()).toHaveTextContent('Opening')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it.each([
@@ -183,7 +185,7 @@ describe('Gripper Open / Grab control', () => {
 		await mutationCall(method).reject(new Error(`${method} failed`))
 
 		expect(
-			screen.getByRole('button', { name: 'Open / Grab: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Open / Grab: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

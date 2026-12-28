@@ -19,7 +19,13 @@ function renderInput(props: { blockedReason?: string; statusText?: string } = {}
 } {
 	const onexecute = vi.fn<(image: ChosenImage) => void>()
 	const { container } = render(ChosenImageInput, {
-		props: { blockedReason: undefined, statusText: '', onexecute, ...props },
+		props: {
+			blockedReason: undefined,
+			statusText: '',
+			isFailure: false,
+			onexecute,
+			...props,
+		},
 	})
 
 	return { container, onexecute }

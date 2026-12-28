@@ -72,7 +72,7 @@ describe('IsMoving', () => {
 		renderSubject()
 
 		expect(screen.getByRole('button', { name: /^IsMoving: / })).toHaveAccessibleName(
-			'IsMoving: 1 error, copy to clipboard'
+			'IsMoving: 1 error, show details'
 		)
 	})
 

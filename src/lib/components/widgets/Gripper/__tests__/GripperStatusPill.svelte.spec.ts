@@ -125,7 +125,7 @@ describe('Gripper Status', () => {
 		renderSubject()
 
 		expect(
-			screen.getByRole('button', { name: 'Status: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Status: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

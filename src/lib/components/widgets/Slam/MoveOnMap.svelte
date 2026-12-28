@@ -23,6 +23,8 @@
 		isWaitingForPosition: boolean
 		/** The step in flight or the action that failed, such as "Move on map failed". */
 		statusText: string
+		/** Whether `statusText` reports a failure. */
+		isFailure: boolean
 		/** End position X in meters. Bound, because a map click also sets it. */
 		x?: number
 		/** End position Y in meters. Bound, because a map click also sets it. */
@@ -39,6 +41,7 @@
 		isMoving,
 		isWaitingForPosition,
 		statusText,
+		isFailure,
 	}: Props = $props()
 
 	const endPositionID = $props.id()
@@ -137,5 +140,8 @@
 			Stop
 		</button>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		{isFailure}
+	/>
 </div>

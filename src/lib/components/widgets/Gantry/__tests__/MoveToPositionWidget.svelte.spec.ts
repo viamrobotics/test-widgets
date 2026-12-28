@@ -112,7 +112,7 @@ describe('Gantry MoveToPosition widget', () => {
 		await mutationCall('moveToPosition').reject(new Error('gantry refused to move'))
 
 		expect(
-			screen.getByRole('button', { name: 'MoveToPosition: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'MoveToPosition: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

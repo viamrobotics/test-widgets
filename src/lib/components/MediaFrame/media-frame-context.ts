@@ -8,8 +8,8 @@ const MEDIA_FRAME_KEY = Symbol('media-frame-context')
 export interface MediaFrameContext {
 	/** The frame's group name, such as the host section's heading. File names start with it. */
 	readonly label: string
-	/** Why an action will not run, such as while the frame shows its splash. `undefined` once it runs. */
-	readonly notStartedReason: string | undefined
+	/** Why no action will run, such as while the frame shows its splash or has nothing to capture yet. `undefined` once they run. */
+	readonly blockedReason: string | undefined
 	/** Writes the frame's status, announced politely and shown in the options panel. An empty string clears it. */
 	setStatus: (message: string) => void
 	/** The `Fit` part registers its state here, so the root sizes the media box by it. */
@@ -22,7 +22,7 @@ export interface MediaFrameContext {
 
 export interface MediaFrameInputs {
 	readLabel: () => string
-	readNotStartedReason: () => string | undefined
+	readBlockedReason: () => string | undefined
 	setStatus: (message: string) => void
 	setFit: (fit: MediaFitState | undefined) => void
 	closeOptions: () => void
@@ -48,14 +48,14 @@ export function useMediaFrame(part: string): MediaFrameContext {
 
 // Each value is read from its thunk on every access.
 function createMediaFrameContext(inputs: MediaFrameInputs): MediaFrameContext {
-	const { readLabel, readNotStartedReason, setStatus, setFit, closeOptions, focusOptions } = inputs
+	const { readLabel, readBlockedReason, setStatus, setFit, closeOptions, focusOptions } = inputs
 
 	return {
 		get label() {
 			return readLabel()
 		},
-		get notStartedReason() {
-			return readNotStartedReason()
+		get blockedReason() {
+			return readBlockedReason()
 		},
 		setStatus,
 		setFit,

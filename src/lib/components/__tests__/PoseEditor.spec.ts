@@ -2,7 +2,7 @@ import '../../../app.css'
 
 import type { Pose } from '@viamrobotics/sdk'
 
-import { render, screen, within } from '@testing-library/svelte'
+import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { assertExists } from '#lib/assert.js'
 import { type ComponentProps, createRawSnippet } from 'svelte'
@@ -13,6 +13,20 @@ import Subject, { type PoseFieldStatus } from '../PoseEditor.svelte'
 import { MARGIN_FLOOR_PX, measureOneLineWidth } from './fixtures/margin-floor.ts'
 
 const defaultPose: Pose = { x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 90 }
+
+/** Every value as long as its kind of field shows. */
+const longestPose: Pose = {
+	x: -9999.99,
+	y: -9999.99,
+	z: -9999.99,
+	oX: -0.99,
+	oY: -0.99,
+	oZ: -0.99,
+	theta: -179.99,
+}
+
+/** The narrowest viewport WCAG 2.2 reflow (1.4.10) asks a page to fit. */
+const NARROW_BOX_PX = 320
 
 let user: ReturnType<typeof userEvent.setup>
 
@@ -67,9 +81,43 @@ const rowCases: RowCase[] = [
 ]
 
 async function renderRows(width: number, { useRadians, hasResets }: Omit<RowCase, 'name'>) {
-	renderAtWidth(width, hasResets ? { fieldStatus: statusFor({}), onfieldreset: vi.fn() } : {})
+	const { container } = renderAtWidth(width, {
+		pose: longestPose,
+		...(hasResets && {
+			fieldStatus: (key: keyof Pose) => ({ ...statusFor({})(key), current: longestPose[key] }),
+			onfieldreset: vi.fn(),
+		}),
+	})
 	if (useRadians) await userEvent.click(screen.getByRole('radio', { name: 'Radians' }))
 	await document.fonts.ready
+	return container
+}
+
+/** The name of each field and button whose content is clipped, or that ends past the editor's edge. */
+function listCutOff(editor: HTMLElement) {
+	const { right } = editor.getBoundingClientRect()
+	return [...within(editor).getAllByRole('spinbutton'), ...within(editor).getAllByRole('button')]
+		.filter(
+			(control) =>
+				control.scrollWidth > control.clientWidth || control.getBoundingClientRect().right > right
+		)
+		.map((control) => control.getAttribute('aria-label') ?? control.id)
+}
+
+function resetButton(label: string) {
+	return screen.getByRole('button', { name: new RegExp(`^Reset ${label} to`, 'u') })
+}
+
+function messageTooltipState(field: HTMLElement) {
+	const trigger = field.closest<HTMLElement>('[data-tooltip-trigger]')
+	assertExists(trigger, 'The field sits in no tooltip trigger')
+	return trigger.dataset.state
+}
+
+function frameBorderColor(field: HTMLElement) {
+	const frame = field.parentElement
+	assertExists(frame, 'The field has no frame')
+	return getComputedStyle(frame).borderColor
 }
 
 function countLines(group: string) {
@@ -226,8 +274,8 @@ describe('PoseEditor', () => {
 	})
 
 	it.each([
-		{ name: 'under', width: POSE_TWO_COLUMN_PX - MARGIN_FLOOR_PX, columns: 1 },
-		{ name: 'beside', width: POSE_TWO_COLUMN_PX + MARGIN_FLOOR_PX, columns: 2 },
+		{ name: 'under', width: POSE_TWO_COLUMN_PX - 1, columns: 1 },
+		{ name: 'beside', width: POSE_TWO_COLUMN_PX, columns: 2 },
 	])('puts orientation $name position at $width px', ({ width, columns }) => {
 		renderAtWidth(width)
 
@@ -235,43 +283,40 @@ describe('PoseEditor', () => {
 			(name) => screen.getByRole('group', { name }).getBoundingClientRect().left
 		)
 
-		expect(
-			new Set(lefts).size,
-			`columns at ${width} px, the margin floor from the ${POSE_TWO_COLUMN_PX} px two-column width`
-		).toBe(columns)
+		expect(new Set(lefts).size).toBe(columns)
+	})
+
+	it.each(rowCases)('stacks every axis $name 1 px below the row width', async (rowCase) => {
+		await renderRows(POSE_AXES_ROW_PX - 1, rowCase)
+
+		expect(countAxisLines()).toEqual({ position: 3, orientation: 4 })
 	})
 
 	it.each(rowCases)(
-		'stacks every axis $name at the margin floor below the row width',
+		'puts each axes row on one line $name at the row width, with nothing cut off',
 		async (rowCase) => {
-			await renderRows(POSE_AXES_ROW_PX - MARGIN_FLOOR_PX, rowCase)
+			const editor = await renderRows(POSE_AXES_ROW_PX, rowCase)
 
-			expect(countAxisLines()).toEqual({ position: 3, orientation: 4 })
+			expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
+			expect(listCutOff(editor)).toEqual([])
 		}
 	)
 
 	it.each(rowCases)(
-		'puts each axes row on one line $name at the margin floor above the row width',
+		'keeps each axes row on one line $name in two columns, with nothing cut off',
 		async (rowCase) => {
-			await renderRows(POSE_AXES_ROW_PX + MARGIN_FLOOR_PX, rowCase)
+			const editor = await renderRows(POSE_TWO_COLUMN_PX, rowCase)
 
 			expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
+			expect(listCutOff(editor)).toEqual([])
 		}
 	)
 
-	it.each(rowCases)(
-		'keeps each axes row on one line $name at the margin floor below the two-column width',
-		async (rowCase) => {
-			await renderRows(POSE_TWO_COLUMN_PX - MARGIN_FLOOR_PX, rowCase)
+	it.each(rowCases)('cuts nothing off $name in a 320 px box', async (rowCase) => {
+		const editor = await renderRows(NARROW_BOX_PX, rowCase)
 
-			expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
-		}
-	)
-
-	it.each(rowCases)('keeps each axes row on one line $name in two columns', async (rowCase) => {
-		await renderRows(POSE_TWO_COLUMN_PX + MARGIN_FLOOR_PX, rowCase)
-
-		expect(countAxisLines()).toEqual({ position: 1, orientation: 1 })
+		expect(listCutOff(editor)).toEqual([])
+		expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth)
 	})
 
 	it.each([{ group: 'Position, mm' }, { group: 'Orientation' }])(
@@ -388,11 +433,15 @@ describe('PoseEditor', () => {
 		{ key: 'x', label: 'X' },
 		{ key: 'y', label: 'Y' },
 		{ key: 'z', label: 'Z' },
+		{ key: 'oX', label: 'OX' },
+		{ key: 'oY', label: 'OY' },
+		{ key: 'oZ', label: 'OZ' },
+		{ key: 'theta', label: 'θ' },
 	])('calls onfieldreset with $key from the $label reset button', async ({ key, label }) => {
 		const onfieldreset = vi.fn()
 		renderSubject({ fieldStatus: statusFor({}), onfieldreset })
 
-		await user.click(screen.getByRole('button', { name: new RegExp(`^Reset ${label} to`, 'u') }))
+		await user.click(resetButton(label))
 
 		expect(onfieldreset).toHaveBeenCalledExactlyOnceWith(key)
 	})
@@ -401,5 +450,66 @@ describe('PoseEditor', () => {
 		renderSubject({ fieldStatus: statusFor({ current: 64.01 }), onfieldreset: vi.fn() })
 
 		expect(screen.getByRole('button', { name: 'Reset X to 64.01 mm' })).toBeInTheDocument()
+	})
+
+	it.each([
+		{ label: 'X', current: 64.01, text: '64.01 mm' },
+		{ label: 'OX', current: 0.5, text: '0.50' },
+		{ label: 'θ', current: 45, text: '45.00°' },
+	])('shows the live value $text on the $label reset button', ({ label, current, text }) => {
+		renderSubject({ fieldStatus: statusFor({ current }), onfieldreset: vi.fn() })
+
+		expect(within(resetButton(label)).getByText(text)).toBeVisible()
+	})
+
+	it('shows the live theta in radians on its reset button while the unit is radians', async () => {
+		renderSubject({ fieldStatus: statusFor({ current: 90 }), onfieldreset: vi.fn() })
+
+		await user.click(screen.getByRole('radio', { name: 'Radians' }))
+
+		expect(within(resetButton('θ')).getByText('1.57 rad')).toBeVisible()
+	})
+
+	it.each([
+		{ label: 'X', longest: -9999.99 },
+		{ label: 'OX', longest: -1 },
+		{ label: 'θ', longest: -180 },
+	])(
+		'keeps the $label reset button as wide as the live value grows to $longest',
+		async ({ label, longest }) => {
+			const onfieldreset = vi.fn()
+			const { rerender } = renderSubject({ fieldStatus: statusFor({ current: 0 }), onfieldreset })
+			await document.fonts.ready
+			const { width } = resetButton(label).getBoundingClientRect()
+
+			await rerender({ fieldStatus: statusFor({ current: longest }) })
+
+			expect(resetButton(label).getBoundingClientRect().width).toBe(width)
+		}
+	)
+
+	it('colors the border of a drifted field with its message closed', () => {
+		renderSubject({
+			fieldStatus: (key) => statusFor({ drift: key === 'x' ? 2.5 : undefined })(key),
+			onfieldreset: vi.fn(),
+		})
+		const drifted = screen.getByRole('spinbutton', { name: 'X' })
+
+		expect(frameBorderColor(drifted)).not.toBe(
+			frameBorderColor(screen.getByRole('spinbutton', { name: 'Y' }))
+		)
+		expect(messageTooltipState(drifted)).toBe('closed')
+	})
+
+	it.each([
+		{ label: 'X', status: { drift: 2.5 }, message: 'Arm moved 2.50 mm.' },
+		{ label: 'θ', status: { drift: 2.5 }, message: 'Arm moved 2.50°.' },
+		{ label: 'X', status: { isMoving: true }, message: 'The arm is moving. Your edit is kept.' },
+	])('opens "$message" when $label takes focus', async ({ label, status, message }) => {
+		renderSubject({ fieldStatus: statusFor(status), onfieldreset: vi.fn() })
+
+		await fireEvent.focusIn(screen.getByRole('spinbutton', { name: label }))
+
+		expect(await screen.findByRole('tooltip')).toHaveTextContent(message)
 	})
 })

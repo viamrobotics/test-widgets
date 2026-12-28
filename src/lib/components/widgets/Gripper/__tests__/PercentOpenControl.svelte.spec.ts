@@ -158,6 +158,7 @@ describe('Gripper Percent open control', () => {
 		await waitOutDebounce()
 
 		expect(statusLine()).toHaveTextContent('Moving to 80%')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('holds the slider back while its own call is in flight, and drops a drag then', async () => {
@@ -183,6 +184,7 @@ describe('Gripper Percent open control', () => {
 		await settle()
 
 		expect(statusText()).toBe('Set percent open failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 		expect(mutationArgs()).toEqual([[0.8]])
 	})
 
@@ -195,7 +197,7 @@ describe('Gripper Percent open control', () => {
 		await settle()
 
 		expect(
-			screen.getByRole('button', { name: 'Percent open: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Percent open: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

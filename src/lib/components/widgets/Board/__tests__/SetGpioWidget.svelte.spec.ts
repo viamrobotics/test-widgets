@@ -128,7 +128,7 @@ describe('Board SetGPIO widget', () => {
 		await mutationCall('setGPIO').reject(new Error('pin is not writable'))
 
 		expect(
-			await screen.findByRole('button', { name: 'SetGPIO: 1 error, copy to clipboard' })
+			await screen.findByRole('button', { name: 'SetGPIO: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

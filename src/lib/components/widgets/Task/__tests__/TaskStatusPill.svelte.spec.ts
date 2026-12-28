@@ -97,7 +97,7 @@ describe('Task Status', () => {
 
 		expect(screen.getByText('-')).toHaveRole('status')
 		expect(
-			screen.getByRole('button', { name: 'Status: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Status: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

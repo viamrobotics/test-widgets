@@ -24,6 +24,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 		isMoving: false,
 		isWaitingForPosition: false,
 		statusText: '',
+		isFailure: false,
 		...props,
 	})
 }

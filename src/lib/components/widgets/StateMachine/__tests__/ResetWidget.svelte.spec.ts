@@ -52,6 +52,7 @@ describe('StateMachine Reset widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Reset')
+			expect(statusLine()).not.toHaveClass('text-danger-dark')
 		})
 	})
 
@@ -63,6 +64,7 @@ describe('StateMachine Reset widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Reset failed')
+			expect(statusLine()).toHaveClass('text-danger-dark')
 		})
 	})
 })

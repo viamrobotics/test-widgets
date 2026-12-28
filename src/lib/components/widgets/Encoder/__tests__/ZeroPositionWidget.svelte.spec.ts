@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { EncoderClient, EncoderPositionType, EncoderProperties } from '@viamrobotics/sdk'
-import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -162,6 +162,7 @@ describe('Encoder ZeroPosition widget', () => {
 
 		await mutationCall('resetPosition').reject(new Error('encoder is not running'))
 		await expect.poll(statusText).toBe('Reset failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 
 		expect(positionRequests().map(({ fetches }) => fetches)).toEqual(fetchesBefore)
 	})
@@ -170,6 +171,7 @@ describe('Encoder ZeroPosition widget', () => {
 		await startReset()
 
 		expect(statusText()).toBe('Resetting to zero.')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
 	it('clears the status line when the reset succeeds', async () => {
@@ -184,7 +186,7 @@ describe('Encoder ZeroPosition widget', () => {
 		await failReset()
 
 		expect(
-			screen.getByRole('button', { name: 'Zero position: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'Zero position: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

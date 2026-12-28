@@ -27,7 +27,7 @@ describe('<Section.Error>', () => {
 	it("adds an inner form's error to the section's indicator instead of rendering it inline", () => {
 		render(Subject, { error: notPowered() })
 
-		expect(indicator('Open: 1 error, copy to clipboard')).toBeInTheDocument()
+		expect(indicator('Open: 1 error, show details')).toBeInTheDocument()
 		expect(inlineLine()).not.toBeInTheDocument()
 	})
 
@@ -56,7 +56,7 @@ describe('<Section.Error>', () => {
 	it("counts once when the section's own mutation fails the same way", () => {
 		render(Subject, { error: notPowered(), mutationError: notPowered() })
 
-		expect(indicator('Open: 1 error, copy to clipboard')).toBeInTheDocument()
+		expect(indicator('Open: 1 error, show details')).toBeInTheDocument()
 	})
 
 	it('renders the error inline outside a section', () => {

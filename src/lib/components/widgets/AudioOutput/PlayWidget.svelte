@@ -139,9 +139,10 @@ Plays a chosen audio file through the speaker with `play`, with a codec, sample 
 		return isNumChannelsValid ? undefined : 'Enter the channels as a whole number of at least 1.'
 	})
 
+	const isFailureShown = $derived(!isPlaying && (player.status === 'error' || readError !== null))
 	const statusText = $derived.by(() => {
 		if (isPlaying) return 'Playing.'
-		return player.status === 'error' || readError !== null ? 'Play failed' : ''
+		return isFailureShown ? 'Play failed' : ''
 	})
 
 	// The button stays focusable while held back, so a press then is dropped here.
@@ -255,6 +256,9 @@ Plays a chosen audio file through the speaker with `play`, with a codec, sample 
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine text={statusText} />
+		<StatusLine
+			text={statusText}
+			isFailure={isFailureShown}
+		/>
 	</div>
 </ApiSection>

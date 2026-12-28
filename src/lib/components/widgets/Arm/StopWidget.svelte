@@ -33,19 +33,20 @@ Stops the arm immediately, using `stop`. It joins no conflict group, so it alway
 	let latestPress = 0
 
 	// Stop is in no group, so it always sends. It ends Jog's and Joints' holds first, so no further segment goes out.
-	let statusText = $state('')
+	let hasFailed = $state(false)
+	const statusText = $derived(hasFailed ? 'Stop failed' : '')
 
 	// A press clears the last failure. Only the newest press writes one, since Stop can overlap itself.
 	async function sendStop() {
 		holdCancel.raise()
 		latestPress += 1
 		const press = latestPress
-		statusText = ''
+		hasFailed = false
 		try {
 			await stopMutation.mutateAsync([])
 		} catch {
 			// The section's error indicator carries the error itself.
-			if (press === latestPress) statusText = 'Stop failed'
+			if (press === latestPress) hasFailed = true
 		}
 	}
 
@@ -61,5 +62,8 @@ Stops the arm immediately, using `stop`. It joins no conflict group, so it alway
 	mutations={[stopMutation]}
 >
 	<StopButton onstop={stop} />
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		isFailure={hasFailed}
+	/>
 </ApiSection>

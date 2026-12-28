@@ -124,17 +124,21 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 			.filter((entry) => entry !== undefined)
 	)
 
-	const jogStatusText = $derived.by(() => {
+	const jogStatus = $derived.by(() => {
 		const sending = axisEntries.find((entry) => entry.status === 'sending')
 		if (sending !== undefined) {
-			return `Moving ${axisLabel(sending.key)} to ${formatMm(queuedTarget(sending))} ${UNIT}`
+			const target = formatMm(queuedTarget(sending))
+			return { text: `Moving ${axisLabel(sending.key)} to ${target} ${UNIT}`, isFailure: false }
 		}
 
-		return axisEntries.some((entry) => entry.status === 'failed') ? 'Move failed' : ''
+		const hasFailed = axisEntries.some((entry) => entry.status === 'failed')
+		return { text: hasFailed ? 'Move failed' : '', isFailure: hasFailed }
 	})
 
 	// While Home holds the group, the line reads Home's status, so a dropped press explains itself.
-	const statusText = $derived(homing.busyStatus === '' ? jogStatusText : homing.busyStatus)
+	const status = $derived(
+		homing.busyStatus === '' ? jogStatus : { text: homing.busyStatus, isFailure: false }
+	)
 
 	$effect(() => queue.dispose)
 
@@ -299,7 +303,10 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 				{/if}
 				<div class="flex min-w-0 items-center gap-2">
 					<div class="min-w-0 flex-1">
-						<StatusLine text={statusText} />
+						<StatusLine
+							text={status.text}
+							isFailure={status.isFailure}
+						/>
 					</div>
 					{#if lengthsQuery.isError}
 						<button

@@ -36,18 +36,26 @@ Pushes the button, using `push`. It shares no state with another widget and join
 	// One guard per widget. Its promise settles with the call itself, so a change of resource mid-call cannot leave Push held back.
 	const guard = createInFlightGuard()
 
-	let statusText = $state('')
+	const STATUS_TEXT = {
+		idle: '',
+		pushing: 'Pushing',
+		succeeded: 'Pushed',
+		failed: 'Push failed',
+	}
+
+	let phase = $state<keyof typeof STATUS_TEXT>('idle')
+	const statusText = $derived(STATUS_TEXT[phase])
 
 	const busyReason = $derived(guard.isBusy ? BUSY_REASON : undefined)
 
 	async function push() {
 		const outcome = await guard.run(() => {
-			statusText = 'Pushing'
+			phase = 'pushing'
 			return pushMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
-		statusText = outcome === 'succeeded' ? 'Pushed' : 'Push failed'
+		phase = outcome
 	}
 </script>
 
@@ -77,5 +85,8 @@ Pushes the button, using `push`. It shares no state with another widget and join
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
+	<StatusLine
+		text={statusText}
+		isFailure={phase === 'failed'}
+	/>
 </ApiSection>

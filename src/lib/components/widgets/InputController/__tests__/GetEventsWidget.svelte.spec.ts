@@ -191,7 +191,7 @@ describe('InputController GetEvents widget', () => {
 
 		expect(screen.getByRole('heading', { name: 'GetEvents' })).toBeInTheDocument()
 		expect(
-			screen.getByRole('button', { name: 'GetEvents: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'GetEvents: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

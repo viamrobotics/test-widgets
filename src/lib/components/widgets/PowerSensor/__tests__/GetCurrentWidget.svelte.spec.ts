@@ -65,9 +65,7 @@ describe('PowerSensor GetCurrent widget', () => {
 		stageQuery(PowerSensorClient, 'getCurrent', { error: new Error('current unavailable') })
 
 		renderSubject()
-		await fireEvent.focusIn(
-			screen.getByRole('button', { name: 'GetCurrent: 1 error, copy to clipboard' })
-		)
+		await fireEvent.click(screen.getByRole('button', { name: 'GetCurrent: 1 error, show details' }))
 
 		expect(screen.getByText(/current unavailable/iu)).toBeInTheDocument()
 	})

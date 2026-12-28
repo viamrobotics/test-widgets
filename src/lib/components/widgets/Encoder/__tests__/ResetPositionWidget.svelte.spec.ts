@@ -105,7 +105,7 @@ describe('Encoder ResetPosition widget', () => {
 		await mutationCall('resetPosition').reject(new Error('encoder refused to reset'))
 
 		expect(
-			screen.getByRole('button', { name: 'ResetPosition: 1 error, copy to clipboard' })
+			screen.getByRole('button', { name: 'ResetPosition: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 })

@@ -1,3 +1,5 @@
+import '../../../app.css'
+
 import type { Snippet } from 'svelte'
 
 import { fireEvent, render, screen } from '@testing-library/svelte'
@@ -5,7 +7,7 @@ import { GantryClient } from '@viamrobotics/sdk'
 import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { ResourceTriplets } from '#lib/resource-triplet.js'
 import { createRawSnippet } from 'svelte'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import Subject from '../Stop.svelte'
 
@@ -39,6 +41,21 @@ describe('Stop', () => {
 		})
 	})
 
+	it('draws Stop at the compact button size, in the button font', async () => {
+		renderSubject()
+		const reference = document.createElement('button')
+		reference.className = 'button button-compact'
+		reference.textContent = 'Reference'
+		document.body.append(reference)
+		onTestFinished(() => reference.remove())
+		await document.fonts.ready
+
+		const stop = screen.getByRole('button', { name: 'Stop' })
+
+		expect(stop.getBoundingClientRect().height).toBe(reference.getBoundingClientRect().height)
+		expect(getComputedStyle(stop).fontFamily).toBe(getComputedStyle(reference).fontFamily)
+	})
+
 	it('names the failed stop in the Stop error indicator', async () => {
 		renderSubject()
 		await fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
@@ -46,7 +63,7 @@ describe('Stop', () => {
 		await mutationCall('stop').reject(new Error('gantry refused to stop'))
 
 		expect(screen.getByRole('button', { name: /^Stop: / })).toHaveAccessibleName(
-			'Stop: 1 error, copy to clipboard'
+			'Stop: 1 error, show details'
 		)
 	})
 
