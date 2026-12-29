@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	import { DEFAULT_RPM } from './default-rpm'
@@ -14,10 +15,6 @@
 	}
 
 	const { goFor, isBusy = false }: Props = $props()
-
-	const instanceId = $props.id()
-	const rpmErrorId = `${instanceId}-rpm-error`
-	const revolutionsErrorId = `${instanceId}-revolutions-error`
 
 	let revolutions = $state<number | undefined>(1)
 	let rpm = $state<number | undefined>(DEFAULT_RPM)
@@ -49,39 +46,39 @@
 	}
 </script>
 
-<div class="field-grid w-full gap-y-1">
-	<NumberField
-		bind:value={rpm}
-		label="RPM"
-		hint="Speed at which the motor will move in revolutions per minute. Positive is forward, negative is backward. If both Revolutions and RPM are negative, the motor spins forward."
-		state={validRpm === undefined ? 'error' : undefined}
-		clearable
-		aria-describedby={validRpm === undefined ? rpmErrorId : undefined}
-	/>
-	{#if validRpm === undefined}
-		<Hint
-			id={rpmErrorId}
-			state="error"
-		>
-			Enter a speed in RPM.
-		</Hint>
-	{/if}
-	<NumberField
-		bind:value={revolutions}
-		label="Revolutions"
-		hint="Number of revolutions the motor will run for. Positive is forward, negative is backward."
-		state={validRevolutions === undefined ? 'error' : undefined}
-		clearable
-		aria-describedby={validRevolutions === undefined ? revolutionsErrorId : undefined}
-	/>
-	{#if validRevolutions === undefined}
-		<Hint
-			id={revolutionsErrorId}
-			state="error"
-		>
-			Enter the number of revolutions to turn.
-		</Hint>
-	{/if}
+<div class="field-grid w-full gap-y-2">
+	<FieldMessage
+		message={validRpm === undefined ? 'Enter a speed in RPM.' : undefined}
+		state={validRpm === undefined ? FieldStates.Error : undefined}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={rpm}
+				label="RPM"
+				hint="Speed at which the motor will move in revolutions per minute. Positive is forward, negative is backward. If both Revolutions and RPM are negative, the motor spins forward."
+				state={validRpm === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
+	<FieldMessage
+		message={validRevolutions === undefined
+			? 'Enter the number of revolutions to turn.'
+			: undefined}
+		state={validRevolutions === undefined ? FieldStates.Error : undefined}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={revolutions}
+				label="Revolutions"
+				hint="Number of revolutions the motor will run for. Positive is forward, negative is backward."
+				state={validRevolutions === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
 	<div class="flex justify-end">
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}

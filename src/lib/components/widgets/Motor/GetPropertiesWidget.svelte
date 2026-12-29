@@ -35,12 +35,12 @@ Shows whether the motor reports its position, using `getProperties`. Other motor
 
 	const positionReportingText = $derived.by(() => {
 		if (positionReporting === undefined) return MISSING_VALUE
-		return positionReporting ? 'Yes' : 'No'
+		return positionReporting ? 'Supported' : 'Not supported'
 	})
 </script>
 
 <ApiSection
-	class="grow flex-col gap-1"
+	class="grow flex-col gap-2"
 	method="GetProperties"
 	api={ResourceTriplets.Motor}
 	queries={[propertiesQuery]}
@@ -65,7 +65,7 @@ Shows whether the motor reports its position, using `getProperties`. Other motor
 		>
 			{#if positionReporting !== undefined}
 				<StatusDot
-					label={positionReporting ? 'Reporting' : 'Not reporting'}
+					label={positionReportingText}
 					state={positionReporting ? 'success' : 'disabled'}
 					aria-hidden="true"
 				/>

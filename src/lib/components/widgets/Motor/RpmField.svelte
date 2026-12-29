@@ -7,7 +7,8 @@
 
 <script lang="ts">
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint } from '@viamrobotics/prime-ui'
+	import { FieldStates } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 
 	import { readValidRpm } from './read-valid-rpm'
 	import { resolveMaxRpm } from './resolve-max-rpm'
@@ -27,35 +28,33 @@
 
 	let { value = $bindable(), hint, maxRpm }: Props = $props()
 
-	const messageId = $props.id()
-
 	const limit = $derived(resolveMaxRpm(maxRpm))
 	const isOverLimit = $derived(
 		value !== undefined && limit !== undefined && Number.isFinite(value) && value > limit
 	)
 
-	const isInvalid = $derived(readValidRpm(value, maxRpm) === undefined)
-	const errorMessage = $derived(
-		isOverLimit ? `RPM cannot exceed the motor's limit of ${limit}.` : 'Enter an RPM of 0 or more.'
-	)
+	const errorMessage = $derived.by(() => {
+		if (readValidRpm(value, maxRpm) !== undefined) return undefined
+		if (isOverLimit) return `RPM cannot exceed the motor's limit of ${limit}.`
+		return 'Enter an RPM of 0 or more.'
+	})
+	const fieldState = $derived(errorMessage === undefined ? undefined : FieldStates.Error)
 </script>
 
-<NumberField
-	bind:value
-	label="RPM"
-	{hint}
-	min={MINIMUM_RPM}
-	max={limit}
-	state={isInvalid ? 'error' : undefined}
-	clearable
-	aria-describedby={isInvalid ? messageId : undefined}
-/>
-{#if isInvalid}
-	<Hint
-		id={messageId}
-		state="error"
-		role="alert"
-	>
-		{errorMessage}
-	</Hint>
-{/if}
+<FieldMessage
+	message={errorMessage}
+	state={fieldState}
+>
+	{#snippet children(field)}
+		<NumberField
+			bind:value
+			label="RPM"
+			{hint}
+			min={MINIMUM_RPM}
+			max={limit}
+			state={fieldState}
+			clearable
+			{...field}
+		/>
+	{/snippet}
+</FieldMessage>

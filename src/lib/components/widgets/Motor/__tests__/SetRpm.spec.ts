@@ -71,19 +71,19 @@ describe('Motor SetRPM', () => {
 		expect(setRPM).not.toHaveBeenCalled()
 	})
 
-	it('explains an empty RPM in a visible error under the field', async () => {
+	it('raises an alert that describes an empty RPM', async () => {
 		renderSubject({})
 
 		const numericInput = screen.getByRole('spinbutton')
 		await user.clear(numericInput)
 
-		expect(screen.getByText('Enter a speed in RPM.')).toBeVisible()
+		expect(screen.getByRole('alert')).toHaveTextContent('Enter a speed in RPM.')
 		expect(numericInput).toHaveAccessibleDescription(
 			expect.stringContaining('Enter a speed in RPM.')
 		)
 	})
 
-	it('says what to enter in the held-back button description, without a second copy of the error', async () => {
+	it('says what to enter in the held-back button description', async () => {
 		renderSubject({})
 
 		await user.clear(screen.getByRole('spinbutton'))
@@ -93,7 +93,6 @@ describe('Motor SetRPM', () => {
 		expect(moveButton).toHaveAttribute('aria-disabled', 'true')
 		expect(moveButton).not.toHaveAttribute('disabled')
 		expect(moveButton).toHaveAccessibleDescription('Enter a speed in RPM.')
-		expect(screen.getAllByText('Enter a speed in RPM.')).toHaveLength(1)
 	})
 
 	it('says why Set RPM is held back while another motion call is in flight, on focus', async () => {

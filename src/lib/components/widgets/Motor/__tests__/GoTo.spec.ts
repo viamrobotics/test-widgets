@@ -64,13 +64,13 @@ describe('Motor GoTo', () => {
 	it.each([
 		[/^rpm/iu, 'Enter a speed in RPM.'],
 		[/^target position/iu, 'Enter the target position in revolutions.'],
-	])('explains an empty %s field in a visible error under it', async (name, message) => {
+	])('raises an alert that describes an empty %s field', async (name, message) => {
 		renderSubject({})
 
 		const emptiedInput = screen.getByRole('spinbutton', { name })
 		await user.clear(emptiedInput)
 
-		expect(screen.getByText(message)).toBeVisible()
+		expect(screen.getByRole('alert')).toHaveTextContent(message)
 		expect(emptiedInput).toHaveAccessibleDescription(expect.stringContaining(message))
 	})
 

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	import { DEFAULT_RPM } from './default-rpm'
@@ -14,10 +15,6 @@
 	}
 
 	const { goTo, isBusy = false }: Props = $props()
-
-	const instanceId = $props.id()
-	const rpmErrorId = `${instanceId}-rpm-error`
-	const positionErrorId = `${instanceId}-position-error`
 
 	let targetPosition = $state<number | undefined>(0.5)
 	let rpm = $state<number | undefined>(DEFAULT_RPM)
@@ -53,40 +50,40 @@
 	}
 </script>
 
-<div class="field-grid w-full gap-y-1">
-	<NumberField
-		bind:value={rpm}
-		label="RPM"
-		hint="Speed at which the motor will move in revolutions per minute. Absolute value."
-		state={validRpm === undefined ? 'error' : undefined}
-		clearable
-		aria-describedby={validRpm === undefined ? rpmErrorId : undefined}
-	/>
-	{#if validRpm === undefined}
-		<Hint
-			id={rpmErrorId}
-			state="error"
-		>
-			Enter a speed in RPM.
-		</Hint>
-	{/if}
-	<NumberField
-		bind:value={targetPosition}
-		label="Target position"
-		hint="Target position the motor will turn to in revolutions from home/zero."
-		step={0.1}
-		state={validTargetPosition === undefined ? 'error' : undefined}
-		clearable
-		aria-describedby={validTargetPosition === undefined ? positionErrorId : undefined}
-	/>
-	{#if validTargetPosition === undefined}
-		<Hint
-			id={positionErrorId}
-			state="error"
-		>
-			Enter the target position in revolutions.
-		</Hint>
-	{/if}
+<div class="field-grid w-full gap-y-2">
+	<FieldMessage
+		message={validRpm === undefined ? 'Enter a speed in RPM.' : undefined}
+		state={validRpm === undefined ? FieldStates.Error : undefined}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={rpm}
+				label="RPM"
+				hint="Speed at which the motor will move in revolutions per minute. Absolute value."
+				state={validRpm === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
+	<FieldMessage
+		message={validTargetPosition === undefined
+			? 'Enter the target position in revolutions.'
+			: undefined}
+		state={validTargetPosition === undefined ? FieldStates.Error : undefined}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={targetPosition}
+				label="Target position"
+				hint="Target position the motor will turn to in revolutions from home/zero."
+				step={0.1}
+				state={validTargetPosition === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
 	<div class="flex justify-end">
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}

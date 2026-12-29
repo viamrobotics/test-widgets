@@ -57,6 +57,12 @@
 </script>
 
 <div class="mt-1 flex flex-wrap items-center gap-2">
+	<p
+		id={holdHintId}
+		class="text-subtle-2 text-xs"
+	>
+		Hold to move
+	</p>
 	<HeldBack reason={forwardReason}>
 		{#snippet children(heldBack)}
 			<button
@@ -106,10 +112,4 @@
 			</button>
 		{/snippet}
 	</HeldBack>
-	<p
-		id={holdHintId}
-		class="text-subtle-2 ml-auto text-xs"
-	>
-		Press and hold
-	</p>
 </div>

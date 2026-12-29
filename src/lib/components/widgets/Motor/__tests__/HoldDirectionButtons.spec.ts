@@ -71,12 +71,12 @@ describe('Motor HoldDirectionButtons', () => {
 	})
 
 	it.each(buttons)(
-		'names no reason and the press and hold hint on the $name button while nothing holds it back',
+		'names no reason and the hold words on the $name button while nothing holds it back',
 		({ find }) => {
 			renderSubject()
 
 			expect(find()).not.toBeDisabled()
-			expect(find()).toHaveAccessibleDescription('Press and hold')
+			expect(find()).toHaveAccessibleDescription('Hold to move')
 		}
 	)
 

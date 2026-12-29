@@ -10,7 +10,8 @@
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	import { MOTION_BUSY_REASON } from './motion-busy-reason'
@@ -22,8 +23,6 @@
 	}
 
 	const { setPower, isBusy = false }: Props = $props()
-
-	const powerErrorId = $props.id()
 
 	let power = $state<number | undefined>(0.5)
 
@@ -40,54 +39,45 @@
 		return undefined
 	})
 
-	// The error under the field already shows the blocked sentence, so the button points at it.
-	const heldBackReasonId = $derived(isBusy || validPower !== undefined ? undefined : powerErrorId)
-
 	function execute() {
 		if (heldBackReason !== undefined || validPower === undefined) return
 		setPower(validPower)
 	}
 </script>
 
-<div class="flex w-full flex-col gap-1">
-	<div class="flex w-full flex-wrap items-end gap-2">
-		<NumberField
-			bind:value={power}
-			label="Power"
-			class="min-w-40 flex-1"
-			hint="The percentage of max power to send to the motor, in the range of –1.0 to 1.0. 1 is 100% power forward, –1 is 100% power backward."
-			min={MIN_POWER}
-			max={MAX_POWER}
-			step={0.1}
-			state={validPower === undefined ? 'error' : undefined}
-			clearable
-			aria-describedby={validPower === undefined ? powerErrorId : undefined}
-		/>
-		<div class="ml-auto">
-			<HeldBack
-				reason={heldBackReason}
-				reasonId={heldBackReasonId}
-			>
-				{#snippet children(heldBack)}
-					<button
-						class="button button-dark button-compact"
-						type="button"
-						{...heldBack}
-						onclick={execute}
-					>
-						<Icon icon={mdiPlayCircleOutline} />
-						Set power
-					</button>
-				{/snippet}
-			</HeldBack>
-		</div>
+<div class="flex w-full flex-wrap items-end gap-2">
+	<FieldMessage
+		class="min-w-40 flex-1"
+		message={validPower === undefined ? POWER_ERROR : undefined}
+		state={validPower === undefined ? FieldStates.Error : undefined}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={power}
+				label="Power"
+				hint="The percentage of max power to send to the motor, in the range of –1.0 to 1.0. 1 is 100% power forward, –1 is 100% power backward."
+				min={MIN_POWER}
+				max={MAX_POWER}
+				step={0.1}
+				state={validPower === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
+	<div class="ml-auto">
+		<HeldBack reason={heldBackReason}>
+			{#snippet children(heldBack)}
+				<button
+					class="button button-dark button-compact"
+					type="button"
+					{...heldBack}
+					onclick={execute}
+				>
+					<Icon icon={mdiPlayCircleOutline} />
+					Set power
+				</button>
+			{/snippet}
+		</HeldBack>
 	</div>
-	{#if validPower === undefined}
-		<Hint
-			id={powerErrorId}
-			state="error"
-		>
-			{POWER_ERROR}
-		</Hint>
-	{/if}
 </div>
