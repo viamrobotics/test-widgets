@@ -274,7 +274,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			setVelocity: {
 				component: Base.SetVelocity,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
 			},
 			isMoving: {
 				component: Base.IsMoving,

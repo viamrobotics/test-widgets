@@ -54,7 +54,7 @@ Shows the base's width, turning radius, and wheel circumference in meters, using
 			queries={[propertiesQuery]}
 		/>
 	{/snippet}
-	<div class="flex flex-col gap-1">
+	<div class="field-grid gap-y-1">
 		{#each rows as row (row.label)}
 			<ReadoutRow
 				label={row.label}
