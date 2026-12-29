@@ -459,7 +459,7 @@ describe('PoseEditor', () => {
 	])('shows the live value $text on the $label reset button', ({ label, current, text }) => {
 		renderSubject({ fieldStatus: statusFor({ current }), onfieldreset: vi.fn() })
 
-		expect(within(resetButton(label)).getByText(text)).toBeVisible()
+		expect(within(resetButton(label)).getByText(text, { ignore: '[aria-hidden]' })).toBeVisible()
 	})
 
 	it('shows the live theta in radians on its reset button while the unit is radians', async () => {
@@ -467,26 +467,25 @@ describe('PoseEditor', () => {
 
 		await user.click(screen.getByRole('radio', { name: 'Radians' }))
 
-		expect(within(resetButton('θ')).getByText('1.57 rad')).toBeVisible()
+		expect(
+			within(resetButton('θ')).getByText('1.57 rad', { ignore: '[aria-hidden]' })
+		).toBeVisible()
 	})
 
 	it.each([
-		{ label: 'X', longest: -9999.99 },
-		{ label: 'OX', longest: -1 },
-		{ label: 'θ', longest: -180 },
-	])(
-		'keeps the $label reset button as wide as the live value grows to $longest',
-		async ({ label, longest }) => {
-			const onfieldreset = vi.fn()
-			const { rerender } = renderSubject({ fieldStatus: statusFor({ current: 0 }), onfieldreset })
-			await document.fonts.ready
-			const { width } = resetButton(label).getBoundingClientRect()
+		{ group: 'position', labels: ['X', 'Y', 'Z'], longest: 'y' as const },
+		{ group: 'orientation', labels: ['OX', 'OY', 'OZ', 'θ'], longest: 'theta' as const },
+	])('draws the $group reset buttons at one width', async ({ labels, longest }) => {
+		renderSubject({
+			fieldStatus: (key) => statusFor({ current: key === longest ? -120.5 : 0 })(key),
+			onfieldreset: vi.fn(),
+		})
+		await document.fonts.ready
 
-			await rerender({ fieldStatus: statusFor({ current: longest }) })
+		const widths = labels.map((label) => resetButton(label).getBoundingClientRect().width)
 
-			expect(resetButton(label).getBoundingClientRect().width).toBe(width)
-		}
-	)
+		expect(new Set(widths).size, `widths ${widths.join(', ')}`).toBe(1)
+	})
 
 	it('colors the border of a drifted field with its message closed', () => {
 		renderSubject({

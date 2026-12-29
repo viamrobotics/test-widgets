@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
@@ -103,5 +104,20 @@ describe('Gripper Grab widget in a 320 px pane', () => {
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+})
+
+describe('Gripper Grab status in a 320 px pane', () => {
+	it('shows a failure whole on the row of its button', async () => {
+		await renderInPane(Subject)
+		await fireEvent.click(grab())
+
+		await mutationCall('grab').reject(new Error('refused'))
+
+		await waitFor(() => {
+			expect(screen.getByTestId('status-line').textContent.trim()).toMatch(/failed$/u)
+		})
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), grab())).toBe(true)
 	})
 })

@@ -57,8 +57,8 @@ Sends one of the machine's events, using `sendEvent`. The events come from `getD
 			const result = await sendMutation.mutateAsync([event])
 			const path = formatStatePath(result.path)
 			const text = result.handled
-				? `${event} handled, now in ${path ?? 'no state'}`
-				: `${event} ignored in ${path ?? 'no state'}`
+				? `Now in ${path ?? 'no state'}`
+				: `Ignored in ${path ?? 'no state'}`
 			status = { text, isFailure: false }
 		})
 
@@ -77,29 +77,34 @@ Sends one of the machine's events, using `sendEvent`. The events come from `getD
 		<p class="text-subtle-2 text-xs">No events defined</p>
 	{/if}
 	{#if events.length > 0}
-		<div
-			class="flex flex-wrap gap-2"
-			role="group"
-			aria-label="Events"
-		>
-			{#each events as event (event)}
-				<HeldBack reason={busyReason}>
-					{#snippet children(heldBack)}
-						<button
-							class="button button-dark button-compact"
-							type="button"
-							{...heldBack}
-							onclick={() => send(event)}
-						>
-							{event}
-						</button>
-					{/snippet}
-				</HeldBack>
-			{/each}
+		<div class="flex flex-wrap items-center gap-2">
+			<div
+				class="flex flex-wrap gap-2"
+				role="group"
+				aria-label="Events"
+			>
+				{#each events as event (event)}
+					<HeldBack reason={busyReason}>
+						{#snippet children(heldBack)}
+							<button
+								class="button button-dark button-compact"
+								type="button"
+								{...heldBack}
+								onclick={() => send(event)}
+							>
+								{event}
+							</button>
+						{/snippet}
+					</HeldBack>
+				{/each}
+			</div>
+			<!-- The fixed basis picks the line by the room the buttons leave, never by the text. -->
+			<div class="min-w-0 flex-1 basis-40">
+				<StatusLine
+					text={status.text}
+					isFailure={status.isFailure}
+				/>
+			</div>
 		</div>
 	{/if}
-	<StatusLine
-		text={status.text}
-		isFailure={status.isFailure}
-	/>
 </ApiSection>

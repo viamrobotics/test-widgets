@@ -74,7 +74,14 @@ Sends the gantry to its origin with `home`, and shows whether the last call repo
 	api={ResourceTriplets.Gantry}
 	mutations={[homeMutation]}
 >
-	<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+	<div class="flex items-center gap-2">
+		<HomedReadout isHomed={lastHomed} />
+		<div class="min-w-0 flex-1 text-right">
+			<StatusLine
+				text={failedText}
+				isFailure={failedText !== ''}
+			/>
+		</div>
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -98,10 +105,5 @@ Sends the gantry to its origin with `home`, and shows whether the last call repo
 				</button>
 			{/snippet}
 		</HeldBack>
-		<HomedReadout isHomed={lastHomed} />
 	</div>
-	<StatusLine
-		text={failedText}
-		isFailure={failedText !== ''}
-	/>
 </ApiSection>

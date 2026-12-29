@@ -183,7 +183,13 @@ must have each named digital interrupt configured and must support streaming tic
 			{STREAMING_REASON}
 		</span>
 	{/if}
-	<div class="flex items-center justify-end gap-2">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={phase === 'failed'}
+			/>
+		</div>
 		<HeldBack reason={startBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -209,10 +215,6 @@ must have each named digital interrupt configured and must support streaming tic
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={statusText}
-		isFailure={phase === 'failed'}
-	/>
 	{#if newestFirst.length > 0}
 		<ul
 			aria-label="Last {MAX_TICKS} ticks, newest first"

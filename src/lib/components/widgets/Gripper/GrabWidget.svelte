@@ -51,14 +51,16 @@ Closes the gripper to grab, using `grab`. It shares the motion group with Open, 
 	api={ResourceTriplets.Gripper}
 	mutations={[grabMutation]}
 >
-	<div class="flex">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+			/>
+		</div>
 		<Grab
 			isBusy={motion.isBusy}
 			ongrab={grab}
 		/>
 	</div>
-	<StatusLine
-		text={status.text}
-		isFailure={status.isFailure}
-	/>
 </ApiSection>

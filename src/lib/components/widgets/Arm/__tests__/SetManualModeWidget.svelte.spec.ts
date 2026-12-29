@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { ArmClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
@@ -330,5 +331,21 @@ describe('Arm SetManualModeWidget in a 320 px pane', () => {
 		expect(screen.getByRole('alert')).toHaveTextContent(NEGATIVE_HINT)
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+})
+
+describe('Arm SetManualMode status in a 320 px pane', () => {
+	it('shows a failure whole on the row of its button', async () => {
+		stageManualModeSupport(true)
+		await renderInPane(Subject)
+		await fireEvent.click(setButton())
+
+		await mutationCall('setManualMode').reject(new Error('refused'))
+
+		await waitFor(() => {
+			expect(screen.getByTestId('status-line').textContent.trim()).toMatch(/failed$/u)
+		})
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), setButton())).toBe(true)
 	})
 })

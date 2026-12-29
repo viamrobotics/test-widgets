@@ -51,14 +51,16 @@ Opens the gripper, using `open`. It shares the motion group with Grab, GoToInput
 	api={ResourceTriplets.Gripper}
 	mutations={[openMutation]}
 >
-	<div class="flex">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+			/>
+		</div>
 		<Open
 			isBusy={motion.isBusy}
 			onopen={open}
 		/>
 	</div>
-	<StatusLine
-		text={status.text}
-		isFailure={status.isFailure}
-	/>
 </ApiSection>

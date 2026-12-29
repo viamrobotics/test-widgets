@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Duration, PowerMode } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
@@ -43,7 +44,7 @@ async function armOfflineDeep(duration: string) {
 }
 
 function confirmOfflineDeep() {
-	return userEvent.click(screen.getByRole('button', { name: 'Confirm Offline deep' }))
+	return userEvent.click(screen.getByRole('button', { name: /^Confirm Offline deep/u }))
 }
 
 async function settleSend() {
@@ -91,7 +92,7 @@ describe('Board PowerMode', () => {
 		).toEqual([METHOD])
 
 		expect(sentArguments(), 'sent arguments').toEqual([PowerMode.NORMAL])
-		expect(screen.queryByRole('button', { name: 'Confirm Offline deep' })).not.toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: /^Confirm Offline deep/u })).not.toBeInTheDocument()
 	})
 
 	it('arms Offline deep on the first press, sends nothing, and locks Mode and Duration', async () => {
@@ -100,7 +101,7 @@ describe('Board PowerMode', () => {
 		await armOfflineDeep('30')
 
 		expect(mutationCalls(), 'sent calls').toEqual([])
-		expect(screen.getByRole('button', { name: 'Confirm Offline deep' }), 'Confirm').toBeVisible()
+		expect(screen.getByRole('button', { name: /^Confirm Offline deep/u }), 'Confirm').toBeVisible()
 		expectHeldBack(screen.getByRole('combobox', { name: 'Mode' }), ARMED_MODE_REASON)
 		expect(durationField(), 'Duration').toHaveAttribute('readonly')
 	})
@@ -115,17 +116,17 @@ describe('Board PowerMode', () => {
 	})
 
 	it.each([
-		{ typed: '30', status: 'Confirm to send Offline deep for 30 s' },
-		{ typed: '2.5', status: 'Confirm to send Offline deep for 2 s' },
-		{ typed: '', status: 'Confirm to send Offline deep' },
+		{ typed: '30', label: 'Confirm Offline deep for 30 s' },
+		{ typed: '2.5', label: 'Confirm Offline deep for 2 s' },
+		{ typed: '', label: 'Confirm Offline deep' },
 	])(
-		'reads "$status" in the armed status for a duration of "$typed"',
-		async ({ typed, status }) => {
+		'reads "$label" on the confirm button for a duration of "$typed"',
+		async ({ typed, label }) => {
 			await renderSubject()
 
 			await armOfflineDeep(typed)
 
-			expect(statusText()).toBe(status)
+			expect(screen.getByRole('button', { name: label })).toBeVisible()
 		}
 	)
 
@@ -269,7 +270,7 @@ describe('Board PowerMode', () => {
 			expectHeldBack(executeButton(), DURATION_REASON)
 			expect(mutationCalls(), 'sent calls').toEqual([])
 			expect(
-				screen.queryByRole('button', { name: 'Confirm Offline deep' }),
+				screen.queryByRole('button', { name: /^Confirm Offline deep/u }),
 				'armed'
 			).not.toBeInTheDocument()
 		})
@@ -297,5 +298,31 @@ describe('Board PowerMode', () => {
 				'sent methods'
 			).toEqual([METHOD])
 		})
+	})
+})
+
+describe('Board PowerMode status in a 320 px pane', () => {
+	it('shows a failure whole on the row of its button', async () => {
+		await renderSubject()
+		await userEvent.click(executeButton())
+
+		await mutationCall('setPowerMode').reject(new Error('refused'))
+
+		await waitFor(() => {
+			expect(screen.getByTestId('status-line').textContent.trim()).toMatch(/failed$/u)
+		})
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), executeButton())).toBe(true)
+	})
+
+	it('keeps the armed pair on one row with nothing cut off', async () => {
+		const { root } = await renderSubject()
+
+		await armOfflineDeep('3600')
+
+		const cancel = screen.getByRole('button', { name: 'Cancel' }).getBoundingClientRect()
+		const confirm = screen.getByRole('button', { name: /^Confirm/u }).getBoundingClientRect()
+		expect(cancel.top).toBe(confirm.top)
+		expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
 	})
 })

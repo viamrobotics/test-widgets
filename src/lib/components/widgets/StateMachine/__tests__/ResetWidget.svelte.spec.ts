@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/svelte'
+import { render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -66,5 +68,25 @@ describe('StateMachine Reset widget', () => {
 			expect(statusLine()).toHaveTextContent('Reset failed')
 			expect(statusLine()).toHaveClass('text-danger-dark')
 		})
+	})
+})
+
+describe('StateMachine Reset status in a 320 px pane', () => {
+	it('shows a failure whole on the row of its button', async () => {
+		await renderInPane(Subject)
+		await pressReset()
+
+		await mutationCall('reset').reject(new Error('refused'))
+
+		await waitFor(() => {
+			expect(screen.getByTestId('status-line').textContent.trim()).toMatch(/failed$/u)
+		})
+
+		expect(
+			isWholeOnRowOf(
+				screen.getByTestId('status-line'),
+				screen.getByRole('button', { name: 'Reset' })
+			)
+		).toBe(true)
 	})
 })

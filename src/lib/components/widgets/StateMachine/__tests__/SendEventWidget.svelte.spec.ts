@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/svelte'
+import { render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { stateMachineApi, StateMachineClient } from '@viamrobotics/sdk'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -82,7 +83,7 @@ describe('StateMachine SendEvent widget', () => {
 		)
 
 		await vi.waitFor(() => {
-			expect(statusLine()).toHaveTextContent('start handled, now in playing')
+			expect(statusLine()).toHaveTextContent('Now in playing')
 		})
 	})
 
@@ -95,7 +96,7 @@ describe('StateMachine SendEvent widget', () => {
 		)
 
 		await vi.waitFor(() => {
-			expect(statusLine()).toHaveTextContent('stop ignored in idle')
+			expect(statusLine()).toHaveTextContent('Ignored in idle')
 			expect(statusLine()).not.toHaveClass('text-danger-dark')
 		})
 	})
@@ -110,5 +111,26 @@ describe('StateMachine SendEvent widget', () => {
 			expect(statusLine()).toHaveTextContent('start failed')
 			expect(statusLine()).toHaveClass('text-danger-dark')
 		})
+	})
+})
+
+describe('StateMachine SendEvent status in a 320 px pane', () => {
+	it('shows a failure whole on the row of the last event', async () => {
+		stageQuery(StateMachineClient, 'getDefinition', { data: definition })
+		await renderInPane(Subject)
+		await pressEvent('start')
+
+		await mutationCall('sendEvent').reject(new Error('refused'))
+
+		await waitFor(() => {
+			expect(statusLine()).toHaveTextContent('start failed')
+		})
+
+		const line = statusLine().getBoundingClientRect()
+		const lastEvent = screen.getByRole('button', { name: 'stop' }).getBoundingClientRect()
+		expect(line.left, 'after the last event').toBeGreaterThan(lastEvent.right)
+		expect(line.top, 'below the button top').toBeGreaterThanOrEqual(lastEvent.top)
+		expect(line.bottom, 'above the button bottom').toBeLessThanOrEqual(lastEvent.bottom)
+		expect(statusLine().scrollWidth, 'cut off').toBeLessThanOrEqual(statusLine().clientWidth)
 	})
 })

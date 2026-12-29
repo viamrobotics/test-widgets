@@ -182,7 +182,13 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 			{MANUAL_MODE_UNSUPPORTED_HINT}
 		</p>
 	{/if}
-	<div class="flex justify-end">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={hasFailed}
+			/>
+		</div>
 		<HeldBack
 			reason={blockedReason}
 			reasonId={shownReasonId}
@@ -200,8 +206,4 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={statusText}
-		isFailure={hasFailed}
-	/>
 </ApiSection>
