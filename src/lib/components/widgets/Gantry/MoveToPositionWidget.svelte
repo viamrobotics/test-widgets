@@ -37,8 +37,12 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 	const moveMutation = createResourceMutation(client, 'moveToPosition')
 	const { motion } = untrack(() => useGantryState(partID, resourceName))
 
+	let hasFailed = $state(false)
+
 	async function moveTo(newPos: number[], speeds: number[]) {
-		await motion.run(() => moveMutation.mutateAsync([newPos, speeds]))
+		hasFailed = false
+		const outcome = await motion.run(() => moveMutation.mutateAsync([newPos, speeds]))
+		hasFailed = outcome === 'failed'
 	}
 </script>
 
@@ -56,6 +60,7 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 				void moveTo(newPos, speeds)
 			}}
 			isBusy={motion.isBusy}
+			{hasFailed}
 		/>
 	{/if}
 </ApiSection>

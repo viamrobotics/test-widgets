@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GantryClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
-import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
+import { executeButton, statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	queryRequest,
@@ -12,6 +12,7 @@ import { flushSync } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
+import { isWholeOnRowOf } from '../../../__tests__/fixtures/is-whole-on-row-of'
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Home from '../Home.svelte'
 import Subject from '../MoveToPositionWidget.svelte'
@@ -97,6 +98,24 @@ describe('Gantry MoveToPosition widget', () => {
 })
 
 describe('Gantry MoveToPosition widget in a 320 px pane', () => {
+	it('says a move failed whole between Reset fields and Execute, until the next move', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [11, 22] })
+		await renderInPane(Subject)
+		await userEvent.click(executeButton())
+		await mutationCall('moveToPosition').reject(new Error('gantry refused to move'))
+
+		await expect.poll(() => statusLine().textContent).toBe('Move failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
+		expect(isWholeOnRowOf(statusLine(), executeButton())).toBe(true)
+		const reset = screen.getByRole('button', { name: 'Reset fields' })
+		expect(statusLine().getBoundingClientRect().left).toBeGreaterThan(
+			reset.getBoundingClientRect().right
+		)
+
+		await userEvent.click(executeButton())
+		await expect.poll(() => statusLine().textContent).toBe('')
+	})
+
 	it('does not scroll horizontally with two axes', async () => {
 		stageQuery(GantryClient, 'getPosition', { data: [11, 22] })
 

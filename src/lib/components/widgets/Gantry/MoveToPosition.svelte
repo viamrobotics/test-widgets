@@ -15,6 +15,7 @@
 	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { findLongestText } from '#lib/components/longest-text.js'
+	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { useEditedTargets } from '#lib/components/useEditedTargets.js'
 	import { formatNumeric } from '#lib/format.js'
 	import { SvelteMap } from 'svelte/reactivity'
@@ -30,10 +31,15 @@
 		 * @default false
 		 */
 		isBusy?: boolean
+		/**
+		 * True once the last move failed, which says so beside Execute.
+		 * @default false
+		 */
+		hasFailed?: boolean
 		moveToPosition: (newPos: number[], speeds: number[]) => void
 	}
 
-	const { positions, moveToPosition, isBusy = false }: Props = $props()
+	const { positions, moveToPosition, isBusy = false, hasFailed = false }: Props = $props()
 
 	const editedSpeeds = new SvelteMap<number, number>()
 	const instanceId = $props.id()
@@ -197,7 +203,7 @@
 		{/each}
 	</div>
 
-	<div class="flex items-center justify-between gap-2">
+	<div class="flex items-center gap-2">
 		<button
 			class="button button-compact"
 			type="button"
@@ -205,6 +211,12 @@
 		>
 			Reset fields
 		</button>
+		<div class="min-w-0 flex-1 text-right">
+			<StatusLine
+				text={hasFailed ? 'Move failed' : ''}
+				isFailure={hasFailed}
+			/>
+		</div>
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
