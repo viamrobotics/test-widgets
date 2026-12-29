@@ -1,7 +1,7 @@
 <!--
 @component
 One named digital interrupt in `Board.DigitalInterrupt`'s list: its polled count. Reads only.
-Status text goes to `onstatuschange` and every error to the enclosing section's indicator.
+Its status sits beside its name, and every error goes to the enclosing section's indicator.
 -->
 <script lang="ts">
 	import { BoardClient } from '@viamrobotics/sdk'
@@ -24,7 +24,6 @@ Status text goes to `onstatuschange` and every error to the enclosing section's 
 		refetchInterval,
 		polledQueries,
 		onremove,
-		onstatuschange,
 	}: BoardNameEntryProps = $props()
 
 	const client = createResourceClient(
@@ -50,7 +49,10 @@ Status text goes to `onstatuschange` and every error to the enclosing section's 
 			: formatNumeric(countQuery.data, 0)
 	)
 
-	const statusText = $derived(countQuery.isError ? `${name} is not polling` : '')
+	const status = $derived({
+		text: countQuery.isError ? 'Not polling' : '',
+		isFailure: countQuery.isError,
+	})
 
 	$effect(() => polledQueries.register(name, () => [countQuery]))
 
@@ -58,10 +60,6 @@ Status text goes to `onstatuschange` and every error to the enclosing section's 
 
 	$effect(() => {
 		if (countQuery.isError) isPolling = false
-	})
-
-	$effect(() => {
-		onstatuschange(statusText, countQuery.isError)
 	})
 
 	function interruptArgs(): NamedEntryArgs {
@@ -83,6 +81,7 @@ Status text goes to `onstatuschange` and every error to the enclosing section's 
 <BoardNamedEntry
 	{name}
 	removeLabel={`Remove digital interrupt ${name}`}
+	{status}
 	{onremove}
 >
 	{#snippet value()}

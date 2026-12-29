@@ -7,6 +7,8 @@ import Subject from '../BoardNamedEntry.svelte'
 
 const body = createRawSnippet(() => ({ render: () => '<p>The row body</p>' }))
 
+const noStatus = { text: '', isFailure: false }
+
 function mountList(names: string[]) {
 	const parent = document.createElement('div')
 	parent.innerHTML = '<form><input aria-label="Add field" /></form>'
@@ -28,6 +30,7 @@ function mountList(names: string[]) {
 					name,
 					removeLabel: `Remove ${name}`,
 					children: body,
+					status: noStatus,
 					onremove: () => {
 						remove(name)
 					},
@@ -46,7 +49,13 @@ function mountList(names: string[]) {
 describe('BoardNamedEntry', () => {
 	it('draws the name as the heading of a group named by it, around the body', () => {
 		render(Subject, {
-			props: { name: '11', removeLabel: 'Remove pin 11', children: body, onremove: () => {} },
+			props: {
+				name: '11',
+				removeLabel: 'Remove pin 11',
+				status: noStatus,
+				children: body,
+				onremove: () => {},
+			},
 		})
 
 		const group = screen.getByRole('group', { name: '11' })
@@ -55,15 +64,23 @@ describe('BoardNamedEntry', () => {
 		expect(within(group).getByText('The row body'), 'body').toBeVisible()
 	})
 
-	it('draws the value between the name and Remove, with no body', () => {
+	it('draws the status and the value between the name and Remove, with no body', () => {
 		const value = createRawSnippet(() => ({ render: () => '<p>The value</p>' }))
+		const status = { text: 'Not polling', isFailure: true }
 		render(Subject, {
-			props: { name: 'a1', removeLabel: 'Remove a1', value, onremove: () => {} },
+			props: { name: 'a1', removeLabel: 'Remove a1', status, value, onremove: () => {} },
 		})
 
+		const line = screen.getByTestId('status-line')
 		const text = screen.getByText('The value')
 
-		expect(screen.getByRole('heading', { name: 'a1' }).nextElementSibling, 'after name').toBe(text)
+		expect(line).toHaveTextContent('a1: Not polling')
+		expect(line).toHaveClass('text-danger-dark')
+		expect(
+			screen.getByRole('heading', { name: 'a1' }).nextElementSibling,
+			'after name'
+		).toContainElement(line)
+		expect(text.previousElementSibling, 'after the status').toContainElement(line)
 		expect(text.nextElementSibling, 'before Remove').toBe(
 			screen.getByRole('button', { name: 'Remove a1' })
 		)
@@ -72,7 +89,13 @@ describe('BoardNamedEntry', () => {
 	it('calls onremove once for a press of Remove', async () => {
 		const onremove = vi.fn()
 		render(Subject, {
-			props: { name: '11', removeLabel: 'Remove pin 11', onremove, children: body },
+			props: {
+				name: '11',
+				removeLabel: 'Remove pin 11',
+				status: noStatus,
+				onremove,
+				children: body,
+			},
 		})
 
 		await userEvent.click(screen.getByRole('button', { name: 'Remove pin 11' }))

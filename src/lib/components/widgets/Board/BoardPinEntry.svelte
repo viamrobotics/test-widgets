@@ -3,8 +3,8 @@
 One named pin in `Board.Pin`'s list: its level with Read, High and Low, its duty cycle, and its
 frequency. The level is the last one written or read, never polled, since a read turns the pin
 into an input. The duty cycle and frequency poll at the list's rate. Level reads and every write
-share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status text goes to
-`onstatuschange` and every error to the enclosing section's indicator.
+share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Its status
+sits beside its name, and every error goes to the enclosing section's indicator.
 -->
 <script
 	module
@@ -62,7 +62,6 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 		refetchInterval,
 		polledQueries,
 		onremove,
-		onstatuschange,
 	}: BoardNameEntryProps = $props()
 
 	const id = $props.id()
@@ -162,9 +161,9 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 	let dutySlot = $state<HTMLDivElement>()
 	let frequencySlot = $state<HTMLDivElement>()
 
-	// Such as "11 high", while its write is in flight.
+	// Such as "high", while its write is in flight.
 	let sendingText = $state('')
-	// The action that failed last, such as "Set 11 high", until the next action starts.
+	// The action that failed last, such as "Set high", until the next action starts.
 	let failedAction = $state('')
 
 	// The level last written or read. Unknown until one of them succeeds, and after one fails.
@@ -219,9 +218,6 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 	const isAnyReadStopped = $derived(dutyQuery.isError || frequencyQuery.isError)
 
 	const status = $derived(statusFor())
-	// Split so the row reports only on a change: each report makes it the list's latest.
-	const statusText = $derived(status.text)
-	const isStatusFailure = $derived(status.isFailure)
 
 	$effect(() => polledQueries.register(name, () => [dutyQuery, frequencyQuery]))
 
@@ -238,10 +234,6 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 
 	$effect(() => {
 		if (frequencyQuery.isError) isFrequencyPolling = false
-	})
-
-	$effect(() => {
-		onstatuschange(statusText, isStatusFailure)
 	})
 
 	function controlIn(slot: HTMLDivElement | undefined) {
@@ -271,14 +263,14 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 	async function sendLevel(isHigh: boolean) {
 		const outcome = guard.run(() => {
 			failedAction = ''
-			sendingText = `${name} ${isHigh ? 'high' : 'low'}`
+			sendingText = isHigh ? 'high' : 'low'
 			return setLevelMutation.mutateAsync([name, isHigh])
 		})
 
 		if (outcome === undefined) return
 		const result = await outcome
 		sendingText = ''
-		if (result === 'failed') failedAction = `Set ${name} ${isHigh ? 'high' : 'low'}`
+		if (result === 'failed') failedAction = isHigh ? 'Set high' : 'Set low'
 		level = result === 'succeeded' ? isHigh : undefined
 	}
 
@@ -293,7 +285,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 		if (outcome === undefined) return
 		const result = await outcome
 		isReadingLevel = false
-		if (result === 'failed') failedAction = `Read ${name} level`
+		if (result === 'failed') failedAction = 'Read level'
 		level = result === 'succeeded' ? levelRead : undefined
 	}
 
@@ -318,7 +310,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 		isDutyOutOfRange = false
 		const outcome = guard.run(() => {
 			failedAction = ''
-			sendingText = `${name} duty cycle ${percent}%`
+			sendingText = `duty cycle ${percent}%`
 			dutyInFlight = percent
 			return setDutyMutation.mutateAsync([name, percent / PERCENT])
 		})
@@ -331,7 +323,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 
 		const result = await outcome
 		sendingText = ''
-		if (result === 'failed') failedAction = `Set ${name} duty cycle`
+		if (result === 'failed') failedAction = 'Set duty cycle'
 		await dutyQuery.refetch()
 		dutyInFlight = undefined
 		// A failed send returns the shown value to the board's, even while focused.
@@ -369,7 +361,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 		if (frequencyHz === undefined || frequencyBlockedReason !== undefined) return
 		const outcome = guard.run(() => {
 			failedAction = ''
-			sendingText = `${name} frequency ${frequencyHz} Hz`
+			sendingText = `${frequencyHz} Hz`
 			frequencyInFlight = frequencyHz
 			return setFrequencyMutation.mutateAsync([name, frequencyHz])
 		})
@@ -378,7 +370,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 		isFrequencyEdited = false
 		const result = await outcome
 		sendingText = ''
-		if (result === 'failed') failedAction = `Set ${name} frequency`
+		if (result === 'failed') failedAction = 'Set frequency'
 		await frequencyQuery.refetch()
 		frequencyInFlight = undefined
 		releaseFrequencyHold()
@@ -399,12 +391,12 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 	}
 
 	function statusFor() {
-		if (guard.isBusy && sendingText !== '') return neutralStatus(`Sending ${sendingText}.`)
-		if (isReadingLevel) return neutralStatus(`Reading ${name} level.`)
-		if (isDutyDragging) return neutralStatus(`Release to send ${name} duty cycle ${dutyShown}%`)
-		if (guard.isBusy) return neutralStatus(PIN_BUSY_REASON)
+		if (guard.isBusy && sendingText !== '') return neutralStatus(`Sending ${sendingText}`)
+		if (isReadingLevel) return neutralStatus('Reading level')
+		if (isDutyDragging) return neutralStatus(`Release to send ${dutyShown}%`)
+		if (guard.isBusy) return neutralStatus('Pin is busy')
 		if (failedAction !== '') return failureStatus(`${failedAction} failed`)
-		if (isAnyReadStopped) return failureStatus(`${name} is not polling`)
+		if (isAnyReadStopped) return failureStatus('Not polling')
 		return neutralStatus('')
 	}
 
@@ -448,6 +440,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 <BoardNamedEntry
 	{name}
 	removeLabel={`Remove pin ${name}`}
+	{status}
 	{onremove}
 >
 	<div class="flex flex-wrap items-center gap-x-2 gap-y-1">

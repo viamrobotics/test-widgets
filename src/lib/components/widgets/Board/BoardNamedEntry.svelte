@@ -1,8 +1,8 @@
 <!--
 @component
-One named row in a board control's list: the name as its heading, an optional value beside it, a
-Remove button, and the row's optional body. Remove moves focus to the next row's Remove, else the
-previous row's, else the add field.
+One named row in a board control's list: the name as its heading, the row's status and an optional
+value beside it, a Remove button, and the row's optional body. Remove moves focus to the next row's
+Remove, else the previous row's, else the add field.
 -->
 <script
 	module
@@ -17,19 +17,22 @@ previous row's, else the add field.
 
 	import { mdiClose } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'
+	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { tick } from 'svelte'
 
 	interface Props {
 		name: string
 		/** The Remove button's accessible name, such as "Remove pin 11". */
 		removeLabel: string
+		/** The row's own status, drawn beside its name. An empty text takes no room. */
+		status: { text: string; isFailure: boolean }
 		/** Drawn on the heading's line, between the name and Remove. */
 		value?: Snippet
 		children?: Snippet
 		onremove: () => void
 	}
 
-	const { name, removeLabel, onremove, value, children }: Props = $props()
+	const { name, removeLabel, status, onremove, value, children }: Props = $props()
 
 	const nameId = $props.id()
 
@@ -68,6 +71,13 @@ previous row's, else the add field.
 		>
 			<span class="font-roboto-mono">{name}</span>
 		</h4>
+		<div class="shrink-0">
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+				subject={name}
+			/>
+		</div>
 		{@render value?.()}
 		<button
 			aria-label={removeLabel}

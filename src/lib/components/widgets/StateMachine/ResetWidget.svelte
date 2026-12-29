@@ -59,7 +59,13 @@ Resets the state machine to its initial state and starts a new job, using `reset
 	api={ResourceTriplets.StateMachine}
 	mutations={[resetMutation]}
 >
-	<div class="flex">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+			/>
+		</div>
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -79,8 +85,4 @@ Resets the state machine to its initial state and starts a new job, using `reset
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={status.text}
-		isFailure={status.isFailure}
-	/>
 </ApiSection>

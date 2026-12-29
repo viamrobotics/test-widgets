@@ -6,7 +6,7 @@ Stops the servo immediately, using `stop`. It joins no conflict group, so it alw
 	import { ServoClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import StopButton from '#lib/components/StopButton.svelte'
+	import StopRow from '#lib/components/StopRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
@@ -34,7 +34,7 @@ Stops the servo immediately, using `stop`. It joins no conflict group, so it alw
 	function stop() {
 		holdCancel.raise()
 		commanded.degrees = undefined
-		stopMutation.mutate([])
+		return stopMutation.mutateAsync([])
 	}
 </script>
 
@@ -44,5 +44,5 @@ Stops the servo immediately, using `stop`. It joins no conflict group, so it alw
 	api={ResourceTriplets.Servo}
 	mutations={[stopMutation]}
 >
-	<StopButton onstop={stop} />
+	<StopRow onstop={stop} />
 </ApiSection>

@@ -1,6 +1,6 @@
 <!--
 @component
-The line under a widget that says how its last action went. It always holds its height, so text
+The line beside a widget's button that says how its last action went. It always holds its height, so text
 arriving or clearing moves nothing.
 
 ```svelte
@@ -13,9 +13,11 @@ arriving or clearing moves nothing.
 		text: string
 		/** Draws the text in red. Take it from the state that chose the text, never from its words. */
 		isFailure?: boolean
+		/** Names what the line is about to a screen reader, where a list draws one line per row. */
+		subject?: string
 	}
 
-	const { text, isFailure = false }: Props = $props()
+	const { text, isFailure = false, subject }: Props = $props()
 </script>
 
 <!-- No role: many widget specs query getByRole('status'), and a second status role would break them. -->
@@ -24,5 +26,5 @@ arriving or clearing moves nothing.
 	aria-live="polite"
 	data-testid="status-line"
 >
-	{text}
+	{#if subject !== undefined && text !== ''}<span class="sr-only">{`${subject}: `}</span>{/if}{text}
 </p>

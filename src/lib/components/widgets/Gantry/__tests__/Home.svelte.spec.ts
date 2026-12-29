@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { GantryClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -188,6 +189,21 @@ describe('Gantry Home widget in a 320 px pane', () => {
 		const result = screen.getByRole('group', { name: 'Homed' }).getBoundingClientRect()
 		expect(result.top, 'the result starts above the button bottom').toBeLessThan(button.bottom)
 		expect(button.top, 'the button starts above the result bottom').toBeLessThan(result.bottom)
-		expect(result.left).toBeGreaterThan(button.right)
+		expect(button.left).toBeGreaterThan(result.right)
+	})
+})
+
+describe('Gantry Home status in a 320 px pane', () => {
+	it('shows a failure whole on the row of its button', async () => {
+		await renderInPane(Subject)
+		await pressHome()
+
+		await mutationCall('home').reject(new Error('refused'))
+
+		await waitFor(() => {
+			expect(screen.getByTestId('status-line').textContent.trim()).toMatch(/failed$/u)
+		})
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), homeButton())).toBe(true)
 	})
 })

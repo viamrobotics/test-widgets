@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { BoardClient } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	queryRequests,
@@ -134,7 +135,7 @@ describe('Board DigitalInterrupt', () => {
 			expect(requestFor('d1').options.refetchInterval, 'poll interval').toBe(false)
 			expect(valueReadout(), 'value').toHaveTextContent('-')
 			expect(screen.queryByText('no such name'), 'error text').not.toBeInTheDocument()
-			expect(statusText(), 'status line').toBe('d1 is not polling')
+			expect(statusText(), 'status line').toBe('d1: Not polling')
 		})
 
 		it('reports the error to the section indicator', async () => {
@@ -177,7 +178,7 @@ describe('Board DigitalInterrupt', () => {
 
 			expect(requestFor('d1').fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(requestFor('d1').options.refetchInterval, 'poll interval').toBe(false)
-			expect(statusText(), 'status line').toBe('d1 is not polling')
+			expect(statusText(), 'status line').toBe('d1: Not polling')
 		})
 
 		it('moves focus to the value readout when a focused Retry succeeds', async () => {
@@ -268,17 +269,29 @@ describe('Board DigitalInterrupt', () => {
 		})
 	})
 
-	describe('the status line', () => {
-		it('shows the latest row text, and drops a removed row text', async () => {
+	describe('the status', () => {
+		it('sits in the row it is about', async () => {
 			await renderWithNames('d1', 'd2')
 
 			stageFailedRead()
 
-			expect(statusText(), 'with both rows stopped').toBe('d2 is not polling')
+			for (const name of ['d1', 'd2']) {
+				const row = within(screen.getByRole('group', { name }))
+				expect(row.getByTestId('status-line'), name).toHaveTextContent(`${name}: Not polling`)
+			}
+		})
 
-			await userEvent.click(removeButton('d2'))
+		it('shows a failure whole on the row of its name and Remove button', async () => {
+			await renderWithNames('d1')
 
-			expect(statusText(), 'after d2 is removed').toBe('d1 is not polling')
+			stageFailedRead()
+
+			expect(
+				isWholeOnRowOf(
+					screen.getByTestId('status-line'),
+					screen.getByRole('button', { name: 'Remove digital interrupt d1' })
+				)
+			).toBe(true)
 		})
 	})
 

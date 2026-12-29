@@ -79,10 +79,16 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 
 {#snippet controls()}
 	<Section.Body>
-		<div class="flex w-full min-w-0 flex-col gap-2">
+		<div class="flex w-full min-w-0 items-center gap-2">
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={status.text}
+					isFailure={status.isFailure}
+				/>
+			</div>
 			<div
 				aria-label="Open and Grab"
-				class="flex flex-wrap items-center gap-2"
+				class="flex items-center gap-2"
 				role="group"
 			>
 				<!-- The dots take the icon's width, so a button keeps its size while it runs. -->
@@ -133,10 +139,6 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 					{/snippet}
 				</HeldBack>
 			</div>
-			<StatusLine
-				text={status.text}
-				isFailure={status.isFailure}
-			/>
 		</div>
 	</Section.Body>
 {/snippet}

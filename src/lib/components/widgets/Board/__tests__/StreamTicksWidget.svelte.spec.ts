@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { BoardClient } from '@viamrobotics/sdk'
 import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import { stubClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick as flushUpdates } from 'svelte'
@@ -270,6 +271,16 @@ describe('Board StreamTicks widget', () => {
 
 		expect(statusLine()).toHaveTextContent('Streaming')
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
+	})
+
+	it('shows a failure whole on the row of its buttons', async () => {
+		await renderSubject()
+		await startStream('d1')
+
+		latestStream().fail(new Error('connection dropped'))
+
+		await vi.waitFor(() => expect(statusLine()).toHaveTextContent('Stream failed'))
+		expect(isWholeOnRowOf(statusLine(), screen.getByRole('button', { name: 'Start' }))).toBe(true)
 	})
 
 	it('announces Stream ended when the stream completes on its own', async () => {

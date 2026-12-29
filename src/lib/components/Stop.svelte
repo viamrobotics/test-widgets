@@ -8,7 +8,7 @@
 	import type { Client } from './movable-resource.ts'
 
 	import ApiSection from './ApiSection.svelte'
-	import StopButton from './StopButton.svelte'
+	import StopRow from './StopRow.svelte'
 
 	interface Props {
 		client: Client
@@ -37,11 +37,7 @@
 	{api}
 	mutations={[stopMutation]}
 >
-	<StopButton
-		onstop={() => {
-			stopMutation.mutate([])
-		}}
-	/>
+	<StopRow onstop={() => stopMutation.mutateAsync([])} />
 
 	<!-- snippet for additional actuation info Ex: Motor's IsPowered & GetPosition -->
 	{@render children?.()}

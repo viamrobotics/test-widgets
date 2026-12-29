@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import userEvent from '@testing-library/user-event'
 import { BoardClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
@@ -35,25 +36,25 @@ const writeActions: WriteAction[] = [
 	{
 		label: 'Read',
 		method: 'getGPIO',
-		failure: 'Read 11 level failed',
+		failure: '11: Read level failed',
 		press: () => userEvent.click(button('Read level of pin 11')),
 	},
 	{
 		label: 'duty cycle send',
 		method: 'setPWM',
-		failure: 'Set 11 duty cycle failed',
+		failure: '11: Set duty cycle failed',
 		press: () => typeDuty('30{Enter}'),
 	},
 	{
 		label: 'frequency send',
 		method: 'setPWMFrequency',
-		failure: 'Set 11 frequency failed',
+		failure: '11: Set frequency failed',
 		press: () => userEvent.click(setFrequencyButton()),
 	},
 	{
 		label: 'High',
 		method: 'setGPIO',
-		failure: 'Set 11 high failed',
+		failure: '11: Set high failed',
 		press: () => userEvent.click(button('High')),
 	},
 ]
@@ -302,7 +303,7 @@ describe('Board Pin', () => {
 			expect(requestFor(read.otherMethod).options.refetchInterval, 'other read poll').toBe(POLL_MS)
 			expect(read.control(), 'control').not.toBeInTheDocument()
 			expect(screen.queryByText('no pin named 11'), 'error text').not.toBeInTheDocument()
-			expect(statusText(), 'status line').toBe('11 is not polling')
+			expect(statusText(), 'status line').toBe('11: Not polling')
 			expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 		})
 
@@ -417,7 +418,7 @@ describe('Board Pin', () => {
 
 			await userEvent.click(button('High'))
 
-			expect(statusText()).toBe('Sending 11 high.')
+			expect(statusText()).toBe('11: Sending high')
 			await finishWrite('setGPIO')
 		})
 
@@ -475,7 +476,7 @@ describe('Board Pin', () => {
 			expect(pinTwo.getByRole('button', { name: 'High' }), 'High').toBeEnabled()
 			expect(pinTwo.getByRole('slider', { name: 'Duty cycle' }), 'duty cycle').toBeEnabled()
 			expect(pinTwo.getByRole('button', { name: 'Set frequency of pin 12' }), 'Set').toBeEnabled()
-			await finishWrite('setGPIO')
+			await mutationCall('setGPIO').resolve()
 		})
 
 		it('keeps focus in the frequency field while a write holds the pin', async () => {
@@ -504,7 +505,7 @@ describe('Board Pin', () => {
 
 			await userEvent.click(screen.getByRole('button', { name: /execute/iu }))
 
-			expect(statusText(), 'status line').toBe(BUSY_REASON)
+			expect(statusText(), 'status line').toBe('11: Pin is busy')
 			expect(frequencyField(), 'frequency field').toHaveAttribute('readonly')
 			await finishWrite('setGPIO')
 		})
@@ -527,7 +528,7 @@ describe('Board Pin', () => {
 			await userEvent.click(button('High'))
 			await failWrite('setGPIO')
 			await waitFor(() => {
-				expect(statusText(), 'status after the failure').toBe('Set 11 high failed')
+				expect(statusText(), 'status after the failure').toBe('11: Set high failed')
 			})
 
 			expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
@@ -565,7 +566,7 @@ describe('Board Pin', () => {
 
 			await dragDutyTo('70')
 
-			expect(statusText()).toBe('Release to send 11 duty cycle 70%')
+			expect(statusText()).toBe('11: Release to send 70%')
 		})
 
 		it('sends one SetPWM with the value over 100 on release, then shows the board value', async () => {
@@ -829,17 +830,29 @@ describe('Board Pin', () => {
 		})
 	})
 
-	describe('the status line', () => {
-		it('shows the latest row text across pins, and drops a removed pin text', async () => {
+	describe('the status', () => {
+		it('sits in the row it is about', async () => {
 			await renderWithPins('11', '12')
 
 			stageReadError('getPWM')
 
-			expect(statusText(), 'with both pins stopped').toBe('12 is not polling')
+			for (const name of ['11', '12']) {
+				const row = within(screen.getByRole('group', { name }))
+				expect(row.getByTestId('status-line'), name).toHaveTextContent(`${name}: Not polling`)
+			}
+		})
 
-			await userEvent.click(button('Remove pin 12'))
+		it('shows a failure whole on the row of its name and Remove button', async () => {
+			await renderWithPins('11')
 
-			expect(statusText(), 'after pin 12 is removed').toBe('11 is not polling')
+			stageReadError('getPWM')
+
+			expect(
+				isWholeOnRowOf(
+					screen.getByTestId('status-line'),
+					screen.getByRole('button', { name: 'Remove pin 11' })
+				)
+			).toBe(true)
 		})
 	})
 

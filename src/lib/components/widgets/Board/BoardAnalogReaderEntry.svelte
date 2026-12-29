@@ -1,8 +1,8 @@
 <!--
 @component
 One named analog reader in `Board.AnalogReader`'s list: its polled value on a range track from the
-reader's minimum to maximum. Reads only. Status text goes to `onstatuschange` and every error to the
-enclosing section's indicator.
+reader's minimum to maximum. Reads only. Its status sits beside its name, and every error goes to
+the enclosing section's indicator.
 -->
 <script lang="ts">
 	import { BoardClient } from '@viamrobotics/sdk'
@@ -27,7 +27,6 @@ enclosing section's indicator.
 		refetchInterval,
 		polledQueries,
 		onremove,
-		onstatuschange,
 	}: BoardNameEntryProps = $props()
 
 	const client = createResourceClient(
@@ -51,7 +50,10 @@ enclosing section's indicator.
 		return Math.min(PERCENT, Math.max(0, fraction * PERCENT))
 	})
 
-	const statusText = $derived(readQuery.isError ? `${name} is not polling` : '')
+	const status = $derived({
+		text: readQuery.isError ? 'Not polling' : '',
+		isFailure: readQuery.isError,
+	})
 
 	$effect(() => polledQueries.register(name, () => [readQuery]))
 
@@ -59,10 +61,6 @@ enclosing section's indicator.
 
 	$effect(() => {
 		if (readQuery.isError) isPolling = false
-	})
-
-	$effect(() => {
-		onstatuschange(statusText, readQuery.isError)
 	})
 
 	function readerArgs(): NamedEntryArgs {
@@ -88,6 +86,7 @@ enclosing section's indicator.
 <BoardNamedEntry
 	{name}
 	removeLabel={`Remove analog reader ${name}`}
+	{status}
 	{onremove}
 >
 	{#snippet value()}

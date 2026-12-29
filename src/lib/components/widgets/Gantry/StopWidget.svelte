@@ -6,7 +6,7 @@ Stops the gantry immediately, using `stop`. It joins no conflict group, so it al
 	import { GantryClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import StopButton from '#lib/components/StopButton.svelte'
+	import StopRow from '#lib/components/StopRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
@@ -32,7 +32,7 @@ Stops the gantry immediately, using `stop`. It joins no conflict group, so it al
 	// Stop is in no group, so it always sends. It ends QuickMove's hold first, so no further step goes out.
 	function stop() {
 		holdCancel.raise()
-		stopMutation.mutate([])
+		return stopMutation.mutateAsync([])
 	}
 </script>
 
@@ -42,5 +42,5 @@ Stops the gantry immediately, using `stop`. It joins no conflict group, so it al
 	api={ResourceTriplets.Gantry}
 	mutations={[stopMutation]}
 >
-	<StopButton onstop={stop} />
+	<StopRow onstop={stop} />
 </ApiSection>

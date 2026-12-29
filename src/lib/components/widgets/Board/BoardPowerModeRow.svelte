@@ -73,9 +73,15 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 		return guard.isBusy ? BUSY_REASON : undefined
 	})
 
-	// The whole seconds that are both sent and named in the armed status.
+	// The whole seconds that are both sent and named on the confirm button.
 	const wholeSeconds = $derived(
 		durationSeconds === undefined ? undefined : Math.floor(durationSeconds)
+	)
+
+	const confirmLabel = $derived(
+		wholeSeconds === undefined
+			? 'Confirm Offline deep'
+			: `Confirm Offline deep for ${wholeSeconds} s`
 	)
 
 	const status = $derived(statusFor())
@@ -99,14 +105,9 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 		if (next !== undefined) mode = next
 	}
 
-	function armedStatus() {
-		if (wholeSeconds === undefined) return 'Confirm to send Offline deep'
-		return `Confirm to send Offline deep for ${wholeSeconds} s`
-	}
-
 	function statusFor() {
 		if (guard.isBusy) return { text: `Sending ${modeLabel}.`, isFailure: false }
-		if (isArmed) return { text: armedStatus(), isFailure: false }
+		if (isArmed) return { text: '', isFailure: false }
 		if (isLastSendFailed) return { text: 'Set power mode failed', isFailure: true }
 		return { text: '', isFailure: false }
 	}
@@ -161,18 +162,22 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 					{/snippet}
 				</FieldMessage>
 			{/if}
-			<ConfirmStep
-				bind:isArmed
-				label="Execute"
-				confirmLabel="Confirm Offline deep"
-				isConfirmRequired={isOfflineDeep}
-				{blockedReason}
-				onconfirm={send}
-			/>
-			<StatusLine
-				text={status.text}
-				isFailure={status.isFailure}
-			/>
+			<div class="flex items-center gap-2">
+				<div class="min-w-0 flex-1">
+					<StatusLine
+						text={status.text}
+						isFailure={status.isFailure}
+					/>
+				</div>
+				<ConfirmStep
+					bind:isArmed
+					label="Execute"
+					{confirmLabel}
+					isConfirmRequired={isOfflineDeep}
+					{blockedReason}
+					onconfirm={send}
+				/>
+			</div>
 		</div>
 	</Section.Body>
 </ControlSection>

@@ -1,18 +1,16 @@
 <!--
 @component
 The digital interrupts the person adds by name, each with its polled count. Reads only. Names
-persist per board. The status line shows the latest row text.
+persist per board.
 -->
 <script lang="ts">
 	import ControlSection from '#lib/components/ControlSection.svelte'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
-	import StatusLine from '#lib/components/StatusLine.svelte'
 
 	import { useBoardNameList } from './board-name-list.svelte'
 	import { createPolledQueries } from './board-polled-queries'
-	import { createBoardStatusReports } from './board-status-reports.svelte'
 	import BoardDigitalInterruptEntry from './BoardDigitalInterruptEntry.svelte'
 	import BoardNameAddForm from './BoardNameAddForm.svelte'
 
@@ -25,7 +23,6 @@ persist per board. The status line shows the latest row text.
 
 	const { partID, resourceName, digitalInterrupts = [] }: Props = $props()
 
-	const statusReports = createBoardStatusReports()
 	const polledQueries = createPolledQueries()
 	const refetchInterval = createRefetchIntervalStore(
 		() => partID,
@@ -41,11 +38,6 @@ persist per board. The status line shows the latest row text.
 		'digital-interrupts',
 		() => digitalInterrupts
 	)
-
-	function removeInterrupt(name: string) {
-		interrupts.remove(name)
-		statusReports.report(name, '', false)
-	}
 </script>
 
 <ControlSection
@@ -68,14 +60,9 @@ persist per board. The status line shows the latest row text.
 					{name}
 					{refetchInterval}
 					{polledQueries}
-					onremove={() => removeInterrupt(name)}
-					onstatuschange={(text, isFailure) => statusReports.report(name, text, isFailure)}
+					onremove={() => interrupts.remove(name)}
 				/>
 			{/each}
-			<StatusLine
-				text={statusReports.text}
-				isFailure={statusReports.isFailure}
-			/>
 		</div>
 	</Section.Body>
 	{#if interrupts.names.length > 0}

@@ -42,12 +42,6 @@
 	const THETA_DEGREES = { step: 0.1, suffix: '°', min: -180, max: 180 }
 	const THETA_RADIANS = { step: 0.01, suffix: 'rad', min: -Math.PI, max: Math.PI }
 
-	// A reset button holds its longest value's width, so a live value never moves the row. Few machines reach ten meters, and the other kinds end at their own bounds.
-	const LONGEST_POSITION = '-9999.99'
-	const LONGEST_UNIT_VECTOR = '-1.00'
-	const LONGEST_THETA_DEGREES = '-180.00'
-	const LONGEST_THETA_RADIANS = '-3.14'
-
 	export interface PoseFieldStatus {
 		current: number
 		isEdited: boolean
@@ -64,6 +58,7 @@
 	import AngleUnitToggle from '#lib/components/AngleUnitToggle.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
 	import FieldMessage from '#lib/components/FieldMessage.svelte'
+	import { findLongestText } from '#lib/components/longest-text.js'
 	import PasteButton from '#lib/components/PasteButton.svelte'
 	import { degreesToRadians, formatNumeric, radiansToDegrees } from '#lib/format.js'
 	import { parsePastedPose } from '#lib/parse-pasted-pose.js'
@@ -160,15 +155,16 @@
 		theta: useRadians ? ' rad' : '°',
 	})
 
-	const longestValues = $derived<Record<PoseKey, string>>({
-		x: LONGEST_POSITION,
-		y: LONGEST_POSITION,
-		z: LONGEST_POSITION,
-		oX: LONGEST_UNIT_VECTOR,
-		oY: LONGEST_UNIT_VECTOR,
-		oZ: LONGEST_UNIT_VECTOR,
-		theta: useRadians ? LONGEST_THETA_RADIANS : LONGEST_THETA_DEGREES,
-	})
+	function currentText(key: PoseKey): string | undefined {
+		const status = fieldStatus?.(key)
+		if (status === undefined) return undefined
+		return `${formatNumeric(toDisplay(key, status.current))}${units[key]}`
+	}
+
+	// Every reset button in a group takes the width of the group's longest live value, so they line up.
+	function longestCurrentText(keys: Partial<Record<PointAxis, PoseKey>>) {
+		return findLongestText(Object.values(keys).map((key) => currentText(key) ?? ''))
+	}
 
 	function statusIndicator(key: PoseKey): StatusIndicator | undefined {
 		const status = fieldStatus?.(key)
@@ -193,15 +189,15 @@
 		return byKey
 	})
 
-	function resetAction(key: PoseKey): NumberFieldAction | undefined {
+	function resetAction(key: PoseKey, longestText: string): NumberFieldAction | undefined {
 		const status = fieldStatus?.(key)
-		if (!status || !onfieldreset) return undefined
-		const current = `${formatNumeric(toDisplay(key, status.current))}${units[key]}`
+		const current = currentText(key)
+		if (!status || current === undefined || !onfieldreset) return undefined
 		return {
 			icon: mdiBackupRestore,
 			label: `Reset ${FIELD_LABELS[key]} to ${current}`,
 			text: current,
-			longestText: `${longestValues[key]}${units[key]}`,
+			longestText,
 			disabled: !status.isEdited,
 			onclick: () => {
 				onfieldreset(key)
@@ -211,7 +207,7 @@
 
 	function resolveResetAction(keys: Partial<Record<PointAxis, PoseKey>>, axis: PointAxis) {
 		const key = keys[axis]
-		return key ? resetAction(key) : undefined
+		return key ? resetAction(key, longestCurrentText(keys)) : undefined
 	}
 </script>
 
@@ -259,7 +255,7 @@
 	<!-- The widths are POSE_AXES_ROW_PX and POSE_TWO_COLUMN_PX in pose-editor-breakpoints.ts: an axes row on one line from 45rem, and two columns of that width from 90.5rem. -->
 	<div
 		aria-labelledby={headingId}
-		class="grid grid-cols-1 items-start gap-2 @min-[90.5rem]:grid-cols-2"
+		class="grid grid-cols-1 items-start gap-2 @min-[102.5rem]:grid-cols-2"
 		role="group"
 	>
 		<Point
@@ -271,7 +267,7 @@
 			}
 			label="Position, mm"
 			stacking="manual"
-			axesClass="flex-col @min-[45rem]:flex-row"
+			axesClass="flex-col @min-[51rem]:flex-row"
 			step={POSITION_STEP}
 			axes={{
 				x: { state: indicators.x?.state },
@@ -294,7 +290,7 @@
 			}
 			label="Orientation"
 			stacking="manual"
-			axesClass="flex-col @min-[45rem]:flex-row"
+			axesClass="flex-col @min-[51rem]:flex-row"
 			labels={ORIENTATION_LABELS}
 			step={ORIENTATION_STEP}
 			axes={{

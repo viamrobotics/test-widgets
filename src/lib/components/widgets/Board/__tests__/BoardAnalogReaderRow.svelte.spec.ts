@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AnalogValue, BoardClient } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	queryRequests,
@@ -195,7 +196,7 @@ describe('Board AnalogReader', () => {
 			expect(requestFor('a1').options.refetchInterval, 'poll interval').toBe(false)
 			expect(valueReadout(), 'value').toHaveTextContent('-')
 			expect(screen.queryByText('no such name'), 'error text').not.toBeInTheDocument()
-			expect(statusText(), 'status line').toBe('a1 is not polling')
+			expect(statusText(), 'status line').toBe('a1: Not polling')
 		})
 
 		it('reports the error to the section indicator', async () => {
@@ -238,7 +239,7 @@ describe('Board AnalogReader', () => {
 
 			expect(requestFor('a1').fetches - fetchesBefore, 'reads sent by Retry').toBe(1)
 			expect(requestFor('a1').options.refetchInterval, 'poll interval').toBe(false)
-			expect(statusText(), 'status line').toBe('a1 is not polling')
+			expect(statusText(), 'status line').toBe('a1: Not polling')
 		})
 
 		it('moves focus to the value readout when a focused Retry succeeds', async () => {
@@ -301,17 +302,29 @@ describe('Board AnalogReader', () => {
 		})
 	})
 
-	describe('the status line', () => {
-		it('shows the latest row text, and drops a removed row text', async () => {
+	describe('the status', () => {
+		it('sits in the row it is about', async () => {
 			await renderWithNames('a1', 'a2')
 
 			stageFailedRead()
 
-			expect(statusText(), 'with both rows stopped').toBe('a2 is not polling')
+			for (const name of ['a1', 'a2']) {
+				const row = within(screen.getByRole('group', { name }))
+				expect(row.getByTestId('status-line'), name).toHaveTextContent(`${name}: Not polling`)
+			}
+		})
 
-			await userEvent.click(screen.getByRole('button', { name: 'Remove analog reader a2' }))
+		it('shows a failure whole on the row of its name and Remove button', async () => {
+			await renderWithNames('a1')
 
-			expect(statusText(), 'after a2 is removed').toBe('a1 is not polling')
+			stageFailedRead()
+
+			expect(
+				isWholeOnRowOf(
+					screen.getByTestId('status-line'),
+					screen.getByRole('button', { name: 'Remove analog reader a1' })
+				)
+			).toBe(true)
 		})
 	})
 

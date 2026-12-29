@@ -416,7 +416,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			powerMode: {
 				component: Board.PowerMode,
 				kind: 'control',
-				size: { width: { min: 'xs', max: '2xl' }, height: 'md' },
+				size: { width: { min: 'xs', max: '2xl' }, height: 'sm' },
 			},
 		},
 	},

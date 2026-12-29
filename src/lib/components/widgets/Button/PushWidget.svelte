@@ -65,7 +65,13 @@ Pushes the button, using `push`. It shares no state with another widget and join
 	api={ResourceTriplets.Button}
 	mutations={[pushMutation]}
 >
-	<div class="flex">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={phase === 'failed'}
+			/>
+		</div>
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -85,8 +91,4 @@ Pushes the button, using `push`. It shares no state with another widget and join
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={statusText}
-		isFailure={phase === 'failed'}
-	/>
 </ApiSection>
