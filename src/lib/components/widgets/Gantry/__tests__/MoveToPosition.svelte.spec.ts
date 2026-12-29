@@ -112,17 +112,18 @@ describe('Gantry move-to-position', () => {
 		)
 	})
 
-	it('resets to current positions when Set fields to current is clicked', async () => {
-		renderSubject({ positions: [1, 2] })
-		const first = positionInput(0)
-		const second = positionInput(1)
-		await typeInto(first, '42')
-		await typeInto(second, '43')
+	it('returns every position to live and every speed to the default from Reset fields', async () => {
+		const { rerender } = renderSubject({ positions: [1, 2] })
+		await typeInto(positionInput(0), '42')
+		await typeInto(positionInput(1), '43')
+		await typeInto(speedField(1), '100')
+		await rerender({ positions: [10, 20] })
 
-		await user.click(screen.getByRole('button', { name: 'Set fields to current' }))
+		await user.click(screen.getByRole('button', { name: 'Reset fields' }))
 
-		expect(first).toHaveValue(1)
-		expect(second).toHaveValue(2)
+		expect(positionInput(0)).toHaveValue(10)
+		expect(positionInput(1)).toHaveValue(20)
+		expect(speedField(1)).toHaveValue(50)
 	})
 
 	it('calls moveToPosition with the correct parameters when Execute button is clicked', async () => {

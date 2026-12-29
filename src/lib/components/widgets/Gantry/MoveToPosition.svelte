@@ -22,6 +22,7 @@
 	import type { StatusIndicator } from '../../status-indicator'
 
 	interface Props {
+		/** The live position of each axis in mm. A position that is not edited follows it. */
 		positions: number[]
 		/**
 		 * True while another motion call is in flight, which holds back Execute. Execute is also held
@@ -111,6 +112,11 @@
 			: undefined
 	}
 
+	function resetFields() {
+		targets.resetAll()
+		editedSpeeds.clear()
+	}
+
 	function setPosition(index: number, value: number | undefined) {
 		targets.edit(index, fromField(value))
 	}
@@ -191,31 +197,14 @@
 		{/each}
 	</div>
 
-	<div class="flex flex-col gap-1">
-		<span
-			id={instanceId}
-			class="text-subtle-1 text-xs"
+	<div class="flex items-center justify-between gap-2">
+		<button
+			class="button button-compact"
+			type="button"
+			onclick={resetFields}
 		>
-			Quick set
-		</span>
-		<div
-			aria-labelledby={instanceId}
-			class="flex flex-wrap gap-2"
-			role="group"
-		>
-			<button
-				class="button button-compact"
-				type="button"
-				onclick={() => {
-					targets.resetAll()
-				}}
-			>
-				Set fields to current
-			</button>
-		</div>
-	</div>
-
-	<div class="flex justify-end">
+			Reset fields
+		</button>
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button

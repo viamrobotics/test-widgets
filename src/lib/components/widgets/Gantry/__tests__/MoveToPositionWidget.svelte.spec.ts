@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GantryClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
@@ -57,43 +57,20 @@ describe('Gantry MoveToPosition widget', () => {
 		])
 	})
 
-	it('reads the position once, with no timer', () => {
+	it('sends an unedited axis to where the gantry is now, after something else moved it', async () => {
 		renderSubject()
+		const [input] = screen.getAllByRole('spinbutton', { name: /^position/iu })
+		if (input === undefined) throw new Error('No Position input rendered')
+		await userEvent.clear(input)
+		await userEvent.click(input)
+		await userEvent.keyboard('77{Enter}')
 
-		expect(queryRequest('getPosition').options).toEqual({ refetchInterval: false })
-	})
-
-	it('reads the position again from Refresh', async () => {
-		renderSubject()
-		const before = queryRequest('getPosition').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-
-		expect(queryRequest('getPosition').fetches).toBe(before + 1)
-	})
-
-	it('reads the position again after a move', async () => {
-		renderSubject()
-		const before = queryRequest('getPosition').fetches
+		stageQuery(GantryClient, 'getPosition', { data: [11, 200] })
+		flushSync()
 		await userEvent.click(executeButton())
 
-		await mutationCall('moveToPosition').resolve()
-
-		await waitFor(() => {
-			expect(queryRequest('getPosition').fetches).toBe(before + 1)
-		})
-	})
-
-	it('reads the position again after a move that fails', async () => {
-		renderSubject()
-		const before = queryRequest('getPosition').fetches
-		await userEvent.click(executeButton())
-
-		await mutationCall('moveToPosition').reject(new Error('gantry refused to move'))
-
-		await waitFor(() => {
-			expect(queryRequest('getPosition').fetches).toBe(before + 1)
-		})
+		expect(queryRequest('getPosition').options).toEqual({ refetchInterval: 500 })
+		expect(mutationCall('moveToPosition').args[0]).toEqual([77, 200])
 	})
 
 	it('describes Execute with the busy reason while another motion call is in flight', async () => {
