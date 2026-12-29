@@ -2,7 +2,8 @@
 	import type { Vector3 } from '@viamrobotics/sdk'
 
 	import { Slider } from '@viamrobotics/prime-controls'
-	import { clickOutside, Hint, Icon } from '@viamrobotics/prime-ui'
+	import { clickOutside, Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { pressAndHold } from '#lib/components/press-and-hold.js'
 
@@ -74,7 +75,6 @@
 	// Two quick moves can share a page, so ids are per instance.
 	const instanceId = $props.id()
 	const holdHintId = `${instanceId}-hold-hint`
-	const powerHintId = `${instanceId}-power-hint`
 
 	let wasTextFieldFocusedAtTogglePress = false
 
@@ -367,32 +367,39 @@
 	<div
 		class="flex flex-col gap-2 @md:grid @md:grid-cols-[--spacing(49)_minmax(0,--spacing(80))] @md:items-start @md:gap-x-4"
 	>
-		<div class="@md:col-start-2 @md:row-start-1">
-			<Slider
-				label="Power"
-				min={MIN_POWER_FRACTION}
-				max={MAX_POWER_FRACTION}
-				step={POWER_STEP}
-				state={isPowerOutOfRange ? 'error' : undefined}
-				{...powerDraft.attributes}
-				bind:value={
-					() => powerFraction,
-					(next) => {
-						powerFraction = powerDraft.clamp(next)
+		<FieldMessage
+			class="@md:col-start-2 @md:row-start-1"
+			message={isPowerOutOfRange
+				? `Enter ${MIN_POWER_FRACTION} to ${MAX_POWER_FRACTION}.`
+				: undefined}
+			state={isPowerOutOfRange ? 'error' : undefined}
+		>
+			{#snippet children(field)}
+				<Slider
+					label="Power"
+					min={MIN_POWER_FRACTION}
+					max={MAX_POWER_FRACTION}
+					step={POWER_STEP}
+					state={isPowerOutOfRange ? 'error' : undefined}
+					{...field}
+					{...powerDraft.attributes}
+					bind:value={
+						() => powerFraction,
+						(next) => {
+							powerFraction = powerDraft.clamp(next)
+						}
 					}
-				}
-			/>
-			{#if isPowerOutOfRange}
-				<Hint
-					id={powerHintId}
-					state="error"
-				>
-					Enter {MIN_POWER_FRACTION} to {MAX_POWER_FRACTION}.
-				</Hint>
-			{/if}
-		</div>
+				/>
+			{/snippet}
+		</FieldMessage>
 
 		<div class="flex flex-col gap-2 @md:col-start-1 @md:row-span-2 @md:row-start-1">
+			<p
+				id={holdHintId}
+				class="text-subtle-2 text-xs"
+			>
+				Hold to drive
+			</p>
 			<div class="grid grid-cols-[repeat(3,max-content)] gap-2">
 				{#each DRIVE_BUTTONS as button (button.direction)}
 					{@const { direction, label, key, icon, iconClass, gridClass } = button}
@@ -432,7 +439,7 @@
 				{/each}
 			</div>
 
-			<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+			<div class="flex">
 				<HeldBack reason={keyboardHeldBackReason}>
 					{#snippet children(heldBack)}
 						<button
@@ -447,12 +454,6 @@
 						</button>
 					{/snippet}
 				</HeldBack>
-				<p
-					id={holdHintId}
-					class="text-subtle-2 text-xs"
-				>
-					Press and hold
-				</p>
 			</div>
 		</div>
 

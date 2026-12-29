@@ -167,7 +167,7 @@ describe('Base QuickMove', () => {
 				await user.type(powerField(), '5')
 
 				expect(powerField()).toHaveAttribute('aria-invalid', 'true')
-				expect(screen.getByText('Enter 0 to 1.')).toBeInTheDocument()
+				expect(powerField()).toHaveAccessibleDescription('Enter 0 to 1.')
 			})
 
 			it('clears the error once the power is back in range', async () => {
@@ -257,7 +257,7 @@ describe('Base QuickMove', () => {
 			expect(forward).toBeDisabled()
 			expect(forward).not.toHaveAttribute('disabled')
 			expect(forward).toHaveAccessibleDescription(/Wait for the base to finish its current move\./u)
-			expect(forward).toHaveAccessibleDescription(/Press and hold/u)
+			expect(forward).toHaveAccessibleDescription(/Hold to drive/u)
 			expect(setPower).not.toHaveBeenCalled()
 		})
 

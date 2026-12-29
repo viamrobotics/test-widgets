@@ -40,7 +40,7 @@
 	})
 </script>
 
-<div class="field-grid w-full gap-y-1">
+<div class="field-grid w-full gap-y-2">
 	<NumberField
 		bind:value={angle}
 		label="Angle"

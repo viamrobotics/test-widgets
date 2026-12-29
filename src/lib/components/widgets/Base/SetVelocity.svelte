@@ -1,3 +1,11 @@
+<script
+	module
+	lang="ts"
+>
+	// A field keeps room for eight characters, and three of those overflow a narrow card. Six hold "-1000".
+	const AXES_CLASS = '*:min-w-0 [&_input]:min-w-[6ch]!'
+</script>
+
 <script lang="ts">
 	import type { Vector3 } from '@viamrobotics/sdk'
 
@@ -30,22 +38,19 @@
 	}
 </script>
 
-<!-- The axes rows sit on one line from VELOCITY_AXES_ROW_PX in velocity-breakpoints.ts, 28rem. -->
-<div class="@container flex w-full flex-col gap-2">
+<div class="flex w-full flex-col gap-2">
 	<Point
 		bind:value={linearVelocity}
-		label="Linear"
+		label="Linear, mm/s"
 		stacking="manual"
-		axesClass="flex-col @min-[28rem]:flex-row"
-		suffix="mm/s"
+		axesClass={AXES_CLASS}
 		hint="Y: Only Y is used for a wheeled base, since Viam’s coordinate system considers +Y to be the forward axis."
 	/>
 	<Point
 		bind:value={angularVelocity}
-		label="Angular"
+		label="Angular, °/s"
 		stacking="manual"
-		axesClass="flex-col @min-[28rem]:flex-row"
-		suffix="°/s"
+		axesClass={AXES_CLASS}
 		hint="Z: Only Z is used for a wheeled base, since Viam’s coordinate system considers +Z to point up and the angular velocity to rotate around the Z axis."
 	/>
 	<div class="flex justify-end">

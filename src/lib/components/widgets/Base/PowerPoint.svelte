@@ -12,7 +12,7 @@
 
 <script lang="ts">
 	import { Point, type PointAxisOptions, type PointValue } from '@viamrobotics/prime-controls'
-	import { Hint } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 
 	import { useRangeDraft } from './useRangeDraft'
 
@@ -25,17 +25,10 @@
 
 	let { label, hint, value = $bindable() }: Props = $props()
 
-	const idPrefix = $props.id()
 	const draft = useRangeDraft({ min: POWER_MIN, max: POWER_MAX })
 
-	function hintId(axis: PointAxis) {
-		return `${idPrefix}-${axis}`
-	}
-
 	function axisOptions(axis: PointAxis): PointAxisOptions {
-		return draft.isOutOfRange(AXES.indexOf(axis))
-			? { state: 'error', describedBy: hintId(axis) }
-			: {}
+		return draft.isOutOfRange(AXES.indexOf(axis)) ? { state: 'error' } : {}
 	}
 
 	const axes = $derived({ x: axisOptions('x'), y: axisOptions('y'), z: axisOptions('z') })
@@ -60,14 +53,15 @@
 	{...draft.attributes}
 	bind:value={() => value, setPower}
 >
-	{#snippet details(axis)}
-		{#if draft.isOutOfRange(AXES.indexOf(axis))}
-			<Hint
-				id={hintId(axis)}
-				state="error"
-			>
-				Enter {POWER_MIN} to {POWER_MAX}.
-			</Hint>
-		{/if}
+	{#snippet wrapField(axis, field)}
+		{@const isOutOfRange = draft.isOutOfRange(AXES.indexOf(axis))}
+		<FieldMessage
+			message={isOutOfRange ? `Enter ${POWER_MIN} to ${POWER_MAX}.` : undefined}
+			state={isOutOfRange ? 'error' : undefined}
+		>
+			{#snippet children(message)}
+				{@render field(message['aria-describedby'])}
+			{/snippet}
+		</FieldMessage>
 	{/snippet}
 </Point>
