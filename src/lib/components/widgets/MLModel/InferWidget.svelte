@@ -30,10 +30,10 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 <script lang="ts">
 	import type { FlatTensors, Metadata } from '@viamrobotics/sdk'
 
-	import { mdiPlayCircleOutline } from '@mdi/js'
-	import { Folder, Select, TextField } from '@viamrobotics/prime-controls'
+	import { mdiPlayCircleOutline, mdiPlus } from '@mdi/js'
+	import { Folder, HintButton, Select, TextField } from '@viamrobotics/prime-controls'
 	import { CodeEditor } from '@viamrobotics/prime-editor'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { MLModelClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -42,6 +42,7 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 	} from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -65,7 +66,6 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 	const { partID, resourceName }: Props = $props()
 
 	const idPrefix = $props.id()
-	const incompleteHintId = `${idPrefix}-incomplete-hint`
 	let nextDraftId = 0
 
 	const client = createResourceClient<InferableResource>(
@@ -175,41 +175,18 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 		return describeDataError(draft.dataText, draft.dataType, draft.shapeText)
 	}
 
-	function messageId(draft: TensorDraft, field: string): string {
-		return `${idPrefix}-${field}-${draft.draftId}-message`
-	}
-
-	const firstProblem = $derived.by((): { id: string; text: string } | undefined => {
-		for (const draft of tensors) {
-			const problems = [
-				{ field: 'name', text: nameMessage(draft) },
-				{ field: 'shape', text: shapeMessage(draft) },
-				{ field: 'data', text: dataMessage(draft) },
-			]
-
-			const problem = problems.find((candidate) => candidate.text !== undefined)
-			if (problem?.text !== undefined) {
-				return { id: messageId(draft, problem.field), text: problem.text }
-			}
-		}
-
-		return undefined
-	})
+	const firstProblem = $derived(
+		tensors
+			.flatMap((draft) => [nameMessage(draft), shapeMessage(draft), dataMessage(draft)])
+			.find((message) => message !== undefined)
+	)
 
 	const isAnyDraftIncomplete = $derived(tensors.some((draft) => isDraftIncomplete(draft)))
-	const isHintShown = $derived(firstProblem === undefined && isAnyDraftIncomplete)
-	const executeDescriptionId = $derived(isHintShown ? incompleteHintId : firstProblem?.id)
-	const isFormBlocked = $derived(firstProblem !== undefined || isAnyDraftIncomplete)
 	const blockedReason = $derived.by((): string | undefined => {
 		if (inferMutation.isPending) return BUSY_REASON
-		if (firstProblem !== undefined) return firstProblem.text
+		if (firstProblem !== undefined) return firstProblem
 		return isAnyDraftIncomplete ? INCOMPLETE_HINT : undefined
 	})
-
-	// The form already shows its own reason, so the button points at that text.
-	const shownReasonId = $derived(
-		!inferMutation.isPending && isFormBlocked ? executeDescriptionId : undefined
-	)
 
 	const canExecute = $derived(blockedReason === undefined)
 
@@ -261,7 +238,7 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 </script>
 
 {#snippet wrappedReadout(labelId: string, label: string, value: string)}
-	<div class="field-row min-w-0 items-start">
+	<div class="field-row min-w-0 items-baseline">
 		<span
 			id={labelId}
 			class="control-label min-w-0 shrink-0 truncate"
@@ -278,26 +255,6 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 	</div>
 {/snippet}
 
-{#snippet fieldError(id: string, message: string | undefined)}
-	{#if message !== undefined}
-		<Hint
-			{id}
-			state="error"
-		>
-			{message}
-		</Hint>
-	{/if}
-{/snippet}
-
-{#snippet fieldHint(id: string, error: string | undefined, format: string)}
-	<Hint
-		{id}
-		state={error === undefined ? undefined : 'error'}
-	>
-		{error ?? format}
-	</Hint>
-{/snippet}
-
 <ApiSection
 	class="flex-col gap-2"
 	method="Infer"
@@ -308,22 +265,29 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 	<div class="flex min-w-0 flex-col gap-2">
 		{#each tensors as draft, index (draft.draftId)}
 			{@const dataLabelId = `${idPrefix}-data-${draft.draftId}`}
+			{@const dataHintId = `${dataLabelId}-hint`}
 			{@const message = nameMessage(draft)}
 			{@const shapeError = shapeMessage(draft)}
 			{@const dataError = dataMessage(draft)}
 			<Folder title={tensorTitle(draft, index)}>
 				<div class="field-grid min-w-0 gap-y-2">
 					{#if !draft.isNameFixed || hasDuplicateName(draft)}
-						<TextField
-							bind:value={
-								() => draft.name,
-								(next) => updateDraft(draft.draftId, { name: next, isNameFixed: false })
-							}
-							label="Name"
+						<FieldMessage
+							{message}
 							state={message === undefined ? undefined : 'error'}
-							aria-describedby={message === undefined ? undefined : messageId(draft, 'name')}
-						/>
-						{@render fieldError(messageId(draft, 'name'), message)}
+						>
+							{#snippet children(field)}
+								<TextField
+									bind:value={
+										() => draft.name,
+										(next) => updateDraft(draft.draftId, { name: next, isNameFixed: false })
+									}
+									label="Name"
+									state={message === undefined ? undefined : 'error'}
+									{...field}
+								/>
+							{/snippet}
+						</FieldMessage>
 					{/if}
 					<Select
 						bind:value={
@@ -335,34 +299,56 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 						label="Data type"
 						items={DATA_TYPE_ITEMS}
 					/>
-					<TextField
-						bind:value={
-							() => draft.shapeText, (next) => updateDraft(draft.draftId, { shapeText: next })
-						}
-						label="Shape"
-						placeholder="1, 224, 224, 3"
+					<FieldMessage
+						message={shapeError}
 						state={shapeError === undefined ? undefined : 'error'}
-						aria-describedby={messageId(draft, 'shape')}
-					/>
-					{@render fieldHint(messageId(draft, 'shape'), shapeError, SHAPE_MESSAGE)}
+					>
+						{#snippet children(field)}
+							<TextField
+								bind:value={
+									() => draft.shapeText, (next) => updateDraft(draft.draftId, { shapeText: next })
+								}
+								label="Shape"
+								placeholder="1, 224, 224, 3"
+								hint={SHAPE_MESSAGE}
+								state={shapeError === undefined ? undefined : 'error'}
+								{...field}
+							/>
+						{/snippet}
+					</FieldMessage>
 					<div class="flex flex-col gap-1">
-						<span
-							id={dataLabelId}
-							class="control-label"
-						>
-							Data
+						<span class="flex items-center gap-2">
+							<span
+								id={dataLabelId}
+								class="control-label"
+							>
+								Data
+							</span>
+							<HintButton
+								label="Data"
+								hint={DATA_HINT}
+								descriptionId={dataHintId}
+							/>
 						</span>
-						<CodeEditor
-							bind:value={
-								() => draft.dataText, (next) => updateDraft(draft.draftId, { dataText: next })
-							}
-							aria-labelledby={dataLabelId}
-							class="h-24 [&_.cm-editor]:h-full"
-							language="json"
-							aria-invalid={dataError !== undefined}
-							aria-describedby={messageId(draft, 'data')}
-						/>
-						{@render fieldHint(messageId(draft, 'data'), dataError, DATA_HINT)}
+						<FieldMessage
+							message={dataError}
+							state={dataError === undefined ? undefined : 'error'}
+						>
+							{#snippet children(field)}
+								<CodeEditor
+									bind:value={
+										() => draft.dataText, (next) => updateDraft(draft.draftId, { dataText: next })
+									}
+									aria-labelledby={dataLabelId}
+									class="h-24 [&_.cm-editor]:h-full"
+									language="json"
+									aria-invalid={dataError !== undefined}
+									aria-describedby={[dataHintId, field['aria-describedby']]
+										.filter(Boolean)
+										.join(' ')}
+								/>
+							{/snippet}
+						</FieldMessage>
 					</div>
 					{#if draft.isRemovable}
 						<button
@@ -379,18 +365,22 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 		{/each}
 	</div>
 
-	<div class="flex flex-wrap items-center justify-between gap-2">
+	<div class="flex items-center gap-2">
 		<button
 			class="button button-compact"
 			type="button"
 			onclick={addTensor}
 		>
+			<Icon icon={mdiPlus} />
 			Add tensor
 		</button>
-		<HeldBack
-			reason={blockedReason}
-			reasonId={shownReasonId}
-		>
+		<div class="min-w-0 flex-1 text-right">
+			<StatusLine
+				text={statusText}
+				isFailure={!inferMutation.isPending && Boolean(inferMutation.error)}
+			/>
+		</div>
+		<HeldBack reason={blockedReason}>
 			{#snippet children(heldBack)}
 				<button
 					class="button button-dark button-compact"
@@ -404,18 +394,6 @@ Runs the model on tensors the person enters, using `infer`, and lists each outpu
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={statusText}
-		isFailure={!inferMutation.isPending && Boolean(inferMutation.error)}
-	/>
-	{#if isHintShown}
-		<p
-			id={incompleteHintId}
-			class="text-subtle-1 text-xs"
-		>
-			{INCOMPLETE_HINT}
-		</p>
-	{/if}
 
 	{#if outputRows.length > 0}
 		<div class="flex min-w-0 flex-col gap-2">

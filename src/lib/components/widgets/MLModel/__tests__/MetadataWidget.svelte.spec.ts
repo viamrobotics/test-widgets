@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MetadataWidget.svelte'
+import { measureReadoutBaselines } from './fixtures/measure-readout-baselines'
 import { stageMetadata, stageMetadataError } from './fixtures/metadata-state'
 
 interface FileFixture {
@@ -109,12 +110,13 @@ describe('ML model Metadata widget', () => {
 		expect(screen.getByRole('heading', { name: 'Outputs', level: 4 })).toBeInTheDocument()
 	})
 
-	it('says None for a group with no tensors when the read succeeded', async () => {
+	it('draws one empty row for a group with no tensors', async () => {
 		stage()
 
 		renderSubject()
 
-		expect(await screen.findAllByText('None')).toHaveLength(2)
+		expect(await screen.findByRole('group', { name: 'Input' })).toHaveTextContent('-')
+		expect(screen.getByRole('group', { name: 'Output' })).toHaveTextContent('-')
 	})
 
 	it('draws a loading bar in a busy section above the groups while the first read is in flight', () => {
@@ -127,18 +129,20 @@ describe('ML model Metadata widget', () => {
 		)
 
 		expect(screen.getByRole('heading', { name: 'Inputs' })).toBeInTheDocument()
-		expect(screen.queryByText('None')).not.toBeInTheDocument()
+		expect(screen.getByRole('group', { name: 'Input' })).toHaveTextContent('-')
+		expect(screen.getByRole('group', { name: 'Output' })).toHaveTextContent('-')
 	})
 
-	it('draws no groups and no None when the read failed', async () => {
+	it('keeps both groups, each with an empty row, when the read failed', async () => {
 		stageMetadataError(new Error('model metadata unavailable'))
 
 		renderSubject()
 
 		await screen.findByRole('button', { name: 'Metadata: 1 error, show details' })
-		expect(screen.queryByRole('heading', { name: 'Inputs' })).not.toBeInTheDocument()
-		expect(screen.queryByRole('heading', { name: 'Outputs' })).not.toBeInTheDocument()
-		expect(screen.queryByText('None')).not.toBeInTheDocument()
+		expect(screen.getByRole('heading', { name: 'Inputs' })).toBeInTheDocument()
+		expect(screen.getByRole('heading', { name: 'Outputs' })).toBeInTheDocument()
+		expect(screen.getByRole('group', { name: 'Input' })).toHaveTextContent('-')
+		expect(screen.getByRole('group', { name: 'Output' })).toHaveTextContent('-')
 	})
 
 	it.each([
@@ -194,9 +198,42 @@ describe('ML model Metadata widget', () => {
 
 		renderSubject()
 
-		expect(await screen.findByText(/labels\.txt/u)).toHaveTextContent('labels.txt · Tensor value')
-		expect(screen.getByText(/axis\.txt/u)).toHaveTextContent('axis.txt · Tensor axis')
-		expect(screen.getByText(/other\.txt/u)).toHaveTextContent('other.txt · Unspecified')
+		const list = await screen.findByRole('list', { name: 'Associated files' })
+		expect(
+			within(list)
+				.getAllByRole('listitem')
+				.map((item) => item.textContent.replaceAll(/\s+/gu, ' ').trim())
+		).toEqual(['labels.txt Tensor value', 'axis.txt Tensor axis', 'other.txt Unspecified'])
+	})
+
+	it('shows the description of an associated file that has one', async () => {
+		stage({
+			outputInfo: [
+				tensor({
+					name: 'scores',
+					associatedFiles: [
+						{ name: 'labels.txt', description: 'One class per line', labelType: 1 },
+						{ name: 'axis.txt', description: '', labelType: 2 },
+					],
+				}),
+			],
+		})
+
+		renderSubject()
+
+		const [labels, axis] = await screen.findAllByRole('listitem')
+		expect(labels?.textContent).toContain('One class per line')
+		expect(labels?.childElementCount).toBe(2)
+		expect(axis?.childElementCount).toBe(1)
+	})
+
+	it('draws an empty row for a tensor with no associated files', async () => {
+		stage({ inputInfo: [tensor({ name: 'image' })] })
+
+		renderSubject()
+
+		expect(await screen.findByRole('group', { name: 'Associated files' })).toHaveTextContent('-')
+		expect(screen.queryByRole('list', { name: 'Associated files' })).not.toBeInTheDocument()
 	})
 
 	it('reads once, with no polling', () => {
@@ -219,6 +256,23 @@ describe('ML model Metadata widget', () => {
 })
 
 describe('ML model Metadata widget in a pane', () => {
+	it.each([
+		{ description: 'RGB', isWrapped: false },
+		{ description: 'One RGB frame from the camera. '.repeat(3), isWrapped: true },
+	])(
+		'draws a wrapped readout label on the first baseline of its value, wrapped: $isWrapped',
+		async ({ description, isWrapped }) => {
+			stage({ description })
+
+			await renderInPane(Subject)
+			const readout = await screen.findByRole('group', { name: 'Description' })
+			const { offset, lineCount } = measureReadoutBaselines(readout)
+
+			expect(lineCount > 1).toBe(isWrapped)
+			expect(offset).toBeLessThanOrEqual(1)
+		}
+	)
+
 	it('keeps the root and the pane within the pane width', async () => {
 		stage({
 			name: 'a-very-long-model-name-without-any-breaks-at-all-to-wrap',
