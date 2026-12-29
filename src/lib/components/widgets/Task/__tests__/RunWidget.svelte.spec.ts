@@ -191,7 +191,7 @@ describe('Task Run widget', () => {
 		await browserUserEvent.keyboard('x')
 		await pressRun()
 
-		expect(mutationCalls('run')).toHaveLength(1)
+		expect(mutationCalls()).toHaveLength(1)
 		expect(screen.getByRole('button', { name: ONE_ERROR })).toBeInTheDocument()
 	})
 })
