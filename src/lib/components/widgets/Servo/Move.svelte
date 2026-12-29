@@ -76,13 +76,6 @@
 
 	const current = $derived(currentPosition === undefined ? undefined : `${currentPosition}°`)
 
-	// The reset button holds the width of the longer limit, so a live angle never moves the row.
-	const longestAngle = $derived.by(() => {
-		const lowestText = `${min}°`
-		const highestText = `${max}°`
-		return lowestText.length > highestText.length ? lowestText : highestText
-	})
-
 	function clamp(angle: number) {
 		return Math.min(Math.max(angle, min), max)
 	}
@@ -133,7 +126,6 @@
 						icon: mdiBackupRestore,
 						label: `Reset angle to ${current ?? '-'}`,
 						text: current ?? '-',
-						longestText: longestAngle,
 						disabled: !isEdited || current === undefined,
 						onclick: () => {
 							edited = undefined
