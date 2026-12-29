@@ -62,7 +62,7 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 			isBusy={motion.isBusy}
 		/>
 	{/if}
-	<div class="mt-auto flex items-center gap-2">
+	<div class="mt-auto flex">
 		<button
 			class="button button-compact"
 			type="button"
@@ -76,6 +76,5 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 			/>
 			Refresh
 		</button>
-		<span class="text-subtle-2 text-xs">Position is read once. Refresh to read it again.</span>
 	</div>
 </ApiSection>
