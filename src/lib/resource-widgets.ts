@@ -322,7 +322,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			playStream: {
 				component: AudioOutput.PlayStream,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
 			},
 			getProperties: {
 				component: AudioOutput.GetProperties,

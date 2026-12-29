@@ -153,10 +153,10 @@ Plays the microphone through the browser while it runs, using `getAudio`, and dr
 			>
 				<div class="grid grid-cols-1 gap-2 @2xl:grid-cols-2 @2xl:gap-x-4">
 					<div class="flex min-w-0 flex-col gap-2 @2xl:col-start-1">
-						<div class="flex min-w-0 items-center gap-2">
+						<div class="field-row min-w-0">
 							<span
 								id={codecLabelId}
-								class="control-label flex min-h-6 shrink-0 items-center"
+								class="control-label shrink-0"
 							>
 								Codec
 							</span>

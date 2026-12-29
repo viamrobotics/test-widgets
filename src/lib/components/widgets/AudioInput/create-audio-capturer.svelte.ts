@@ -4,7 +4,7 @@ import { toError } from '#lib/to-error.js'
 import type { AudioFormat } from './audio-format.ts'
 
 /** The fields of one returned chunk, without its audio bytes. */
-export interface CaptureChunk {
+interface CaptureChunk {
 	sequence: number
 	byteLength: number
 	startTimeNs: bigint
@@ -21,8 +21,8 @@ export function createAudioCapturer(client: { current: AudioSource | undefined }
 	let captureError = $state<Error | null>(null)
 	let captureTotalBytes = $state(0)
 	let captureAudioInfo = $state.raw<AudioFormat>()
-	// Appended to in place, since a long capture returns thousands of chunks.
-	const captureChunks = $state<CaptureChunk[]>([])
+	let captureChunkCount = $state(0)
+	let captureLastChunk = $state.raw<CaptureChunk>()
 	let captureDownloadUrl = $state<string>()
 	let captureAbortController = $state.raw<AbortController>()
 
@@ -46,7 +46,8 @@ export function createAudioCapturer(client: { current: AudioSource | undefined }
 		captureError = null
 		captureTotalBytes = 0
 		captureAudioInfo = undefined
-		captureChunks.length = 0
+		captureChunkCount = 0
+		captureLastChunk = undefined
 
 		if (captureDownloadUrl) {
 			URL.revokeObjectURL(captureDownloadUrl)
@@ -70,18 +71,19 @@ export function createAudioCapturer(client: { current: AudioSource | undefined }
 			for await (const chunk of stream) {
 				chunks.push(chunk.audioData)
 				captureTotalBytes += chunk.audioData.byteLength
-				if (captureChunks.length === 0 && chunk.audioInfo) {
+				if (captureChunkCount === 0 && chunk.audioInfo) {
 					const { codec: chunkCodec, sampleRateHz, numChannels } = chunk.audioInfo
 					captureAudioInfo = { codec: chunkCodec, sampleRateHz, numChannels }
 				}
 
-				captureChunks.push({
+				captureChunkCount += 1
+				captureLastChunk = {
 					sequence: chunk.sequence,
 					byteLength: chunk.audioData.byteLength,
 					startTimeNs: chunk.startTimeNs,
 					endTimeNs: chunk.endTimeNs,
 					requestID: chunk.requestID,
-				})
+				}
 			}
 
 			captureStatus = 'done'
@@ -133,17 +135,13 @@ export function createAudioCapturer(client: { current: AudioSource | undefined }
 			return captureTotalBytes
 		},
 		get chunkCount() {
-			return captureChunks.length
+			return captureChunkCount
 		},
 		get audioInfo() {
 			return captureAudioInfo
 		},
-		// Oldest first.
-		get chunks(): readonly CaptureChunk[] {
-			return captureChunks
-		},
 		get lastChunk() {
-			return captureChunks.at(-1)
+			return captureLastChunk
 		},
 		get codec() {
 			return captureCodec

@@ -105,14 +105,6 @@ describe('Audio output Play widget', () => {
 		)
 	})
 
-	it('shows the unsupported file hint', async () => {
-		renderSubject()
-
-		await chooseFile(textFile())
-
-		expect(screen.getByText('Unsupported audio format')).toBeVisible()
-	})
-
 	it('holds Play back for an unsupported file', async () => {
 		renderSubject()
 
@@ -154,7 +146,7 @@ describe('Audio output Play widget', () => {
 		})
 	})
 
-	it('shows the Sample rate error after blur and hides it again on focus', async () => {
+	it('keeps the Sample rate error on focus until the value is valid', async () => {
 		renderSubject()
 		await userEvent.clear(sampleRateField())
 		await userEvent.tab()
@@ -163,6 +155,10 @@ describe('Audio output Play widget', () => {
 		expect(sampleRateField()).toHaveAccessibleDescription(expect.stringContaining(COUNT_HINT))
 
 		await userEvent.click(sampleRateField())
+
+		expect(sampleRateField()).toBeInvalid()
+
+		await userEvent.type(sampleRateField(), '22050')
 
 		expect(sampleRateField()).not.toBeInvalid()
 	})

@@ -141,7 +141,7 @@ describe('PlayFile', () => {
 		expectHeldBack(playButton(), 'Choose a file in a supported audio format.')
 	})
 
-	it("shows an unsupported file's message under the file field, which names it", async () => {
+	it("describes the file field with an unsupported file's message", async () => {
 		renderSubject()
 
 		await chooseFile(textFile())
@@ -149,8 +149,6 @@ describe('PlayFile', () => {
 		expect(screen.getByLabelText('Audio file')).toHaveAccessibleDescription(
 			'Unsupported audio format'
 		)
-
-		expect(screen.getByText('Unsupported audio format')).toBeVisible()
 	})
 
 	it('draws no unsupported format message for a supported file', async () => {

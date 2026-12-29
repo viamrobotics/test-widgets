@@ -13,18 +13,19 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 <script lang="ts">
 	import { mdiDownload, mdiPlayCircleOutline, mdiStopCircleOutline } from '@mdi/js'
 	import { NumberField, Select, TextField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { AudioInClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import { BYTES_PER_KIBIBYTE, DEFAULT_CODEC } from './audio-input-defaults'
-	import { type CaptureChunk, createAudioCapturer } from './create-audio-capturer.svelte.ts'
+	import { createAudioCapturer } from './create-audio-capturer.svelte.ts'
 
 	interface Props {
 		partID: string
@@ -45,9 +46,7 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 	const capture = createAudioCapturer(client)
 
 	const idPrefix = $props.id()
-	const durationHintId = `${idPrefix}-duration`
-	const timestampHintId = `${idPrefix}-timestamp`
-	const chunksLabelId = `${idPrefix}-chunks`
+	const captureLabelId = `${idPrefix}-capture`
 	const fieldReasonId = `${idPrefix}-field-reason`
 
 	let pickedCodec = $state('')
@@ -105,11 +104,6 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 	const info = $derived(capture.audioInfo)
 	const lastChunk = $derived(capture.lastChunk)
 	const endTimestampText = $derived(lastChunk && String(lastChunk.endTimeNs))
-	function chunkText(chunk: CaptureChunk) {
-		const times = `${chunk.startTimeNs} to ${chunk.endTimeNs} ns`
-		const request = chunk.requestID === '' ? '' : `, request ${chunk.requestID}`
-		return `Sequence ${chunk.sequence}: ${chunk.byteLength} B, ${times}${request}`
-	}
 
 	const hasReadouts = $derived(capture.status !== 'idle')
 
@@ -127,7 +121,7 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 	queries={[propertiesQuery]}
 	mutations={[capture]}
 >
-	<div class="field-grid w-full gap-y-1">
+	<div class="field-grid w-full gap-y-2">
 		<Select
 			bind:value={() => selectedCodec, setCodec}
 			label="Codec"
@@ -135,44 +129,41 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 			aria-disabled={fieldAriaDisabled}
 			aria-describedby={fieldReasonDescription}
 		/>
-		<NumberField
-			bind:value={duration}
-			label="Duration"
-			hint="0 streams until stopped"
-			suffix="s"
-			min={0}
-			clearable
-			readonly={isStreaming}
+		<FieldMessage
+			message={validDuration === undefined ? DURATION_HINT : undefined}
 			state={validDuration === undefined ? 'error' : undefined}
-			aria-disabled={fieldAriaDisabled}
-			aria-describedby={validDuration === undefined ? durationHintId : fieldReasonDescription}
-		/>
-		{#if validDuration === undefined}
-			<Hint
-				id={durationHintId}
-				state="error"
-			>
-				{DURATION_HINT}
-			</Hint>
-		{/if}
-		<TextField
-			bind:value={previousTimestamp}
-			label="Previous timestamp"
-			hint="In nanoseconds (ns). Empty starts from the beginning."
-			placeholder="ns"
-			readonly={isStreaming}
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={duration}
+					label="Duration"
+					hint="0 streams until stopped"
+					suffix="s"
+					min={0}
+					clearable
+					readonly={isStreaming}
+					state={validDuration === undefined ? 'error' : undefined}
+					aria-disabled={fieldAriaDisabled}
+					aria-describedby={field['aria-describedby'] ?? fieldReasonDescription}
+				/>
+			{/snippet}
+		</FieldMessage>
+		<FieldMessage
+			message={parsedTimestamp === undefined ? TIMESTAMP_HINT : undefined}
 			state={parsedTimestamp === undefined ? 'error' : undefined}
-			aria-disabled={fieldAriaDisabled}
-			aria-describedby={parsedTimestamp === undefined ? timestampHintId : fieldReasonDescription}
-		/>
-		{#if parsedTimestamp === undefined}
-			<Hint
-				id={timestampHintId}
-				state="error"
-			>
-				{TIMESTAMP_HINT}
-			</Hint>
-		{/if}
+		>
+			{#snippet children(field)}
+				<TextField
+					bind:value={previousTimestamp}
+					label="Previous timestamp"
+					suffix="ns"
+					readonly={isStreaming}
+					state={parsedTimestamp === undefined ? 'error' : undefined}
+					aria-disabled={fieldAriaDisabled}
+					aria-describedby={field['aria-describedby'] ?? fieldReasonDescription}
+				/>
+			{/snippet}
+		</FieldMessage>
 		{#if fieldHeldBackReason !== undefined}
 			<span
 				id={fieldReasonId}
@@ -186,7 +177,10 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 			<HeldBack reason={isStreaming ? undefined : blockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						class="button button-dark button-compact"
+						class={[
+							'button button-compact',
+							isStreaming ? 'button-danger button-outline' : 'button-dark',
+						]}
 						type="button"
 						{...heldBack}
 						onclick={isStreaming ? capture.stop : startCapture}
@@ -205,10 +199,16 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 
 	{#if hasReadouts}
 		<div
-			aria-label="Capture"
+			aria-labelledby={captureLabelId}
 			class="field-grid gap-y-1"
 			role="group"
 		>
+			<span
+				id={captureLabelId}
+				class="text-xs font-semibold"
+			>
+				Capture
+			</span>
 			<ReadoutRow
 				label="Captured"
 				value={kilobytesText}
@@ -269,29 +269,6 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 				{/if}
 			</ReadoutRow>
 		</div>
-		{#if capture.chunks.length > 0}
-			<div class="flex flex-col gap-1">
-				<span
-					id={chunksLabelId}
-					class="text-xs font-semibold"
-				>
-					Returned chunks
-				</span>
-				<!-- A long capture returns many chunks, so the list scrolls. Focus lets a keyboard reach it. -->
-				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<ol
-					aria-labelledby={chunksLabelId}
-					class="font-roboto-mono flex max-h-40 min-w-0 flex-col gap-1 overflow-y-auto text-xs"
-					tabindex="0"
-				>
-					{#each capture.chunks as chunk (chunk)}
-						<li class="min-w-0 break-words">
-							{chunkText(chunk)}
-						</li>
-					{/each}
-				</ol>
-			</div>
-		{/if}
 	{/if}
 
 	{#if capture.downloadUrl && !isStreaming}

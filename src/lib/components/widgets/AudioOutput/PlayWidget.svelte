@@ -5,10 +5,11 @@ Plays a chosen audio file through the speaker with `play`, with a codec, sample 
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { FileField, NumberField, Select } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { AudioOutClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
@@ -45,11 +46,6 @@ Plays a chosen audio file through the speaker with `play`, with a codec, sample 
 			return readError
 		},
 	}
-
-	const idPrefix = $props.id()
-	const fileHintId = `${idPrefix}-file`
-	const sampleRateHintId = `${idPrefix}-sample-rate`
-	const numChannelsHintId = `${idPrefix}-channels`
 
 	let readError = $state<Error | null>(null)
 	let files = $state.raw<File[]>([])
@@ -173,65 +169,60 @@ Plays a chosen audio file through the speaker with `play`, with a codec, sample 
 	mutations={[player, reader]}
 >
 	<div class="field-grid w-full gap-y-2">
-		<FileField
-			bind:value={() => files, setFiles}
-			label="Audio file"
-			clearLabel="Clear audio file"
-			{accept}
+		<FieldMessage
+			message={isFileInvalid ? 'Unsupported audio format' : undefined}
 			state={isFileInvalid ? 'error' : undefined}
-			aria-describedby={isFileInvalid ? fileHintId : undefined}
-		/>
-		{#if isFileInvalid}
-			<Hint
-				id={fileHintId}
-				state="error"
-			>
-				Unsupported audio format
-			</Hint>
-		{/if}
+		>
+			{#snippet children(field)}
+				<FileField
+					bind:value={() => files, setFiles}
+					label="Audio file"
+					clearLabel="Clear audio file"
+					{accept}
+					state={isFileInvalid ? 'error' : undefined}
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
 		<Select
 			bind:value={() => selectedCodec, setCodec}
 			label="Codec"
 			items={codecItems}
 		/>
-		<NumberField
-			bind:value={() => selectedSampleRateHz, setSampleRate}
-			label="Sample rate"
-			suffix="Hz"
-			min={1}
+		<FieldMessage
+			message={isSampleRateErrorShown ? COUNT_HINT : undefined}
 			state={isSampleRateErrorShown ? 'error' : undefined}
-			clearable
-			aria-describedby={isSampleRateErrorShown ? sampleRateHintId : undefined}
-			onfocus={() => (hasLeftSampleRate = false)}
-			onblur={() => (hasLeftSampleRate = true)}
-		/>
-		{#if isSampleRateErrorShown}
-			<Hint
-				id={sampleRateHintId}
-				state="error"
-			>
-				{COUNT_HINT}
-			</Hint>
-		{/if}
-		<NumberField
-			bind:value={() => selectedNumChannels, setNumChannels}
-			label="Channels"
-			min={1}
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={() => selectedSampleRateHz, setSampleRate}
+					label="Sample rate"
+					suffix="Hz"
+					min={1}
+					state={isSampleRateErrorShown ? 'error' : undefined}
+					clearable
+					onblur={() => (hasLeftSampleRate = true)}
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
+		<FieldMessage
+			message={isNumChannelsErrorShown ? COUNT_HINT : undefined}
 			state={isNumChannelsErrorShown ? 'error' : undefined}
-			clearable
-			aria-describedby={isNumChannelsErrorShown ? numChannelsHintId : undefined}
-			onfocus={() => (hasLeftNumChannels = false)}
-			onblur={() => (hasLeftNumChannels = true)}
-		/>
-		{#if isNumChannelsErrorShown}
-			<Hint
-				id={numChannelsHintId}
-				state="error"
-			>
-				{COUNT_HINT}
-			</Hint>
-		{/if}
-		<div class="flex">
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={() => selectedNumChannels, setNumChannels}
+					label="Channels"
+					min={1}
+					state={isNumChannelsErrorShown ? 'error' : undefined}
+					clearable
+					onblur={() => (hasLeftNumChannels = true)}
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
+		<div class="flex justify-end">
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button

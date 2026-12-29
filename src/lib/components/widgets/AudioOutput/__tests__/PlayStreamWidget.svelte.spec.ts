@@ -355,12 +355,11 @@ describe('AudioOutput PlayStream widget', () => {
 		expect(playStream).not.toHaveBeenCalled()
 	})
 
-	it('shows the unsupported file message once', async () => {
+	it('describes the file field with the unsupported file message', async () => {
 		renderSubject()
 
 		await chooseStreamFile(new File([audioBytes], 'notes.txt', { type: 'text/plain' }))
 
-		expect(screen.getAllByText('Unsupported audio format')).toHaveLength(1)
 		expect(screen.getByLabelText('Audio file')).toHaveAccessibleDescription(
 			'Unsupported audio format'
 		)
@@ -380,7 +379,7 @@ describe('AudioOutput PlayStream widget', () => {
 
 		await userEvent.clear(sampleRateField())
 
-		expect(screen.getByText('Choose an audio file to stream')).toBeInTheDocument()
+		expectHeldBack(startButton(), 'Choose an audio file to stream')
 		expect(sampleRateField()).toHaveAccessibleDescription(expect.stringContaining(COUNT_HINT))
 	})
 
@@ -408,7 +407,6 @@ describe('AudioOutput PlayStream widget', () => {
 		await userEvent.clear(channelsField())
 		await userEvent.type(channelsField(), '2')
 
-		expect(screen.getByText(MICROPHONE_FORMAT_MESSAGE)).toBeInTheDocument()
 		expectHeldBack(startButton(), MICROPHONE_FORMAT_MESSAGE)
 	})
 

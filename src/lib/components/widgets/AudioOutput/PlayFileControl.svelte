@@ -5,11 +5,12 @@ Plays a chosen audio file through the speaker with `play`, at the sample rate an
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { FileField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { AudioOutClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -46,8 +47,6 @@ Plays a chosen audio file through the speaker with `play`, at the sample rate an
 			return readError
 		},
 	}
-
-	const fileHintId = $props.id()
 
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [propertiesQuery],
@@ -126,25 +125,22 @@ Plays a chosen audio file through the speaker with `play`, at the sample rate an
 			{sectionErrors}
 		>
 			<div class="flex min-w-0 flex-col gap-2">
-				<div class="flex flex-col gap-1">
-					<FileField
-						bind:value={() => files, setFiles}
-						label="Audio file"
-						clearLabel="Clear audio file"
-						{accept}
-						state={isFileInvalid ? 'error' : undefined}
-						aria-describedby={isFileInvalid ? fileHintId : undefined}
-					/>
-					{#if isFileInvalid}
-						<Hint
-							id={fileHintId}
-							state="error"
-						>
-							Unsupported audio format
-						</Hint>
-					{/if}
-				</div>
-				<div class="flex">
+				<FieldMessage
+					message={isFileInvalid ? 'Unsupported audio format' : undefined}
+					state={isFileInvalid ? 'error' : undefined}
+				>
+					{#snippet children(field)}
+						<FileField
+							bind:value={() => files, setFiles}
+							label="Audio file"
+							clearLabel="Clear audio file"
+							{accept}
+							state={isFileInvalid ? 'error' : undefined}
+							{...field}
+						/>
+					{/snippet}
+				</FieldMessage>
+				<div class="flex justify-end">
 					<HeldBack reason={blockedReason}>
 						{#snippet children(heldBack)}
 							<button

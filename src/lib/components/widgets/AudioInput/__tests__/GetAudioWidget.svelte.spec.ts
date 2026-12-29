@@ -235,44 +235,6 @@ describe('Audio input GetAudio widget', () => {
 			)
 	})
 
-	it('lists every chunk the method returned, oldest first', async () => {
-		stubGetAudio(() =>
-			(async function* () {
-				yield makeChunk(new Uint8Array(512), {
-					sequence: 1,
-					requestID: 'request-1',
-					startTimeNs: 100n,
-					endTimeNs: 200n,
-				})
-
-				yield makeChunk(new Uint8Array(256), { sequence: 2, startTimeNs: 200n, endTimeNs: 300n })
-				yield makeChunk(new Uint8Array(128), { sequence: 3, startTimeNs: 300n, endTimeNs: 400n })
-			})()
-		)
-
-		renderSubject()
-
-		await userEvent.click(startButton())
-
-		const list = await screen.findByRole('list', { name: 'Returned chunks' })
-		await expect.poll(() => within(list).queryAllByRole('listitem').length).toBe(3)
-		expect(
-			within(list)
-				.getAllByRole('listitem')
-				.map((item) => item.textContent.trim())
-		).toEqual([
-			'Sequence 1: 512 B, 100 to 200 ns, request request-1',
-			'Sequence 2: 256 B, 200 to 300 ns',
-			'Sequence 3: 128 B, 300 to 400 ns',
-		])
-	})
-
-	it('lists no chunks before the method returns one', () => {
-		renderSubject()
-
-		expect(screen.queryByRole('list', { name: 'Returned chunks' })).not.toBeInTheDocument()
-	})
-
 	it('says the capture failed when the stream throws', async () => {
 		const getAudio = stubGetAudio(() =>
 			(async function* () {
@@ -476,7 +438,8 @@ describe('Audio input GetAudio widget', () => {
 
 		renderSubject()
 		await userEvent.click(startButton())
-		await screen.findByRole('list', { name: 'Returned chunks' })
+		await screen.findByRole('group', { name: 'Capture' })
+		await expect.poll(() => readout('Capture', 'Chunks')).toBe('1')
 
 		await userEvent.click(await screen.findByRole('button', { name: 'Stop' }))
 
