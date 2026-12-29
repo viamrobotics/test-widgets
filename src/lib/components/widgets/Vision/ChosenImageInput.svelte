@@ -128,7 +128,13 @@
 
 	{@render children?.()}
 
-	<div class="flex justify-end">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				{isFailure}
+			/>
+		</div>
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -151,8 +157,4 @@
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={statusText}
-		{isFailure}
-	/>
 </div>

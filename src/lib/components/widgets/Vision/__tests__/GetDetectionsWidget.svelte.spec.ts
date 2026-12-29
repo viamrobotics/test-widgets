@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Detection } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
@@ -150,5 +151,16 @@ describe('GetDetections widget in a 320 px pane', () => {
 		expect(box.top - shown.top).toBeCloseTo(60 * scale, 0)
 		expect(box.width).toBeCloseTo(200 * scale, 0)
 		expect(box.height).toBeCloseTo(150 * scale, 0)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		const { container } = await renderInPane(Subject)
+		await execute(container)
+		await mutationCall('getDetections').reject(new Error('no model'))
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Get detections failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), executeButton())).toBe(true)
 	})
 })

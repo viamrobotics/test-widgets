@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Classification } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -162,5 +164,17 @@ describe('GetClassifications widget', () => {
 		)
 
 		expect(screen.getByText(/model failed to load/iu)).toBeInTheDocument()
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		const { container } = await renderInPane(Subject)
+		await chooseImage(container)
+		await userEvent.click(executeButton())
+		await mutationCall('getClassifications').reject(new Error('no model'))
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Get classifications failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), executeButton())).toBe(true)
 	})
 })

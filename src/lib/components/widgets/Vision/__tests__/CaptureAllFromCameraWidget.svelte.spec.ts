@@ -19,6 +19,8 @@ import {
 	VisionClient,
 } from '@viamrobotics/sdk'
 import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	holdRefetches,
 	queryRequest,
@@ -559,5 +561,16 @@ describe('CaptureAllFromCamera widget', () => {
 		expect(screen.getByRole('group', { name: 'Detections' })).toBeInTheDocument()
 		expect(screen.queryByRole('group', { name: 'Classifications' })).not.toBeInTheDocument()
 		expect(screen.queryByRole('group', { name: 'Objects' })).not.toBeInTheDocument()
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		stageQuery(VisionClient, METHOD, { error: new Error('no camera') })
+		await renderInPane(Subject)
+		await userEvent.click(captureButton())
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Capture failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), captureButton())).toBe(true)
 	})
 })

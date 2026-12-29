@@ -220,7 +220,13 @@ Captures one frame from a camera through the vision service on a button press, u
 			/>
 		</div>
 
-		<div class="flex justify-end">
+		<div class="flex items-center gap-2">
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={statusText}
+					isFailure={!captureQuery.isFetching && hasLastCaptureFailed}
+				/>
+			</div>
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
@@ -238,10 +244,6 @@ Captures one frame from a camera through the vision service on a button press, u
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={!captureQuery.isFetching && hasLastCaptureFailed}
-		/>
 	</div>
 
 	{#if image}

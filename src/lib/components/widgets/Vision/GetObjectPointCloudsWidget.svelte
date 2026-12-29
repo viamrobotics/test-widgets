@@ -72,8 +72,8 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 	)
 
 	const statusText = $derived.by(() => {
-		if (isGettingObjects) return 'Getting object point clouds.'
-		return hasLastFetchFailed ? 'Get object point clouds failed' : ''
+		if (isGettingObjects) return 'Fetching.'
+		return hasLastFetchFailed ? 'Fetch failed' : ''
 	})
 
 	// The button stays focusable while a fetch is in flight, so a press then is dropped here.
@@ -104,7 +104,13 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 		{#if cameraName === undefined}
 			<CameraSelect choice={cameraChoice} />
 		{/if}
-		<div class="flex justify-end">
+		<div class="flex items-center gap-2">
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={statusText}
+					isFailure={!isGettingObjects && hasLastFetchFailed}
+				/>
+			</div>
 			<HeldBack reason={isGettingObjects ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
@@ -122,10 +128,6 @@ Fetches the objects the vision service segmented from a camera's point cloud and
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={!isGettingObjects && hasLastFetchFailed}
-		/>
 	</div>
 
 	<ObjectList
