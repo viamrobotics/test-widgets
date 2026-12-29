@@ -1,5 +1,143 @@
 # @viamrobotics/test-widgets
 
+## 1.6.0
+
+### Minor Changes
+
+- 9cb9720: The error indicator opens a panel that lists every error with a copy button.
+- 62831a9: Deprecates the `api` prop of `Section.Method` in favor of `Section.Docs`.
+- 78de770: `CustomControlWidget` takes an optional `model` prop that names its heading.
+- 9cb9720: Requires `@viamrobotics/prime-controls` 0.14, `@viamrobotics/prime-ui` 0.12, and `@viamrobotics/tailwind-config` 1.17 as peers.
+- 78de770: `Discovery.ResourcePreview` has a button that copies every chosen config.
+- 9cb9720: Every pose editor field has a reset button that shows its live value.
+
+### Patch Changes
+
+- a4c7ba8: The fetch buttons in `Camera.GetImages`, `Camera.GetPointCloud`, and `Slam.GetPointCloudMap` sit at the right.
+- 7008ced: Movement sensor velocity and acceleration show X, Y, and Z on one row, with the unit in the label.
+- 1700f9e: `Arm.Joints` always shows Home, held back until a home position is set.
+- a75e8e9: Stop buttons sit at the right of their widget and say when a stop fails.
+- 633d581: The Motor zero buttons read "Set as zero", as in Encoder.
+- 7635a38: `Slam.GetPosition` shows each vector on one row, with dashes until the first reply.
+- 861e2a3: `Arm.GetEndPosition` and the `Arm.Jog` world position show X, Y, and Z on one row, with the unit in the label.
+- 9cb9720: Inline buttons share one compact size.
+- 7008ced: `MovementSensor.GetReadings` offers no copy button when there are no readings.
+- f5947eb: `AudioInput.GetAudio` and the `AudioOutput` play widgets show progress and failures beside the button.
+- a75e8e9: The `Board.PowerMode` confirm button names the Offline deep duration.
+- f4060d4: Base input messages open in a tooltip below the field.
+- a4c7ba8: Camera widgets and `Slam.GetPointCloudMap` leave 8 px between their parts.
+- 9cb9720: Refresh icons have a tooltip.
+- 6fae3ed: `ChatModel.Chat` and `ChatModel.Adapters` show their status beside the buttons.
+- ce09122: `InputController.TriggerEvent` input messages open in tooltips, one for each field.
+- 1fce118: `Gantry.QuickMove` marks each axis when its length is unknown, and one Refresh button reads positions and lengths.
+- a75e8e9: Pose reset buttons take the width of the longest live value in their group.
+- fd95795: Servo widgets use the same spacing as the other widgets.
+- 827c857: The lines in `PowerSensor.ReadingHistory` start at the same point.
+- 5c1fa1e: The `Gripper.GoToInputs` reset buttons show the live value.
+- 1fce118: The `Gantry.MoveToPosition` reset buttons show the live position.
+- a4c7ba8: `Camera.GetPointCloud` and `Slam.GetPointCloudMap` no longer offer picture-in-picture.
+- 1fce118: Gantry input messages open in a tooltip below the field.
+- ce09122: The web gamepad badge has a "Gamepad" label.
+- 5cff03a: A failed copy or paste shows a red clipboard icon, also on the copy button of an inline error line.
+- 13a07c8: Invalid JSON in `DoCommand`, `Task.Run`, and `Motion.Move` shows in the error indicator.
+- 9cb9720: Control headings show a plain title with no docs link.
+- b1d8625: `AudioInput.GetAudio` no longer lists every returned chunk, and its totals have a "Capture" heading.
+- ce09122: `InputController.GetEvents` values fill the row and keep their width.
+- 78de770: The loading bars in `Discovery.ResourcePreview` no longer move the content.
+- 1edcebd: `Slam.MoveOnMap` and `Slam.GetInternalState` show progress and failures beside the button.
+- d1b9da1: `MLModel.Infer` input messages open in tooltips, and format notes sit in info icons.
+- e24a69d: `Gantry.MoveToPosition` says when a move fails.
+- b1d8625: `AudioInput.GetAudio`, `AudioOutput.Play`, `AudioOutput.PlayStream`, and `AudioOutput.PlayFile` show input errors in tooltips.
+- 080b158: Reset fields in `Gantry.MoveToPosition` replaces Set fields to current and also resets speeds.
+- c9dbab0: Units in labels are in parentheses, as in "Linear (mm/s)".
+- 1fce118: `Gantry.GetPosition` and `Gantry.GetLengths` show an empty first row until the first reply.
+- 861e2a3: The Move arm button sits at the right.
+- a4c7ba8: `Camera.GetPointCloud` and `Slam.GetPointCloudMap` show an empty viewer before the first point cloud.
+- d1b9da1: `MLModel.Infer` shows its status beside Execute.
+- 6fae3ed: The operations and sessions header keeps its height when the first round trip arrives.
+- fd95795: Servo input messages open in a tooltip below the field.
+- 85333fb: Board control headings are plural: Pins, Analog readers, and Digital interrupts.
+- b1d8625: `AudioInput.GetAudio` fields are 8 px apart.
+- 827c857: Encoder resets show their status beside the button.
+- 7635a38: `Slam.Map` shows only a Retry button in the map when its properties fail to load.
+- d1b9da1: ML model labels line up with the first line of a wrapping value.
+- d1b9da1: `MLModel.Metadata` shows "-" for inputs and outputs until they arrive.
+- 13a07c8: `Motion.Move` has its Refresh frames button in the heading.
+- 57a59f3: `Vision.GetClassifications`, `Vision.GetClassificationsFromCamera`, and `Vision.GetDetections` show input errors in tooltips.
+- 861e2a3: The `Arm.Joints` Zero and Home buttons start with the words "Hold to move to".
+- aaa73ec: `Gantry.QuickMove` reads the position before each move, so a jog no longer sends another axis to an old position.
+- 7008ced: Movement sensor widgets use the same spacing as the other widgets.
+- 080b158: `Gantry.MoveToPosition` follows the live position, so its Refresh button is gone.
+- 9cb9720: Empty readings show a dash in place of a message.
+- 7008ced: The movement sensor map has a smaller panel that closes, without the latitude, longitude, and Center controls.
+- 5a72b3f: An input message is centered under the input, not under its label and input together.
+- f4060d4: Base widgets use the same spacing as the other widgets.
+- a75e8e9: Arm, Board, Button, Gantry, Gripper, StateMachine, and Task widgets show their status on the row of the button.
+- 861e2a3: Arm widgets use the same spacing as the other widgets.
+- 57a59f3: The vision legend lines its counts up at the right edge.
+- 7635a38: `Slam.GetProperties` and `Slam.Map` leave 8 px under their headings.
+- cbd8459: The motor hold buttons start with the words "Hold to move".
+- 1fce118: Gantry widgets use the same spacing as the other widgets.
+- 668fdcd: Vision widgets with a Capture, Execute, or fetch button show progress and failures beside it.
+- 1d65d44: The catalog sizes for `Arm.MoveToPosition` and `Motion.Move` now allow any width.
+- 78de770: `Discovery.DiscoverResources` shows its status beside the button, with progress dots while it runs.
+- 57a59f3: Camera, Return, and Count in the vision widgets fill the width and share one label column.
+- b1d8625: `AudioInput.GetAudio` and `AudioOutput.PlayStream` draw Stop in red.
+- f4060d4: `Base.SetVelocity` keeps X, Y, and Z on one row at every width, with the unit in the label.
+- 827c857: `Sensor.GetReadings` shows "-" until its first readings arrive.
+- cbd8459: Motor input messages open in a tooltip below the field.
+- ce09122: `InputController.GetEvents` shows the time of each event at the right edge.
+- b1d8625: `AudioOutput.PlayStream` no longer prints what the form still needs under its fields.
+- 6fae3ed: Stop in `ChatModel.Chat` is red.
+- 85333fb: Board input messages open in a tooltip below the field.
+- 861e2a3: `Arm.Joints` and `Arm.MoveToPosition` say when a move failed.
+- 861e2a3: `Arm.GetJointPositions` shows an empty first row until the first reply.
+- 0888986: `Camera.GetImages`, `Camera.GetPointCloud`, and `Slam.GetPointCloudMap` show fetch progress and failures beside the button.
+- 5cff03a: A jog dropped because another move was running says "Not sent" under its own row, not as a failure.
+- cbd8459: `Motor.GetProperties` reads "Supported" or "Not supported", not "Yes" or "No".
+- 7635a38: `Slam.MoveOnMap` puts Execute and STOP at the right and fills the width with its fields.
+- 861e2a3: `Arm.GetProperties` reads "Supported" or "Not supported", not "Yes" or "No".
+- 13a07c8: Task and Motion widgets use the same spacing as the other widgets.
+- 5a72b3f: An open input message stays open when the field is clicked.
+- fd95795: `Servo.Move` shows progress dots on Execute while the move is in flight.
+- 861e2a3: `Arm.MoveToPosition` says that motion planning attempts to avoid obstacles.
+- cbd8459: A motor that is not powered shows a gray dot, not a red one.
+- ca79b44: The Gripper Open and Grab buttons have open and closed gripper icons.
+- 9cb9720: Buttons with a tooltip line up with the field beside them.
+- c0f1d49: The `Servo.Move` field is labeled "Angle", which leaves more room for its value.
+- 9cb9720: The Stop button is compact and no longer uses a monospace font.
+- 827c857: Encoder and PowerSensor widgets use the same spacing as the other widgets.
+- 85333fb: Board readouts show the label beside the value.
+- 13a07c8: `DoCommand`, `Task.Run`, and `Motion.Move` show their status beside the button.
+- 85333fb: Board control headings sit closer to their fields.
+- 861e2a3: Arm input messages open in a tooltip below the field.
+- a4c7ba8: `Camera.GetProperties` lists intrinsics and named distortion parameters one per row.
+- b1d8625: The `AudioOutput` Play and Start stream buttons sit at the right, in line with the fields.
+- b1d8625: `AudioInput.GetAudio` shows "ns" as the unit of Previous timestamp.
+- 85333fb: `Board.StreamTicks` shows a red outline Stop button, and its buttons sit at the right.
+- 9cb9720: API widget headings show a plain method name with a separate docs icon.
+- 5c1fa1e: Gripper, Switch, and Button widgets use the same spacing as the other widgets.
+- 78de770: `Discovery.DiscoverResources` has one Copy JSON button for all configs.
+- cbd8459: Motor widgets use the same spacing as the other widgets.
+- f4060d4: The `Base.QuickMove` pad starts with the words "Hold to drive".
+- 6fae3ed: `ChatModel.Chat` and `ChatModel.Adapters` say when an action fails.
+- 7008ced: `MovementSensor.GetCompassHeading` draws an arrow that points along the heading.
+- d1b9da1: `MLModel.Metadata` lists associated files with their descriptions.
+- 9f11332: Motor Move shows its status beside its buttons, as "Moving" and "Moved".
+- 9cb9720: Status lines turn red when a call fails.
+- 68f1404: An empty field in Base Spin or MoveStraight says what to enter.
+- 7008ced: `MovementSensor.GetAccuracy` shows Fix quality as a readout.
+- 7008ced: Movement sensor widgets draw every row from the start, with a dash until the first value.
+- 85333fb: Analog reader and digital interrupt entries show their value beside the name.
+- fd95795: The `Servo.Move` reset button shows the live angle.
+- 57a59f3: Vision geometry values have their axis label inside the box and the unit in the group label.
+- efcc26f: The tooltip of a copy or paste button stays open after a click and says how it went.
+- fd95795: The `Servo.Move` field no longer turns red before the first read.
+- 6fae3ed: The operations and sessions panel shows one loading bar, under its heading.
+- 9cb9720: Pose, joint, and gripper input messages open in a tooltip below the field, including on a tap.
+- 7abc483: The Encoder zero control is titled "Set zero position", and the zero buttons read "Set as zero".
+- a75e8e9: Each pin, analog reader, and digital interrupt in the Board lists shows its own status.
+
 ## 1.5.2
 
 ### Patch Changes
