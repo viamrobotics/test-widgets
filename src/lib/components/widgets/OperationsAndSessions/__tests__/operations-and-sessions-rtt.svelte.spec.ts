@@ -1,3 +1,5 @@
+import '../../../../../app.css'
+
 import type { Component, ComponentProps } from 'svelte'
 
 import { QueryClient } from '@tanstack/svelte-query'
@@ -23,6 +25,8 @@ const otherHealthyMs = 40
 const pastWarningMs = 700
 
 const idleMs = 600
+
+const longestMs = 1234
 
 const state = vi.hoisted(
 	(): {
@@ -56,6 +60,12 @@ async function fetchedOnce(queryClient: QueryClient, partID = partId) {
 	return waitFor(() => {
 		expect(queryClient.getQueryState(keyFor(partID, 'getOperations'))?.status).toBe('success')
 	})
+}
+
+function headerRow() {
+	const row = screen.getByRole('heading', { level: 3 }).parentElement
+	if (row === null) throw new Error('The heading has no row')
+	return row
 }
 
 function unmeasuredPill() {
@@ -163,6 +173,24 @@ describe('OperationsAndSessions round trip time', () => {
 
 		expect(await screen.findByText(`RTT ${pastWarningMs} ms, failing`)).toHaveClass('badge-danger')
 	})
+
+	it.each([302, 672])(
+		'keeps the header height through the first round trip at %i px',
+		async (width) => {
+			state.isConnected = false
+			state.operationsDelayMs = longestMs
+			const { container } = mountWidget(activeQueryClient)
+			container.style.width = `${width}px`
+			await document.fonts.ready
+			const before = headerRow().getBoundingClientRect().height
+			state.isConnected = true
+
+			await activeQueryClient.refetchQueries({ queryKey: operationsKey })
+			await screen.findByText(`RTT ${longestMs} ms, failing`)
+
+			expect(headerRow().getBoundingClientRect().height).toBe(before)
+		}
+	)
 
 	it('does not set the time from a manual write to the operations query', async () => {
 		state.isConnected = false

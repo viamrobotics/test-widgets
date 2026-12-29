@@ -147,11 +147,16 @@ describe('OperationsAndSessions', () => {
 		expect(screen.queryByText('Ours')).not.toBeInTheDocument()
 	})
 
-	it('shows loading bars while the operations and sessions load', async () => {
+	it('shows one loading bar while the operations and sessions load', async () => {
 		await renderSubject()
 
-		expect(screen.getByRole('progressbar', { name: 'Loading operations' })).toBeInTheDocument()
-		expect(screen.getByRole('progressbar', { name: 'Loading sessions' })).toBeInTheDocument()
+		expect(await screen.findAllByRole('progressbar')).toHaveLength(1)
+	})
+
+	it('names the section after its heading', async () => {
+		await renderSubject()
+
+		expect(screen.getByRole('region', { name: 'Operations and sessions' })).toBeInTheDocument()
 	})
 
 	it('keeps the root and the pane within 320 px', async () => {

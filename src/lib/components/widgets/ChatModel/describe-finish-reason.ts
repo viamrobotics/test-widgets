@@ -7,13 +7,13 @@ export function describeFinishReason(reason: ChatFinishReason | undefined): stri
 			return 'Finished'
 		}
 		case ChatFinishReason.LENGTH: {
-			return 'Cut off at the token limit'
+			return 'Hit token limit'
 		}
 		case ChatFinishReason.TOOL_CALLS: {
-			return 'Asked to call tools'
+			return 'Asked for tools'
 		}
 		case ChatFinishReason.CONTENT_FILTER: {
-			return 'Withheld by a content filter'
+			return 'Content filtered'
 		}
 		default: {
 			return undefined

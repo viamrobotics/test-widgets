@@ -30,7 +30,7 @@ Loads a LoRA adapter with `loadAdapter`, from a local path or a URL the service 
 	let adapterName = $state('')
 	let path = $state('')
 	let baseModel = $state('')
-	let statusText = $state('')
+	let status = $state.raw<{ text: string; isFailure?: boolean }>({ text: '' })
 
 	const isBusy = $derived(loadMutation.isPending || unloadMutation.isPending)
 	const name = $derived(adapterName.trim())
@@ -48,23 +48,23 @@ Loads a LoRA adapter with `loadAdapter`, from a local path or a URL the service 
 
 	async function load() {
 		if (loadBlockedReason !== undefined) return
-		statusText = `Loading ${name}`
+		status = { text: 'Loading' }
 		try {
 			await loadMutation.mutateAsync([name, path.trim(), baseModel.trim()])
-			statusText = `Loaded ${name}`
+			status = { text: 'Loaded' }
 		} catch {
-			statusText = ''
+			status = { text: 'Load failed', isFailure: true }
 		}
 	}
 
 	async function unload() {
 		if (unloadBlockedReason !== undefined) return
-		statusText = `Unloading ${name}`
+		status = { text: 'Unloading' }
 		try {
 			await unloadMutation.mutateAsync([name])
-			statusText = `Unloaded ${name}`
+			status = { text: 'Unloaded' }
 		} catch {
-			statusText = ''
+			status = { text: 'Unload failed', isFailure: true }
 		}
 	}
 </script>
@@ -92,6 +92,12 @@ Loads a LoRA adapter with `loadAdapter`, from a local path or a URL the service 
 		placeholder="Default model"
 	/>
 	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+			/>
+		</div>
 		<HeldBack reason={loadBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -117,5 +123,4 @@ Loads a LoRA adapter with `loadAdapter`, from a local path or a URL the service 
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
 </ApiSection>

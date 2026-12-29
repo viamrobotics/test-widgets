@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Progress } from '@viamrobotics/prime-ui'
 	import { createRobotMutation, createRobotQuery, useRobotClient } from '@viamrobotics/svelte-sdk'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
@@ -69,56 +68,62 @@
 	}
 </script>
 
-<section
+<Section
 	aria-labelledby={headingId}
-	class="flex min-w-0 flex-col gap-2"
+	class="min-w-0 flex-col gap-2"
 >
 	<!-- px-0.5 holds the error indicator's 2px touch target inside the pane. -->
-	<header class="flex flex-wrap items-center gap-2 px-0.5">
-		<h3
+	<Section.Heading class="flex-wrap px-0.5">
+		<span
 			id={headingId}
-			class="text-default text-sm font-semibold"
+			class="font-mono"
 		>
 			Operations and sessions
-		</h3>
-		<RttPill rtt={roundTripTimer.current} />
-		<div class="ml-auto">
+		</span>
+		{#snippet aside()}
 			<Section.Errors
 				label="Operations and sessions"
 				errors={sectionErrors.errors}
 			/>
-		</div>
-	</header>
+			<!-- Holds the longest reading's width from the start, so a round trip never rewraps the row. -->
+			<div class="flex min-w-40">
+				<RttPill rtt={roundTripTimer.current} />
+			</div>
+		{/snippet}
+	</Section.Heading>
 
-	<div class="flex min-w-0 flex-col gap-2">
-		<h4 class="text-default text-sm font-semibold">Operations</h4>
-		{#if operationsQuery.data}
-			<OperationsTable
-				{operations}
-				{cancelOperation}
-				{pendingOperationId}
-			/>
-		{:else if operationsQuery.isLoading}
-			<Progress label="Loading operations" />
-		{/if}
-		<StatusLine
-			text={isKillFailureShown ? 'Kill failed' : ''}
-			isFailure={isKillFailureShown}
+	<Section.Body isLoading={sectionErrors.isLoading}>
+		<div class="flex min-w-0 flex-col gap-2">
+			<!-- The failure shares the heading's row, so it takes no space while blank. -->
+			<div class="flex items-center gap-2">
+				<h4 class="text-default text-sm font-semibold">Operations</h4>
+				<div class="min-w-0 flex-1">
+					<StatusLine
+						text={isKillFailureShown ? 'Kill failed' : ''}
+						isFailure={isKillFailureShown}
+					/>
+				</div>
+			</div>
+			{#if operationsQuery.data}
+				<OperationsTable
+					{operations}
+					{cancelOperation}
+					{pendingOperationId}
+				/>
+			{/if}
+		</div>
+		<div class="flex min-w-0 flex-col gap-2">
+			<h4 class="text-default text-sm font-semibold">Sessions</h4>
+			{#if sessionsQuery.data}
+				<SessionsTable
+					sessions={sessionsQuery.data}
+					ourSessionId={client.current?.sessionId}
+				/>
+			{/if}
+		</div>
+		<RefetchController
+			{refetchInterval}
+			queries={[operationsQuery, sessionsQuery]}
 		/>
-	</div>
-	<div class="flex min-w-0 flex-col gap-2">
-		<h4 class="text-default text-sm font-semibold">Sessions</h4>
-		{#if sessionsQuery.data}
-			<SessionsTable
-				sessions={sessionsQuery.data}
-				ourSessionId={client.current?.sessionId}
-			/>
-		{:else if sessionsQuery.isLoading}
-			<Progress label="Loading sessions" />
-		{/if}
-	</div>
-	<RefetchController
-		{refetchInterval}
-		queries={[operationsQuery, sessionsQuery]}
-	/>
-</section>
+	</Section.Body>
+</Section>
