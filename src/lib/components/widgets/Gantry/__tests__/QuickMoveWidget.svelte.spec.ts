@@ -6,10 +6,12 @@ import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
+	holdRefetches,
 	mutationArgs,
 	mutationCall,
 	mutationCalls,
 	queryRequest,
+	refetchCall,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
@@ -17,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../QuickMoveWidget.svelte'
+import Stop from '../StopWidget.svelte'
 
 let user: ReturnType<typeof userEvent.setup>
 
@@ -229,16 +232,16 @@ describe('Gantry QuickMove control', () => {
 		expect(mutationCalls()).toEqual([])
 	})
 
-	it('shows the speed error under the Speed field and names it as the field description', async () => {
+	it('marks the Speed field invalid and describes it with the error', async () => {
 		renderSubject()
 
 		await user.clear(screen.getByRole('spinbutton', { name: 'Speed' }))
 
-		expect(screen.getByRole('spinbutton', { name: 'Speed' })).toHaveAccessibleDescription(
+		const speed = screen.getByRole('spinbutton', { name: 'Speed' })
+		expect(speed).toBeInvalid()
+		expect(speed).toHaveAccessibleDescription(
 			expect.stringContaining('Enter a speed above 0 mm/s.')
 		)
-
-		expect(screen.getByText('Enter a speed above 0 mm/s.')).toBeVisible()
 	})
 
 	it('describes each jog button with the reason while the Speed is invalid', async () => {
@@ -292,20 +295,22 @@ describe('Gantry QuickMove control', () => {
 		])
 	})
 
-	it('warns on the axes that jogs have no upper limit when the lengths fail to load', () => {
+	it('warns on every axis that jogs have no upper limit when the lengths fail to load', () => {
 		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
 
 		renderSubject()
 
-		expect(screen.getByRole('group', { name: 'Axes' })).toHaveAccessibleDescription(
-			'Axis lengths failed to load, so jogs have no upper limit.'
-		)
+		for (const name of ['+10 mm, Axis 0', '+10 mm, Axis 1']) {
+			expect(stepper(name)).toHaveAccessibleDescription(
+				'Axis length unknown. Jogs have no upper limit.'
+			)
+		}
 	})
 
 	it('draws no upper-limit warning while the lengths are fine', () => {
 		renderSubject()
 
-		expect(screen.getByRole('group', { name: 'Axes' })).not.toHaveAccessibleDescription()
+		expect(stepper('+10 mm, Axis 0')).not.toHaveAccessibleDescription()
 	})
 
 	it("shows a failed lengths read in the section's error indicator", async () => {
@@ -317,43 +322,27 @@ describe('Gantry QuickMove control', () => {
 		expect(screen.getByText(/lengths unavailable/iu)).toBeInTheDocument()
 	})
 
-	it('reads the lengths again from Retry when they fail to load', async () => {
-		stageQuery(GantryClient, 'getLengths', { error: new Error('lengths unavailable') })
-		renderSubject()
-		const before = queryRequest('getLengths').fetches
-
-		await user.click(screen.getByRole('button', { name: 'Retry' }))
-
-		expect(queryRequest('getLengths').fetches).toBe(before + 1)
-	})
-
-	it('offers no Retry while the lengths are fine', () => {
-		renderSubject()
-
-		expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
-	})
-
 	it('reads the position once, with no timer', () => {
 		renderSubject()
 
 		expect(queryRequest('getPosition').options).toEqual({ refetchInterval: false })
 	})
 
-	it('reads the position again from Refresh, and not the lengths', async () => {
+	it('reads the position and the lengths again from Refresh', async () => {
 		renderSubject()
 		const positionBefore = queryRequest('getPosition').fetches
 		const lengthsBefore = queryRequest('getLengths').fetches
 
-		await user.click(screen.getByRole('button', { name: 'Refresh position' }))
+		await user.click(screen.getByRole('button', { name: 'Refresh' }))
 
 		expect(queryRequest('getPosition').fetches).toBe(positionBefore + 1)
-		expect(queryRequest('getLengths').fetches).toBe(lengthsBefore)
+		expect(queryRequest('getLengths').fetches).toBe(lengthsBefore + 1)
 	})
 
 	it('reads the position again after a step', async () => {
 		renderSubject()
-		const before = queryRequest('getPosition').fetches
 		await tap('+10 mm, Axis 0')
+		const before = queryRequest('getPosition').fetches
 
 		await mutationCall('moveToPosition').resolve()
 
@@ -515,6 +504,71 @@ describe('Gantry QuickMove control', () => {
 			await waitOutDebounce()
 
 			expect(mutationArgs()).toEqual([])
+		})
+	})
+
+	describe('the position read just before a move', () => {
+		async function jogUntilRead() {
+			holdRefetches('getPosition')
+			await tap('+10 mm, Axis 0')
+		}
+
+		it('sends another axis to where it is now, after something else moved it', async () => {
+			renderSubject()
+			await jogUntilRead()
+			expect(mutationArgs()).toEqual([])
+
+			stageQuery(GantryClient, 'getPosition', { data: [11, 200] })
+			await refetchCall('getPosition').resolve()
+			await settle()
+
+			expect(mutationArgs()).toEqual([
+				[
+					[21, 200],
+					[50, 50],
+				],
+			])
+		})
+
+		it('sends nothing when the jogged axis itself moved, and says to jog again', async () => {
+			renderSubject()
+			await jogUntilRead()
+
+			stageQuery(GantryClient, 'getPosition', { data: [150, 22] })
+			await refetchCall('getPosition').resolve()
+			await settle()
+
+			expect(mutationArgs()).toEqual([])
+			await refetchCall('getPosition').resolve()
+			await settle()
+			expect(statusLine()).toHaveTextContent('Axis 0 moved, jog again')
+		})
+
+		it('sends nothing when the read fails', async () => {
+			renderSubject()
+			await jogUntilRead()
+
+			await refetchCall('getPosition').reject(new Error('not responding'))
+			await settle()
+
+			expect(mutationArgs()).toEqual([])
+		})
+
+		it('sends nothing when Stop is pressed during the read', async () => {
+			render(InWidgetsProvider, {
+				props: {
+					component: [Subject, Stop],
+					props: { partID: 'test-part', resourceName: 'test-gantry' },
+				},
+			})
+
+			await jogUntilRead()
+
+			await user.click(screen.getByRole('button', { name: 'Stop' }))
+			await refetchCall('getPosition').resolve()
+			await settle()
+
+			expect(mutationCalls().map((call) => call.method)).toEqual(['stop'])
 		})
 	})
 

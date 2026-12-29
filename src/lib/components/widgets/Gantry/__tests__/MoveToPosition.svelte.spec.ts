@@ -112,17 +112,18 @@ describe('Gantry move-to-position', () => {
 		)
 	})
 
-	it('resets to current positions when Set fields to current is clicked', async () => {
-		renderSubject({ positions: [1, 2] })
-		const first = positionInput(0)
-		const second = positionInput(1)
-		await typeInto(first, '42')
-		await typeInto(second, '43')
+	it('returns every position to live and every speed to the default from Reset fields', async () => {
+		const { rerender } = renderSubject({ positions: [1, 2] })
+		await typeInto(positionInput(0), '42')
+		await typeInto(positionInput(1), '43')
+		await typeInto(speedField(1), '100')
+		await rerender({ positions: [10, 20] })
 
-		await user.click(screen.getByRole('button', { name: 'Set fields to current' }))
+		await user.click(screen.getByRole('button', { name: 'Reset fields' }))
 
-		expect(first).toHaveValue(1)
-		expect(second).toHaveValue(2)
+		expect(positionInput(0)).toHaveValue(10)
+		expect(positionInput(1)).toHaveValue(20)
+		expect(speedField(1)).toHaveValue(50)
 	})
 
 	it('calls moveToPosition with the correct parameters when Execute button is clicked', async () => {
@@ -175,12 +176,11 @@ describe('Gantry move-to-position', () => {
 		})
 	})
 
-	it('shows the empty-position error as visible text that describes the Position field', async () => {
+	it('marks an empty Position field invalid and describes it with the error', async () => {
 		renderSubject({ positions: [1] })
 
 		await user.clear(screen.getByRole('spinbutton', { name: /^position/iu }))
 
-		expect(screen.getByText('Enter a position.')).toBeVisible()
 		expect(screen.getByRole('spinbutton', { name: /^position/iu })).toHaveAccessibleDescription(
 			expect.stringContaining('Enter a position.')
 		)
@@ -188,29 +188,38 @@ describe('Gantry move-to-position', () => {
 		expect(screen.getByRole('spinbutton', { name: /^position/iu })).toBeInvalid()
 	})
 
-	it('shows the speed error as visible text that describes the Speed field', async () => {
+	it('marks an empty Speed field invalid and describes it with the error', async () => {
 		renderSubject({ positions: [1] })
 		const speedInput = screen.getByRole('spinbutton', { name: /speed/iu })
 
 		await user.clear(speedInput)
 
-		expect(screen.getByText('Enter a speed above 0 mm/s.')).toBeVisible()
+		expect(speedInput).toBeInvalid()
 		expect(speedInput).toHaveAccessibleDescription(
 			expect.stringContaining('Enter a speed above 0 mm/s.')
 		)
 	})
 
-	it('shows the drift warning as visible text that describes the Position field', async () => {
+	it('describes a drifted Position field with the warning and leaves it valid', async () => {
 		const { rerender } = renderSubject({ positions: [1, 2] })
 		const input = positionInput(0)
 		await typeInto(input, '9')
 
 		await rerender({ positions: [6, 2] })
 
-		expect(screen.getByText('Gantry moved 5.00 mm since you edited axis 0.')).toBeVisible()
+		expect(input).toBeValid()
 		expect(input).toHaveAccessibleDescription(
 			expect.stringContaining('Gantry moved 5.00 mm since you edited axis 0.')
 		)
+	})
+
+	it('shows the live position on the reset button as it changes', async () => {
+		const { rerender } = renderSubject({ positions: [150] })
+
+		await rerender({ positions: [175.5] })
+
+		const reset = screen.getByRole('button', { name: 'Reset Axis 0 position to 175.50 mm' })
+		expect(within(reset).getByText('175.50 mm', { ignore: '[aria-hidden]' })).toBeVisible()
 	})
 
 	it('draws no drift warning while the gantry moves less than 1 mm from an edited position', async () => {

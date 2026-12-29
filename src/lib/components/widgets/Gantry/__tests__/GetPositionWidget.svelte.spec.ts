@@ -5,6 +5,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { MISSING_VALUE } from '#lib/components/missing-value.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
@@ -37,10 +38,19 @@ describe('Gantry GetPosition widget', () => {
 		expect(axes.queryByRole('group', { name: 'Axis 2' })).not.toBeInTheDocument()
 	})
 
-	it('draws no rows while the position has not arrived', () => {
+	it.each([
+		{ name: 'while the position has not arrived', stage: {} },
+		{ name: 'for an empty reply', stage: { data: [] } },
+	])('draws one Axis 0 row with no value $name', ({ stage }) => {
+		stageQuery(GantryClient, 'getPosition', stage)
+
 		renderSubject()
 
-		expect(screen.queryByRole('group', { name: 'Axis positions' })).not.toBeInTheDocument()
+		const axes = within(screen.getByRole('group', { name: 'Axis positions' }))
+		const row = axes.getByRole('group', { name: 'Axis 0' })
+		expect(row).toHaveTextContent(MISSING_VALUE)
+		expect(row).not.toHaveTextContent('mm')
+		expect(axes.queryByRole('group', { name: 'Axis 1' })).not.toBeInTheDocument()
 	})
 
 	it('polls getPosition every second by default', () => {

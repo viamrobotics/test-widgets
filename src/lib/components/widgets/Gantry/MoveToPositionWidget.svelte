@@ -1,10 +1,8 @@
 <!--
 @component
-Moves every axis to the positions and speeds typed into a form, with `moveToPosition`. It reads `getPosition` once to fill the form and again after each move, whether the move landed or not, so the form shows where the gantry is. A timer would move the numbers under the person's hands, so it offers a Refresh button instead. It joins the motion conflict group with `Gantry.Home` and `Gantry.QuickMove`. Every move carries every axis, so two moves contradict. While one call is in flight the other members are disabled and a press is dropped, never queued. It takes no config props.
+Moves every axis to the positions and speeds typed into a form, with `moveToPosition`. The form follows `getPosition`, read every 500 ms, and an edited field holds its value until it is reset. Reset fields drops every edit, so positions follow the gantry again and speeds return to 50 mm/s. It joins the motion conflict group with `Gantry.Home` and `Gantry.QuickMove`. Every move carries every axis, so two moves contradict. While one call is in flight the other members are disabled and a press is dropped, never queued. It takes no config props.
 -->
 <script lang="ts">
-	import { mdiRefresh } from '@mdi/js'
-	import { Icon } from '@viamrobotics/prime-ui'
 	import { GantryClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -31,18 +29,20 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 		() => resourceName
 	)
 
-	// The form edits against one read, so a timer would move the numbers under the person's hands.
+	// A move sends every axis, so an unedited one needs its live position, or the move would send it back to an old one.
 	const positionQuery = createResourceQuery(client, 'getPosition', {
-		refetchInterval: false,
+		refetchInterval: 500,
 	})
 
 	const moveMutation = createResourceMutation(client, 'moveToPosition')
 	const { motion } = untrack(() => useGantryState(partID, resourceName))
 
+	let hasFailed = $state(false)
+
 	async function moveTo(newPos: number[], speeds: number[]) {
-		await motion.run(() => moveMutation.mutateAsync([newPos, speeds]))
-		// Read again whether the move landed or not, so the form shows where the gantry is.
-		await positionQuery.refetch()
+		hasFailed = false
+		const outcome = await motion.run(() => moveMutation.mutateAsync([newPos, speeds]))
+		hasFailed = outcome === 'failed'
 	}
 </script>
 
@@ -60,22 +60,7 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 				void moveTo(newPos, speeds)
 			}}
 			isBusy={motion.isBusy}
+			{hasFailed}
 		/>
 	{/if}
-	<div class="mt-auto flex items-center gap-2">
-		<button
-			aria-label="Refresh position"
-			class="icon-button size-6"
-			type="button"
-			onclick={() => {
-				void positionQuery.refetch()
-			}}
-		>
-			<Icon
-				icon={mdiRefresh}
-				size="sm"
-			/>
-		</button>
-		<span class="text-subtle-2 text-xs">Position is read once. Refresh to read it again.</span>
-	</div>
 </ApiSection>

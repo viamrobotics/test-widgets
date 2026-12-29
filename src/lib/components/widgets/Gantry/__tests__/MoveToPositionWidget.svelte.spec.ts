@@ -1,15 +1,18 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GantryClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
-import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
+import { executeButton, statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { flushSync } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
 
+import { isWholeOnRowOf } from '../../../__tests__/fixtures/is-whole-on-row-of'
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Home from '../Home.svelte'
 import Subject from '../MoveToPositionWidget.svelte'
@@ -55,43 +58,20 @@ describe('Gantry MoveToPosition widget', () => {
 		])
 	})
 
-	it('reads the position once, with no timer', () => {
+	it('sends an unedited axis to where the gantry is now, after something else moved it', async () => {
 		renderSubject()
+		const [input] = screen.getAllByRole('spinbutton', { name: /^position/iu })
+		if (input === undefined) throw new Error('No Position input rendered')
+		await userEvent.clear(input)
+		await userEvent.click(input)
+		await userEvent.keyboard('77{Enter}')
 
-		expect(queryRequest('getPosition').options).toEqual({ refetchInterval: false })
-	})
-
-	it('reads the position again from Refresh', async () => {
-		renderSubject()
-		const before = queryRequest('getPosition').fetches
-
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh position' }))
-
-		expect(queryRequest('getPosition').fetches).toBe(before + 1)
-	})
-
-	it('reads the position again after a move', async () => {
-		renderSubject()
-		const before = queryRequest('getPosition').fetches
+		stageQuery(GantryClient, 'getPosition', { data: [11, 200] })
+		flushSync()
 		await userEvent.click(executeButton())
 
-		await mutationCall('moveToPosition').resolve()
-
-		await waitFor(() => {
-			expect(queryRequest('getPosition').fetches).toBe(before + 1)
-		})
-	})
-
-	it('reads the position again after a move that fails', async () => {
-		renderSubject()
-		const before = queryRequest('getPosition').fetches
-		await userEvent.click(executeButton())
-
-		await mutationCall('moveToPosition').reject(new Error('gantry refused to move'))
-
-		await waitFor(() => {
-			expect(queryRequest('getPosition').fetches).toBe(before + 1)
-		})
+		expect(queryRequest('getPosition').options).toEqual({ refetchInterval: 500 })
+		expect(mutationCall('moveToPosition').args[0]).toEqual([77, 200])
 	})
 
 	it('describes Execute with the busy reason while another motion call is in flight', async () => {
@@ -118,6 +98,24 @@ describe('Gantry MoveToPosition widget', () => {
 })
 
 describe('Gantry MoveToPosition widget in a 320 px pane', () => {
+	it('says a move failed whole between Reset fields and Execute, until the next move', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [11, 22] })
+		await renderInPane(Subject)
+		await userEvent.click(executeButton())
+		await mutationCall('moveToPosition').reject(new Error('gantry refused to move'))
+
+		await expect.poll(() => statusLine().textContent).toBe('Move failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
+		expect(isWholeOnRowOf(statusLine(), executeButton())).toBe(true)
+		const reset = screen.getByRole('button', { name: 'Reset fields' })
+		expect(statusLine().getBoundingClientRect().left).toBeGreaterThan(
+			reset.getBoundingClientRect().right
+		)
+
+		await userEvent.click(executeButton())
+		await expect.poll(() => statusLine().textContent).toBe('')
+	})
+
 	it('does not scroll horizontally with two axes', async () => {
 		stageQuery(GantryClient, 'getPosition', { data: [11, 22] })
 
@@ -127,4 +125,73 @@ describe('Gantry MoveToPosition widget in a 320 px pane', () => {
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
+})
+
+describe('Gantry MoveToPosition widget with the longest position', () => {
+	it.each([
+		{ width: 551, arrangement: 'lines up Position and Speed in one column', isStacked: true },
+		{ width: 552, arrangement: 'puts Position and Speed on one row', isStacked: false },
+	])('$arrangement in a $width px pane', async ({ width, isStacked }) => {
+		await page.viewport(width + 80, 900)
+		stageQuery(GantryClient, 'getPosition', { data: [150] })
+		await renderInPane(Subject, { width })
+		const position = screen.getByRole('spinbutton', { name: /^position/iu }).getBoundingClientRect()
+		const speed = screen.getByRole('spinbutton', { name: /^speed/iu }).getBoundingClientRect()
+
+		expect(Math.abs(position.left - speed.left) < 1, 'same left edge').toBe(isStacked)
+		expect(Math.abs(position.top - speed.top) < 1, 'same row').toBe(!isStacked)
+	})
+
+	it.each([320, 551, 552])('cuts off no typed value in a %i px pane', async (width) => {
+		await page.viewport(width + 80, 900)
+		stageQuery(GantryClient, 'getPosition', { data: [-9999.99, 22] })
+		await renderInPane(Subject, { width })
+		const [input] = screen.getAllByRole('spinbutton', { name: /^position/iu })
+		if (input === undefined) throw new Error('No Position input rendered')
+
+		// The stepper takes its room from the value only while the field has focus.
+		input.focus()
+
+		await expect.poll(() => input.scrollWidth - input.clientWidth).toBeLessThanOrEqual(0)
+	})
+})
+
+describe('Gantry MoveToPosition widget reset buttons', () => {
+	function resetWidths() {
+		return screen
+			.getAllByRole('button', { name: /^reset axis/iu })
+			.map((button) => Math.round(button.getBoundingClientRect().width))
+	}
+
+	function outerEdges() {
+		return screen.getAllByRole('spinbutton').map((input) => {
+			const row = input.closest('.field-row')?.getBoundingClientRect()
+			return [row?.left, row?.right, row?.top]
+		})
+	}
+
+	it('share the width of the longest live position', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [1.5, 123.456, -1234.5] })
+
+		await renderInPane(Subject)
+
+		expect(new Set(resetWidths()).size).toBe(1)
+	})
+
+	it.each([320, 600])(
+		'move no field in a %i px pane when a position gets longer',
+		async (width) => {
+			await page.viewport(width + 80, 900)
+			stageQuery(GantryClient, 'getPosition', { data: [1.5, 2.5] })
+			await renderInPane(Subject, { width })
+			const [shortWidth = 0] = resetWidths()
+			const before = outerEdges()
+
+			stageQuery(GantryClient, 'getPosition', { data: [1.5, -1234.5] })
+			flushSync()
+
+			expect(resetWidths()[0]).toBeGreaterThan(shortWidth)
+			expect(outerEdges()).toEqual(before)
+		}
+	)
 })

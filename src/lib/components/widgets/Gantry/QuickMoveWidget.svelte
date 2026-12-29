@@ -1,6 +1,6 @@
 <!--
 @component
-Steps one axis at a time while a jog button is held, using `moveToPosition`, and reads `getPosition` and `getLengths` to label the rows and bound the targets. When `getLengths` fails, the lengths count as unknown: the jog still works with no upper bound, a warning under the axes says so, and the section shows the error with a Retry. Each press adds a step to the axis target, and the gantry moves once the button is released. It joins the motion conflict group with `Gantry.Home` and `Gantry.MoveToPosition`, so while one of them is in flight its buttons are disabled and a press is dropped, never queued. While `Gantry.Home` holds the group, its status line reads the homing progress. `Gantry.Stop` ends a hold in progress, so no further step goes out. Its config props are `axisNames` and `defaultSpeedsMmPerSec`.
+Steps one axis at a time while a jog button is held, using `moveToPosition`, and reads `getPosition` and `getLengths` to label the rows and bound the targets. When `getLengths` fails, the lengths count as unknown: the jog still works with no upper bound, each axis position carries a warning that says so, and the section shows the error. Refresh reads the position and the lengths again. Each press adds a step to the axis target, and the gantry moves once the button is released. The position is read again just before the move, since every move carries every axis. If the jogged axis has moved since the press, nothing is sent and the status line says so. It joins the motion conflict group with `Gantry.Home` and `Gantry.MoveToPosition`, so while one of them is in flight its buttons are disabled and a press is dropped, never queued. While `Gantry.Home` holds the group, its status line reads the homing progress. `Gantry.Stop` ends a hold in progress, so no further step goes out. Its config props are `axisNames` and `defaultSpeedsMmPerSec`.
 -->
 <script
 	lang="ts"
@@ -12,6 +12,9 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 	const DEFAULT_SPEED_MM_PER_SEC = 50
 	const MINIMUM_SPEED_MM_PER_SEC = 0
 	const READOUT_DECIMALS = 2
+	// Tight enough to catch a real move, loose enough to ignore encoder noise.
+	const DRIFT_THRESHOLD_MM = 1
+	const MOVE_FAILED = { text: 'Move failed', isFailure: true }
 	const UNIT = 'mm'
 	const STEP_ITEMS = STEP_OPTIONS_MM.map((step) => ({ value: String(step), label: `${step} mm` }))
 	const STEPPING_HINT =
@@ -23,7 +26,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 
 	import { mdiRefresh } from '@mdi/js'
 	import { NumberField, Select } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { GantryClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -31,6 +34,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -64,14 +68,10 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		() => resourceName
 	)
 
-	// The rows jog from one read, so a timer would move them under the person's hands. A move reads again.
+	// A timer would move the rows under the person's hands. Each jog reads again before it moves and after.
 	const positionQuery = createResourceQuery(client, 'getPosition', { refetchInterval: false })
 	const lengthsQuery = createResourceQuery(client, 'getLengths', { refetchInterval: false })
 	const moveMutation = createResourceMutation(client, 'moveToPosition')
-
-	const instanceId = $props.id()
-	const speedHintId = `${instanceId}-speed`
-	const lengthsHintId = `${instanceId}-lengths`
 
 	const { motion, holdCancel, homing } = untrack(() => useGantryState(partID, resourceName))
 
@@ -82,10 +82,11 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 
 	// Clicks, holds, and slider drags on an axis add up to one move, sent once the axis goes quiet.
 	const queue = useJogQueue<number>({
-		send: (targets) => moveAxesTo(targets),
+		send: (targets, axis) => moveAxesTo(targets, axis),
 	})
 
 	let stepMm = $state(DEFAULT_STEP_MM)
+	let jogFailure = $state.raw(MOVE_FAILED)
 	let isSpeedEdited = $state(false)
 	let editedSpeed = $state<number | undefined>()
 
@@ -103,6 +104,14 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		speed !== undefined && Number.isFinite(speed) && speed > MINIMUM_SPEED_MM_PER_SEC
 			? speed
 			: undefined
+	)
+
+	const speedError: string | undefined = $derived(
+		validSpeed === undefined ? 'Enter a speed above 0 mm/s.' : undefined
+	)
+
+	const lengthsWarning: string | undefined = $derived(
+		lengthsQuery.isError ? 'Axis length unknown. Jogs have no upper limit.' : undefined
 	)
 
 	// A press that cannot be sent is dropped, so the steppers are held back with the reason.
@@ -132,7 +141,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		}
 
 		const hasFailed = axisEntries.some((entry) => entry.status === 'failed')
-		return { text: hasFailed ? 'Move failed' : '', isFailure: hasFailed }
+		return hasFailed ? jogFailure : { text: '', isFailure: false }
 	})
 
 	// While Home holds the group, the line reads Home's status, so a dropped press explains itself.
@@ -175,20 +184,59 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		return isReportedLength(length) ? length : undefined
 	}
 
-	// Axes not in `targets` keep their read position. A press dropped while the group is busy moved nothing, so it fails.
-	async function moveAxesTo(targets: ReadonlyMap<number, number>) {
-		const positions = positionQuery.data
-		const speedPerAxis = validSpeed
-		if (positions === undefined || speedPerAxis === undefined) {
-			throw new Error('The position and a speed above 0 are needed to move.')
+	async function readPositions() {
+		const { data, isError } = await positionQuery.refetch()
+		// A failed read keeps the last data, which is the stale position this read is here to avoid.
+		if (isError || data === undefined) throw new Error('The position could not be read.')
+		return data
+	}
+
+	// Every move carries every axis, so axes not in `targets` are sent to where they are now, not to
+	// where they were at the last read.
+	async function resolveGoal(targets: ReadonlyMap<number, number>, axis: number) {
+		const start = queue.entryFor(axis)?.start
+		const positions = await readPositions()
+		const position = positions[axis]
+		const hasMoved =
+			start === undefined ||
+			position === undefined ||
+			Math.abs(position - start) > DRIFT_THRESHOLD_MM
+
+		// The target counts from `start`, so a step up could now move the axis down.
+		if (hasMoved) {
+			jogFailure = { text: `${axisLabel(axis)} moved, jog again`, isFailure: true }
+			throw new Error('The axis moved since the press.')
 		}
 
-		const goal = positions.map((position, axis) => targets.get(axis) ?? position)
-		const outcome = await motion.run(() =>
-			moveMutation.mutateAsync([goal, goal.map(() => speedPerAxis)])
-		)
+		return positions.map((current, index) => targets.get(index) ?? current)
+	}
 
-		if (outcome !== undefined) void positionQuery.refetch()
+	// A press dropped while the group is busy moved nothing, so it fails.
+	async function moveAxesTo(targets: ReadonlyMap<number, number>, axis: number) {
+		jogFailure = MOVE_FAILED
+		const speedPerAxis = validSpeed
+		if (speedPerAxis === undefined) throw new Error('A speed above 0 is needed to move.')
+
+		let isStopped = false
+		const unsubscribe = holdCancel.subscribe(() => {
+			isStopped = true
+		})
+
+		const outcome = await motion.run(async () => {
+			const goal = await resolveGoal(targets, axis)
+			// Stop was pressed during the read, so the move must not follow it.
+			if (isStopped) {
+				jogFailure = { text: 'Stopped', isFailure: false }
+				throw new Error('Stopped before the move was sent.')
+			}
+
+			await moveMutation.mutateAsync([goal, goal.map(() => speedPerAxis)])
+		})
+
+		unsubscribe()
+
+		// The next press on this axis starts from the position, so the row waits for it.
+		if (outcome !== undefined) await positionQuery.refetch()
 		if (outcome !== 'succeeded') {
 			throw new Error('The gantry did not move.')
 		}
@@ -221,7 +269,8 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		return entry && { target: queuedTarget(entry), status: entry.status }
 	}
 
-	function retryLengths() {
+	function refresh() {
+		void positionQuery.refetch()
 		void lengthsQuery.refetch()
 	}
 </script>
@@ -238,7 +287,6 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 				<div class="grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 @2xl:grid-cols-2">
 					<div
 						aria-label="Axes"
-						aria-describedby={lengthsQuery.isError ? lengthsHintId : undefined}
 						class="field-grid min-w-0 gap-y-1"
 						role="group"
 					>
@@ -254,6 +302,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 								isBusy={motion.isBusy || jogBlockedReason !== undefined}
 								blockedReason={jogBlockedReason}
 								move={jogMoveFor(axis)}
+								warning={lengthsWarning}
 								onpress={(direction) => {
 									pressAxis(axis, direction)
 								}}
@@ -267,40 +316,31 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 							/>
 						{/each}
 					</div>
-					<div class="field-grid min-w-0 gap-y-1">
+					<div class="field-grid min-w-0 gap-y-2">
 						<Select
 							bind:value={() => String(stepMm), selectStep}
 							label="Step"
 							items={STEP_ITEMS}
 							hint={STEPPING_HINT}
 						/>
-						<NumberField
-							bind:value={() => speed, setSpeed}
-							label="Speed"
-							suffix="mm/s"
-							min={MINIMUM_SPEED_MM_PER_SEC}
-							state={validSpeed === undefined ? 'error' : undefined}
-							clearable
-							aria-describedby={validSpeed === undefined ? speedHintId : undefined}
-						/>
-						{#if validSpeed === undefined}
-							<Hint
-								id={speedHintId}
-								state="error"
-							>
-								Enter a speed above 0 mm/s.
-							</Hint>
-						{/if}
+						<FieldMessage
+							message={speedError}
+							state={speedError === undefined ? undefined : 'error'}
+						>
+							{#snippet children(field)}
+								<NumberField
+									bind:value={() => speed, setSpeed}
+									label="Speed"
+									suffix="mm/s"
+									min={MINIMUM_SPEED_MM_PER_SEC}
+									state={speedError === undefined ? undefined : 'error'}
+									clearable
+									{...field}
+								/>
+							{/snippet}
+						</FieldMessage>
 					</div>
 				</div>
-				{#if lengthsQuery.isError}
-					<Hint
-						id={lengthsHintId}
-						state="warn"
-					>
-						Axis lengths failed to load, so jogs have no upper limit.
-					</Hint>
-				{/if}
 				<div class="flex min-w-0 items-center gap-2">
 					<div class="min-w-0 flex-1">
 						<StatusLine
@@ -308,27 +348,16 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 							isFailure={status.isFailure}
 						/>
 					</div>
-					{#if lengthsQuery.isError}
-						<button
-							class="button button-dark button-compact"
-							type="button"
-							onclick={retryLengths}
-						>
-							Retry
-						</button>
-					{/if}
 					<button
-						aria-label="Refresh position"
-						class="icon-button size-6"
+						class="button button-compact"
 						type="button"
-						onclick={() => {
-							void positionQuery.refetch()
-						}}
+						onclick={refresh}
 					>
 						<Icon
 							icon={mdiRefresh}
 							size="sm"
 						/>
+						Refresh
 					</button>
 				</div>
 			</div>

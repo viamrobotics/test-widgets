@@ -11,8 +11,11 @@
 <script lang="ts">
 	import { mdiBackupRestore, mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+	import { findLongestText } from '#lib/components/longest-text.js'
+	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { useEditedTargets } from '#lib/components/useEditedTargets.js'
 	import { formatNumeric } from '#lib/format.js'
 	import { SvelteMap } from 'svelte/reactivity'
@@ -20,6 +23,7 @@
 	import type { StatusIndicator } from '../../status-indicator'
 
 	interface Props {
+		/** The live position of each axis in mm. A position that is not edited follows it. */
 		positions: number[]
 		/**
 		 * True while another motion call is in flight, which holds back Execute. Execute is also held
@@ -27,10 +31,15 @@
 		 * @default false
 		 */
 		isBusy?: boolean
+		/**
+		 * True once the last move failed, which says so beside Execute.
+		 * @default false
+		 */
+		hasFailed?: boolean
 		moveToPosition: (newPos: number[], speeds: number[]) => void
 	}
 
-	const { positions, moveToPosition, isBusy = false }: Props = $props()
+	const { positions, moveToPosition, isBusy = false, hasFailed = false }: Props = $props()
 
 	const editedSpeeds = new SvelteMap<number, number>()
 	const instanceId = $props.id()
@@ -39,6 +48,10 @@
 		(index) => positions[index] ?? 0,
 		() => DRIFT_THRESHOLD_MM
 	)
+
+	const currentTexts = $derived(positions.map((position) => `${formatNumeric(position)} mm`))
+	// Every reset button takes the width of the longest live position, so the buttons line up.
+	const longestCurrentText = $derived(findLongestText(currentTexts))
 
 	const desiredSpeeds = $derived(
 		positions.map((_, index) => editedSpeeds.get(index) ?? DEFAULT_SPEED)
@@ -105,6 +118,11 @@
 			: undefined
 	}
 
+	function resetFields() {
+		targets.resetAll()
+		editedSpeeds.clear()
+	}
+
 	function setPosition(index: number, value: number | undefined) {
 		targets.edit(index, fromField(value))
 	}
@@ -114,15 +132,13 @@
 	}
 </script>
 
-<div class="flex min-w-0 flex-col gap-3">
-	<div class="flex flex-col gap-3">
+<div class="flex min-w-0 flex-col gap-2">
+	<div class="@container flex flex-col gap-2">
 		{#each [...positions.keys()] as index (index)}
 			{@const positionHint = positionNote(index)}
 			{@const speedHint = speedNote(index)}
-			{@const current = `${formatNumeric(positions[index])} mm`}
+			{@const current = currentTexts[index] ?? '-'}
 			{@const axisLabelId = `${instanceId}-axis-${index}`}
-			{@const positionHintId = `${instanceId}-position-note-${index}`}
-			{@const speedHintId = `${instanceId}-speed-note-${index}`}
 			<div
 				aria-labelledby={axisLabelId}
 				class="flex flex-col gap-1"
@@ -134,85 +150,73 @@
 				>
 					Axis {index}
 				</span>
-				<div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-2">
-					<div class="flex min-w-0 flex-col gap-1">
-						<NumberField
-							bind:value={
-								() => toField(desiredPositions[index]), (value) => setPosition(index, value)
-							}
-							label="Position"
-							suffix="mm"
-							step={0.01}
-							state={positionHint?.state}
-							clearable
-							action={{
-								icon: mdiBackupRestore,
-								label: `Reset Axis ${index} position to ${current}`,
-								disabled: !targets.isEdited(index),
-								onclick: () => {
-									targets.reset(index)
-								},
-							}}
-							aria-describedby={positionHint === undefined ? undefined : positionHintId}
-						/>
-						{#if positionHint !== undefined}
-							<Hint
-								id={positionHintId}
-								state={positionHint.state}
-							>
-								{positionHint.message}
-							</Hint>
-						{/if}
-					</div>
-					<div class="flex min-w-0 flex-col gap-1 self-start">
-						<NumberField
-							bind:value={() => toField(desiredSpeeds[index]), (value) => setSpeed(index, value)}
-							label="Speed"
-							suffix="mm/s"
-							step={0.1}
-							state={speedHint?.state}
-							clearable
-							aria-describedby={speedHint === undefined ? undefined : speedHintId}
-						/>
-						{#if speedHint !== undefined}
-							<Hint
-								id={speedHintId}
-								state={speedHint.state}
-							>
-								{speedHint.message}
-							</Hint>
-						{/if}
-					</div>
+				<!-- Stacked, the two labels share a column. Position and Speed share a row only where a reset with a long live position still fits. -->
+				<div
+					class="field-grid gap-y-2 @min-[34.5rem]:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] @min-[34.5rem]:*:col-span-2!"
+				>
+					<FieldMessage
+						message={positionHint?.message}
+						state={positionHint?.state}
+					>
+						{#snippet children(field)}
+							<NumberField
+								bind:value={
+									() => toField(desiredPositions[index]), (value) => setPosition(index, value)
+								}
+								label="Position"
+								suffix="mm"
+								step={0.01}
+								state={positionHint?.state}
+								clearable
+								action={{
+									icon: mdiBackupRestore,
+									label: `Reset Axis ${index} position to ${current}`,
+									text: current,
+									longestText: longestCurrentText,
+									disabled: !targets.isEdited(index),
+									onclick: () => {
+										targets.reset(index)
+									},
+								}}
+								{...field}
+							/>
+						{/snippet}
+					</FieldMessage>
+					<FieldMessage
+						message={speedHint?.message}
+						state={speedHint?.state}
+					>
+						{#snippet children(field)}
+							<NumberField
+								bind:value={() => toField(desiredSpeeds[index]), (value) => setSpeed(index, value)}
+								label="Speed"
+								suffix="mm/s"
+								step={0.1}
+								state={speedHint?.state}
+								clearable
+								{...field}
+							/>
+						{/snippet}
+					</FieldMessage>
 				</div>
 			</div>
 		{/each}
 	</div>
 
-	<div class="flex flex-col gap-1">
-		<span
-			id={instanceId}
-			class="text-subtle-1 text-xs"
+	<div class="flex items-center gap-2">
+		<button
+			class="button button-compact"
+			type="button"
+			onclick={resetFields}
 		>
-			Quick set
-		</span>
-		<div
-			aria-labelledby={instanceId}
-			class="flex flex-wrap gap-2"
-			role="group"
-		>
-			<button
-				class="button button-compact"
-				type="button"
-				onclick={() => {
-					targets.resetAll()
-				}}
-			>
-				Set fields to current
-			</button>
+			Reset fields
+		</button>
+		<div class="min-w-0 flex-1 text-right">
+			<StatusLine
+				text={hasFailed ? 'Move failed' : ''}
+				isFailure={hasFailed}
+			/>
 		</div>
-	</div>
-
-	<div class="flex justify-end">
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button

@@ -4,6 +4,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { MISSING_VALUE } from '#lib/components/missing-value.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
@@ -32,10 +33,19 @@ describe('Gantry GetLengths widget', () => {
 		expect(axes.getByRole('group', { name: 'Axis 2' })).toHaveTextContent('1500.00 mm')
 	})
 
-	it('draws no axis before the lengths arrive', () => {
+	it.each([
+		{ name: 'before the lengths arrive', stage: {} },
+		{ name: 'for an empty reply', stage: { data: [] } },
+	])('draws one Axis 0 row with no value $name', ({ stage }) => {
+		stageQuery(GantryClient, 'getLengths', stage)
+
 		renderSubject()
 
-		expect(screen.queryByRole('group', { name: /^Axis \d/u })).not.toBeInTheDocument()
+		const axes = within(screen.getByRole('group', { name: 'Axis lengths' }))
+		const row = axes.getByRole('group', { name: 'Axis 0' })
+		expect(row).toHaveTextContent(MISSING_VALUE)
+		expect(row).not.toHaveTextContent('mm')
+		expect(axes.queryByRole('group', { name: 'Axis 1' })).not.toBeInTheDocument()
 	})
 
 	it('reads getLengths once, without polling', () => {
