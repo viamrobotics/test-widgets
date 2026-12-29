@@ -73,6 +73,29 @@ describe('OperationsAndSessions kill failure', () => {
 		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
+	it('moves nothing when a kill fails, and says so on the Operations heading row', async () => {
+		mount()
+		const kill = await killButton('method1')
+		await document.fonts.ready
+		const heading = screen.getByRole('heading', { name: 'Operations' })
+		const sessions = screen.getByRole('heading', { name: 'Sessions' })
+		const sessionsTop = sessions.getBoundingClientRect().top
+		const killTop = kill.getBoundingClientRect().top
+
+		await userEvent.click(kill)
+		await failKill()
+		await expect.poll(statusText).toBe('Kill failed')
+
+		expect(sessions.getBoundingClientRect().top).toBe(sessionsTop)
+		const killAfter = await killButton('method1')
+		expect(killAfter.getBoundingClientRect().top).toBe(killTop)
+		const headingBox = heading.getBoundingClientRect()
+		const lineBox = statusLine().getBoundingClientRect()
+		expect(lineBox.top).toBeGreaterThanOrEqual(headingBox.top)
+		expect(lineBox.bottom).toBeLessThanOrEqual(headingBox.bottom)
+		expect(lineBox.left).toBeGreaterThan(headingBox.right)
+	})
+
 	it('clears the line on the next successful read', async () => {
 		await mountAndKill('method1')
 		await failKill()

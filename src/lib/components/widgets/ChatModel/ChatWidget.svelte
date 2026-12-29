@@ -56,7 +56,7 @@ Chats with the model, using `chat`. The person picks a model from `listModels` (
 	let nextKey = 0
 	let controller = $state.raw<AbortController>()
 	let chatError = $state<Error | null>(null)
-	let statusText = $state('')
+	let status = $state.raw<{ text: string; isFailure?: boolean }>({ text: '' })
 
 	const chatState = {
 		get error() {
@@ -98,7 +98,7 @@ Chats with the model, using `chat`. The person picks a model from `listModels` (
 		const current = new AbortController()
 		controller = current
 		chatError = null
-		statusText = 'Generating'
+		status = { text: 'Generating' }
 
 		try {
 			const stream = llm.chat(
@@ -113,13 +113,13 @@ Chats with the model, using `chat`. The person picks a model from `listModels` (
 			for await (const chunk of stream) {
 				mergeChatChunk(live.reply, chunk)
 			}
-			statusText = describeFinishReason(live.reply.finishReason) ?? 'Finished'
+			status = { text: describeFinishReason(live.reply.finishReason) ?? 'Finished' }
 		} catch (error) {
 			if (current.signal.aborted) {
-				statusText = 'Stopped'
+				status = { text: 'Stopped' }
 			} else {
 				chatError = toError(error)
-				statusText = ''
+				status = { text: 'Send failed', isFailure: true }
 			}
 		} finally {
 			live.isStreaming = false
@@ -136,7 +136,7 @@ Chats with the model, using `chat`. The person picks a model from `listModels` (
 		if (clearBlockedReason !== undefined) return
 		turns = []
 		chatError = null
-		statusText = ''
+		status = { text: '' }
 	}
 
 	function onDraftKeydown(event: KeyboardEvent) {
@@ -241,6 +241,12 @@ Chats with the model, using `chat`. The person picks a model from `listModels` (
 		onkeydown={onDraftKeydown}
 	/>
 	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={status.text}
+				isFailure={status.isFailure}
+			/>
+		</div>
 		<HeldBack reason={sendBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -256,7 +262,7 @@ Chats with the model, using `chat`. The person picks a model from `listModels` (
 		<HeldBack reason={stopBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					class="button button-compact"
+					class="button button-danger button-outline button-compact"
 					type="button"
 					{...heldBack}
 					onclick={stop}
@@ -278,5 +284,4 @@ Chats with the model, using `chat`. The person picks a model from `listModels` (
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine text={statusText} />
 </ApiSection>

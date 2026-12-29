@@ -2,10 +2,11 @@ import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { ChatFinishReason, chatModelApi, ChatModelClient, messageText } from '@viamrobotics/sdk'
 import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
-import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import { stubClient } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 
+import { isWholeOnRowOf } from '../../../__tests__/fixtures/is-whole-on-row-of'
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../ChatWidget.svelte'
 
@@ -23,7 +24,10 @@ function chunk(fields: ConstructorParameters<typeof chatModelApi.ChatResponse>[0
 	return new chatModelApi.ChatResponse(fields)
 }
 
-function stubChat(chunks: chatModelApi.ChatResponse[], { holdBeforeLast = false } = {}) {
+function stubChat(
+	chunks: chatModelApi.ChatResponse[],
+	{ holdBeforeLast = false, failure }: { holdBeforeLast?: boolean; failure?: Error } = {}
+) {
 	calls.length = 0
 	stubClient(ChatModelClient, {
 		callOptions: {},
@@ -40,6 +44,8 @@ function stubChat(chunks: chatModelApi.ChatResponse[], { holdBeforeLast = false 
 				}
 				yield next
 			}
+
+			if (failure) throw failure
 		},
 	})
 }
@@ -113,7 +119,7 @@ describe('ChatModel.Chat', () => {
 		await send('rent?')
 
 		expect(await screen.findByText('search_mail({"q":"rent"})')).toBeInTheDocument()
-		await expect.poll(() => statusLine().textContent).toBe('Asked to call tools')
+		await expect.poll(() => statusLine().textContent).toBe('Asked for tools')
 	})
 
 	it('holds Send back while the message is empty', async () => {
@@ -134,6 +140,62 @@ describe('ChatModel.Chat', () => {
 
 		expect(calls.at(-1)?.signal?.aborted).toBe(true)
 		await expect.poll(() => statusLine().textContent).toBe('Stopped')
+	})
+
+	it('says a send failed, in red, until Clear', async () => {
+		stubChat([], { failure: new Error('model unavailable') })
+		await renderSubject()
+
+		await send('hi')
+
+		await expect.poll(statusText).toBe('Send failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
+
+		await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+		expect(statusText()).toBe('')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
+	})
+
+	it('does not draw Stopped as a failure', async () => {
+		stubChat(reply, { holdBeforeLast: true })
+		await renderSubject()
+
+		await send('hi')
+		await screen.findByText(/Hello there/u)
+		await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+		calls.at(-1)?.release()
+
+		await expect.poll(statusText).toBe('Stopped')
+		expect(statusLine()).not.toHaveClass('text-danger-dark')
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		stubChat([], { failure: new Error('model unavailable') })
+		await renderSubject()
+
+		await send('hi')
+		await expect.poll(statusText).toBe('Send failed')
+
+		const sendButton = screen.getByRole('button', { name: 'Send' })
+		const clearButton = screen.getByRole('button', { name: 'Clear' })
+		expect(isWholeOnRowOf(statusLine(), sendButton)).toBe(true)
+		expect(clearButton.getBoundingClientRect().top).toBe(sendButton.getBoundingClientRect().top)
+	})
+
+	it.each([
+		[ChatFinishReason.STOP, 'Finished'],
+		[ChatFinishReason.LENGTH, 'Hit token limit'],
+		[ChatFinishReason.TOOL_CALLS, 'Asked for tools'],
+		[ChatFinishReason.CONTENT_FILTER, 'Content filtered'],
+	])('shows finish reason %s whole beside the buttons', async (finishReason, text) => {
+		stubChat([chunk({ finishReason })])
+		await renderSubject()
+
+		await send('hi')
+		await expect.poll(statusText).toBe(text)
+
+		expect(isWholeOnRowOf(statusLine(), screen.getByRole('button', { name: 'Send' }))).toBe(true)
 	})
 
 	it('clears the conversation', async () => {
