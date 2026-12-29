@@ -54,8 +54,8 @@ describe('Camera GetProperties widget', () => {
 		{ readout: 'Intrinsics', text: '1280' },
 		{ readout: 'Intrinsics', text: '910.5' },
 		{ readout: 'Distortion model', text: 'brown_conrady' },
-		{ readout: 'Distortion parameters', text: '-0.281' },
-		{ readout: 'Distortion parameters', text: '0.074' },
+		{ readout: 'Radial K1', text: '-0.281' },
+		{ readout: 'Radial K2', text: '0.074' },
 	])('reads $text in the $readout group of a full response', ({ readout, text }) => {
 		stageProperties(fullResponse)
 
@@ -93,7 +93,7 @@ describe('Camera GetProperties widget', () => {
 		{ readout: 'Frame rate', count: 1 },
 		{ readout: 'Intrinsics', count: 6 },
 		{ readout: 'Distortion model', count: 1 },
-		{ readout: 'Distortion parameters', count: 1 },
+		{ readout: 'Parameters', count: 1 },
 	])('reads - $count time(s) in the $readout group without a response', ({ readout, count }) => {
 		stageFailure()
 		render(Host, { props: { widget: Subject } })
@@ -131,6 +131,22 @@ describe('Camera GetProperties widget', () => {
 		expect(group('Distortion model').getByText('-')).toBeInTheDocument()
 	})
 
+	it.each([
+		{ model: 'brown_conrady', name: 'Tangential P1' },
+		{ model: 'inverse_brown_conrady', name: 'Tangential P1' },
+		{ model: 'brown_conrady_k6', name: 'Radial K4' },
+		{ model: 'other', name: 'Parameter 4' },
+	])('names the fourth $model parameter $name', ({ model, name }) => {
+		stageProperties({
+			...fullResponse,
+			distortionParameters: { model, parameters: [0.1, 0.2, 0.3, 0.4] },
+		})
+
+		render(Host, { props: { widget: Subject } })
+
+		expect(group(name).getByText('0.4')).toBeInTheDocument()
+	})
+
 	it('reads one - for a distortion with no parameters', () => {
 		stageProperties({
 			...fullResponse,
@@ -139,7 +155,7 @@ describe('Camera GetProperties widget', () => {
 
 		render(Host, { props: { widget: Subject } })
 
-		expect(group('Distortion parameters').getAllByText('-')).toHaveLength(1)
+		expect(group('Parameters').getAllByText('-')).toHaveLength(1)
 	})
 
 	it('reads 0 for the intrinsics a camera leaves unset', () => {

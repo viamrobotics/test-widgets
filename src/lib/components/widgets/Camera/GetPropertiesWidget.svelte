@@ -6,13 +6,14 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	import { CameraClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import AxisReadout from '#lib/components/AxisReadout.svelte'
 	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import RefreshButton from '#lib/components/RefreshButton.svelte'
 	import { useRetryUntilRead } from '#lib/components/retry-until-read.svelte.js'
 	import SupportRow from '#lib/components/SupportRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
+
+	import { distortionCoefficientName } from './distortion-coefficient-name.ts'
 
 	interface Props {
 		partID: string
@@ -54,13 +55,16 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 		{ label: 'Center Y', value: intrinsics?.centerYPx },
 	])
 
-	const distortionParameters = $derived(
-		distortion === undefined || distortion.parameters.length === 0
-			? [undefined]
-			: distortion.parameters
-	)
-
 	const distortionModel = $derived(distortion?.model === '' ? undefined : distortion?.model)
+
+	const distortionReadouts = $derived(
+		distortion === undefined || distortion.parameters.length === 0
+			? [{ label: 'Parameters', value: undefined }]
+			: distortion.parameters.map((value, index) => ({
+					label: distortionCoefficientName(distortionModel, index),
+					value,
+				}))
+	)
 </script>
 
 <ApiSection
@@ -109,26 +113,20 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	</div>
 
 	<h4 class="text-xs font-semibold">Distortion</h4>
-	<ReadoutRow
-		label="Distortion model"
-		value={distortionModel}
-	/>
 	<div
-		aria-label="Distortion parameters"
-		class="grid grid-cols-3 gap-1"
+		aria-label="Distortion"
+		class="field-grid gap-y-1"
 		role="group"
 	>
-		{#each distortionParameters as parameter, index (index)}
-			<!-- A parameter can be longer than its cell, which cuts it, so the title holds all of it. -->
-			<span
-				class="flex min-w-0"
-				title={numberText(parameter)}
-			>
-				<AxisReadout
-					label={String(index + 1)}
-					value={numberText(parameter)}
-				/>
-			</span>
+		<ReadoutRow
+			label="Distortion model"
+			value={distortionModel}
+		/>
+		{#each distortionReadouts as readout (readout.label)}
+			<ReadoutRow
+				label={readout.label}
+				value={numberText(readout.value)}
+			/>
 		{/each}
 	</div>
 </ApiSection>

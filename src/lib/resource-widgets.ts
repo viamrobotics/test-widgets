@@ -449,7 +449,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getProperties: {
 				component: Camera.GetProperties,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'xl' },
 			},
 		},
 	},
