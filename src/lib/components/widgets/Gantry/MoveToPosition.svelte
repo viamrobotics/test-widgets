@@ -3,6 +3,8 @@
 	module
 >
 	const DEFAULT_SPEED = 50
+	// The reset button holds this width, so a live position never moves the row. Few gantries reach ten meters.
+	const LONGEST_POSITION = '-9999.99 mm'
 	const BUSY_REASON = 'Wait for the move in flight to finish.'
 	// Tight enough to catch a real move, loose enough to ignore encoder noise.
 	const DRIFT_THRESHOLD_MM = 1
@@ -11,7 +13,8 @@
 <script lang="ts">
 	import { mdiBackupRestore, mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { useEditedTargets } from '#lib/components/useEditedTargets.js'
 	import { formatNumeric } from '#lib/format.js'
@@ -114,15 +117,13 @@
 	}
 </script>
 
-<div class="flex min-w-0 flex-col gap-3">
-	<div class="flex flex-col gap-3">
+<div class="flex min-w-0 flex-col gap-2">
+	<div class="@container flex flex-col gap-2">
 		{#each [...positions.keys()] as index (index)}
 			{@const positionHint = positionNote(index)}
 			{@const speedHint = speedNote(index)}
 			{@const current = `${formatNumeric(positions[index])} mm`}
 			{@const axisLabelId = `${instanceId}-axis-${index}`}
-			{@const positionHintId = `${instanceId}-position-note-${index}`}
-			{@const speedHintId = `${instanceId}-speed-note-${index}`}
 			<div
 				aria-labelledby={axisLabelId}
 				class="flex flex-col gap-1"
@@ -134,55 +135,54 @@
 				>
 					Axis {index}
 				</span>
-				<div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-2">
-					<div class="flex min-w-0 flex-col gap-1">
-						<NumberField
-							bind:value={
-								() => toField(desiredPositions[index]), (value) => setPosition(index, value)
-							}
-							label="Position"
-							suffix="mm"
-							step={0.01}
-							state={positionHint?.state}
-							clearable
-							action={{
-								icon: mdiBackupRestore,
-								label: `Reset Axis ${index} position to ${current}`,
-								disabled: !targets.isEdited(index),
-								onclick: () => {
-									targets.reset(index)
-								},
-							}}
-							aria-describedby={positionHint === undefined ? undefined : positionHintId}
-						/>
-						{#if positionHint !== undefined}
-							<Hint
-								id={positionHintId}
-								state={positionHint.state}
-							>
-								{positionHint.message}
-							</Hint>
-						{/if}
-					</div>
-					<div class="flex min-w-0 flex-col gap-1 self-start">
-						<NumberField
-							bind:value={() => toField(desiredSpeeds[index]), (value) => setSpeed(index, value)}
-							label="Speed"
-							suffix="mm/s"
-							step={0.1}
-							state={speedHint?.state}
-							clearable
-							aria-describedby={speedHint === undefined ? undefined : speedHintId}
-						/>
-						{#if speedHint !== undefined}
-							<Hint
-								id={speedHintId}
-								state={speedHint.state}
-							>
-								{speedHint.message}
-							</Hint>
-						{/if}
-					</div>
+				<!-- Stacked, the two labels share a column. Position and Speed share a row only where a reset with a long live position still fits. -->
+				<div
+					class="field-grid gap-y-2 @min-[34.5rem]:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)] @min-[34.5rem]:*:col-span-2!"
+				>
+					<FieldMessage
+						message={positionHint?.message}
+						state={positionHint?.state}
+					>
+						{#snippet children(field)}
+							<NumberField
+								bind:value={
+									() => toField(desiredPositions[index]), (value) => setPosition(index, value)
+								}
+								label="Position"
+								suffix="mm"
+								step={0.01}
+								state={positionHint?.state}
+								clearable
+								action={{
+									icon: mdiBackupRestore,
+									label: `Reset Axis ${index} position to ${current}`,
+									text: current,
+									longestText: LONGEST_POSITION,
+									disabled: !targets.isEdited(index),
+									onclick: () => {
+										targets.reset(index)
+									},
+								}}
+								{...field}
+							/>
+						{/snippet}
+					</FieldMessage>
+					<FieldMessage
+						message={speedHint?.message}
+						state={speedHint?.state}
+					>
+						{#snippet children(field)}
+							<NumberField
+								bind:value={() => toField(desiredSpeeds[index]), (value) => setSpeed(index, value)}
+								label="Speed"
+								suffix="mm/s"
+								step={0.1}
+								state={speedHint?.state}
+								clearable
+								{...field}
+							/>
+						{/snippet}
+					</FieldMessage>
 				</div>
 			</div>
 		{/each}

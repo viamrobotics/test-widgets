@@ -42,10 +42,7 @@ Shows the position of each axis, with `getPosition`. It polls, and the pause, re
 	api={ResourceTriplets.Gantry}
 	queries={[positionQuery]}
 >
-	{@const positions = positionQuery.data}
-	{#if positions !== undefined}
-		<PositionAndLengths {positions} />
-	{/if}
+	<PositionAndLengths positions={positionQuery.data} />
 	<div class="mt-auto">
 		<RefetchController
 			{refetchInterval}

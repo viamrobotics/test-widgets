@@ -3,10 +3,14 @@
 	import { formatNumeric } from '#lib/format.js'
 
 	interface Props {
-		positions: number[]
+		/** `undefined` until the first reply. */
+		positions: number[] | undefined
 	}
 
 	const { positions }: Props = $props()
+
+	// The row count comes with the reply, so one empty row holds the place until then.
+	const rows = $derived(positions?.length ? positions : [undefined])
 </script>
 
 <div
@@ -14,10 +18,10 @@
 	class="flex min-w-0 flex-col gap-1"
 	role="group"
 >
-	{#each positions as position, index (index)}
+	{#each rows as position, index (index)}
 		<ReadoutRow
 			label="Axis {index}"
-			value={formatNumeric(position)}
+			value={position === undefined ? undefined : formatNumeric(position)}
 			suffix="mm"
 		/>
 	{/each}

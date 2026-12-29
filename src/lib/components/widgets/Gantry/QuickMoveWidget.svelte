@@ -1,6 +1,6 @@
 <!--
 @component
-Steps one axis at a time while a jog button is held, using `moveToPosition`, and reads `getPosition` and `getLengths` to label the rows and bound the targets. When `getLengths` fails, the lengths count as unknown: the jog still works with no upper bound, a warning under the axes says so, and the section shows the error with a Retry. Each press adds a step to the axis target, and the gantry moves once the button is released. It joins the motion conflict group with `Gantry.Home` and `Gantry.MoveToPosition`, so while one of them is in flight its buttons are disabled and a press is dropped, never queued. While `Gantry.Home` holds the group, its status line reads the homing progress. `Gantry.Stop` ends a hold in progress, so no further step goes out. Its config props are `axisNames` and `defaultSpeedsMmPerSec`.
+Steps one axis at a time while a jog button is held, using `moveToPosition`, and reads `getPosition` and `getLengths` to label the rows and bound the targets. When `getLengths` fails, the lengths count as unknown: the jog still works with no upper bound, each axis position carries a warning that says so, and the section shows the error. Refresh reads the position and the lengths again. Each press adds a step to the axis target, and the gantry moves once the button is released. It joins the motion conflict group with `Gantry.Home` and `Gantry.MoveToPosition`, so while one of them is in flight its buttons are disabled and a press is dropped, never queued. While `Gantry.Home` holds the group, its status line reads the homing progress. `Gantry.Stop` ends a hold in progress, so no further step goes out. Its config props are `axisNames` and `defaultSpeedsMmPerSec`.
 -->
 <script
 	lang="ts"
@@ -23,7 +23,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 
 	import { mdiRefresh } from '@mdi/js'
 	import { NumberField, Select } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { GantryClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -31,6 +31,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -69,10 +70,6 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 	const lengthsQuery = createResourceQuery(client, 'getLengths', { refetchInterval: false })
 	const moveMutation = createResourceMutation(client, 'moveToPosition')
 
-	const instanceId = $props.id()
-	const speedHintId = `${instanceId}-speed`
-	const lengthsHintId = `${instanceId}-lengths`
-
 	const { motion, holdCancel, homing } = untrack(() => useGantryState(partID, resourceName))
 
 	const sectionErrors = useSectionErrors(() => ({
@@ -103,6 +100,14 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		speed !== undefined && Number.isFinite(speed) && speed > MINIMUM_SPEED_MM_PER_SEC
 			? speed
 			: undefined
+	)
+
+	const speedError: string | undefined = $derived(
+		validSpeed === undefined ? 'Enter a speed above 0 mm/s.' : undefined
+	)
+
+	const lengthsWarning: string | undefined = $derived(
+		lengthsQuery.isError ? 'Axis length unknown. Jogs have no upper limit.' : undefined
 	)
 
 	// A press that cannot be sent is dropped, so the steppers are held back with the reason.
@@ -221,7 +226,8 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		return entry && { target: queuedTarget(entry), status: entry.status }
 	}
 
-	function retryLengths() {
+	function refresh() {
+		void positionQuery.refetch()
 		void lengthsQuery.refetch()
 	}
 </script>
@@ -238,7 +244,6 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 				<div class="grid min-w-0 grid-cols-1 gap-x-4 gap-y-2 @2xl:grid-cols-2">
 					<div
 						aria-label="Axes"
-						aria-describedby={lengthsQuery.isError ? lengthsHintId : undefined}
 						class="field-grid min-w-0 gap-y-1"
 						role="group"
 					>
@@ -254,6 +259,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 								isBusy={motion.isBusy || jogBlockedReason !== undefined}
 								blockedReason={jogBlockedReason}
 								move={jogMoveFor(axis)}
+								warning={lengthsWarning}
 								onpress={(direction) => {
 									pressAxis(axis, direction)
 								}}
@@ -267,40 +273,31 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 							/>
 						{/each}
 					</div>
-					<div class="field-grid min-w-0 gap-y-1">
+					<div class="field-grid min-w-0 gap-y-2">
 						<Select
 							bind:value={() => String(stepMm), selectStep}
 							label="Step"
 							items={STEP_ITEMS}
 							hint={STEPPING_HINT}
 						/>
-						<NumberField
-							bind:value={() => speed, setSpeed}
-							label="Speed"
-							suffix="mm/s"
-							min={MINIMUM_SPEED_MM_PER_SEC}
-							state={validSpeed === undefined ? 'error' : undefined}
-							clearable
-							aria-describedby={validSpeed === undefined ? speedHintId : undefined}
-						/>
-						{#if validSpeed === undefined}
-							<Hint
-								id={speedHintId}
-								state="error"
-							>
-								Enter a speed above 0 mm/s.
-							</Hint>
-						{/if}
+						<FieldMessage
+							message={speedError}
+							state={speedError === undefined ? undefined : 'error'}
+						>
+							{#snippet children(field)}
+								<NumberField
+									bind:value={() => speed, setSpeed}
+									label="Speed"
+									suffix="mm/s"
+									min={MINIMUM_SPEED_MM_PER_SEC}
+									state={speedError === undefined ? undefined : 'error'}
+									clearable
+									{...field}
+								/>
+							{/snippet}
+						</FieldMessage>
 					</div>
 				</div>
-				{#if lengthsQuery.isError}
-					<Hint
-						id={lengthsHintId}
-						state="warn"
-					>
-						Axis lengths failed to load, so jogs have no upper limit.
-					</Hint>
-				{/if}
 				<div class="flex min-w-0 items-center gap-2">
 					<div class="min-w-0 flex-1">
 						<StatusLine
@@ -308,27 +305,16 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 							isFailure={status.isFailure}
 						/>
 					</div>
-					{#if lengthsQuery.isError}
-						<button
-							class="button button-dark button-compact"
-							type="button"
-							onclick={retryLengths}
-						>
-							Retry
-						</button>
-					{/if}
 					<button
-						aria-label="Refresh position"
-						class="icon-button size-6"
+						class="button button-compact"
 						type="button"
-						onclick={() => {
-							void positionQuery.refetch()
-						}}
+						onclick={refresh}
 					>
 						<Icon
 							icon={mdiRefresh}
 							size="sm"
 						/>
+						Refresh
 					</button>
 				</div>
 			</div>

@@ -9,6 +9,7 @@ import {
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Home from '../Home.svelte'
@@ -65,7 +66,7 @@ describe('Gantry MoveToPosition widget', () => {
 		renderSubject()
 		const before = queryRequest('getPosition').fetches
 
-		await userEvent.click(screen.getByRole('button', { name: 'Refresh position' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
 
 		expect(queryRequest('getPosition').fetches).toBe(before + 1)
 	})
@@ -126,5 +127,34 @@ describe('Gantry MoveToPosition widget in a 320 px pane', () => {
 		expect(screen.getAllByRole('spinbutton')).toHaveLength(4)
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+})
+
+describe('Gantry MoveToPosition widget with the longest position', () => {
+	it.each([
+		{ width: 551, arrangement: 'lines up Position and Speed in one column', isStacked: true },
+		{ width: 552, arrangement: 'puts Position and Speed on one row', isStacked: false },
+	])('$arrangement in a $width px pane', async ({ width, isStacked }) => {
+		await page.viewport(width + 80, 900)
+		stageQuery(GantryClient, 'getPosition', { data: [150] })
+		await renderInPane(Subject, { width })
+		const position = screen.getByRole('spinbutton', { name: /^position/iu }).getBoundingClientRect()
+		const speed = screen.getByRole('spinbutton', { name: /^speed/iu }).getBoundingClientRect()
+
+		expect(Math.abs(position.left - speed.left) < 1, 'same left edge').toBe(isStacked)
+		expect(Math.abs(position.top - speed.top) < 1, 'same row').toBe(!isStacked)
+	})
+
+	it.each([320, 551, 552])('cuts off no typed value in a %i px pane', async (width) => {
+		await page.viewport(width + 80, 900)
+		stageQuery(GantryClient, 'getPosition', { data: [-9999.99, 22] })
+		await renderInPane(Subject, { width })
+		const [input] = screen.getAllByRole('spinbutton', { name: /^position/iu })
+		if (input === undefined) throw new Error('No Position input rendered')
+
+		// The stepper takes its room from the value only while the field has focus.
+		input.focus()
+
+		await expect.poll(() => input.scrollWidth - input.clientWidth).toBeLessThanOrEqual(0)
 	})
 })

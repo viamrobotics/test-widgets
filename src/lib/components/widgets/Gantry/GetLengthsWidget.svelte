@@ -26,11 +26,12 @@ Shows the length of each axis in millimeters, with `getLengths`. The lengths do 
 	// The axis lengths do not change while the gantry moves, so they are read once.
 	const lengthsQuery = createResourceQuery(client, 'getLengths', { refetchInterval: false })
 
-	const lengths = $derived(lengthsQuery.data ?? [])
+	// The row count comes with the reply, so one empty row holds the place until then.
+	const rows = $derived(lengthsQuery.data?.length ? lengthsQuery.data : [undefined])
 </script>
 
 <ApiSection
-	class="grow flex-col gap-1"
+	class="grow flex-col gap-2"
 	method="GetLengths"
 	api={ResourceTriplets.Gantry}
 	queries={[lengthsQuery]}
@@ -40,10 +41,10 @@ Shows the length of each axis in millimeters, with `getLengths`. The lengths do 
 		class="flex min-w-0 flex-col gap-1"
 		role="group"
 	>
-		{#each lengths as length, index (index)}
+		{#each rows as length, index (index)}
 			<ReadoutRow
 				label="Axis {index}"
-				value={formatNumeric(length)}
+				value={length === undefined ? undefined : formatNumeric(length)}
 				suffix="mm"
 			/>
 		{/each}

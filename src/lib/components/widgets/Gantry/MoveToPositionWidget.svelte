@@ -64,8 +64,7 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 	{/if}
 	<div class="mt-auto flex items-center gap-2">
 		<button
-			aria-label="Refresh position"
-			class="icon-button size-6"
+			class="button button-compact"
 			type="button"
 			onclick={() => {
 				void positionQuery.refetch()
@@ -75,6 +74,7 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 				icon={mdiRefresh}
 				size="sm"
 			/>
+			Refresh
 		</button>
 		<span class="text-subtle-2 text-xs">Position is read once. Refresh to read it again.</span>
 	</div>
