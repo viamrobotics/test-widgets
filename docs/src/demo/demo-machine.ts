@@ -1,5 +1,5 @@
-import { DEMO_PART_ID, demoResourceName } from './demo-identity'
-import { DEMO_RESOURCES } from './demo-resources'
+import { DEMO_PART_ID } from './demo-identity'
+import { DEMO_RESOURCES, servedResourceName } from './demo-resources'
 import { DemoRobotClient } from './demo-robot-client'
 
 const RESOURCE_NAMESPACE = 'rdk'
@@ -15,14 +15,15 @@ export interface DemoMachine {
 }
 
 /**
- * Builds a machine with one fresh resource per demo API, named `<api>-1`. Call it on mount, never at
- * module scope, so no state is shared between islands and none exists during SSR.
+ * Builds a machine with one fresh resource per demo API. Call it on mount, never at module scope,
+ * so no state is shared between islands and none exists during SSR.
  */
 export function createDemoMachine(): DemoMachine {
+	const machineKey = {}
 	const resources = [...DEMO_RESOURCES].map(([api, resource]) => ({
 		resource,
-		name: demoResourceName(api),
-		instance: resource.create(),
+		name: servedResourceName(api),
+		instance: resource.create(machineKey),
 	}))
 
 	const client = new DemoRobotClient(
@@ -36,6 +37,7 @@ export function createDemoMachine(): DemoMachine {
 			service: resource.service,
 			serve: instance.serve,
 			videoSource: instance.videoSource,
+			frame: instance.frame,
 		}))
 	)
 

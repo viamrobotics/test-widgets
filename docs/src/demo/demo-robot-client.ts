@@ -6,9 +6,11 @@ import {
 	createRouterTransport,
 	type ServiceImpl,
 } from '@connectrpc/connect'
-import { type ResourceName, RobotClient, robotApi } from '@viamrobotics/sdk'
+import { commonApi, type ResourceName, RobotClient, robotApi } from '@viamrobotics/sdk'
 import type { StreamService } from '@viamrobotics/sdk/dist/gen/stream/v1/stream_connect'
 
+import { WORLD_FRAME } from '../../../src/lib/components/widgets/Motion/frame-system-config'
+import { composePoses, type DemoPose, IDENTITY_POSE, invertPose } from './demo-pose'
 import {
 	type DemoResourceInstance,
 	type DemoServiceType,
@@ -31,13 +33,16 @@ interface DemoServedResource {
 	readonly serve: DemoResourceInstance['serve']
 	/** The live video the resource offers, when it has one. */
 	readonly videoSource?: DemoResourceInstance['videoSource']
+	/** The resource's frame, when it has one. */
+	readonly frame?: DemoResourceInstance['frame']
 }
 
 /**
  * A `RobotClient` that never dials. Resource clients built on it talk to an in-memory connect
  * router, so the SDK's own clients serialize every request and response as they would over the
  * wire. It reports a running machine with every served resource ready. It answers the stream service
- * itself, and hands over each opened video as the `track` event a peer connection would raise.
+ * itself, and hands over each opened video as the `track` event a peer connection would raise. Its
+ * frame system holds the world and each resource that has a frame.
  */
 export class DemoRobotClient extends RobotClient {
 	readonly #resources: readonly DemoServedResource[]
@@ -76,6 +81,43 @@ export class DemoRobotClient extends RobotClient {
 				revision: DEMO_CONFIG_REVISION,
 			})),
 		})
+	}
+
+	override async frameSystemConfig(): Promise<robotApi.FrameSystemConfig[]> {
+		return this.#resources.flatMap(({ name, frame }) =>
+			frame === undefined
+				? []
+				: [
+						new robotApi.FrameSystemConfig({
+							frame: {
+								referenceFrame: name.name,
+								poseInObserverFrame: { referenceFrame: WORLD_FRAME, pose: frame.originPose },
+							},
+						}),
+					]
+		)
+	}
+
+	override async getPose(
+		componentName: string,
+		destinationFrame: string
+	): Promise<commonApi.PoseInFrame> {
+		const destinationPose = this.#requireWorldPose(destinationFrame)
+		return new commonApi.PoseInFrame({
+			referenceFrame: destinationFrame,
+			pose: composePoses(invertPose(destinationPose), this.#requireWorldPose(componentName)),
+		})
+	}
+
+	#requireWorldPose(frameName: string): DemoPose {
+		if (frameName === WORLD_FRAME) {
+			return IDENTITY_POSE
+		}
+		const frame = this.#resources.find(({ name }) => name.name === frameName)?.frame
+		if (frame === undefined) {
+			throw new ConnectError(`no frame named ${frameName}`, Code.NotFound)
+		}
+		return frame.currentPose()
 	}
 
 	#requireVideoSource(name: string): DemoVideoSource {

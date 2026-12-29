@@ -45,7 +45,7 @@ describe('demo camera', () => {
 	}
 
 	function openCamera() {
-		const instance = demoResource.create()
+		const instance = demoResource.create({})
 		const { videoSource } = instance
 		if (videoSource === undefined) {
 			throw new Error('The demo camera has no video source')

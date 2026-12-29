@@ -2,7 +2,7 @@
 export const DEMO_PART_ID = 'demo-part'
 
 /**
- * The name a demo resource answers to, which a recipe receives as `resourceName`.
+ * The name a demo resource answers to when its file sets none.
  *
  * @param api The API's file name under `docs/src/demo/resources/`, such as `motor`.
  */

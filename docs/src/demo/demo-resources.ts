@@ -1,5 +1,7 @@
 import type { DemoResource } from './demo-resource'
 
+import { demoResourceName } from './demo-identity'
+
 const RESOURCE_MODULES = import.meta.glob<DemoResource>('./resources/*.ts', {
 	eager: true,
 	import: 'demoResource',
@@ -19,3 +21,12 @@ function resourceFileApi(path: string): string {
 export const DEMO_RESOURCES: ReadonlyMap<string, DemoResource> = new Map(
 	Object.entries(RESOURCE_MODULES).map(([path, resource]) => [resourceFileApi(path), resource])
 )
+
+/**
+ * The name the API's demo resource answers to: the one its file sets, or `<api>-1`.
+ *
+ * @param api The API's file name under `docs/src/demo/resources/`, such as `motor`.
+ */
+export function servedResourceName(api: string): string {
+	return DEMO_RESOURCES.get(api)?.name ?? demoResourceName(api)
+}

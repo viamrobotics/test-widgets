@@ -7,9 +7,10 @@ timers stop when the island unmounts.
 <script lang="ts">
 	import { ViamProvider } from '@viamrobotics/svelte-sdk'
 
-	import { DEMO_PART_ID, demoResourceName, recipeApi } from './demo-identity'
+	import { DEMO_PART_ID, recipeApi } from './demo-identity'
 	import { createDemoMachine } from './demo-machine'
 	import { provideDemoMachine } from './demo-machine-context'
+	import { servedResourceName } from './demo-resources'
 	import { loadRecipe } from './load-recipe'
 
 	interface Props {
@@ -24,7 +25,7 @@ timers stop when the island unmounts.
 
 	$effect(() => () => machine.dispose())
 
-	const resourceName = $derived(demoResourceName(recipeApi(recipe)))
+	const resourceName = $derived(servedResourceName(recipeApi(recipe)))
 	const Recipe = $derived(loadRecipe(recipe))
 </script>
 

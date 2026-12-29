@@ -3,11 +3,12 @@ title: Arm
 description: The Arm widgets, how to compose them, and each widget's props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/arm/test-card.svelte?raw'
 import controlInterface from '$recipes/arm/control-interface.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `Arm` widgets command a Viam arm and read its state.
 
@@ -29,21 +30,29 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 Each section is headed by the API method it calls. From a 672 px container, [`Arm.IsMoving`](#arm-is-moving) and [`Arm.Stop`](#arm-stop) are a rail down the right side, with Stop on top. In a narrower container they are a row above the rest. The two move widgets sit side by side once the column beside the rail is 672 px wide, and so do the two position readouts.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="arm/test-card"
+	/>
+</Example>
 
 ### Control interface
 
 [`Arm.Jog`](#arm-jog) moves the end effector and [`Arm.Joints`](#arm-joints) moves one joint at a time. They read the same step sizes and share the motion group, so a hold in one disables the other. [`Arm.ManualMode`](#arm-manual-mode) shows a hint in place of its controls for an arm without manual mode.
 
-<Code
+<Example
 	code={controlInterface}
-	lang="svelte"
-	meta='title="control-interface.svelte"'
-/>
+	title="control-interface.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="arm/control-interface"
+	/>
+</Example>
 
 ## Conflict groups
 
