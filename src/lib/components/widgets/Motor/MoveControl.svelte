@@ -122,21 +122,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 			: 'Enter the target position in revolutions.'
 	)
 
-	const moveStatus = $derived.by(() => {
-		if (goForMutation.isPending && goForMutation.variables !== undefined) {
-			const [pendingRpm, revolutions] = goForMutation.variables
-			return `Moving ${revolutions} rev at ${pendingRpm} RPM`
-		}
-
-		if (goToMutation.isPending && goToMutation.variables !== undefined) {
-			const [pendingRpm, position] = goToMutation.variables
-			return `Moving to ${position} rev at ${pendingRpm} RPM`
-		}
-
-		return ''
-	})
-
-	const status = $derived(moveStatus === '' ? lastOutcome : { text: moveStatus, isFailure: false })
+	const status = $derived(isMovePending ? { text: 'Moving', isFailure: false } : lastOutcome)
 
 	async function move() {
 		if (moveReason !== undefined || validDistance === undefined || validRpm === undefined) return
@@ -151,13 +137,10 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 		})
 
 		if (outcome === undefined) return
-		if (outcome === 'failed') {
-			lastOutcome = { text: 'Move failed', isFailure: true }
-			return
-		}
-
-		const target = isRelative ? `${distanceToSend} rev` : `to ${distanceToSend} rev`
-		lastOutcome = { text: `Moved ${target} at ${rpmToSend} RPM`, isFailure: false }
+		lastOutcome =
+			outcome === 'succeeded'
+				? { text: 'Moved', isFailure: false }
+				: { text: 'Move failed', isFailure: true }
 	}
 
 	async function resetZero() {

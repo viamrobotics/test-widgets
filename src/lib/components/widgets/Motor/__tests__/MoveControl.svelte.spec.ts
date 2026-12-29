@@ -22,15 +22,11 @@ const modes = [
 	{
 		mode: 'Relative',
 		method: 'goFor',
-		pending: 'Moving 1 rev at 10 RPM',
-		finished: 'Moved 1 rev at 10 RPM',
 		empty: 'Enter the number of revolutions to turn.',
 	},
 	{
 		mode: 'Absolute',
 		method: 'goTo',
-		pending: 'Moving to 1 rev at 10 RPM',
-		finished: 'Moved to 1 rev at 10 RPM',
 		empty: 'Enter the target position in revolutions.',
 	},
 ]
@@ -132,13 +128,13 @@ describe('Motor Move control', () => {
 		expect(mutationCall('resetZeroPosition').args).toEqual([0])
 	})
 
-	it.each(modes)('names a pending $method in the status line', async ({ mode, pending }) => {
+	it.each(modes)('says Moving in the status line while $method is pending', async ({ mode }) => {
 		renderSubject()
 		await chooseMode(mode)
 
 		await userEvent.click(execute())
 
-		expect(statusText()).toBe(pending)
+		expect(statusText()).toBe('Moving')
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
@@ -150,18 +146,15 @@ describe('Motor Move control', () => {
 		expect(execute()).not.toHaveAttribute('aria-busy')
 	})
 
-	it.each(modes)(
-		'writes the finished $method to the status line',
-		async ({ mode, method, finished }) => {
-			renderSubject()
-			await chooseMode(mode)
-			await userEvent.click(execute())
+	it.each(modes)('writes the finished $method to the status line', async ({ mode, method }) => {
+		renderSubject()
+		await chooseMode(mode)
+		await userEvent.click(execute())
 
-			await mutationCall(method).resolve()
+		await mutationCall(method).resolve()
 
-			await expect.poll(statusText).toBe(finished)
-		}
-	)
+		await expect.poll(statusText).toBe('Moved')
+	})
 
 	it.each(modes)(
 		'writes Move failed to the status line when $method fails',
@@ -200,11 +193,11 @@ describe('Motor Move control', () => {
 		renderSubject()
 		await userEvent.click(execute())
 		await mutationCall('goFor').resolve()
-		await expect.poll(statusText).toBe('Moved 1 rev at 10 RPM')
+		await expect.poll(statusText).toBe('Moved')
 
 		await userEvent.click(execute())
 
-		expect(statusText()).toBe('Moving 1 rev at 10 RPM')
+		expect(statusText()).toBe('Moving')
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
