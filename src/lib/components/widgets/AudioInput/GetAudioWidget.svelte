@@ -172,7 +172,13 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 				{fieldHeldBackReason}
 			</span>
 		{/if}
-		<div class="flex justify-end">
+		<div class="flex items-center gap-2">
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={statusText}
+					isFailure={isFailureShown}
+				/>
+			</div>
 			<!-- One button for both states, so keyboard focus stays on it when the capture starts or ends. -->
 			<HeldBack reason={isStreaming ? undefined : blockedReason}>
 				{#snippet children(heldBack)}
@@ -191,10 +197,6 @@ Streams audio from the microphone with `getAudio` for the set duration, or until
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={isFailureShown}
-		/>
 	</div>
 
 	{#if hasReadouts}

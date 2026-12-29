@@ -3,6 +3,7 @@ import type { AudioChunk } from '@viamrobotics/sdk'
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioInClient, commonApi } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import {
 	stageQuery,
 	stubClient,
@@ -496,5 +497,20 @@ describe('Audio input GetAudio widget', () => {
 		await screen.findByRole('link', { name: 'Download' })
 		expect(root.scrollWidth, 'the widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'the pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		stubGetAudio(() =>
+			(async function* () {
+				yield await Promise.reject<AudioChunk>(new Error('device unplugged'))
+			})()
+		)
+		await renderInPane(Subject)
+		await userEvent.click(startButton())
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Capture failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), startButton())).toBe(true)
 	})
 })

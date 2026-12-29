@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AudioOutClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	stageQuery,
@@ -309,5 +310,17 @@ describe('Audio output Play widget', () => {
 		})
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		play.mockRejectedValue(new Error('speaker unplugged'))
+		await renderInPane(Subject)
+		await chooseFile(wavFile())
+		await userEvent.click(playButton())
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Play failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), playButton())).toBe(true)
 	})
 })

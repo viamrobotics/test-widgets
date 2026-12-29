@@ -292,7 +292,13 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 				/>
 			{/snippet}
 		</FieldMessage>
-		<div class="flex flex-wrap items-center justify-end gap-2">
+		<div class="flex items-center gap-2">
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={statusText}
+					isFailure={isFailureShown}
+				/>
+			</div>
 			<HeldBack reason={startBlockedReason}>
 				{#snippet children(heldBack)}
 					<button
@@ -326,10 +332,6 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={isFailureShown}
-		/>
 		{#if isStreamShown}
 			<div class="field-grid gap-y-1">
 				<ReadoutRow
