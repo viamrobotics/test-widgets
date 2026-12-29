@@ -3,6 +3,7 @@ import '../../../app.css'
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { page, userEvent as pointer } from 'vitest/browser'
 
 import CopyButton from '../CopyButton.svelte'
 import { useFakeClock } from './fixtures/fake-clock'
@@ -68,6 +69,26 @@ describe('CopyButton', () => {
 
 		await vi.waitFor(() => {
 			expect(politeStatus(container)).toHaveTextContent('Copy failed')
+		})
+	})
+
+	it.each([
+		{ result: 'Copied', write: () => Promise.resolve() },
+		{ result: 'Copy failed', write: () => Promise.reject(new Error('denied')) },
+	])('shows $result in the tooltip after a click', async ({ result, write }) => {
+		vi.spyOn(globalThis.navigator.clipboard, 'writeText').mockImplementation(write)
+		const { container } = render(CopyButton, { data: 'abc' })
+		// The tooltip opens only for a pointer that arrives, so the pointer starts beside the button.
+		container.style.padding = '80px'
+		const button = page.elementLocator(copyButton())
+		await pointer.hover(page.elementLocator(container), { position: { x: 5, y: 5 } })
+		await pointer.hover(button)
+		await screen.findByRole('tooltip')
+
+		await pointer.click(button)
+
+		await vi.waitFor(() => {
+			expect(screen.getByRole('tooltip')).toHaveTextContent(result)
 		})
 	})
 

@@ -62,7 +62,7 @@
 >
 	{announcement}
 </span>
-<Tooltip>
+<Tooltip closeOnClick={false}>
 	<Tooltip.Trigger class="flex shrink-0">
 		<button
 			aria-label={ariaLabel}

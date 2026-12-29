@@ -1,7 +1,8 @@
 <!--
 @component
 Shows one field's message in a tooltip centered below the field's control, so a message never moves
-the layout. The control is everything beside the label, a joined reset button included. An
+the layout. The control is everything beside the label, a joined reset button included. A `Slider`
+centers it below its number input, the part that can hold an invalid value. An
 `error` opens at once when it arrives while the field has focus. A `warn` or an `info` opens only on
 hover, focus, or a tap. An open message stays open through a click in the field. Pass the same state
 to the field, which draws its border whether or not the tooltip is open.
@@ -78,7 +79,10 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 
 	// A `field-row` holds the label first and the control last.
 	function findControl(box: HTMLElement | null | undefined) {
-		return box?.querySelector<HTMLElement>('.field-row > :last-child') ?? null
+		const control = box?.querySelector<HTMLElement>('.field-row > :last-child')
+		// A `Slider` puts its number input after its range, in the same cell.
+		const sliderInput = control?.querySelector<HTMLElement>('input[type="range"] + *')
+		return sliderInput ?? control ?? null
 	}
 
 	function isInInnerTooltip(target: EventTarget | null, box: HTMLElement) {

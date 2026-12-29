@@ -10,6 +10,7 @@ import { tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import Host from './fixtures/FieldMessageHost.svelte'
+import SliderHost from './fixtures/FieldMessageSliderHost.svelte'
 
 const message = 'Enter a pin.'
 const HINT = "The board's pin number."
@@ -64,6 +65,14 @@ function columnEdges(fieldName: string) {
 		controlLeft: controlBox.left,
 		controlRight: controlBox.right,
 	}
+}
+
+/** Allows one pixel, because the tooltip is placed on whole pixels. */
+async function expectCenteredUnder(tooltip: HTMLElement, edges: { left: number; right: number }) {
+	await waitFor(() => {
+		const { left, right } = tooltip.getBoundingClientRect()
+		expect(Math.abs((left + right) / 2 - (edges.left + edges.right) / 2)).toBeLessThanOrEqual(1)
+	})
 }
 
 function gridHeight() {
@@ -194,12 +203,21 @@ describe('FieldMessage', () => {
 				const tooltip = await screen.findByRole('tooltip')
 
 				const { controlLeft, controlRight } = columnEdges('Pin')
-				await waitFor(() => {
-					const { left, right } = tooltip.getBoundingClientRect()
-					expect((left + right) / 2).toBeCloseTo((controlLeft + controlRight) / 2, 0)
-				})
+				await expectCenteredUnder(tooltip, { left: controlLeft, right: controlRight })
 			}
 		)
+
+		it("centers the message under a slider's number input, not under the slider", async () => {
+			render(SliderHost, { message })
+			const input = screen.getByRole('spinbutton', { name: 'Power' })
+			await userEvent.hover(input)
+
+			const tooltip = await screen.findByRole('tooltip')
+
+			const frame = input.parentElement?.getBoundingClientRect()
+			assertExists(frame, 'The number input has no frame')
+			await expectCenteredUnder(tooltip, frame)
+		})
 
 		it('centers the message under a field with its label inside', async () => {
 			await renderFocused({ ...error, labelPlacement: 'inset' })
@@ -208,10 +226,7 @@ describe('FieldMessage', () => {
 
 			const box = field().closest('[data-tooltip-trigger]')?.getBoundingClientRect()
 			assertExists(box, 'The field sits in no tooltip trigger')
-			await waitFor(() => {
-				const { left, right } = tooltip.getBoundingClientRect()
-				expect((left + right) / 2).toBeCloseTo((box.left + box.right) / 2, 0)
-			})
+			await expectCenteredUnder(tooltip, box)
 		})
 
 		it.each(everyState)('keeps an open $state open through a click', async ({ state }) => {
