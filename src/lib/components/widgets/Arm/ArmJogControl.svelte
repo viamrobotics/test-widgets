@@ -398,19 +398,15 @@ Moves the end effector in small steps along or about one axis, in the world fram
 								id={worldReadoutLabelId}
 								class="control-label"
 							>
-								Position in world
+								Position in world, mm
 							</span>
-							<!-- One box a line until three fit side by side with "-1234.56 mm" in each, so no value is cut short. -->
-							<div class="@container min-w-0">
-								<div class="grid grid-cols-1 gap-x-2 gap-y-1 @min-[21rem]:grid-cols-3">
-									{#each POSITION_ROWS as row (row.axis)}
-										<AxisReadout
-											label={row.label}
-											value={worldReadout(row.axis)}
-											suffix={MILLIMETERS}
-										/>
-									{/each}
-								</div>
+							<div class="grid grid-cols-3 gap-1">
+								{#each POSITION_ROWS as row (row.axis)}
+									<AxisReadout
+										label={row.label}
+										value={worldReadout(row.axis)}
+									/>
+								{/each}
 							</div>
 						</div>
 					{/if}

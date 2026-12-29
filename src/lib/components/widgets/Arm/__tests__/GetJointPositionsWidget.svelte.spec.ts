@@ -6,6 +6,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetJointPositionsWidget.svelte'
@@ -70,18 +71,46 @@ describe('Arm GetJointPositions widget', () => {
 		)
 	})
 
-	it('draws no joint rows for an empty list', () => {
-		stageValues([])
+	it.each([
+		{
+			when: 'the list is empty',
+			stage: () => {
+				stageValues([])
+			},
+		},
+		{ when: 'the first read is in flight', stage: () => undefined },
+	])('draws only Joint 0 with no value while $when', ({ stage }) => {
+		stage()
 		renderWidget()
 
-		expect(positionsGroup().queryAllByRole('group')).toHaveLength(0)
+		expect(positionsGroup().getAllByRole('group')).toHaveLength(1)
+		expect(positionsGroup().getByRole('group', { name: 'Joint 0' }).textContent.trim()).toBe('-')
+		expect(screen.getByRole('radiogroup', { name: 'Angle unit' })).toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: 'Copy to clipboard' })).toBeNull()
 	})
 
-	it('draws the loading bar and no positions while the first read is in flight', () => {
+	it('draws the loading bar while the first read is in flight', () => {
 		renderWidget()
 
 		expect(screen.getByRole('progressbar')).toHaveAccessibleName('Loading')
-		expect(screen.queryByRole('group', { name: 'Current Positions' })).toBeNull()
+	})
+
+	it('keeps the first row and the unit toggle in place when the first reply arrives', async () => {
+		await renderInPane(Subject, { resourceName: 'test-arm' })
+		function boxes() {
+			const row = screen.getByRole('group', { name: 'Joint 0' }).getBoundingClientRect()
+			const toggle = screen.getByRole('radiogroup', { name: 'Angle unit' }).getBoundingClientRect()
+
+			return { rowTop: row.top, toggleTop: toggle.top, toggleLeft: toggle.left }
+		}
+
+		const before = boxes()
+
+		stageValues([10, 20, 30])
+		await tick()
+
+		expect(screen.getByRole('button', { name: 'Copy to clipboard' })).toBeInTheDocument()
+		expect(boxes()).toEqual(before)
 	})
 
 	it('copies the positions in degrees', async () => {

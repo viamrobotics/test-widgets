@@ -83,7 +83,7 @@ describe('MoveToPositionControl', () => {
 		renderSubject()
 
 		expect(screen.getByRole('radio', { name: 'Motion service' })).toBeChecked()
-		expect(screen.getByText(/motion planning avoids obstacles/iu)).toBeInTheDocument()
+		expect(screen.getByText(/attempts to avoid obstacles/iu)).toBeInTheDocument()
 	})
 
 	it('hides the toggle when no motion service exists', () => {
@@ -200,6 +200,25 @@ describe('MoveToPositionControl', () => {
 				screen.getAllByRole('status').map((status) => status.textContent.trim())
 			).not.toContain('Arm is moving')
 		})
+	})
+
+	it('writes "Move failed" to the status line until a new move', async () => {
+		stageMotionServices(['builtin'])
+		renderSubject()
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		await mutationCall('move').reject(new Error('planner failed'))
+
+		await vi.waitFor(() => {
+			expect(screen.getByTestId('status-line')).toHaveTextContent('Move failed')
+		})
+
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
+
+		await user.click(screen.getByRole('button', { name: /move arm/iu }))
+
+		expect(screen.getByTestId('status-line')).not.toHaveTextContent('Move failed')
+		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
 	it('reseeds the pose editor from the newly active frame when the mode changes', async () => {

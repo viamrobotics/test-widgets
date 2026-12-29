@@ -108,7 +108,7 @@ async function resolvePending<TArgs extends unknown[]>(calls: PendingCall<TArgs,
 }
 
 function jogRow(label: string) {
-	const worldReadout = screen.queryByRole('group', { name: 'Position in world' })
+	const worldReadout = screen.queryByRole('group', { name: 'Position in world, mm' })
 	const row = screen
 		.getAllByRole('group', { name: label })
 		.find((group) => worldReadout?.contains(group) !== true)
@@ -496,10 +496,10 @@ describe('ArmJogControl', () => {
 
 		await user.click(screen.getByRole('radio', { name: 'End effector' }))
 
-		const readout = within(screen.getByRole('group', { name: 'Position in world' }))
+		const readout = within(screen.getByRole('group', { name: 'Position in world, mm' }))
 		expect(
 			['X', 'Y', 'Z'].map((axis) => readout.getByRole('group', { name: axis }).textContent.trim())
-		).toEqual(['300.00 mm', '150.00 mm', '420.00 mm'])
+		).toEqual(['300.00', '150.00', '420.00'])
 	})
 
 	it('badges an end-effector step with the travel it ends at', async () => {
@@ -521,7 +521,7 @@ describe('ArmJogControl', () => {
 
 		expect([
 			screen.queryByRole('group', { name: 'World position' }) !== null,
-			screen.queryByRole('group', { name: 'Position in world' }) !== null,
+			screen.queryByRole('group', { name: 'Position in world, mm' }) !== null,
 		]).toEqual([true, false])
 	})
 

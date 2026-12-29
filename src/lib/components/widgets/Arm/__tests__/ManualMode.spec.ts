@@ -271,8 +271,8 @@ describe('Arm manual mode', () => {
 	})
 
 	describe.each([
-		{ field: 'Enable for, seconds', hint: 'Enable for: Enter 0 to 3600 seconds.' },
-		{ field: 'Enable after, seconds', hint: 'Enable after: Enter 0 to 3600 seconds.' },
+		{ field: 'Enable for, seconds', hint: 'Enter 0 to 3600 seconds.' },
+		{ field: 'Enable after, seconds', hint: 'Enter 0 to 3600 seconds.' },
 	])('the $field field', ({ field, hint }) => {
 		it('has a 0 to 3600 range', () => {
 			renderSubject({})
@@ -287,7 +287,7 @@ describe('Arm manual mode', () => {
 			await fireEvent.input(fieldInput(field), { target: { value: '9999' } })
 
 			expect(fieldInput(field)).toHaveAttribute('aria-invalid', 'true')
-			expect(screen.getByText(hint)).toBeVisible()
+			expect(screen.getByRole('alert')).toHaveTextContent(hint)
 			expect(fieldInput(field)).toHaveAccessibleDescription(expect.stringContaining(hint))
 		})
 
@@ -297,7 +297,7 @@ describe('Arm manual mode', () => {
 			await fireEvent.input(fieldInput(field), { target: { value: '-5' } })
 
 			expect(fieldInput(field)).toHaveAttribute('aria-invalid', 'true')
-			expect(screen.getByText(hint)).toBeVisible()
+			expect(screen.getByRole('alert')).toHaveTextContent(hint)
 		})
 
 		it('reads 3600 and clears the error on blur after a value above the range', async () => {

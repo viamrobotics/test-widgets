@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MoveToPosition.svelte'
 import { poseInputValues } from './fixtures/pose-input-values'
 
@@ -274,6 +275,28 @@ describe('Arm move-to-position', () => {
 			.filter((input) => input.matches(':disabled'))
 
 		expect(disabledFields).toEqual([])
+	})
+
+	it('fits a failed move beside Move arm at card width while the arm moves', async () => {
+		const props = {
+			endPosition: defaultPose,
+			moveToPosition: vi.fn(),
+			poseHeading: 'Pose in arm frame',
+			isMoving: true,
+			hasFailed: false,
+		}
+		const { root, rerenderWidget } = await renderInPane(Subject, { width: 302, props })
+		const heightBefore = root.getBoundingClientRect().height
+
+		await rerenderWidget({ ...props, hasFailed: true })
+
+		const line = screen.getByTestId('status-line')
+		const move = screen.getByRole('button', { name: /move arm/iu }).getBoundingClientRect()
+		expect(line).toHaveTextContent('Move failed')
+		expect(line.scrollWidth, 'text is not cut off').toBeLessThanOrEqual(line.clientWidth)
+		expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(move.top)
+		expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(move.bottom)
+		expect(root.getBoundingClientRect().height).toBe(heightBefore)
 	})
 
 	it('holds Move arm back with a reason while the arm moves', async () => {

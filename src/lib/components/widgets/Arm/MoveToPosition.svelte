@@ -25,6 +25,7 @@
 	import { Icon } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import PoseEditor from '#lib/components/PoseEditor.svelte'
+	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { useEditedTargets } from '#lib/components/useEditedTargets.js'
 
 	import { MOVING_REASON } from './arm-widget-reasons'
@@ -34,10 +35,18 @@
 		/** Names the frame the pose is in, such as "Pose in arm frame". */
 		poseHeading: string
 		isMoving?: boolean
+		/** The last move failed, and no new one has started. */
+		hasFailed?: boolean
 		moveToPosition: (position: Pose) => void
 	}
 
-	const { endPosition, moveToPosition, isMoving = false, poseHeading }: Props = $props()
+	const {
+		endPosition,
+		moveToPosition,
+		isMoving = false,
+		hasFailed = false,
+		poseHeading,
+	}: Props = $props()
 
 	const quickSetId = $props.id()
 
@@ -78,7 +87,7 @@
 	}
 </script>
 
-<div class="flex min-w-0 flex-col gap-3">
+<div class="flex min-w-0 flex-col gap-2">
 	<PoseEditor
 		pose={desiredPosition}
 		fieldStatus={(key) => ({
@@ -126,6 +135,17 @@
 		</div>
 	</div>
 	<div class="mt-auto flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={hasFailed ? 'Move failed' : ''}
+				isFailure={hasFailed}
+			/>
+		</div>
+		<span role="status">
+			{#if isMoving}
+				<span class="badge badge-success">Arm is moving</span>
+			{/if}
+		</span>
 		<HeldBack reason={movingReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -142,10 +162,5 @@
 				</button>
 			{/snippet}
 		</HeldBack>
-		<span role="status">
-			{#if isMoving}
-				<span class="badge badge-success">Arm is moving</span>
-			{/if}
-		</span>
 	</div>
 </div>

@@ -441,7 +441,9 @@ describe('ArmJointsControl', () => {
 
 			await tapAndSend('+5°, Joint 0')
 
-			expect(stepper('Zero')).toHaveAccessibleDescription('Wait for the move in flight to finish.')
+			expect(stepper('Zero')).toHaveAccessibleDescription(
+				'Hold to move to Wait for the move in flight to finish.'
+			)
 		})
 	})
 
@@ -497,7 +499,9 @@ describe('ArmJointsControl', () => {
 				expect.stringContaining('Exit manual mode to move')
 			)
 
-			expect(stepper('Zero')).toHaveAccessibleDescription('Exit manual mode to move')
+			expect(stepper('Zero')).toHaveAccessibleDescription(
+				'Hold to move to Exit manual mode to move'
+			)
 		})
 
 		it('marks every stepper aria-disabled', () => {
@@ -598,7 +602,7 @@ describe('ArmJointsControl', () => {
 		expect(setHome).toHaveAccessibleDescription('Wait for the joint positions to load.')
 		await user.click(setHome)
 
-		expect(screen.queryByRole('button', { name: 'Home' })).not.toBeInTheDocument()
+		expect(localStorage.getItem(HOME_STORAGE_KEY)).toBeNull()
 	})
 
 	describe('Zero', () => {
@@ -639,18 +643,29 @@ describe('ArmJointsControl', () => {
 			stageWorldPose(undefined)
 			renderSubject()
 
-			expect(stepper('Zero')).toHaveAccessibleDescription('Wait for the arm pose to load.')
+			expect(stepper('Zero')).toHaveAccessibleDescription(
+				'Hold to move to Wait for the arm pose to load.'
+			)
 		})
 	})
 
 	describe('Home', () => {
-		it('shows only once Set current as home saves one', async () => {
+		it('is held back, and moves nothing, until Set current as home saves one', async () => {
 			renderSubject()
-			expect(screen.queryByRole('button', { name: 'Home' })).not.toBeInTheDocument()
+			expect(stepper('Home')).toHaveAttribute('aria-disabled', 'true')
+			expect(stepper('Home')).toHaveAccessibleDescription(
+				'Hold to move to Set a home position first.'
+			)
+
+			await user.pointer([
+				{ target: stepper('Home'), keys: '[MouseLeft>]' },
+				{ keys: '[/MouseLeft]' },
+			])
+			expect(recorded.moves).toEqual([])
 
 			await user.click(stepper('Set current as home'))
 
-			expect(stepper('Home')).toBeInTheDocument()
+			expect(stepper('Home')).not.toHaveAttribute('aria-disabled')
 		})
 
 		it('moves to the saved joint positions while it is held', async () => {
@@ -671,8 +686,77 @@ describe('ArmJointsControl', () => {
 			stageWorldPose(undefined)
 			renderSubject()
 
-			expect(stepper('Home')).toHaveAccessibleDescription('Wait for the arm pose to load.')
+			expect(stepper('Home')).toHaveAccessibleDescription(
+				'Hold to move to Wait for the arm pose to load.'
+			)
 		})
+	})
+
+	describe('a failed hold', () => {
+		beforeEach(() => {
+			stubMotion('fail')
+		})
+
+		async function hold(name: string) {
+			await user.pointer({ target: stepper(name), keys: '[MouseLeft>]' })
+			await settle()
+			await release()
+		}
+
+		function statusLine() {
+			return screen.getByTestId('status-line')
+		}
+
+		it.each(['Zero', 'Home'])('says %s failed in the status line', async (name) => {
+			renderSubject()
+			await user.click(stepper('Set current as home'))
+
+			await hold(name)
+
+			expect(statusLine()).toHaveTextContent(`${name} failed`)
+			expect(statusLine()).toHaveClass('text-danger-dark')
+		})
+
+		it('is cleared by a joint jog', async () => {
+			renderSubject()
+			await hold('Zero')
+
+			await user.click(stepper('+5°, Joint 1'))
+
+			expect(statusLine()).not.toHaveTextContent('Zero failed')
+			expect(statusLine()).not.toHaveClass('text-danger-dark')
+		})
+
+		it('clears an older failed jog', async () => {
+			renderSubject()
+			await tapAndSend('+5°, Joint 1')
+			stubMotion()
+
+			await user.pointer({ target: stepper('Zero'), keys: '[MouseLeft>]' })
+			await release()
+
+			expect(statusLine()).not.toHaveTextContent('failed')
+		})
+
+		it('is cleared by another hold', async () => {
+			renderSubject()
+			await hold('Zero')
+			stubMotion()
+
+			await user.pointer({ target: stepper('Zero'), keys: '[MouseLeft>]' })
+			await release()
+
+			expect(statusLine()).not.toHaveTextContent('failed')
+		})
+	})
+
+	it('does not call letting go of a hold a failure', async () => {
+		renderSubject()
+
+		await user.pointer({ target: stepper('Zero'), keys: '[MouseLeft>]' })
+		await release()
+
+		expect(screen.getByTestId('status-line')).not.toHaveTextContent('failed')
 	})
 
 	it('offers the joint step in the Steps folder and not the position or orientation step', async () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 
 	import { useRangeField } from './useRangeField.svelte'
 
@@ -15,8 +15,6 @@
 
 	let { label, suffix, min, max, value = $bindable() }: Props = $props()
 
-	const hintId = $props.id()
-
 	const field = useRangeField({
 		get min() {
 			return min
@@ -29,26 +27,25 @@
 			value = next
 		},
 	})
+
+	// A degree sign sits flush against its number. Every other unit takes a space.
+	const range = $derived(`${min} to ${max}${suffix === '°' ? '' : ' '}${suffix}`)
 </script>
 
-<div class="flex flex-col gap-1">
-	<NumberField
-		{label}
-		{suffix}
-		min={field.min}
-		max={field.max}
-		state={field.state}
-		aria-describedby={field.isOutOfRange ? hintId : undefined}
-		{...field.attributes}
-		bind:value={field.getValue, field.setValue}
-	/>
-	{#if field.isOutOfRange}
-		<Hint
-			id={hintId}
-			state="error"
-		>
-			{label}: enter {min} to {max}
-			{suffix}.
-		</Hint>
-	{/if}
-</div>
+<FieldMessage
+	message={field.isOutOfRange ? `Enter ${range}.` : undefined}
+	state={field.state}
+>
+	{#snippet children(message)}
+		<NumberField
+			{label}
+			{suffix}
+			min={field.min}
+			max={field.max}
+			state={field.state}
+			{...message}
+			{...field.attributes}
+			bind:value={field.getValue, field.setValue}
+		/>
+	{/snippet}
+</FieldMessage>

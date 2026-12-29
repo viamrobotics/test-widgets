@@ -6,6 +6,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../GetEndPositionWidget.svelte'
@@ -22,14 +23,20 @@ const longestPose = new commonApi.Pose({
 	theta: -179.99,
 })
 
-const ROW_LABELS = ['X', 'Y', 'Z', 'OX', 'OY', 'OZ', 'Theta']
+const POSITION_LABELS = ['X', 'Y', 'Z']
 
 function renderWidget() {
 	return render(Subject, { props: { partID: 'test-part', resourceName: 'test-arm' } })
 }
 
-function positionGroup() {
-	return within(screen.getByRole('group', { name: 'Current Position' }))
+function cellIn(container: HTMLElement, label: string) {
+	return within(container).getByRole('group', { name: label })
+}
+
+function boxOf(label: string) {
+	const box = screen.getByRole('group', { name: label }).closest('.readout')
+	if (box === null) throw new Error(`${label} has no box`)
+	return box.getBoundingClientRect()
 }
 
 vi.mock(
@@ -43,28 +50,28 @@ describe('Arm GetEndPosition widget', () => {
 	})
 
 	it.each([
-		{ label: 'X', text: /^312\.40\s*mm$/u },
-		{ label: 'Y', text: /^152\.50\s*mm$/u },
-		{ label: 'Z', text: /^420\.00\s*mm$/u },
-		{ label: 'OX', text: /^0\.00\s*$/u },
-		{ label: 'OY', text: /^0\.00\s*$/u },
-		{ label: 'OZ', text: /^1\.00\s*$/u },
-		{ label: 'Theta', text: /^90\.00\s*°$/u },
-	])('draws $label from the pose with its unit', ({ label, text }) => {
+		{ group: 'Position, mm', label: 'X', text: /^312\.40\s*$/u },
+		{ group: 'Position, mm', label: 'Y', text: /^152\.50\s*$/u },
+		{ group: 'Position, mm', label: 'Z', text: /^420\.00\s*$/u },
+		{ group: 'Orientation', label: 'OX', text: /^0\.00\s*$/u },
+		{ group: 'Orientation', label: 'OY', text: /^0\.00\s*$/u },
+		{ group: 'Orientation', label: 'OZ', text: /^1\.00\s*$/u },
+		{ group: 'Orientation', label: 'θ', text: /^90\.00\s*°$/u },
+	])('draws $label from the pose under $group', ({ group, label, text }) => {
 		stageQuery(ArmClient, 'getEndPosition', { data: pose })
 		renderWidget()
 
-		expect(positionGroup().getByRole('group', { name: label }).textContent).toMatch(text)
+		expect(cellIn(screen.getByRole('group', { name: group }), label).textContent.trim()).toMatch(
+			text
+		)
 	})
 
 	it('reads - with no unit when the read fails', () => {
 		stageQuery(ArmClient, 'getEndPosition', { error: new Error('arm unreachable') })
 		renderWidget()
 
-		const group = positionGroup()
-		expect(group.getAllByText('-')).toHaveLength(7)
-		expect(group.queryByText('mm')).toBeNull()
-		expect(group.queryByText('°')).toBeNull()
+		expect(screen.getAllByText('-')).toHaveLength(7)
+		expect(screen.queryByText('°')).toBeNull()
 	})
 
 	it('draws the loading bar while the first read is in flight', () => {
@@ -156,11 +163,70 @@ describe('Arm GetEndPosition widget in a pane', () => {
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 
-	it.each(ROW_LABELS)('shows the %s value in full, with no ellipsis', async (label) => {
+	it.each([
+		{ label: 'X', value: '-1234.56' },
+		{ label: 'Y', value: '-1234.56' },
+		{ label: 'Z', value: '-1234.56' },
+		{ label: 'OX', value: '-0.50' },
+		{ label: 'OY', value: '-0.50' },
+		{ label: 'OZ', value: '-1.00' },
+		{ label: 'θ', value: '-179.99' },
+	])('shows the $label value in full, with no ellipsis', async ({ label, value }) => {
 		const { root } = await renderInPane(Subject, { resourceName: 'test-arm' })
 
-		const row = within(root).getByRole('group', { name: label })
-		expect(row.clientWidth, `${label} has a box`).toBeGreaterThan(0)
-		expect(row.scrollWidth, label).toBeLessThanOrEqual(row.clientWidth)
+		const text = within(cellIn(root, label)).getByText(value)
+		expect(text.clientWidth, `${label} has a box`).toBeGreaterThan(0)
+		expect(text.scrollWidth, label).toBeLessThanOrEqual(text.clientWidth)
+	})
+})
+
+describe('Arm GetEndPosition widget layout', () => {
+	beforeEach(() => {
+		localStorage.clear()
+	})
+
+	it.each(POSITION_LABELS)('shows -412.75 whole in the %s cell at 302 px', async (label) => {
+		stageQuery(ArmClient, 'getEndPosition', {
+			data: new commonApi.Pose({ x: -412.75, y: -412.75, z: -412.75 }),
+		})
+
+		const { root } = await renderInPane(Subject, { resourceName: 'test-arm', width: 302 })
+
+		const text = within(cellIn(root, label)).getByText('-412.75')
+		expect(text.clientWidth, `${label} has a box`).toBeGreaterThan(0)
+		expect(text.scrollWidth, label).toBeLessThanOrEqual(text.clientWidth)
+	})
+
+	it('puts θ on its own full-width row below 344 px', async () => {
+		stageQuery(ArmClient, 'getEndPosition', { data: longestPose })
+
+		await renderInPane(Subject, { resourceName: 'test-arm', width: 302 })
+
+		expect(boxOf('OY').top).toBe(boxOf('OX').top)
+		expect(boxOf('OZ').top).toBe(boxOf('OX').top)
+		expect(boxOf('θ').top).toBeGreaterThan(boxOf('OX').bottom)
+		expect(boxOf('θ').left).toBeCloseTo(boxOf('OX').left, 0)
+		expect(boxOf('θ').right).toBeCloseTo(boxOf('OZ').right, 0)
+	})
+
+	it('puts all four orientation cells on one row from 344 px', async () => {
+		stageQuery(ArmClient, 'getEndPosition', { data: longestPose })
+
+		await renderInPane(Subject, { resourceName: 'test-arm', width: 344 })
+
+		for (const label of ['OY', 'OZ', 'θ']) {
+			expect(boxOf(label).top, label).toBe(boxOf('OX').top)
+		}
+	})
+
+	it('changes no height when the first read arrives', async () => {
+		const { root } = await renderInPane(Subject, { resourceName: 'test-arm', width: 302 })
+		const before = root.getBoundingClientRect().height
+
+		stageQuery(ArmClient, 'getEndPosition', { data: pose })
+		await tick()
+
+		expect(screen.getByRole('button', { name: 'Copy to clipboard' })).toBeInTheDocument()
+		expect(root.getBoundingClientRect().height).toBe(before)
 	})
 })
