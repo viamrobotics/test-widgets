@@ -19,6 +19,7 @@ Reads the last event of each control with `getEvents` and shows its type, value,
 </script>
 
 <script lang="ts">
+	import { StatusDot } from '@viamrobotics/prime-ui'
 	import { InputControllerClient, type InputControllerEvent } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
@@ -97,23 +98,21 @@ Reads the last event of each control with `getEvents` and shows its type, value,
 					<dt class="text-default w-28 shrink-0 font-medium wrap-break-word">
 						{event.control}
 					</dt>
-					<dd class="flex min-w-0 items-center gap-1">
-						{#if isButton(event)}
-							<span
-								class={[
-									'status-dot',
-									event.value === PRESSED_VALUE ? 'status-dot-success' : 'status-dot-disabled',
-								]}
-								aria-hidden="true"
-							></span>
-						{/if}
-						<span class="readout font-roboto-mono">
+					<dd class="flex min-w-0 flex-1">
+						<span class="readout font-roboto-mono inline-flex items-center gap-2">
+							{#if isButton(event)}
+								<StatusDot
+									label={valueLabel(event)}
+									state={event.value === PRESSED_VALUE ? 'success' : 'disabled'}
+									aria-hidden="true"
+								/>
+							{/if}
 							<span class="readout-value">{valueLabel(event)}</span>
 						</span>
 					</dd>
-					<dd class="text-subtle-1 basis-full wrap-break-word">
-						{event.event}
-						{timeLabel(event)}
+					<dd class="text-subtle-2 font-public-sans flex min-w-0 basis-full flex-wrap gap-x-2">
+						<span class="min-w-0 wrap-anywhere">{event.event}</span>
+						<span class="ml-auto tabular-nums">{timeLabel(event)}</span>
 					</dd>
 				</div>
 			{/each}

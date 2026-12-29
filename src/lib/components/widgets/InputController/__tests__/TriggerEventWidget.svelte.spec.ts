@@ -80,7 +80,7 @@ describe('InputController TriggerEvent widget', () => {
 		expect(executeButton()).not.toHaveAttribute('disabled')
 		expect(executeButton()).not.toHaveAttribute('aria-busy')
 		expect(executeButton()).toHaveAccessibleDescription('Enter a control name.')
-		expect(queryControl()).toHaveAccessibleDescription('Enter a control name.')
+		expect(queryControl()).toHaveAccessibleDescription('')
 	})
 
 	it('sends nothing when Execute is pressed with no control named', async () => {
@@ -128,6 +128,20 @@ describe('InputController TriggerEvent widget', () => {
 		expect(queryControl()).toBeValid()
 	})
 
+	it('marks Control and Event together when both are left empty', async () => {
+		renderSubject()
+		await userEvent.clear(queryEventName())
+		await userEvent.click(queryControl())
+
+		await userEvent.tab()
+		await userEvent.tab()
+
+		expect(queryControl()).toHaveAccessibleDescription('Enter a control name.')
+		expect(queryEventName()).toHaveAccessibleDescription('Enter an event name.')
+		expect(queryControl()).toBeInvalid()
+		expect(queryEventName()).toBeInvalid()
+	})
+
 	it('marks Event invalid once it loses focus while empty', async () => {
 		renderSubject()
 		await nameControl('AbsoluteX')
@@ -147,7 +161,6 @@ describe('InputController TriggerEvent widget', () => {
 
 		expect(executeButton()).toBeDisabled()
 		expect(executeButton()).toHaveAccessibleDescription('Enter a value.')
-		expect(queryValue()).toHaveAccessibleDescription('Enter a value.')
 	})
 
 	it.each(halfTypedValues)(
@@ -180,6 +193,7 @@ describe('InputController TriggerEvent widget', () => {
 		await userEvent.tab()
 
 		expect(queryValue()).toBeInvalid()
+		expect(queryValue()).toHaveAccessibleDescription('Enter a value.')
 	})
 
 	it('marks Time invalid once it loses focus holding text that is not a time', async () => {
@@ -363,16 +377,17 @@ describe('InputController TriggerEvent widget', () => {
 })
 
 describe('InputController TriggerEvent widget in a 320 px pane', () => {
-	it('does not scroll horizontally with the longest reason showing', async () => {
+	it('does not scroll horizontally with the longest reason marked', async () => {
 		const { pane, root } = await renderInPane(Subject)
 		await nameControl()
 		await enterTime('soon')
+		await userEvent.tab()
 
 		await expect
 			.poll(() => root.scrollWidth - root.clientWidth, { message: 'widget root overflow' })
 			.toBeLessThanOrEqual(0)
 
-		expect(screen.getByText(TIME_REASON), 'the reason is on screen').toBeInTheDocument()
+		expect(queryTime(), 'the field is marked').toBeInvalid()
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })

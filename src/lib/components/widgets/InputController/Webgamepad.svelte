@@ -270,7 +270,10 @@ Forwards a connected browser gamepad to the input controller as `triggerEvent` c
 				</div>
 
 				<div class="flex flex-col items-start gap-2">
-					<span class={['badge', badgeTone]}>{badgeText}</span>
+					<div class="flex items-center gap-2">
+						<span class="control-label">Gamepad</span>
+						<span class={['badge', badgeTone]}>{badgeText}</span>
+					</div>
 					<HeldBack
 						reason={isConnected ? undefined : NO_GAMEPAD_HINT}
 						reasonId={hintId}
