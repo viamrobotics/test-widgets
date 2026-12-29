@@ -602,7 +602,7 @@ describe('ArmJointsControl', () => {
 		expect(setHome).toHaveAccessibleDescription('Wait for the joint positions to load.')
 		await user.click(setHome)
 
-		expect(screen.queryByRole('button', { name: 'Home' })).not.toBeInTheDocument()
+		expect(localStorage.getItem(HOME_STORAGE_KEY)).toBeNull()
 	})
 
 	describe('Zero', () => {
@@ -650,13 +650,22 @@ describe('ArmJointsControl', () => {
 	})
 
 	describe('Home', () => {
-		it('shows only once Set current as home saves one', async () => {
+		it('is held back, and moves nothing, until Set current as home saves one', async () => {
 			renderSubject()
-			expect(screen.queryByRole('button', { name: 'Home' })).not.toBeInTheDocument()
+			expect(stepper('Home')).toHaveAttribute('aria-disabled', 'true')
+			expect(stepper('Home')).toHaveAccessibleDescription(
+				'Hold to move to Set a home position first.'
+			)
+
+			await user.pointer([
+				{ target: stepper('Home'), keys: '[MouseLeft>]' },
+				{ keys: '[/MouseLeft]' },
+			])
+			expect(recorded.moves).toEqual([])
 
 			await user.click(stepper('Set current as home'))
 
-			expect(stepper('Home')).toBeInTheDocument()
+			expect(stepper('Home')).not.toHaveAttribute('aria-disabled')
 		})
 
 		it('moves to the saved joint positions while it is held', async () => {

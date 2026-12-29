@@ -39,6 +39,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 		type HeldControl,
 		HOME_LABEL,
 		LOADING_LIMITS_TEXT,
+		NO_HOME_REASON,
 		NO_POSE_REASON,
 		NO_POSITIONS_REASON,
 		ZERO_LABEL,
@@ -364,6 +365,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 
 	function goalReason(kind: HeldControl['kind']) {
 		if (isManualMode) return MANUAL_MODE_TEXT
+		if (kind === 'home' && armHome.jointDegrees === undefined) return NO_HOME_REASON
 		if (currentPose === undefined) return NO_POSE_REASON
 		if (motionGuard.isBusy && heldControl?.kind !== kind) return BUSY_REASON
 		return undefined
@@ -466,9 +468,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 							Hold to move to
 						</span>
 						{@render goalButton('zero', ZERO_LABEL, zeroGoal)}
-						{#if armHome.jointDegrees !== undefined}
-							{@render goalButton('home', HOME_LABEL, () => armHome.jointDegrees)}
-						{/if}
+						{@render goalButton('home', HOME_LABEL, () => armHome.jointDegrees)}
 					</div>
 					<div class="flex">
 						<HeldBack reason={setHomeReason}>

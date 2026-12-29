@@ -221,14 +221,6 @@ describe('MoveToPositionControl', () => {
 		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
 	})
 
-	it('draws the status line before the pose arrives', () => {
-		stageMotionServices(['builtin'])
-		stageWorldPose(undefined)
-		renderSubject()
-
-		expect(screen.getByTestId('status-line')).toBeInTheDocument()
-	})
-
 	it('reseeds the pose editor from the newly active frame when the mode changes', async () => {
 		stageMotionServices(['builtin'])
 		renderSubject()

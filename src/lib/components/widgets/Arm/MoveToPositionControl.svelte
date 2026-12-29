@@ -18,7 +18,6 @@
 		useRobotClient,
 	} from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
@@ -66,7 +65,6 @@
 	let userChoice = $state<MoveControlMode>()
 	let userServiceChoice = $state<string>()
 	let hasFailed = $state(false)
-	const statusText = $derived(hasFailed ? 'Move failed' : '')
 
 	const motionServiceNames = $derived(
 		motionServices.current
@@ -243,13 +241,10 @@
 			<MoveToPosition
 				{endPosition}
 				{moveToPosition}
+				{hasFailed}
 				isMoving={motionTracking.isTracking}
 				poseHeading={mode === 'motion' ? 'Pose in world frame' : 'Pose in arm frame'}
 			/>
 		{/if}
 	{/key}
-	<StatusLine
-		text={statusText}
-		isFailure={hasFailed}
-	/>
 </ApiSection>

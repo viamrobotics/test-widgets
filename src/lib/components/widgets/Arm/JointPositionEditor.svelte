@@ -44,7 +44,6 @@
 	const quickSetLabelId = `${instanceId}-quick-set`
 
 	let hasFailed = $state(false)
-	const statusText = $derived(hasFailed ? 'Move failed' : '')
 
 	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
 
@@ -185,7 +184,13 @@
 </div>
 
 <!-- The right padding is the reset column, so the button ends where the sliders do. -->
-<div class="flex items-center justify-end gap-2 pr-7">
+<div class="flex items-center gap-2 pr-7">
+	<div class="min-w-0 flex-1">
+		<StatusLine
+			text={hasFailed ? 'Move failed' : ''}
+			isFailure={hasFailed}
+		/>
+	</div>
 	<span role="status">
 		{#if isMoving}
 			<span class="badge badge-success">Arm is moving</span>
@@ -208,7 +213,3 @@
 		{/snippet}
 	</HeldBack>
 </div>
-<StatusLine
-	text={statusText}
-	isFailure={hasFailed}
-/>

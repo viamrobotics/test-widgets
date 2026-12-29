@@ -250,4 +250,16 @@ describe('Arm move-to-joint-positions editor layout', () => {
 			0
 		)
 	})
+
+	it('writes a failed move beside Move arm, so it takes no row of its own', async () => {
+		stageSixJoints()
+		await renderInPane(Subject, { resourceName: 'test-arm', width: 302 })
+		await switchToJointPositions()
+
+		const line = screen.getByTestId('status-line').getBoundingClientRect()
+		const move = screen.getByRole('button', { name: /move arm/iu }).getBoundingClientRect()
+
+		expect(line.top).toBeGreaterThanOrEqual(move.top)
+		expect(line.bottom).toBeLessThanOrEqual(move.bottom)
+	})
 })
