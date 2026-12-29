@@ -12,7 +12,8 @@
 
 	import { mdiBackupRestore, mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { type FieldState, Hint, Icon } from '@viamrobotics/prime-ui'
+	import { type FieldState, Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	import { MOVE_IN_FLIGHT_REASON } from './servo-busy-reason'
@@ -30,12 +31,12 @@
 		 * angle outside `min` to `max` is set to the nearest limit.
 		 */
 		isBusy: boolean
+		/** True while the move this widget sent is in flight, which draws progress dots on Execute. */
+		isMoving: boolean
 		move: (angle: number) => void
 	}
 
-	const { currentPosition, min, max, move, isBusy }: Props = $props()
-
-	const messageId = $props.id()
+	const { currentPosition, min, max, move, isBusy, isMoving }: Props = $props()
 
 	// Until the user edits, the field follows the live position. An emptied field is held as NaN,
 	// so it stays empty while typing and Execute waits.
@@ -56,7 +57,12 @@
 		return undefined
 	})
 
-	const fieldMessage = $derived(isOutOfRange ? rangeMessage : blockedReason)
+	const fieldMessage = $derived.by(() => {
+		if (isOutOfRange) return rangeMessage
+		// Empty only because no angle has been read yet, which is not the user's error.
+		if (!isEdited && currentPosition === undefined) return undefined
+		return blockedReason
+	})
 	const heldBackReason = $derived(isBusy ? MOVE_IN_FLIGHT_REASON : blockedReason)
 
 	const fieldState = $derived<FieldState | undefined>(
@@ -69,6 +75,13 @@
 	}
 
 	const current = $derived(currentPosition === undefined ? undefined : `${currentPosition}°`)
+
+	// The reset button holds the width of the longer limit, so a live angle never moves the row.
+	const longestAngle = $derived.by(() => {
+		const lowestText = `${min}°`
+		const highestText = `${max}°`
+		return lowestText.length > highestText.length ? lowestText : highestText
+	})
 
 	function clamp(angle: number) {
 		return Math.min(Math.max(angle, min), max)
@@ -101,40 +114,40 @@
 
 <div class="flex min-w-0 flex-col gap-1">
 	<div class="flex flex-wrap items-end gap-2">
-		<div class="flex min-w-40 flex-1 flex-col gap-1">
-			<NumberField
-				bind:value={resolveField, setField}
-				label="Desired angle"
-				hint="Accepts angles between {min}-{max} degrees"
-				suffix="°"
-				step={1}
-				{min}
-				{max}
-				state={fieldState}
-				action={{
-					icon: mdiBackupRestore,
-					label: `Reset desired angle to ${current ?? '-'}`,
-					disabled: !isEdited || current === undefined,
-					onclick: () => {
-						edited = undefined
-					},
-				}}
-				aria-describedby={fieldMessage === undefined ? undefined : messageId}
-				oninput={(event) => {
-					readDraft(event)
-					if (event.currentTarget.value === '') setField(undefined)
-				}}
-				onblur={clearDraft}
-			/>
-			{#if fieldMessage !== undefined}
-				<Hint
-					id={messageId}
-					state="error"
-				>
-					{fieldMessage}
-				</Hint>
-			{/if}
-		</div>
+		<FieldMessage
+			message={fieldMessage}
+			state={fieldState}
+			class="min-w-40 flex-1"
+		>
+			{#snippet children(message)}
+				<NumberField
+					bind:value={resolveField, setField}
+					label="Desired angle"
+					hint="Accepts angles between {min}-{max} degrees"
+					suffix="°"
+					step={1}
+					{min}
+					{max}
+					state={fieldState}
+					action={{
+						icon: mdiBackupRestore,
+						label: `Reset desired angle to ${current ?? '-'}`,
+						text: current ?? '-',
+						longestText: longestAngle,
+						disabled: !isEdited || current === undefined,
+						onclick: () => {
+							edited = undefined
+						},
+					}}
+					{...message}
+					oninput={(event) => {
+						readDraft(event)
+						if (event.currentTarget.value === '') setField(undefined)
+					}}
+					onblur={clearDraft}
+				/>
+			{/snippet}
+		</FieldMessage>
 		<div class="ml-auto">
 			<HeldBack reason={heldBackReason}>
 				{#snippet children(heldBack)}
@@ -144,10 +157,18 @@
 						{...heldBack}
 						onclick={execute}
 					>
-						<Icon
-							icon={mdiPlayCircleOutline}
-							size="sm"
-						/>
+						{#if isMoving}
+							<!-- As wide as the icon it replaces, so the button keeps its width. -->
+							<span
+								class="progress-dots w-3.5 justify-center"
+								aria-hidden="true"
+							></span>
+						{:else}
+							<Icon
+								icon={mdiPlayCircleOutline}
+								size="sm"
+							/>
+						{/if}
 						Execute
 					</button>
 				{/snippet}

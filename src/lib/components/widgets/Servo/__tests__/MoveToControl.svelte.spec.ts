@@ -310,13 +310,13 @@ describe('Servo Move to control', () => {
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
-	it('shows the Max error as visible text that describes the Max field', async () => {
+	it('opens the Max error on the Max field and describes the field with it', async () => {
 		renderSubject()
 
 		await userEvent.clear(maxField())
 
 		expect(maxField()).toBeInvalid()
-		expect(screen.getByText('Enter a Max from 1° to 360°.')).toBeVisible()
+		expect(await screen.findByRole('tooltip')).toHaveTextContent('Enter a Max from 1° to 360°.')
 		expect(maxField()).toHaveAccessibleDescription(
 			expect.stringContaining('Enter a Max from 1° to 360°.')
 		)
@@ -329,7 +329,7 @@ describe('Servo Move to control', () => {
 		await userEvent.type(maxField(), '30')
 
 		expect(maxField()).toBeInvalid()
-		expect(screen.getByText('Enter a Max from 31° to 360°.')).toBeVisible()
+		expect(screen.getByRole('alert')).toHaveTextContent('Enter a Max from 31° to 360°.')
 	})
 
 	it('holds "Move to 0°" back while another move is in flight, and says to wait', async () => {

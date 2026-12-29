@@ -74,5 +74,6 @@ Moves the servo to an angle in whole degrees, using `move`, from an Execute butt
 		max={highest}
 		move={moveTo}
 		isBusy={motion.isBusy}
+		isMoving={moveMutation.isPending}
 	/>
 </ApiSection>
