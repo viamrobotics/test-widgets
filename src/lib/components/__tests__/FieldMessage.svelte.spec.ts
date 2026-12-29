@@ -2,9 +2,10 @@ import '../../../app.css'
 
 import type { ComponentProps } from 'svelte'
 
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { FieldStates } from '@viamrobotics/prime-ui'
+import { assertExists } from '#lib/assert.js'
 import { tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -180,6 +181,57 @@ describe('FieldMessage', () => {
 					field().getBoundingClientRect().bottom
 				)
 			})
+		})
+
+		it.each([
+			{ place: 'in a field-grid', isInGrid: true },
+			{ place: 'outside a field-grid', isInGrid: false },
+		])(
+			'centers the message under the control and its reset button $place',
+			async ({ isInGrid }) => {
+				await renderFocused({ ...error, isInGrid })
+
+				const tooltip = await screen.findByRole('tooltip')
+
+				const { controlLeft, controlRight } = columnEdges('Pin')
+				await waitFor(() => {
+					const { left, right } = tooltip.getBoundingClientRect()
+					expect((left + right) / 2).toBeCloseTo((controlLeft + controlRight) / 2, 0)
+				})
+			}
+		)
+
+		it('centers the message under a field with its label inside', async () => {
+			await renderFocused({ ...error, labelPlacement: 'inset' })
+
+			const tooltip = await screen.findByRole('tooltip')
+
+			const box = field().closest('[data-tooltip-trigger]')?.getBoundingClientRect()
+			assertExists(box, 'The field sits in no tooltip trigger')
+			await waitFor(() => {
+				const { left, right } = tooltip.getBoundingClientRect()
+				expect((left + right) / 2).toBeCloseTo((box.left + box.right) / 2, 0)
+			})
+		})
+
+		it.each(everyState)('keeps an open $state open through a click', async ({ state }) => {
+			render(Host, { message, state })
+			await userEvent.hover(field())
+			await screen.findByRole('tooltip')
+
+			await userEvent.click(field())
+
+			expect(messageTooltipState()).not.toBe('closed')
+		})
+
+		it('stays closed when the user types after Escape', async () => {
+			await renderFocused(error)
+			await screen.findByRole('tooltip')
+			await userEvent.keyboard('{Escape}')
+
+			await userEvent.keyboard('5')
+
+			expect(messageTooltipState()).toBe('closed')
 		})
 
 		it('closes when the message goes', async () => {

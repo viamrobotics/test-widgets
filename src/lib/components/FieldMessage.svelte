@@ -1,9 +1,10 @@
 <!--
 @component
-Shows one field's message in a tooltip below the field, so a message never moves the layout. An
+Shows one field's message in a tooltip centered below the field's control, so a message never moves
+the layout. The control is everything beside the label, a joined reset button included. An
 `error` opens at once when it arrives while the field has focus. A `warn` or an `info` opens only on
-hover, focus, or a tap. Pass the same state to the field, which draws its border whether or not the
-tooltip is open.
+hover, focus, or a tap. An open message stays open through a click in the field. Pass the same state
+to the field, which draws its border whether or not the tooltip is open.
 
 Spread the snippet's attributes on the field, or pass its `aria-describedby` on to a field that
 takes the id another way. A `NumberField` joins its own `hint` and `suffix` to it.
@@ -56,6 +57,7 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 	const messageId = $props.id()
 
 	let isOpen = $state(false)
+	let hiddenCopy = $state<HTMLSpanElement>()
 	let isInnerTooltipEngaged = $state(false)
 
 	// Read only by the effect below, which must not run on a change of either.
@@ -70,6 +72,14 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 	const attributes = $derived<FieldMessageAttributes>({
 		'aria-describedby': hasMessage ? messageId : undefined,
 	})
+
+	// Found on each opening, because a field can redraw its control. With no label beside it, the box is the control.
+	const anchor = $derived(isOpen ? findControl(hiddenCopy?.parentElement) : null)
+
+	// A `field-row` holds the label first and the control last.
+	function findControl(box: HTMLElement | null | undefined) {
+		return box?.querySelector<HTMLElement>('.field-row > :last-child') ?? null
+	}
 
 	function isInInnerTooltip(target: EventTarget | null, box: HTMLElement) {
 		const trigger =
@@ -91,10 +101,7 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 		const isTap = isTouchPress
 		isTouchPress = false
 		if (!isTap || !hasMessage || isInInnerTooltip(target, box)) return
-		// The tooltip's own click handler runs after this one and closes it.
-		queueMicrotask(() => {
-			isOpen = hasMessage
-		})
+		isOpen = true
 	}
 
 	function openForNewError() {
@@ -119,6 +126,7 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 		}
 	}
 	disabled={!hasMessage || isInnerTooltipEngaged}
+	closeOnClick={false}
 >
 	<Tooltip.Trigger
 		class={['block min-w-0', GRID_CLASSES, extraClasses]}
@@ -146,6 +154,7 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 			<!-- Keyed, because a screen reader announces an alert that arrives, not a role added to text already there. -->
 			{#key isError}
 				<span
+					bind:this={hiddenCopy}
 					id={messageId}
 					class="sr-only"
 					role={isError ? 'alert' : undefined}
@@ -155,7 +164,10 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 			{/key}
 		{/if}
 	</Tooltip.Trigger>
-	<Tooltip.Content side="bottom">
+	<Tooltip.Content
+		{anchor}
+		side="bottom"
+	>
 		<!-- The field is always described by the hidden copy. An open tooltip adds its own id to the description, so its text is hidden to be read once. -->
 		<span aria-hidden="true">{message}</span>
 	</Tooltip.Content>
