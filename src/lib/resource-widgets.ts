@@ -873,7 +873,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getPosition: {
 				component: Slam.GetPosition,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
 			},
 			getPointCloudMap: {
 				component: Slam.GetPointCloudMap,

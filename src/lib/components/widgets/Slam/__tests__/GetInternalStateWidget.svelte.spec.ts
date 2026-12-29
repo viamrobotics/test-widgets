@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { slamApi, SlamClient } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	holdRefetches,
@@ -38,7 +39,7 @@ async function downloadThenFail() {
 	await screen.findByText('KB')
 	stageQuery(SlamClient, 'getInternalState', { error: new Error('slam unreachable') })
 	await userEvent.click(downloadButton())
-	await expect.poll(() => statusLine().textContent.trim()).toBe('Download internal state failed')
+	await expect.poll(() => statusLine().textContent.trim()).toBe('Download failed')
 }
 
 function renderSubject() {
@@ -143,7 +144,7 @@ describe('SLAM GetInternalState widget', () => {
 		)
 
 		expect(queryRequest('getInternalState').fetches).toBe(2)
-		expect(statusLine().textContent.trim()).toBe('Downloading internal state.')
+		expect(statusLine().textContent.trim()).toBe('Downloading.')
 	})
 
 	it.each([
@@ -211,8 +212,19 @@ describe('SLAM GetInternalState widget', () => {
 		await screen.findByText('KB')
 		stageQuery(SlamClient, 'getInternalState', { error: new Error('slam unreachable') })
 		await userEvent.click(downloadButton())
-		await expect.poll(() => statusLine().textContent.trim()).toBe('Download internal state failed')
+		await expect.poll(() => statusLine().textContent.trim()).toBe('Download failed')
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		stageQuery(SlamClient, 'getInternalState', { error: new Error('slam unreachable') })
+		await renderInPane(Subject)
+		await userEvent.click(downloadButton())
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Download failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), downloadButton())).toBe(true)
 	})
 })

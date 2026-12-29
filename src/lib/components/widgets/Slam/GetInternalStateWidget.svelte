@@ -83,8 +83,8 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 	}
 
 	const statusText = $derived.by(() => {
-		if (internalStateQuery.isFetching) return 'Downloading internal state.'
-		return hasLastDownloadFailed ? 'Download internal state failed' : ''
+		if (internalStateQuery.isFetching) return 'Downloading.'
+		return hasLastDownloadFailed ? 'Download failed' : ''
 	})
 </script>
 
@@ -94,7 +94,13 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 	api={ResourceTriplets.Slam}
 	queries={[internalStateQuery]}
 >
-	<div class="flex items-start">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={!internalStateQuery.isFetching && hasLastDownloadFailed}
+			/>
+		</div>
 		<HeldBack reason={internalStateQuery.isFetching ? BUSY_REASON : undefined}>
 			{#snippet children(heldBack)}
 				<button
@@ -108,10 +114,6 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={statusText}
-		isFailure={!internalStateQuery.isFetching && hasLastDownloadFailed}
-	/>
 	<ReadoutRow
 		label="Last download"
 		value={lastDownloadText}

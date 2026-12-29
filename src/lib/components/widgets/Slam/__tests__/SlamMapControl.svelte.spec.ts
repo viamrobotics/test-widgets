@@ -267,17 +267,19 @@ describe('Slam Map control', () => {
 			stageQuery(SlamClient, 'getProperties', { error: new Error('slam unreachable') })
 		})
 
-		it('says so, in place of Loading map', async () => {
+		it('shows Retry in place of Loading map', async () => {
 			await renderInPane(Subject, { resourceName: 'test-slam' })
 
-			expect(screen.getByText('Could not read the SLAM properties')).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
 			expect(screen.queryByRole('progressbar', { name: 'Loading map' })).not.toBeInTheDocument()
 		})
 
-		it("names the section's error indicator after the section", async () => {
+		it("shows the error in the section's error indicator, named after the section", async () => {
 			await renderInPane(Subject, { resourceName: 'test-slam' })
 
-			expect(screen.getByRole('button', { name: 'Map: 1 error, show details' })).toBeInTheDocument()
+			await userEvent.click(screen.getByRole('button', { name: 'Map: 1 error, show details' }))
+
+			expect(screen.getByText(/slam unreachable/u)).toBeInTheDocument()
 		})
 
 		it('refetches the properties when Retry is pressed', async () => {

@@ -85,7 +85,7 @@
 
 	<div
 		aria-labelledby={endPositionID}
-		class="field-grid gap-y-2"
+		class="field-grid gap-y-1"
 		role="group"
 	>
 		<p
@@ -110,7 +110,13 @@
 		/>
 	</div>
 
-	<div class="flex flex-wrap items-center gap-2">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				{isFailure}
+			/>
+		</div>
 		<HeldBack reason={blockedReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -132,7 +138,7 @@
 			{/snippet}
 		</HeldBack>
 		<button
-			class="button button-danger button-outline button-compact"
+			class="button button-danger button-outline button-compact uppercase"
 			type="button"
 			onclick={stopPlan}
 		>
@@ -140,8 +146,4 @@
 			Stop
 		</button>
 	</div>
-	<StatusLine
-		text={statusText}
-		{isFailure}
-	/>
 </div>

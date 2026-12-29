@@ -14,14 +14,23 @@ function poseOf(pose: Partial<NonNullable<SlamPosition['pose']>>) {
 	return new SlamPosition({ pose: { x: 0, y: 0, z: 0, oX: 0, oY: 0, oZ: 0, theta: 0, ...pose } })
 }
 
-function readouts(groupName: string) {
+function readouts(groupName: string, labels: string[]) {
 	const group = within(screen.getByRole('group', { name: groupName }))
-	const labels = group.getAllByRole('term').map((term) => term.textContent.trim())
-	const values = group
-		.getAllByRole('definition')
-		.map((definition) => definition.textContent.replaceAll(/\s+/gu, ' ').trim())
 
-	return Object.fromEntries(labels.map((label, index) => [label, values[index]]))
+	return Object.fromEntries(
+		labels.map((label) => [
+			label,
+			group.getByRole('group', { name: label }).textContent.replaceAll(/\s+/gu, ' ').trim(),
+		])
+	)
+}
+
+function positionReadouts() {
+	return readouts('Current position, mm', ['X', 'Y', 'Z'])
+}
+
+function orientationReadouts() {
+	return readouts('Current orientation', ['OX', 'OY', 'OZ', 'θ'])
 }
 
 function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
@@ -39,20 +48,16 @@ describe('Slam position', () => {
 	it('reads the position in millimeters, as the method returns it', () => {
 		renderSubject({})
 
-		expect(readouts('Current position')).toEqual({
-			x: '1234.00 mm',
-			y: '2345.00 mm',
-			z: '3456.00 mm',
-		})
+		expect(positionReadouts()).toEqual({ X: '1234.00', Y: '2345.00', Z: '3456.00' })
 	})
 
 	it('reads the orientation vector with no unit and theta in degrees', () => {
 		renderSubject({})
 
-		expect(readouts('Current orientation')).toEqual({
-			x: '4.0000',
-			y: '5.0000',
-			z: '6.0000',
+		expect(orientationReadouts()).toEqual({
+			OX: '4.0000',
+			OY: '5.0000',
+			OZ: '6.0000',
 			θ: '7.00 °',
 		})
 	})
@@ -62,30 +67,29 @@ describe('Slam position', () => {
 			position: poseOf({ x: 1.234_56, oX: 0.707_149, oZ: 0.7071, theta: 42.3 }),
 		})
 
-		expect(readouts('Current position')).toMatchObject({ x: '1.23 mm' })
-		expect(readouts('Current orientation')).toEqual({
-			x: '0.7071',
-			y: '0.0000',
-			z: '0.7071',
+		expect(positionReadouts()).toMatchObject({ X: '1.23' })
+		expect(orientationReadouts()).toEqual({
+			OX: '0.7071',
+			OY: '0.0000',
+			OZ: '0.7071',
 			θ: '42.30 °',
 		})
 	})
 
-	it('reads a double dash in all seven rows when there is no pose', () => {
-		renderSubject({ position: emptyPosition })
+	it.each([
+		{ situation: 'before the first reply', value: undefined },
+		{ situation: 'when there is no pose', value: emptyPosition },
+	])('reads a dash in all seven cells $situation', ({ value }) => {
+		renderSubject({ position: value })
 
-		expect(readouts('Current position')).toEqual({ x: '––', y: '––', z: '––' })
-		expect(readouts('Current orientation')).toEqual({ x: '––', y: '––', z: '––', θ: '––' })
+		expect(positionReadouts()).toEqual({ X: '-', Y: '-', Z: '-' })
+		expect(orientationReadouts()).toEqual({ OX: '-', OY: '-', OZ: '-', θ: '-' })
 	})
 
 	it('reads zeros, not dashes, for a pose that is all zero', () => {
 		renderSubject({ position: poseOf({}) })
 
-		expect(readouts('Current position')).toEqual({
-			x: '0.00 mm',
-			y: '0.00 mm',
-			z: '0.00 mm',
-		})
+		expect(positionReadouts()).toEqual({ X: '0.00', Y: '0.00', Z: '0.00' })
 	})
 
 	it('holds Copy back with a reason and writes nothing while there is no pose', async () => {

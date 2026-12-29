@@ -12,20 +12,20 @@
 
 	import { mdiContentCopy } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'
+	import AxisReadout from '#lib/components/AxisReadout.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
-	import type { ReadoutRow } from './position'
-
 	interface Props {
-		position: SlamPosition
+		/** `undefined` before the first reply. */
+		position: SlamPosition | undefined
 	}
 
 	const { position }: Props = $props()
 
 	// The pose as the method returns it: millimeters, and an orientation vector with theta in degrees.
 	const pose = $derived(
-		position.pose
+		position?.pose
 			? {
 					x: position.pose.x,
 					y: position.pose.y,
@@ -38,17 +38,21 @@
 			: undefined
 	)
 
-	const positionReadouts = $derived<ReadoutRow[]>([
-		{ label: 'x', value: pose?.x, digits: LENGTH_DIGITS, suffix: 'mm' },
-		{ label: 'y', value: pose?.y, digits: LENGTH_DIGITS, suffix: 'mm' },
-		{ label: 'z', value: pose?.z, digits: LENGTH_DIGITS, suffix: 'mm' },
+	function formatOrUndefined(value: number | undefined, digits: number) {
+		return value === undefined ? undefined : formatNumeric(value, digits)
+	}
+
+	const positionCells = $derived([
+		{ tag: 'X', value: formatOrUndefined(pose?.x, LENGTH_DIGITS) },
+		{ tag: 'Y', value: formatOrUndefined(pose?.y, LENGTH_DIGITS) },
+		{ tag: 'Z', value: formatOrUndefined(pose?.z, LENGTH_DIGITS) },
 	])
 
-	const orientationReadouts = $derived<ReadoutRow[]>([
-		{ label: 'x', value: pose?.oX, digits: VECTOR_DIGITS, suffix: undefined },
-		{ label: 'y', value: pose?.oY, digits: VECTOR_DIGITS, suffix: undefined },
-		{ label: 'z', value: pose?.oZ, digits: VECTOR_DIGITS, suffix: undefined },
-		{ label: 'θ', value: pose?.theta, digits: LENGTH_DIGITS, suffix: '°' },
+	const orientationCells = $derived([
+		{ tag: 'OX', value: formatOrUndefined(pose?.oX, VECTOR_DIGITS), suffix: undefined },
+		{ tag: 'OY', value: formatOrUndefined(pose?.oY, VECTOR_DIGITS), suffix: undefined },
+		{ tag: 'OZ', value: formatOrUndefined(pose?.oZ, VECTOR_DIGITS), suffix: undefined },
+		{ tag: 'θ', value: formatOrUndefined(pose?.theta, LENGTH_DIGITS), suffix: '°' },
 	])
 
 	const copyBlockedReason = $derived(pose === undefined ? 'There is no pose to copy.' : undefined)
@@ -59,30 +63,23 @@
 	}
 </script>
 
-{#snippet readoutRows(rows: ReadoutRow[])}
-	{#each rows as row (row.label)}
-		<div class="field-row min-w-0">
-			<dt class="control-label min-w-0 shrink-0 truncate">{row.label}</dt>
-			<dd class="readout font-roboto-mono">
-				<span class="readout-value">{formatNumeric(row.value, row.digits)}</span>
-				{#if row.suffix !== undefined && row.value !== undefined}
-					<span class="readout-suffix">{row.suffix}</span>
-				{/if}
-			</dd>
-		</div>
-	{/each}
-{/snippet}
-
 <div class="flex flex-col gap-2">
 	<div
-		aria-label="Current position"
+		aria-label="Current position, mm"
 		class="flex flex-col gap-1"
 		role="group"
 	>
-		<span class="text-xs font-semibold">Current position</span>
-		<dl class="field-grid gap-y-1">
-			{@render readoutRows(positionReadouts)}
-		</dl>
+		<span class="text-xs font-semibold">Current position, mm</span>
+		<div class="grid grid-cols-3 gap-1">
+			{#each positionCells as cell (cell.tag)}
+				<div class="min-w-0">
+					<AxisReadout
+						label={cell.tag}
+						value={cell.value}
+					/>
+				</div>
+			{/each}
+		</div>
 	</div>
 
 	<div
@@ -91,9 +88,20 @@
 		role="group"
 	>
 		<span class="text-xs font-semibold">Current orientation</span>
-		<dl class="field-grid gap-y-1">
-			{@render readoutRows(orientationReadouts)}
-		</dl>
+		<!-- θ takes its own row until all four fit side by side with "-0.7071", so no value is cut short. -->
+		<div class="@container min-w-0">
+			<div class="grid grid-cols-3 gap-1 @min-[24.25rem]:grid-cols-[1fr_1fr_1fr_1.25fr]">
+				{#each orientationCells as cell (cell.tag)}
+					<div class={['min-w-0', cell.tag === 'θ' && 'col-span-3 @min-[24.25rem]:col-span-1']}>
+						<AxisReadout
+							label={cell.tag}
+							value={cell.value}
+							suffix={cell.suffix}
+						/>
+					</div>
+				{/each}
+			</div>
+		</div>
 	</div>
 
 	<div class="flex items-start">

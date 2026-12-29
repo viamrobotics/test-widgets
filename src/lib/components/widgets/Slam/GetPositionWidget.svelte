@@ -42,9 +42,7 @@ Shows the robot's pose on the map, using `getPosition`, and polls it at a rate t
 	api={ResourceTriplets.Slam}
 	queries={[query]}
 >
-	{#if query.data !== undefined}
-		<Position position={query.data} />
-	{/if}
+	<Position position={query.data} />
 	<div class="mt-auto">
 		<RefetchController
 			{refetchInterval}
