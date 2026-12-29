@@ -181,7 +181,13 @@ Fetches images from the camera and previews each one with its source name, MIME 
 			hint={SOURCES_HINT}
 			placeholder={SOURCES_PLACEHOLDER}
 		/>
-		<div class="flex justify-end">
+		<div class="flex items-center gap-2">
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={statusText}
+					isFailure={hasLastFetchFailed}
+				/>
+			</div>
 			<HeldBack reason={isGettingImages ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
@@ -201,10 +207,6 @@ Fetches images from the camera and previews each one with its source name, MIME 
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={hasLastFetchFailed}
-		/>
 	</div>
 
 	{#if frames === undefined}

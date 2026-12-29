@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { CameraClient } from '@viamrobotics/sdk'
 import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import InPane from '#lib/components/__tests__/fixtures/InPane.svelte'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -188,5 +189,16 @@ describe('Camera GetPointCloud widget', () => {
 		expect(
 			screen.getByRole('button', { name: 'GetPointCloud: 1 error, show details' })
 		).toBeInTheDocument()
+	})
+
+	it('shows a failure whole on the row of the button', async () => {
+		render(Host, { props: { widget: Subject } })
+		await document.fonts.ready
+		await pressGetPointCloud()
+
+		await mutationCall('getPointCloud').reject(new Error('no camera'))
+
+		const line = await screen.findByText('Get point cloud failed')
+		expect(isWholeOnRowOf(line, screen.getByRole('button', { name: 'Get point cloud' }))).toBe(true)
 	})
 })

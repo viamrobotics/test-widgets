@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { CameraClient, commonApi } from '@viamrobotics/sdk'
 import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -365,5 +366,16 @@ describe('Camera GetImages widget in a 320 px pane', () => {
 
 		expect(pane.scrollWidth, 'pane content').toBeLessThanOrEqual(pane.clientWidth)
 		expect(frame.getBoundingClientRect().width, 'frame').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('shows a failure whole on the row of the button', async () => {
+		render(Host, { props: { widget: Subject } })
+		await document.fonts.ready
+		await pressGetImages()
+
+		await mutationCall('getImages').reject(new Error('no camera'))
+
+		const line = await screen.findByText('Get images failed')
+		expect(isWholeOnRowOf(line, screen.getByRole('button', { name: 'Get images' }))).toBe(true)
 	})
 })

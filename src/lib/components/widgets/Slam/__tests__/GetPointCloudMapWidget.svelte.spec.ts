@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { SlamClient } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	holdRefetches,
 	queryRequest,
@@ -127,5 +129,15 @@ describe('SLAM GetPointCloudMap widget', () => {
 			.toBe('Get point cloud map failed')
 
 		expect(screen.getByTestId('pcd')).toHaveAttribute('data-bytes', '3')
+	})
+
+	it('shows a failure whole on the row of the button', async () => {
+		stageQuery(SlamClient, 'getPointCloudMap', { error: new Error('slam unreachable') })
+		await renderInPane(Subject)
+
+		await userEvent.click(queryButton())
+
+		const line = await screen.findByText('Get point cloud map failed')
+		expect(isWholeOnRowOf(line, queryButton())).toBe(true)
 	})
 })

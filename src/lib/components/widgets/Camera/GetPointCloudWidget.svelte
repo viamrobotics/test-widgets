@@ -88,31 +88,31 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 	api={ResourceTriplets.Camera}
 	mutations={[pointCloudMutation]}
 >
-	<div class="flex flex-col gap-2">
-		<div class="flex justify-end">
-			<HeldBack reason={isGettingPointCloud ? BUSY_REASON : undefined}>
-				{#snippet children(heldBack)}
-					<button
-						class="button button-dark button-compact"
-						type="button"
-						{...heldBack}
-						onclick={fetchPointCloud}
-					>
-						{#if isGettingPointCloud}
-							<span
-								class="progress-dots"
-								aria-hidden="true"
-							></span>
-						{/if}
-						Get point cloud
-					</button>
-				{/snippet}
-			</HeldBack>
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={hasLastFetchFailed}
+			/>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={hasLastFetchFailed}
-		/>
+		<HeldBack reason={isGettingPointCloud ? BUSY_REASON : undefined}>
+			{#snippet children(heldBack)}
+				<button
+					class="button button-dark button-compact"
+					type="button"
+					{...heldBack}
+					onclick={fetchPointCloud}
+				>
+					{#if isGettingPointCloud}
+						<span
+							class="progress-dots"
+							aria-hidden="true"
+						></span>
+					{/if}
+					Get point cloud
+				</button>
+			{/snippet}
+		</HeldBack>
 	</div>
 
 	<PcdWidget

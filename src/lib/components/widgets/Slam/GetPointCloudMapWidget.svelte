@@ -72,25 +72,25 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 		label="Return edited map"
 	/>
 
-	<div class="flex flex-col gap-2">
-		<div class="flex items-start justify-end">
-			<HeldBack reason={pointCloudMapQuery.isFetching ? BUSY_REASON : undefined}>
-				{#snippet children(heldBack)}
-					<button
-						class="button button-dark button-compact"
-						type="button"
-						{...heldBack}
-						onclick={fetchPointCloudMap}
-					>
-						Get point cloud map
-					</button>
-				{/snippet}
-			</HeldBack>
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={!pointCloudMapQuery.isFetching && hasLastFetchFailed}
+			/>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={!pointCloudMapQuery.isFetching && hasLastFetchFailed}
-		/>
+		<HeldBack reason={pointCloudMapQuery.isFetching ? BUSY_REASON : undefined}>
+			{#snippet children(heldBack)}
+				<button
+					class="button button-dark button-compact"
+					type="button"
+					{...heldBack}
+					onclick={fetchPointCloudMap}
+				>
+					Get point cloud map
+				</button>
+			{/snippet}
+		</HeldBack>
 	</div>
 
 	<PcdWidget
