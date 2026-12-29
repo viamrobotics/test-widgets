@@ -3,12 +3,15 @@
 	lang="ts"
 >
 	const MISSING_VALUE_REASON = 'Enter an angle and an angular velocity.'
+	const MISSING_ANGLE_MESSAGE = 'Enter an angle.'
+	const MISSING_VELOCITY_MESSAGE = 'Enter an angular velocity.'
 </script>
 
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Icon } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	import { BASE_BUSY_REASON } from './base-state'
@@ -41,22 +44,38 @@
 </script>
 
 <div class="field-grid w-full gap-y-2">
-	<NumberField
-		bind:value={angle}
-		label="Angle"
-		hint="The angle to spin in degrees. Positive is left, negative is right."
-		suffix="°"
-		state={validAngle === undefined ? 'error' : undefined}
-		clearable
-	/>
-	<NumberField
-		bind:value={degsPerSec}
-		label="Angular velocity"
-		hint="The angular velocity at which to spin in degrees per second. Given a positive angle and a positive velocity, the base turns to the left (for built-in base models)."
-		suffix="°/s"
-		state={validDegsPerSec === undefined ? 'error' : undefined}
-		clearable
-	/>
+	<FieldMessage
+		message={validAngle === undefined ? MISSING_ANGLE_MESSAGE : undefined}
+		state={FieldStates.Error}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={angle}
+				label="Angle"
+				hint="The angle to spin in degrees. Positive is left, negative is right."
+				suffix="°"
+				state={validAngle === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
+	<FieldMessage
+		message={validDegsPerSec === undefined ? MISSING_VELOCITY_MESSAGE : undefined}
+		state={FieldStates.Error}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={degsPerSec}
+				label="Angular velocity"
+				hint="The angular velocity at which to spin in degrees per second. Given a positive angle and a positive velocity, the base turns to the left (for built-in base models)."
+				suffix="°/s"
+				state={validDegsPerSec === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
 	<div class="flex justify-end">
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}

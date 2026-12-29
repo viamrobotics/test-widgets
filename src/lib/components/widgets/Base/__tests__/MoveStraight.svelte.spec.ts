@@ -65,6 +65,24 @@ describe('Base MoveStraight', () => {
 		expect(moveStraight).not.toHaveBeenCalled()
 	})
 
+	it.each([
+		{ name: 'Distance', field: /^distance/iu, message: 'Enter a distance.' },
+		{ name: 'Speed', field: /^speed/iu, message: 'Enter a speed.' },
+	])('says what to enter while $name is empty', async ({ field, message }) => {
+		renderSubject({})
+		const input = screen.getByRole('spinbutton', { name: field })
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+		await user.clear(input)
+
+		expect(screen.getByRole('alert')).toHaveTextContent(message)
+		expect(input).toHaveAccessibleDescription(expect.stringContaining(message))
+
+		await user.type(input, '5')
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+	})
+
 	it('holds Execute back while a field is empty, and says why', async () => {
 		renderSubject({})
 		await user.clear(screen.getByRole('spinbutton', { name: /^distance/iu }))
