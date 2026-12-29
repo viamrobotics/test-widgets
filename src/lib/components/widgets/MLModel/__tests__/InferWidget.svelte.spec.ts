@@ -9,9 +9,11 @@ import {
 import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { isWholeOnRowOf } from '../../../__tests__/fixtures/is-whole-on-row-of.ts'
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../InferWidget.svelte'
 import { isFlatTensors } from './fixtures/is-flat-tensors.ts'
+import { measureReadoutBaselines } from './fixtures/measure-readout-baselines'
 import { stageMetadata, stageMetadataError } from './fixtures/metadata-state'
 
 const INCOMPLETE_HINT = 'Enter a name and data for each tensor to execute.'
@@ -139,7 +141,7 @@ describe('MLModelService Infer widget', () => {
 				await userEvent.click(screen.getByRole('button', { name: 'Add tensor' }))
 			},
 		},
-	])('draws $arrangement neutral with a hint on Execute', async ({ arrange, invalidStates }) => {
+	])('draws $arrangement neutral, with no guidance in view', async ({ arrange, invalidStates }) => {
 		renderSubject()
 		await arrange()
 
@@ -149,15 +151,15 @@ describe('MLModelService Infer widget', () => {
 
 		expect(queryExecute()).toBeDisabled()
 		expect(queryExecute()).toHaveAccessibleDescription(INCOMPLETE_HINT)
-		expect(screen.getByText(INCOMPLETE_HINT)).toBeVisible()
+		expect(screen.getByText(INCOMPLETE_HINT)).toHaveClass('sr-only')
 	})
 
-	it('shows the Shape and Data formats from the start', () => {
+	it('keeps the Shape and Data formats behind info buttons', () => {
 		renderSubject()
 
-		expect(screen.getByText(SHAPE_HINT)).toBeVisible()
+		expect(screen.getByRole('button', { name: 'About Shape' })).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'About Data' })).toBeInTheDocument()
 		expect(queryTextbox('Shape')).toHaveAccessibleDescription(SHAPE_HINT)
-		expect(screen.getByText(INVALID_DATA_HINT)).toBeVisible()
 		expect(queryTextbox('Data')).toHaveAccessibleDescription(INVALID_DATA_HINT)
 	})
 
@@ -276,6 +278,10 @@ describe('MLModelService Infer widget', () => {
 
 		expect(queryExecute()).toBeDisabled()
 		expect(queryExecute()).toHaveAccessibleDescription(DUPLICATE_NAME_MESSAGE)
+		for (const field of screen.getAllByRole('textbox', { name: 'Name' })) {
+			expect(field).toBeInvalid()
+			expect(field).toHaveAccessibleDescription(DUPLICATE_NAME_MESSAGE)
+		}
 	})
 
 	it('holds Execute with the busy reason while an inference is in flight', async () => {
@@ -311,7 +317,7 @@ describe('MLModelService Infer widget', () => {
 		expect(queryExecute()).not.toHaveAttribute('disabled')
 		expect(queryExecute()).not.toHaveAttribute('aria-busy')
 		expect(queryExecute()).toHaveAccessibleDescription(INVALID_DATA_HINT)
-		expect(screen.getByText(INVALID_DATA_HINT)).toBeVisible()
+		expect(screen.getByRole('alert')).toHaveTextContent(INVALID_DATA_HINT)
 		expect(queryTextbox('Data')).toBeInvalid()
 		expect(mutationCalls()).toHaveLength(0)
 	})
@@ -325,7 +331,9 @@ describe('MLModelService Infer widget', () => {
 		expect(queryExecute()).toBeDisabled()
 		expect(queryExecute()).toHaveAccessibleDescription(UINT8_RANGE_MESSAGE)
 		expect(queryTextbox('Data')).toBeInvalid()
-		expect(queryTextbox('Data')).toHaveAccessibleDescription(UINT8_RANGE_MESSAGE)
+		expect(queryTextbox('Data')).toHaveAccessibleDescription(
+			`${INVALID_DATA_HINT} ${UINT8_RANGE_MESSAGE}`
+		)
 	})
 
 	it('says the inference failed', async () => {
@@ -463,11 +471,10 @@ describe('MLModelService Infer widget', () => {
 
 		renderSubject()
 
-		expect(
-			await screen.findByText(
-				'The model takes any size where Shape reads -1. Replace each -1 with a size.'
-			)
-		).toBeVisible()
+		await screen.findByText('image')
+		expect(queryTextbox('Shape')).toHaveAccessibleDescription(
+			`The model takes any size where Shape reads -1. Replace each -1 with a size. ${SHAPE_HINT}`
+		)
 	})
 
 	it("shows the mutation error in the section's error indicator", async () => {
@@ -482,6 +489,44 @@ describe('MLModelService Infer widget', () => {
 })
 
 describe('MLModelService Infer widget in a pane', () => {
+	it('shows a failure whole on the row of its button', async () => {
+		stageInputs()
+
+		await renderInPane(Subject)
+		await sendScalar()
+		await mutationCall('infer').reject(new Error('model crashed'))
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), queryExecute())).toBe(true)
+	})
+
+	it('draws a wrapped readout label on the first baseline of its value', async () => {
+		stageInputs()
+
+		await renderInPane(Subject)
+		await sendScalar()
+		await mutationCall('infer').resolve({
+			outputTensors: {
+				tensors: {
+					out: {
+						shape: [8n],
+						tensor: {
+							case: 'doubleTensor',
+							value: { data: Array.from({ length: 8 }, () => 1.234_567_890_123_456_7e300) },
+						},
+					},
+				},
+			},
+		})
+
+		const shape = measureReadoutBaselines(await screen.findByRole('group', { name: 'Shape' }))
+		const preview = measureReadoutBaselines(screen.getByRole('group', { name: 'First 8 values' }))
+
+		expect(shape.lineCount).toBe(1)
+		expect(preview.lineCount).toBeGreaterThan(1)
+		expect(shape.offset, 'one line').toBeLessThanOrEqual(1)
+		expect(preview.offset, 'wrapped').toBeLessThanOrEqual(1)
+	})
+
 	it('does not scroll horizontally with the widest metadata and output', async () => {
 		const wideName = 'a-very-long-tensor-name-'.repeat(4)
 		const wideValue = 1.234_567_890_123_456_7e300

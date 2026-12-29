@@ -76,6 +76,11 @@ Shows the ML model service's name, type, and description with the data type, sha
 		return tensor.name === '' ? `${kind} ${index + 1}` : tensor.name
 	}
 
+	// A partial reply can leave the list out, whatever the SDK type says.
+	function associatedFiles(tensor: Partial<Pick<TensorInfo, 'associatedFiles'>>) {
+		return tensor.associatedFiles ?? []
+	}
+
 	const modelRows = $derived<MetadataRow[]>([
 		{ label: 'Name', value: textOrMissing(metadata?.name) },
 		{ label: 'Type', value: textOrMissing(metadata?.type) },
@@ -90,21 +95,16 @@ Shows the ML model service's name, type, and description with the data type, sha
 		]
 	}
 
-	// A failed read says nothing about the tensors, so it draws no group, and no "None" either.
-	const groups = $derived(
-		metadataQuery.isError
-			? []
-			: [
-					{ label: 'Inputs', kind: 'Input', tensors: metadata?.inputInfo ?? [] },
-					{ label: 'Outputs', kind: 'Output', tensors: metadata?.outputInfo ?? [] },
-				]
-	)
+	const groups = $derived([
+		{ label: 'Inputs', kind: 'Input', tensors: metadata?.inputInfo ?? [] },
+		{ label: 'Outputs', kind: 'Output', tensors: metadata?.outputInfo ?? [] },
+	])
 </script>
 
 {#snippet readout(row: MetadataRow, idPrefix: string)}
 	{#if row.doesWrap}
 		{@const labelId = `${idPrefix}-label`}
-		<div class="field-row min-w-0 items-start">
+		<div class="field-row min-w-0 items-baseline">
 			<span
 				id={labelId}
 				class="control-label min-w-0 shrink-0 truncate"
@@ -143,25 +143,57 @@ Shows the ML model service's name, type, and description with the data type, sha
 
 	{#each groups as group (group.label)}
 		<h4 class="text-xs font-semibold">{group.label}</h4>
-		{#if metadataQuery.isSuccess && group.tensors.length === 0}
-			<p class="text-subtle-2 text-xs">None</p>
+		{#if group.tensors.length === 0}
+			<ReadoutRow
+				label={group.kind}
+				value={undefined}
+			/>
+		{:else}
+			<div class="flex min-w-0 flex-col gap-2">
+				{#each group.tensors as tensor, index (index)}
+					{@const tensorId = `${idPrefix}-${group.kind}-${index}`}
+					{@const files = associatedFiles(tensor)}
+					<Folder title={tensorTitle(tensor, group.kind, index)}>
+						<div class="field-grid min-w-0 gap-y-1">
+							{#each tensorRows(tensor) as row (row.label)}
+								{@render readout(row, `${tensorId}-${row.label}`)}
+							{/each}
+							{#if files.length === 0}
+								<ReadoutRow
+									label="Associated files"
+									value={undefined}
+								/>
+							{/if}
+						</div>
+						{#if files.length > 0}
+							<div class="flex min-w-0 flex-col gap-1 text-xs">
+								<h5
+									id="{tensorId}-files"
+									class="font-semibold"
+								>
+									Associated files
+								</h5>
+								<ul
+									aria-labelledby="{tensorId}-files"
+									class="flex min-w-0 flex-col gap-1"
+								>
+									{#each files as file, fileIndex (fileIndex)}
+										<li class="flex min-w-0 flex-col gap-0.5">
+											<span class="flex min-w-0 items-baseline gap-2">
+												<span class="text-default min-w-0 wrap-anywhere">{file.name}</span>
+												<span class="text-subtle-1 shrink-0">{labelTypeText(file.labelType)}</span>
+											</span>
+											{#if file.description !== ''}
+												<span class="text-subtle-1 wrap-anywhere">{file.description}</span>
+											{/if}
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+					</Folder>
+				{/each}
+			</div>
 		{/if}
-		<div class="flex min-w-0 flex-col gap-2">
-			{#each group.tensors as tensor, index (index)}
-				<Folder title={tensorTitle(tensor, group.kind, index)}>
-					<div class="field-grid min-w-0 gap-y-1">
-						{#each tensorRows(tensor) as row (row.label)}
-							{@render readout(row, `${idPrefix}-${group.kind}-${index}-${row.label}`)}
-						{/each}
-						{#each tensor.associatedFiles as file, fileIndex (fileIndex)}
-							<p class="text-subtle-2 text-xs wrap-anywhere">
-								{file.name}
-								· {labelTypeText(file.labelType)}
-							</p>
-						{/each}
-					</div>
-				</Folder>
-			{/each}
-		</div>
 	{/each}
 </ApiSection>
