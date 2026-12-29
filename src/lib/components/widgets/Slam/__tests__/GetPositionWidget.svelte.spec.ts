@@ -7,6 +7,7 @@ import {
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../GetPositionWidget.svelte'
 
 const REFETCH_KEY = 'control-card-refresh/test-part/test-slam/slam/getPosition'
@@ -14,6 +15,20 @@ const REFETCH_KEY = 'control-card-refresh/test-part/test-slam/slam/getPosition'
 function stagePosition() {
 	stageQuery(SlamClient, 'getPosition', {
 		data: new SlamPosition({ pose: { x: 1, y: 2, z: 3, oX: 0, oY: 0, oZ: 1, theta: 0 } }),
+	})
+}
+
+function longPosition() {
+	return new SlamPosition({
+		pose: {
+			x: -1234.56,
+			y: -1234.56,
+			z: -1234.56,
+			oX: -0.7071,
+			oY: -0.7071,
+			oZ: -0.7071,
+			theta: -179.99,
+		},
 	})
 }
 
@@ -42,18 +57,59 @@ describe('SLAM GetPosition widget', () => {
 
 		renderSubject()
 
-		const position = screen.getByRole('group', { name: 'Current position' })
-		expect(position.textContent).toMatch(/1234\.00\s*mm/u)
-		expect(position.textContent).toMatch(/5678\.00\s*mm/u)
-		expect(position.textContent).toMatch(/9012\.00\s*mm/u)
+		const position = screen.getByRole('group', { name: 'Current position, mm' })
+		expect(position.textContent).toContain('1234.00')
+		expect(position.textContent).toContain('5678.00')
+		expect(position.textContent).toContain('9012.00')
 	})
 
-	it('draws no position when the read fails with no data', () => {
+	it('keeps the readouts empty and Copy held back when the read fails with no data', () => {
 		stageQuery(SlamClient, 'getPosition', { error: new Error('slam position unavailable') })
 
 		renderSubject()
 
-		expect(screen.queryByRole('group', { name: 'Current position' })).not.toBeInTheDocument()
+		expect(screen.getByRole('group', { name: 'X' })).toHaveTextContent('-')
+		expect(screen.getByRole('button', { name: /copy/iu })).toBeDisabled()
+	})
+
+	it.each([
+		{ width: 302, situation: 'in a 302 px widget' },
+		{ width: 388, situation: 'once all four orientation cells share a row' },
+	])('shows long values whole $situation', async ({ width }) => {
+		stageQuery(SlamClient, 'getPosition', { data: longPosition() })
+
+		await renderInPane(Subject, { width })
+
+		for (const value of ['-1234.56', '-0.7071', '-179.99']) {
+			for (const element of screen.getAllByText(value)) {
+				expect(element.scrollWidth, `${value} at ${width} px`).toBeLessThanOrEqual(
+					element.clientWidth
+				)
+			}
+		}
+	})
+
+	it.each([
+		{ width: 387, sharesRow: false },
+		{ width: 388, sharesRow: true },
+	])('puts θ beside OX: $sharesRow at $width px', async ({ width, sharesRow }) => {
+		stagePosition()
+
+		await renderInPane(Subject, { width })
+
+		const top = (name: string) => screen.getByRole('group', { name }).getBoundingClientRect().top
+		expect(top('θ') === top('OX')).toBe(sharesRow)
+	})
+
+	it('keeps its height when the first reply arrives', async () => {
+		stageQuery(SlamClient, 'getPosition', {})
+		const { root } = await renderInPane(Subject)
+		const heightBefore = root.getBoundingClientRect().height
+
+		stageQuery(SlamClient, 'getPosition', { data: longPosition() })
+		await expect.poll(() => screen.queryAllByText('-1234.56')).toHaveLength(3)
+
+		expect(root.getBoundingClientRect().height).toBe(heightBefore)
 	})
 
 	it('polls getPosition once a second until Pause is pressed', async () => {

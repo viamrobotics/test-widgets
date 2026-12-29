@@ -64,7 +64,7 @@ Shows whether the SLAM service uses Cloud SLAM, its mapping mode, and its sensor
 </script>
 
 <ApiSection
-	class="grow flex-col gap-1"
+	class="grow flex-col gap-2"
 	method="GetProperties"
 	api={ResourceTriplets.Slam}
 	queries={[propertiesQuery]}

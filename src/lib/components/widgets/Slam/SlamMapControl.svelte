@@ -18,7 +18,7 @@ Draws the SLAM service's 2D map with the base's pose and its current plan, using
 </script>
 
 <script lang="ts">
-	import { Banner, Progress } from '@viamrobotics/prime-ui'
+	import { Progress } from '@viamrobotics/prime-ui'
 	import { motionApi, MotionClient, slamApi, SlamClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
@@ -157,18 +157,13 @@ Draws the SLAM service's 2D map with the base's pose and its current plan, using
 			/>
 		{:else if propertiesQuery.isError}
 			<div class="bg-light grid size-full place-content-center p-2">
-				<Banner variant="danger">
-					<Banner.Title>Could not read the SLAM properties</Banner.Title>
-					<Banner.Actions>
-						<button
-							class="button button-dark button-compact"
-							type="button"
-							onclick={() => void propertiesQuery.refetch()}
-						>
-							Retry
-						</button>
-					</Banner.Actions>
-				</Banner>
+				<button
+					class="button button-dark button-compact"
+					type="button"
+					onclick={() => void propertiesQuery.refetch()}
+				>
+					Retry
+				</button>
 			</div>
 		{:else}
 			<div class="bg-light grid size-full place-content-center">
@@ -185,7 +180,7 @@ Draws the SLAM service's 2D map with the base's pose and its current plan, using
 	title="Map"
 	class="@container w-full min-w-0 flex-col"
 	{sectionErrors}
-	headingClass="pb-1"
+	headingClass="pb-2"
 >
 	<Section.Body>
 		<ConnectionStatus {partID}>

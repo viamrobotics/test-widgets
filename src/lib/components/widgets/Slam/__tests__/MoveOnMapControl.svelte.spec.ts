@@ -16,6 +16,7 @@ import {
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MoveOnMapControl.svelte'
 import { endPositionField } from './fixtures/end-position-field.ts'
 
@@ -67,6 +68,20 @@ describe('Slam MoveOnMap control', () => {
 
 		const move = await sentMove()
 		expect(move.args).toEqual([pose, expect.anything(), expect.anything()])
+	})
+
+	it('ends Stop at the right edge of every field in a wide widget', async () => {
+		const { pane } = await renderInPane(Subject, { width: 700 })
+
+		const right = (element: Element) => element.getBoundingClientRect().right
+		const stopRight = right(screen.getByRole('button', { name: 'Stop' }))
+		const fields = [...screen.getAllByRole('textbox'), ...screen.getAllByRole('spinbutton')]
+		for (const field of fields) {
+			expect(right(field.closest('.field-row') ?? field)).toBe(stopRight)
+		}
+
+		expect(fields).toHaveLength(5)
+		expect(stopRight, 'the fields fill the widget').toBe(right(pane))
 	})
 
 	it('reads the position once, with no timer', () => {

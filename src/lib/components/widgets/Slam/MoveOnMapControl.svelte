@@ -151,7 +151,7 @@ Moves a base to an end position on the map through a motion service, using `move
 	{sectionErrors}
 >
 	<Section.Body>
-		<div class="field-grid w-full max-w-80 gap-y-2">
+		<div class="field-grid w-full gap-y-2">
 			<TextField
 				bind:value={moveTarget.baseName}
 				label="Base name"
