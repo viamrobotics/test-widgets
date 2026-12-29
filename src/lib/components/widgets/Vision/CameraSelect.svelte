@@ -32,10 +32,8 @@
 	}
 </script>
 
-<div class="max-w-60 min-w-40 flex-1">
-	<Select
-		bind:value={resolveValue, setValue}
-		label="Camera"
-		{items}
-	/>
-</div>
+<Select
+	bind:value={resolveValue, setValue}
+	label="Camera"
+	{items}
+/>

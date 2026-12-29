@@ -1,10 +1,9 @@
 interface Cell {
 	tag: string
-	value: string
+	value: string | undefined
 }
 
 export interface Group {
 	label: string
-	unit: string
 	cells: Cell[]
 }

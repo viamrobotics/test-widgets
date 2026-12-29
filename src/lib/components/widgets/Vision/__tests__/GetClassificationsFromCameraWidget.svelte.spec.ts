@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/svelte'
+import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Classification, VisionClient } from '@viamrobotics/sdk'
 import {
@@ -7,6 +7,7 @@ import {
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import '../../../../../app.css'
 import Subject from '../GetClassificationsFromCameraWidget.svelte'
 import { stageCameras } from './fixtures/stage-cameras.ts'
 import { typeCount } from './fixtures/type-count.ts'
@@ -53,6 +54,20 @@ describe('GetClassificationsFromCamera widget', () => {
 		expect(queryRequest('getClassificationsFromCamera').args?.[1]).toBe(3)
 	})
 
+	it('starts the Camera and Count boxes at one x', async () => {
+		render(Subject, { props })
+		await document.fonts.ready
+
+		const camera = screen.getByRole('combobox', { name: 'Camera' }).getBoundingClientRect()
+		const count = screen.getByRole('spinbutton', { name: 'Count' })
+
+		// The border is drawn by the group around the input and its steppers.
+		const box = count.parentElement?.getBoundingClientRect()
+
+		expect(camera.width).toBeGreaterThan(0)
+		expect(box?.left).toBeCloseTo(camera.left, 0)
+	})
+
 	it('sends the Count as n', async () => {
 		render(Subject, { props })
 
@@ -82,7 +97,15 @@ describe('GetClassificationsFromCamera widget', () => {
 
 		await typeCount(text)
 
-		expect(screen.getByText('Enter a whole count of at least 1.')).toBeVisible()
+		// Typing `0` over an empty field closes the message, so focus returns to read it.
+		const field = screen.getByRole('spinbutton', { name: 'Count' })
+		await fireEvent.focusOut(field)
+		await fireEvent.focusIn(field)
+
+		expect(await screen.findByRole('tooltip')).toHaveTextContent(
+			'Enter a whole count of at least 1.'
+		)
+
 		expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveAccessibleDescription(
 			'Enter a whole count of at least 1.'
 		)

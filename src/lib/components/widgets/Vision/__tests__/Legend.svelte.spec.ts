@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { DetectionsContext } from '../context.svelte.ts'
 
+import '../../../../../app.css'
 import { createDetectionContext, DETECTIONS_CONTEXT_KEY } from '../context.svelte.ts'
 import Subject from '../Legend.svelte'
 import { classifications } from './fixtures/classifications.ts'
@@ -64,6 +65,25 @@ describe('<Legend>', () => {
 		await user.click(screen.getByRole('button', { name: 'Caviar 1' }))
 
 		expect(screen.getByRole('button', { name: 'Caviar 50%' }), 'Caviar item').toBeInTheDocument()
+	})
+
+	it('ends the counts of a short and a long label at one x', () => {
+		const { container } = renderLegend(
+			createContext(() => [
+				{ ...detection, className: 'Egg' },
+				{ ...detection, className: 'A much longer label than the other one' },
+			]),
+			detectionsOnly
+		)
+
+		container.style.width = '240px'
+
+		const [short, long] = screen
+			.getAllByRole('button')
+			.map((button) => within(button).getByText('1').getBoundingClientRect().right)
+
+		expect(short).toBeGreaterThan(0)
+		expect(long).toBeCloseTo(short ?? 0, 0)
 	})
 
 	it('holds no heading in the label button, and lists the detections it opens', async () => {

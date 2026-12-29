@@ -3,7 +3,7 @@
 
 	import { Folder } from '@viamrobotics/prime-controls'
 
-	import { MISSING_VALUE } from '../../missing-value'
+	import AxisReadout from '../../AxisReadout.svelte'
 	import { type Group } from './geometry-details.ts'
 
 	interface Props {
@@ -12,11 +12,8 @@
 
 	const { geometries }: Props = $props()
 
-	const id = $props.id()
-
-	function formatNumber(value: number | undefined): string {
-		if (value === undefined) return MISSING_VALUE
-		return value.toFixed(3)
+	function formatNumber(value: number | undefined): string | undefined {
+		return value?.toFixed(3)
 	}
 
 	function formatGeometryLabel(geometry: Geometry, index: number): string {
@@ -36,8 +33,7 @@
 				const dims = geometryType.value.dimsMm
 				return [
 					{
-						label: 'Dimensions',
-						unit: 'mm',
+						label: 'Dimensions, mm',
 						cells: [
 							{ tag: 'X', value: formatNumber(dims?.x) },
 							{ tag: 'Y', value: formatNumber(dims?.y) },
@@ -49,8 +45,7 @@
 			case 'sphere': {
 				return [
 					{
-						label: 'Radius',
-						unit: 'mm',
+						label: 'Radius, mm',
 						cells: [{ tag: 'R', value: formatNumber(geometryType.value.radiusMm) }],
 					},
 				]
@@ -59,8 +54,7 @@
 				const capsule = geometryType.value
 				return [
 					{
-						label: 'Capsule',
-						unit: 'mm',
+						label: 'Capsule, mm',
 						cells: [
 							{ tag: 'Radius', value: formatNumber(capsule.radiusMm) },
 							{ tag: 'Length', value: formatNumber(capsule.lengthMm) },
@@ -81,8 +75,7 @@
 		return [
 			...groups,
 			{
-				label: 'Position',
-				unit: 'mm',
+				label: 'Position, mm',
 				cells: [
 					{ tag: 'X', value: formatNumber(center.x) },
 					{ tag: 'Y', value: formatNumber(center.y) },
@@ -90,8 +83,7 @@
 				],
 			},
 			{
-				label: 'Rotation',
-				unit: '°',
+				label: 'Rotation, °',
 				cells: [{ tag: 'θ', value: formatNumber(center.theta) }],
 			},
 		]
@@ -112,24 +104,12 @@
 						role="group"
 					>
 						<span class="control-label">{group.label}</span>
-						<div class="grid min-w-0 grid-cols-3 gap-1">
+						<div class="grid min-w-0 auto-cols-fr grid-flow-col gap-1">
 							{#each group.cells as cell (cell.tag)}
-								<div class="flex min-w-0 flex-col gap-1">
-									<span
-										id="{id}-{index}-{group.label}-{cell.tag}"
-										class="control-label truncate"
-									>
-										{cell.tag}
-									</span>
-									<span
-										aria-labelledby="{id}-{index}-{group.label}-{cell.tag}"
-										class="readout font-roboto-mono"
-										role="group"
-									>
-										<span class="readout-value">{cell.value}</span>
-										<span class="readout-suffix">{group.unit}</span>
-									</span>
-								</div>
+								<AxisReadout
+									label={cell.tag}
+									value={cell.value}
+								/>
 							{/each}
 						</div>
 					</div>

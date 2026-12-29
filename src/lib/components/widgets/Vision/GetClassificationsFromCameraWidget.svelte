@@ -8,15 +8,15 @@ Lists the top classifications the vision service gives a camera's current image,
 >
 	const DEFAULT_COUNT = 3
 	const MIN_COUNT = 1
-	const INVALID_COUNT_HINT = 'Enter a whole count of at least 1.'
+	const INVALID_COUNT_MESSAGE = 'Enter a whole count of at least 1.'
 </script>
 
 <script lang="ts">
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint } from '@viamrobotics/prime-ui'
 	import { VisionClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
@@ -40,8 +40,6 @@ Lists the top classifications the vision service gives a camera's current image,
 		() => resourceName,
 		'vision/getClassificationsFromCamera'
 	)
-
-	const countErrorId = $props.id()
 
 	const choice = createCameraChoice(() => partID)
 
@@ -78,27 +76,27 @@ Lists the top classifications the vision service gives a camera's current image,
 	queries={[classificationsQuery]}
 >
 	<div class="flex flex-col gap-2">
-		{#if cameraName === undefined}
-			<CameraSelect {choice} />
-		{/if}
-		<NumberField
-			bind:value={count}
-			label="Count"
-			class="max-w-60"
-			min={MIN_COUNT}
-			step={1}
-			state={validCount === undefined ? 'error' : undefined}
-			clearable
-			aria-describedby={validCount === undefined ? countErrorId : undefined}
-		/>
-		{#if validCount === undefined}
-			<Hint
-				id={countErrorId}
-				state="error"
+		<div class="field-grid gap-y-2">
+			{#if cameraName === undefined}
+				<CameraSelect {choice} />
+			{/if}
+			<FieldMessage
+				message={validCount === undefined ? INVALID_COUNT_MESSAGE : undefined}
+				state={validCount === undefined ? 'error' : undefined}
 			>
-				{INVALID_COUNT_HINT}
-			</Hint>
-		{/if}
+				{#snippet children(field)}
+					<NumberField
+						bind:value={count}
+						label="Count"
+						min={MIN_COUNT}
+						step={1}
+						state={validCount === undefined ? 'error' : undefined}
+						clearable
+						{...field}
+					/>
+				{/snippet}
+			</FieldMessage>
+		</div>
 		<ClassificationList classifications={classificationsQuery.data ?? []} />
 	</div>
 	<div class="mt-auto">

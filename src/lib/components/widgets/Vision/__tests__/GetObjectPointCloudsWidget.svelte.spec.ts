@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { VisionClient } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -162,7 +164,7 @@ describe('<GetObjectPointCloudsWidget>', () => {
 		await landLiveRound({ data: [objectWithNoPoints], refetching: true })
 
 		expect(queryButton()).not.toBeDisabled()
-		expect(screen.getByTestId('status-line')).not.toHaveTextContent('Getting object point clouds.')
+		expect(screen.getByTestId('status-line')).not.toHaveTextContent('Fetching.')
 	})
 
 	it.each([
@@ -237,7 +239,7 @@ describe('<GetObjectPointCloudsWidget>', () => {
 		await renderFetched([objectWithNoPoints])
 		await userEvent.click(queryButton())
 
-		expect(screen.getByTestId('status-line')).toHaveTextContent('Getting object point clouds.')
+		expect(screen.getByTestId('status-line')).toHaveTextContent('Fetching.')
 	})
 
 	it('shows no error when a live feed of the same camera fails', async () => {
@@ -267,7 +269,18 @@ describe('<GetObjectPointCloudsWidget>', () => {
 		await mutationCall('getObjectPointClouds').reject(new Error('no camera'))
 
 		await vi.waitFor(() =>
-			expect(screen.getByTestId('status-line')).toHaveTextContent('Get object point clouds failed')
+			expect(screen.getByTestId('status-line')).toHaveTextContent('Fetch failed')
 		)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		await renderInPane(Subject)
+		await userEvent.click(queryButton())
+		await mutationCall('getObjectPointClouds').reject(new Error('no camera'))
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Fetch failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), queryButton())).toBe(true)
 	})
 })

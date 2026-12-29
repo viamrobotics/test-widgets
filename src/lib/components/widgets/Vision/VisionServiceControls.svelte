@@ -320,7 +320,7 @@ Draws a vision service's camera feed at the full container width, with detection
 </ConnectionStatus>
 
 {#snippet cameraRow()}
-	<div class="flex">
+	<div class="min-w-40">
 		<CameraSelect choice={cameraChoice} />
 	</div>
 {/snippet}

@@ -207,11 +207,11 @@ Captures one frame from a camera through the vision service on a button press, u
 	queries={[propertiesQuery, captureQuery]}
 >
 	<div class="flex flex-col gap-2">
-		{#if cameraName === undefined}
-			<CameraSelect {choice} />
-		{/if}
+		<div class="field-grid gap-y-2">
+			{#if cameraName === undefined}
+				<CameraSelect {choice} />
+			{/if}
 
-		<div class="max-w-60 min-w-40">
 			<MultiSelect
 				bind:value={() => selectedFlags, (next) => (pickedFlags = next)}
 				label="Return"
@@ -220,7 +220,13 @@ Captures one frame from a camera through the vision service on a button press, u
 			/>
 		</div>
 
-		<div class="flex justify-end">
+		<div class="flex items-center gap-2">
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={statusText}
+					isFailure={!captureQuery.isFetching && hasLastCaptureFailed}
+				/>
+			</div>
 			<HeldBack reason={blockedReason}>
 				{#snippet children(heldBack)}
 					<button
@@ -238,10 +244,6 @@ Captures one frame from a camera through the vision service on a button press, u
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={!captureQuery.isFetching && hasLastCaptureFailed}
-		/>
 	</div>
 
 	{#if image}
