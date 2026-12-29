@@ -10,7 +10,7 @@ const EPSILON = 0.001
 type ClickHandler = (value: Vector3) => void
 
 export function useRaycastClick(onClick: ClickHandler) {
-	const { renderer, camera } = useThrelte()
+	const { renderer, camera, dom } = useThrelte()
 	const canvas = renderer.domElement
 	const raycaster = new Raycaster()
 	const pointerDown = new Vector2()
@@ -39,13 +39,15 @@ export function useRaycastClick(onClick: ClickHandler) {
 		onClick(vec3)
 	}
 
+	// On the canvas's wrapper, not the canvas. The map's pan controls capture the pointer on the
+	// wrapper, so the browser sends the click there and it never reaches the canvas.
 	onMount(() => {
-		canvas.addEventListener('pointerdown', onpointerdown)
-		canvas.addEventListener('click', onclick)
+		dom.addEventListener('pointerdown', onpointerdown)
+		dom.addEventListener('click', onclick)
 
 		return () => {
-			canvas.removeEventListener('pointerdown', onpointerdown)
-			canvas.removeEventListener('click', onclick)
+			dom.removeEventListener('pointerdown', onpointerdown)
+			dom.removeEventListener('click', onclick)
 		}
 	})
 }

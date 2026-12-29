@@ -26,6 +26,7 @@ const readBasePath = (): '' | `/${string}` => {
 const WEBGL_SPECS = [
 	'src/lib/__tests__/resource-widgets-class-floor.svelte.spec.ts',
 	'src/lib/components/Slam/map2d/__tests__/MotionPath.svelte.spec.ts',
+	'src/lib/components/Slam/map2d/__tests__/SlamMap2D.svelte.spec.ts',
 	'src/lib/components/Slam/map2d/hooks/__tests__/useRaycastClick.svelte.spec.ts',
 	'src/lib/components/widgets/Camera/__tests__/CameraControls.svelte.spec.ts',
 	'src/lib/components/widgets/Camera/__tests__/GetPointCloudWidget.svelte.spec.ts',
