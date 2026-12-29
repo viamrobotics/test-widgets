@@ -14,6 +14,7 @@ import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
+import Move from '../MoveWidget.svelte'
 import Subject from '../QuickMoveWidget.svelte'
 import { increase } from './fixtures/servo-fields'
 
@@ -190,6 +191,24 @@ describe('Servo Quick move widget', () => {
 
 		expect(statusText()).toBe('Move failed')
 		expect(statusLine()).toHaveClass('text-danger-dark')
+	})
+
+	it('says in gray that a jog was not sent when another widget moved the servo first', async () => {
+		render(InWidgetsProvider, {
+			props: {
+				component: [Subject, Move],
+				props: { partID: 'test-part', resourceName: 'test-servo' },
+			},
+		})
+
+		await user.click(increase())
+		await user.click(screen.getByRole('button', { name: 'Execute' }))
+		await waitOutDebounce()
+
+		const line = screen.getByText('Not sent, the servo was already moving')
+		expect(line).not.toHaveClass('text-danger-dark')
+		expect(screen.queryByTestId('jog-move')).not.toBeInTheDocument()
+		expect(mutationArgs()).toEqual([[45]])
 	})
 
 	it('replaces "Move failed" with the next move once it is sent', async () => {

@@ -1,4 +1,5 @@
-import { JOG_RESULT_DISPLAY_MS, type JogMoveStatus } from './jog-move'
+import { JogDroppedError } from './jog-dropped-error'
+import { JOG_RESULT_DISPLAY_MS, type JogMove, type JogMoveStatus } from './jog-move'
 
 export const DEFAULT_JOG_QUEUE_TIMING: JogQueueTiming = {
 	sendDebounceMs: 300,
@@ -14,11 +15,14 @@ export interface JogRange {
 	max: number
 }
 
+/** How an entry stands. A `dropped` one was never sent, because another move was in flight. */
+export type JogEntryStatus = JogMoveStatus | 'dropped'
+
 export interface JogQueueEntry<TKey> extends JogRange {
 	key: TKey
 	/** Sum of every queued step, clamped so the target stays inside the limits. */
 	delta: number
-	status: JogMoveStatus
+	status: JogEntryStatus
 }
 
 export interface JogQueueTiming {
@@ -28,7 +32,7 @@ export interface JogQueueTiming {
 	holdRepeatDelayMs: number
 	/** Time between repeats while the button stays held. */
 	holdRepeatIntervalMs: number
-	/** How long the sent or failed result stays visible. */
+	/** How long the sent, failed, or dropped result stays visible. */
 	resultDisplayMs: number
 }
 
@@ -36,13 +40,24 @@ interface JogQueueOptions<TKey> {
 	timing?: JogQueueTiming
 	// The map holds the row being sent plus any row whose earlier move is still in flight or just
 	// finished, so a new move never drags those rows back to a stale value. Rejects when the move
-	// fails.
+	// fails, and with a `JogDroppedError` when nothing was sent.
 	send: (targets: ReadonlyMap<TKey, number>, key: TKey) => Promise<void>
 }
 
 /** The value the entry moves its row to. */
 export function queuedTarget<TKey>(entry: JogQueueEntry<TKey>) {
 	return entry.start + entry.delta
+}
+
+/**
+ * The move a row draws for its entry, at `target` in the row's units. A dropped jog has none, so the
+ * row shows its live value again.
+ */
+export function jogMoveOf<TKey>(
+	entry: JogQueueEntry<TKey>,
+	target = queuedTarget(entry)
+): JogMove | undefined {
+	return entry.status === 'dropped' ? undefined : { target, status: entry.status }
 }
 
 /**
@@ -102,11 +117,11 @@ export function useJogQueue<TKey>({
 		const sending: JogQueueEntry<TKey> = { ...entry, status: 'sending' }
 		setEntry(key, sending)
 
-		let status: JogMoveStatus = 'sent'
+		let status: JogEntryStatus = 'sent'
 		try {
 			await send(committedTargets(), key)
-		} catch {
-			status = 'failed'
+		} catch (error) {
+			status = error instanceof JogDroppedError ? 'dropped' : 'failed'
 		}
 
 		setEntry(key, { ...sending, status })

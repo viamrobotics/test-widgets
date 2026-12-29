@@ -10,6 +10,7 @@ Edits a set of joint angles and sends them with `moveToJointPositions`. It start
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
@@ -50,12 +51,13 @@ Edits a set of joint angles and sends them with `moveToJointPositions`. It start
 		refetchInterval: false,
 	})
 
-	// The editors read a rejection as a failed move. A press dropped while the group is busy moved nothing either.
+	// The editors read a rejection as a failed move, except a `JogDroppedError`, which the jogging rows read as not sent.
 	async function moveToJointPositions(jointPositionsList: number[]) {
 		const outcome = await motionGuard.run(() =>
 			moveToJointPosMutation.mutateAsync([jointPositionsList])
 		)
 
+		if (outcome === undefined) throw new JogDroppedError()
 		if (outcome !== 'succeeded') {
 			throw new Error('The arm did not move to the joint positions.')
 		}

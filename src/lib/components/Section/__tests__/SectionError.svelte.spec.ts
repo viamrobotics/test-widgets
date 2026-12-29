@@ -1,4 +1,4 @@
-import { mdiCheck, mdiContentCopy } from '@mdi/js'
+import { mdiCheck, mdiClose, mdiContentCopy } from '@mdi/js'
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -95,35 +95,37 @@ describe('<Section.Error>', () => {
 		expect(writeText).toHaveBeenCalledWith('RpcError: gripper is not powered')
 	})
 
-	it('logs the failure and keeps the copy icon when the clipboard rejects', async () => {
-		const failure = new Error('clipboard denied')
-		const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-		vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(failure) } })
-		render(SectionError, { error: notPowered() })
-
-		await fireEvent.click(screen.getByRole('button', { name: 'Copy error' }))
-
-		expect(logError).toHaveBeenCalledWith('Failed to copy error to clipboard', failure)
-		expect(copyIconPath()).toBe(mdiContentCopy)
-	})
-
-	describe('after a copy', () => {
+	describe.each([
+		{
+			outcome: 'copied',
+			writeText: () => Promise.resolve(),
+			icon: mdiCheck,
+			announcement: 'Copied',
+		},
+		{
+			outcome: 'refused by the browser',
+			writeText: () => Promise.reject(new Error('clipboard denied')),
+			icon: mdiClose,
+			announcement: 'Copy failed',
+		},
+	])('after a copy is $outcome', ({ writeText, icon, announcement }) => {
 		beforeEach(() => {
 			vi.useFakeTimers()
-			vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+			vi.stubGlobal('navigator', { clipboard: { writeText } })
 		})
 
 		afterEach(() => {
 			vi.useRealTimers()
 		})
 
-		it('shows a check', async () => {
+		it('shows the result on the button and announces it', async () => {
 			render(SectionError, { error: notPowered() })
 
 			await fireEvent.click(screen.getByRole('button', { name: 'Copy error' }))
 			await vi.advanceTimersByTimeAsync(0)
 
-			expect(copyIconPath()).toBe(mdiCheck)
+			expect(copyIconPath()).toBe(icon)
+			expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent(announcement)
 		})
 
 		it('restores the copy icon', async () => {

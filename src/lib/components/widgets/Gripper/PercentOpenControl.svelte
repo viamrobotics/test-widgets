@@ -24,11 +24,17 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import { describeDroppedJog, JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { PERCENT } from '#lib/components/percent.js'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
-	import { type JogRange, queuedTarget, useJogQueue } from '#lib/components/useJogQueue.svelte.js'
+	import {
+		jogMoveOf,
+		type JogRange,
+		queuedTarget,
+		useJogQueue,
+	} from '#lib/components/useJogQueue.svelte.js'
 	import { formatNumeric } from '#lib/format.js'
 	import { untrack } from 'svelte'
 
@@ -83,21 +89,19 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 
 	const statusText = $derived.by(() => {
 		if (entry?.status === 'sending') return `Moving to ${queuedTarget(entry)}%`
+		if (entry?.status === 'dropped') return describeDroppedJog('gripper')
 		return entry?.status === 'failed' ? 'Set percent open failed' : ''
 	})
 
-	const percentMove = $derived(entry && { target: queuedTarget(entry), status: entry.status })
+	const percentMove = $derived(entry && jogMoveOf(entry))
 
-	// A press dropped while the group is busy moved nothing, so it fails.
 	async function moveTo(target: number | undefined) {
 		if (target === undefined) {
 			throw new Error('The jog has no target.')
 		}
 
 		const outcome = await motion.run(() => setPercentOpenMutation.mutateAsync([target / PERCENT]))
-		if (outcome === undefined) {
-			throw new Error('The gripper is already moving.')
-		}
+		if (outcome === undefined) throw new JogDroppedError()
 
 		if (outcome !== 'succeeded') {
 			throw new Error('The gripper did not move.')

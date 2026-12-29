@@ -423,6 +423,20 @@ describe('ArmJogControl', () => {
 		})
 	})
 
+	it('says in gray that a jog was not sent when another axis moved first', async () => {
+		renderSubject()
+
+		await user.click(stepper('+10 mm, X'))
+		await user.click(stepper('+10 mm, Y'))
+		await vi.advanceTimersByTimeAsync(SEND_DEBOUNCE_MS)
+
+		const line = screen.getByTestId('status-line')
+		expect(line).toHaveTextContent('Not sent, the arm was already moving')
+		expect(line).not.toHaveClass('text-danger-dark')
+		expect(rowBadge('X')).toHaveClass('readout-pending')
+		expect(within(jogRow('Y')).queryByTestId('jog-move')).not.toBeInTheDocument()
+	})
+
 	describe('a failed move', () => {
 		beforeEach(() => {
 			behavior.move = 'reject'

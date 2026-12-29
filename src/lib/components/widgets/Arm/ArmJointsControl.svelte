@@ -16,12 +16,14 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+	import { describeDroppedJog, JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { pressAndHold } from '#lib/components/press-and-hold.js'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import {
 		DEFAULT_JOG_QUEUE_TIMING,
+		jogMoveOf,
 		type JogRange,
 		queuedTarget,
 		useJogQueue,
@@ -181,6 +183,11 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 	)
 
 	const jogStatus = $derived.by(() => {
+		// Read first, because the move that dropped the jog is still running.
+		if (jointEntries.some((entry) => entry.status === 'dropped')) {
+			return { text: describeDroppedJog('arm'), isFailure: false }
+		}
+
 		const sending = jointEntries.find((entry) => entry.status === 'sending')
 		if (sending !== undefined) {
 			const target = `${formatDegrees(queuedTarget(sending))}${DEGREES_UNIT}`
@@ -282,7 +289,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 		})
 	}
 
-	// Rows not in `targets` keep their live angle. A press dropped while the group is busy moved nothing, so it fails.
+	// Rows not in `targets` keep their live angle.
 	async function moveJointsTo(targets: ReadonlyMap<number, number>) {
 		const start = jointDegrees
 		const pose = currentPose
@@ -301,6 +308,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 			}
 		})
 
+		if (outcome === undefined) throw new JogDroppedError()
 		if (outcome !== 'succeeded') {
 			throw new Error('The arm did not move the joints.')
 		}
@@ -373,7 +381,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 
 	function jogMoveFor(joint: number) {
 		const entry = queue.entryFor(joint)
-		return entry && { target: queuedTarget(entry), status: entry.status }
+		return entry && jogMoveOf(entry)
 	}
 
 	function setCurrentAsHome() {
