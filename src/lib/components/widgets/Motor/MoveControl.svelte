@@ -122,21 +122,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 			: 'Enter the target position in revolutions.'
 	)
 
-	const moveStatus = $derived.by(() => {
-		if (goForMutation.isPending && goForMutation.variables !== undefined) {
-			const [pendingRpm, revolutions] = goForMutation.variables
-			return `Moving ${revolutions} rev at ${pendingRpm} RPM`
-		}
-
-		if (goToMutation.isPending && goToMutation.variables !== undefined) {
-			const [pendingRpm, position] = goToMutation.variables
-			return `Moving to ${position} rev at ${pendingRpm} RPM`
-		}
-
-		return ''
-	})
-
-	const status = $derived(moveStatus === '' ? lastOutcome : { text: moveStatus, isFailure: false })
+	const status = $derived(isMovePending ? { text: 'Moving', isFailure: false } : lastOutcome)
 
 	async function move() {
 		if (moveReason !== undefined || validDistance === undefined || validRpm === undefined) return
@@ -151,13 +137,10 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 		})
 
 		if (outcome === undefined) return
-		if (outcome === 'failed') {
-			lastOutcome = { text: 'Move failed', isFailure: true }
-			return
-		}
-
-		const target = isRelative ? `${distanceToSend} rev` : `to ${distanceToSend} rev`
-		lastOutcome = { text: `Moved ${target} at ${rpmToSend} RPM`, isFailure: false }
+		lastOutcome =
+			outcome === 'succeeded'
+				? { text: 'Moved', isFailure: false }
+				: { text: 'Move failed', isFailure: true }
 	}
 
 	async function resetZero() {
@@ -169,7 +152,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 
 		if (outcome === undefined) return
 		lastOutcome = {
-			text: outcome === 'succeeded' ? 'Zero reset' : 'Reset zero failed',
+			text: outcome === 'succeeded' ? 'Zero set' : 'Set as zero failed',
 			isFailure: outcome !== 'succeeded',
 		}
 	}
@@ -209,6 +192,12 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 					{maxRpm}
 				/>
 				<div class="flex items-center gap-2">
+					<div class="min-w-0 flex-1">
+						<StatusLine
+							text={status.text}
+							isFailure={status.isFailure}
+						/>
+					</div>
 					<HeldBack reason={resetZeroReason}>
 						{#snippet children(heldBack)}
 							<button
@@ -217,40 +206,35 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 								{...heldBack}
 								onclick={resetZero}
 							>
-								Reset zero
+								Set as zero
 							</button>
 						{/snippet}
 					</HeldBack>
-					<div class="ml-auto">
-						<HeldBack reason={moveReason}>
-							{#snippet children(heldBack)}
-								<button
-									class="button button-dark button-compact"
-									type="button"
-									{...heldBack}
-									onclick={move}
-								>
-									{#if isMovePending}
-										<span
-											class="progress-dots"
-											aria-hidden="true"
-										></span>
-									{:else}
-										<Icon
-											icon={mdiPlayCircleOutline}
-											size="sm"
-										/>
-									{/if}
-									{moveLabel}
-								</button>
-							{/snippet}
-						</HeldBack>
-					</div>
+					<HeldBack reason={moveReason}>
+						{#snippet children(heldBack)}
+							<button
+								class="button button-dark button-compact"
+								type="button"
+								{...heldBack}
+								onclick={move}
+							>
+								{#if isMovePending}
+									<!-- As wide as the icon it replaces, so the buttons keep their place. -->
+									<span
+										class="progress-dots w-3.5 justify-center"
+										aria-hidden="true"
+									></span>
+								{:else}
+									<Icon
+										icon={mdiPlayCircleOutline}
+										size="sm"
+									/>
+								{/if}
+								{moveLabel}
+							</button>
+						{/snippet}
+					</HeldBack>
 				</div>
-				<StatusLine
-					text={status.text}
-					isFailure={status.isFailure}
-				/>
 			</div>
 		{/if}
 	</Section.Body>

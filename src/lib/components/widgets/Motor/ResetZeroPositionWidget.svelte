@@ -60,7 +60,7 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 
 	const isSupported = $derived(propertiesQuery.data?.positionReporting === true)
 	const isUnsupported = $derived(propertiesQuery.data?.positionReporting === false)
-	// Typing is not clamped, so an emptied field holds back Reset zero.
+	// Typing is not clamped, so an emptied field holds back Set as zero.
 	const validOffset: number | undefined = $derived(
 		offset !== undefined && Number.isFinite(offset) ? offset : undefined
 	)
@@ -146,7 +146,7 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 						onclick={resetZero}
 					>
 						<Icon icon={mdiPlayCircleOutline} />
-						Reset zero
+						Set as zero
 					</button>
 				{/snippet}
 			</HeldBack>

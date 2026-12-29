@@ -25,7 +25,7 @@ const resourceChangeRows = [
 		name: 'SetPower',
 		widget: SetPower,
 		holder: ResetZeroPosition,
-		holderButton: 'Reset zero',
+		holderButton: 'Set as zero',
 		heldButton: /^set power$/iu,
 	},
 	{
@@ -54,7 +54,7 @@ const resourceChangeRows = [
 		widget: ResetZeroPosition,
 		holder: SetPower,
 		holderButton: 'Set power',
-		heldButton: /^reset zero$/iu,
+		heldButton: /^set as zero$/iu,
 	},
 	{
 		name: 'Move',
@@ -74,7 +74,7 @@ const resourceChangeRows = [
 
 function executeButtons() {
 	return screen.getAllByRole('button', {
-		name: /^(?:set power|set rpm|go for|go to|reset zero)$/iu,
+		name: /^(?:set power|set rpm|go for|go to|set as zero)$/iu,
 	})
 }
 
@@ -115,7 +115,7 @@ describe('Motor widgets sharing one WidgetsProvider', () => {
 
 		await clickFirstExecute()
 
-		expect(heldBackNames()).toEqual(['Set power', 'Go for', 'Reset zero'])
+		expect(heldBackNames()).toEqual(['Set power', 'Go for', 'Set as zero'])
 	})
 
 	it('sends Stop while a motion call is in flight', async () => {

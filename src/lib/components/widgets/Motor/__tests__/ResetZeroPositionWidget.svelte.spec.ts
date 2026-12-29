@@ -40,7 +40,7 @@ describe('Motor ResetZeroPosition widget', () => {
 		expect(screen.getByRole('heading', { name: 'ResetZeroPosition' })).toBeInTheDocument()
 	})
 
-	it('calls the resetZeroPosition mutation with the offset when Reset zero is pressed', async () => {
+	it('calls the resetZeroPosition mutation with the offset when Set as zero is pressed', async () => {
 		renderSubject()
 
 		const numericInput = screen.getByRole('spinbutton')
@@ -51,7 +51,7 @@ describe('Motor ResetZeroPosition widget', () => {
 		expect(mutationCall('resetZeroPosition').args).toEqual([2.5])
 	})
 
-	it('holds Reset zero back with a reason when the properties read failed', async () => {
+	it('holds Set as zero back with a reason when the properties read failed', async () => {
 		stageQuery(MotorClient, 'getProperties', { error: new Error('motor unreachable') })
 		renderSubject()
 
@@ -80,7 +80,7 @@ describe('Motor ResetZeroPosition widget', () => {
 		).toBeInTheDocument()
 	})
 
-	it('sends nothing when Reset zero is pressed after the properties read failed', async () => {
+	it('sends nothing when Set as zero is pressed after the properties read failed', async () => {
 		stageQuery(MotorClient, 'getProperties', { error: new Error('properties unavailable') })
 		renderSubject()
 
@@ -89,7 +89,7 @@ describe('Motor ResetZeroPosition widget', () => {
 		expect(mutationCalls()).toHaveLength(0)
 	})
 
-	it('shows no hint or reason while Reset zero is ready', () => {
+	it('shows no hint or reason while Set as zero is ready', () => {
 		renderSubject()
 
 		expect(screen.queryByText(EMPTY_OFFSET_MESSAGE)).not.toBeInTheDocument()
@@ -103,12 +103,12 @@ describe('Motor ResetZeroPosition widget', () => {
 			await userEvent.clear(screen.getByRole('spinbutton'))
 		})
 
-		it('holds back Reset zero without a native disabled attribute', () => {
+		it('holds back Set as zero without a native disabled attribute', () => {
 			expect(resetZeroButton()).toHaveAttribute('aria-disabled', 'true')
 			expect(resetZeroButton()).not.toHaveAttribute('disabled')
 		})
 
-		it('sends nothing when Reset zero is pressed', async () => {
+		it('sends nothing when Set as zero is pressed', async () => {
 			await userEvent.click(resetZeroButton())
 
 			expect(mutationCalls()).toHaveLength(0)
@@ -128,7 +128,7 @@ describe('Motor ResetZeroPosition widget', () => {
 			)
 		})
 
-		it('describes Reset zero by the reason', () => {
+		it('describes Set as zero by the reason', () => {
 			expect(resetZeroButton()).toHaveAccessibleDescription(EMPTY_OFFSET_MESSAGE)
 		})
 	})
@@ -157,7 +157,7 @@ describe('Motor ResetZeroPosition widget', () => {
 			expect(field).toHaveValue(0)
 		})
 
-		it('holds back Reset zero without a native disabled attribute', () => {
+		it('holds back Set as zero without a native disabled attribute', () => {
 			expect(resetZeroButton()).toHaveAttribute('aria-disabled', 'true')
 			expect(resetZeroButton()).not.toHaveAttribute('disabled')
 		})
@@ -172,7 +172,7 @@ describe('Motor ResetZeroPosition widget', () => {
 			)
 		})
 
-		it('describes Reset zero by the reason', () => {
+		it('describes Set as zero by the reason', () => {
 			expect(resetZeroButton()).toHaveAccessibleDescription(UNSUPPORTED_MESSAGE)
 		})
 	})
@@ -184,7 +184,7 @@ describe('Motor ResetZeroPosition widget', () => {
 			await tick()
 		})
 
-		it('says why Reset zero is held back, on focus', () => {
+		it('says why Set as zero is held back, on focus', () => {
 			resetZeroButton().focus()
 
 			expect(resetZeroButton()).toHaveAccessibleDescription(
@@ -192,7 +192,7 @@ describe('Motor ResetZeroPosition widget', () => {
 			)
 		})
 
-		it('sends no second call when Reset zero is pressed again', async () => {
+		it('sends no second call when Set as zero is pressed again', async () => {
 			await userEvent.click(resetZeroButton())
 
 			expect(mutationCalls()).toHaveLength(1)
