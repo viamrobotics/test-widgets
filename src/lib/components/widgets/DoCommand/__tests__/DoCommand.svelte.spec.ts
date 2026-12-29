@@ -3,7 +3,11 @@ import type { ResourceName } from '@viamrobotics/sdk'
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { Struct } from '@viamrobotics/sdk'
-import { executeButton, statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	executeButton,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import { outputEditor } from '#lib/components/__tests__/fixtures/output-editor.js'
 import {
 	mutationCall,
@@ -15,6 +19,7 @@ import { userEvent as browserUserEvent } from 'vitest/browser'
 
 import type { DoCommandHeaderState } from '../do-command-header'
 
+import { isWholeOnRowOf } from '../../../__tests__/fixtures/is-whole-on-row-of'
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../DoCommand.svelte'
 import { inputEditor } from './fixtures/do-command-input-editor'
@@ -40,6 +45,12 @@ const header = createRawSnippet<[DoCommandHeaderState]>((args) => ({
 		}
 	},
 }))
+
+function executeColumn() {
+	const column = statusLine().parentElement?.parentElement
+	if (!column) throw new Error('The status line has no column')
+	return column
+}
 
 function headerButton() {
 	return screen.getByRole('button', { name: /^Header input/u })
@@ -184,13 +195,13 @@ describe('DoCommand', () => {
 		expect(screen.queryByText(/Input is not valid JSON/u)).not.toBeInTheDocument()
 	})
 
-	it('shows the JSON error under the editor as text, named by the editor, before any Execute', () => {
+	it('describes the editor with the JSON error before any Execute, and draws no line for it', () => {
 		renderDoCommand({ input: '{ not json' })
 
-		const hint = screen.getByText(/Input is not valid JSON/u)
-		expect(hint).toBeVisible()
-		expect(inputEditor()).toHaveAttribute('aria-describedby', hint.id)
-		expect(inputEditor()).toHaveAccessibleDescription(hint.textContent.trim())
+		const message = screen.getByText(/Input is not valid JSON/u)
+		expect(message).toHaveClass('sr-only')
+		expect(inputEditor()).toHaveAttribute('aria-describedby', message.id)
+		expect(inputEditor()).toHaveAccessibleDescription(message.textContent.trim())
 	})
 
 	it('clears the JSON error and the failed press once the input is fixed', async () => {
@@ -216,7 +227,7 @@ describe('DoCommand', () => {
 
 		await browserUserEvent.keyboard('{Backspace}')
 
-		expect(await screen.findByText(/Input is not valid JSON/u)).toBeVisible()
+		expect(await screen.findByText(/Input is not valid JSON/u)).toBeInTheDocument()
 		expect(screen.getByRole('button', { name: NO_ERRORS })).toBeInTheDocument()
 		expect(statusText()).toBe('')
 	})
@@ -276,5 +287,33 @@ describe('DoCommand', () => {
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('shows a failure whole on the row of its button in a pane narrower than 672 px', async () => {
+		await renderInPane<{ resource: ResourceName }>(Subject, { props: { resource: arm } })
+
+		await failExecute()
+
+		await expect.poll(statusText).toBe('Execute failed')
+		expect(isWholeOnRowOf(statusLine(), executeButton())).toBe(true)
+	})
+
+	it('keeps one column width, with the failure whole under Execute, in a pane wider than 672 px', async () => {
+		await renderInPane<{ resource: ResourceName }>(Subject, {
+			props: { resource: arm },
+			width: 800,
+		})
+
+		const widthBefore = executeColumn().getBoundingClientRect().width
+
+		await failExecute()
+
+		await expect.poll(statusText).toBe('Execute failed')
+		const line = statusLine()
+		expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth)
+		expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			executeButton().getBoundingClientRect().bottom
+		)
+		expect(executeColumn().getBoundingClientRect().width).toBe(widthBefore)
 	})
 })

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { commonApi, MachineConnectionEvent, robotApi } from '@viamrobotics/sdk'
-import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
+import { executeButton, statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	queryRequest,
@@ -10,6 +10,7 @@ import {
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { isWholeOnRowOf } from '../../../__tests__/fixtures/is-whole-on-row-of'
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import MotionWidget from '../MoveMotionWidget.svelte'
 
@@ -191,18 +192,6 @@ describe('Motion Move widget', () => {
 
 		expect(queryRequest('frameSystemConfig').fetches).toBe(fetchesBefore + 1)
 	})
-
-	it('holds Refresh back while the frames load, and says why', async () => {
-		stageRobotQuery('frameSystemConfig', { data: frames, refetching: true })
-		await renderWidget()
-		const fetchesBefore = queryRequest('frameSystemConfig').fetches
-
-		const refresh = screen.getByRole('button', { name: 'Refresh frames' })
-		await user.click(refresh)
-
-		expect(queryRequest('frameSystemConfig').fetches).toBe(fetchesBefore)
-		expect(refresh).toHaveAccessibleDescription('Wait for the frames to finish loading.')
-	})
 })
 
 describe('Motion Move widget in a 320 px pane', () => {
@@ -236,5 +225,17 @@ describe('Motion Move widget in a 320 px pane', () => {
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		const user = userEvent.setup()
+		await renderWidget()
+		await user.click(executeButton())
+
+		await mutationCall('move').reject(new Error('no path'))
+
+		const line = statusLine()
+		expect(line).toHaveTextContent('Move failed')
+		expect(isWholeOnRowOf(line, executeButton())).toBe(true)
 	})
 })

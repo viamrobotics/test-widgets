@@ -35,9 +35,19 @@
 		queries?: SectionQuery[]
 		/** Controls rendered above the move form, inside the section. */
 		children?: Snippet
+		/** Controls that act on what the section reads, at the end of its heading. */
+		actions?: Snippet
 	}
 
-	const { partID, resourceName, frameName, destination, queries = [], children }: Props = $props()
+	const {
+		partID,
+		resourceName,
+		frameName,
+		destination,
+		queries = [],
+		children,
+		actions,
+	}: Props = $props()
 
 	const client = createResourceClient(
 		MotionClient,
@@ -99,8 +109,9 @@
 	api={ResourceTriplets.Motion}
 	queries={[...queries, poseQuery]}
 	mutations={[move, parseFailure]}
+	{actions}
 >
-	<div class="flex min-w-0 flex-col gap-3">
+	<div class="flex min-w-0 flex-col gap-2">
 		{#if children}
 			<div class="flex min-w-0 flex-col gap-2">
 				{@render children()}

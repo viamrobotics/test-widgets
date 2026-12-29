@@ -143,7 +143,7 @@
 	}
 </script>
 
-<div class="flex min-w-0 flex-col gap-3">
+<div class="flex min-w-0 flex-col gap-2">
 	<PoseEditor
 		{pose}
 		{fieldStatus}
@@ -178,6 +178,20 @@
 	/>
 
 	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				{isFailure}
+			/>
+		</div>
+		<span role="status">
+			{#if isPending}
+				<Progress
+					label="Executing motion"
+					class="w-24"
+				/>
+			{/if}
+		</span>
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -201,19 +215,7 @@
 				</button>
 			{/snippet}
 		</HeldBack>
-		<span role="status">
-			{#if isPending}
-				<Progress
-					label="Executing motion"
-					class="w-24"
-				/>
-			{/if}
-		</span>
 	</div>
-	<StatusLine
-		text={statusText}
-		{isFailure}
-	/>
 
 	<p class="text-subtle-2 text-xs">
 		Move blocks until the motion completes. Stop the component itself to interrupt.

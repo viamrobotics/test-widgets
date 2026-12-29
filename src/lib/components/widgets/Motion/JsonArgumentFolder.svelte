@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { Folder } from '@viamrobotics/prime-controls'
 	import { CodeEditor } from '@viamrobotics/prime-editor'
-	import { Hint } from '@viamrobotics/prime-ui'
 
 	interface Props {
 		/** The folder's title, and the editor's accessible name. */
 		title: string
 		value: string
-		/** Why the value fails to parse, shown under the editor. `undefined` while it parses or is empty. */
+		/** Why the value fails to parse, read as the editor's description. `undefined` while it parses or is empty. */
 		parseError?: string
 	}
 
@@ -37,12 +36,12 @@
 			aria-describedby={isInvalid ? errorId : undefined}
 		/>
 		{#if isInvalid}
-			<Hint
+			<span
 				id={errorId}
-				state="error"
+				class="sr-only"
 			>
 				{parseError}
-			</Hint>
+			</span>
 		{/if}
 	</Folder>
 </div>
