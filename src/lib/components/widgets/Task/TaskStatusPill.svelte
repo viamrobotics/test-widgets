@@ -58,7 +58,7 @@ Shows whether the task is idle or running as a badge, with its progress below it
 
 <ControlSection
 	title="Status"
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	{sectionErrors}
 >
 	<Section.Body isLoading={sectionErrors.isLoading}>

@@ -111,7 +111,7 @@ describe('Motion move', () => {
 		expect(worldStateFolder()).toHaveAttribute('aria-expanded', 'false')
 	})
 
-	it('marks a JSON editor invalid and shows the error under it', async () => {
+	it('marks a JSON editor invalid and describes it with the error', async () => {
 		localStorage.setItem(`${STORAGE_KEY}/world-state`, JSON.stringify('{"obstacles": '))
 		renderSubject()
 
@@ -120,6 +120,8 @@ describe('Motion move', () => {
 		const editor = screen.getByRole('textbox', { name: 'World state' })
 		expect(editor).toHaveAttribute('aria-invalid', 'true')
 		expect(editor).toHaveAccessibleDescription(/\S/u)
+		const description = document.querySelector(`#${editor.getAttribute('aria-describedby')}`)
+		expect(description).toHaveClass('sr-only')
 	})
 
 	it('marks the Constraints editor invalid when its JSON does not parse', async () => {

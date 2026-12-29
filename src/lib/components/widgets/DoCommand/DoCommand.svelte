@@ -7,7 +7,7 @@
 
 <script lang="ts">
 	import { CodeEditor } from '@viamrobotics/prime-editor'
-	import { Banner, Hint, Progress } from '@viamrobotics/prime-ui'
+	import { Banner, Progress } from '@viamrobotics/prime-ui'
 	import { type ResourceName, Struct } from '@viamrobotics/sdk'
 	import { createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import { supportsDoCommand } from '#lib/client-map.js'
@@ -147,18 +147,17 @@
 					aria-invalid={inputError ? 'true' : undefined}
 				/>
 				{#if inputError}
-					<Hint
+					<span
 						id="{uid}-input-error"
-						class="px-4 wrap-break-word"
-						state="error"
+						class="sr-only"
 					>
 						Input is not valid JSON. {inputError.message}
-					</Hint>
+					</span>
 				{/if}
 			</div>
 
 			<div
-				class="border-light flex shrink-0 flex-col items-center justify-center gap-1 border-y px-4 py-2 @2xl:border-x @2xl:border-y-0 @2xl:py-0"
+				class="border-light flex shrink-0 flex-row-reverse items-center gap-2 border-y px-4 py-2 @2xl:min-w-30 @2xl:flex-col @2xl:justify-center @2xl:gap-1 @2xl:border-x @2xl:border-y-0 @2xl:py-0"
 			>
 				<HeldBack reason={doCommandMutation.isPending ? BUSY_REASON : undefined}>
 					{#snippet children(heldBack)}
@@ -172,10 +171,12 @@
 						</button>
 					{/snippet}
 				</HeldBack>
-				<StatusLine
-					text={statusText}
-					isFailure={!isInputRefused && commandError !== null}
-				/>
+				<div class="min-w-0 flex-1 @2xl:flex-none">
+					<StatusLine
+						text={statusText}
+						isFailure={lastError !== null}
+					/>
+				</div>
 			</div>
 
 			<div class="flex min-w-0 flex-col gap-2 py-2 @2xl:flex-1">

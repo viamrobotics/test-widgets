@@ -2,19 +2,10 @@
 @component
 Moves a component of the machine to a pose in a destination frame, using `move`. The Component menu lists every movable frame in the frame system config, and the destination frame defaults to `world`, which it returns to when the component changes. The pose editor fills with the component's current pose in the destination frame, and Refresh frames reads the frame system config again. It is the only mutation among the Motion widgets, so it shares no conflict group with another widget. It needs a machine with a frame system config. It takes `componentName`, the frame the Component menu starts on, which defaults to the first movable frame.
 -->
-<script
-	lang="ts"
-	module
->
-	const REFRESH_BUSY_REASON = 'Wait for the frames to finish loading.'
-</script>
-
 <script lang="ts">
-	import { mdiRefresh } from '@mdi/js'
-	import { Icon } from '@viamrobotics/prime-ui'
 	import { createRobotQuery, useRobotClient } from '@viamrobotics/svelte-sdk'
 	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
-	import HeldBack from '#lib/components/HeldBack.svelte'
+	import RefreshButton from '#lib/components/RefreshButton.svelte'
 
 	import { movableFrameNames, referenceFrameNames, WORLD_FRAME } from './frame-system-config'
 	import FrameSelect from './FrameSelect.svelte'
@@ -43,7 +34,6 @@ Moves a component of the machine to a pose in a destination frame, using `move`.
 	let selectedFrame = $state<string>()
 	let destination = $state<string>(WORLD_FRAME)
 
-	const refreshReason = $derived(frameSystem.isFetching ? REFRESH_BUSY_REASON : undefined)
 	const frameNames = $derived(movableFrameNames(frameSystem.data))
 	const destinationOptions = $derived(referenceFrameNames(frameSystem.data))
 	const startingFrame = $derived(
@@ -52,11 +42,6 @@ Moves a component of the machine to a pose in a destination frame, using `move`.
 			: frameNames[0]
 	)
 	const frameName = $derived(selectedFrame ?? startingFrame ?? '')
-
-	function refresh() {
-		if (refreshReason !== undefined) return
-		void frameSystem.refetch()
-	}
 </script>
 
 <ConnectionStatus {partID}>
@@ -68,6 +53,12 @@ Moves a component of the machine to a pose in a destination frame, using `move`.
 			{destination}
 			queries={[frameSystem]}
 		>
+			{#snippet actions()}
+				<RefreshButton
+					label="Refresh frames"
+					queries={[frameSystem]}
+				/>
+			{/snippet}
 			<FrameSelect
 				label="Component"
 				bind:value={
@@ -84,24 +75,6 @@ Moves a component of the machine to a pose in a destination frame, using `move`.
 				bind:value={destination}
 				options={destinationOptions}
 			/>
-			<div class="flex justify-end">
-				<HeldBack reason={refreshReason}>
-					{#snippet children(heldBack)}
-						<button
-							aria-label="Refresh frames"
-							class="icon-button size-6"
-							type="button"
-							{...heldBack}
-							onclick={refresh}
-						>
-							<Icon
-								icon={mdiRefresh}
-								size="sm"
-							/>
-						</button>
-					{/snippet}
-				</HeldBack>
-			</div>
 		</MoveForm>
 	{/snippet}
 </ConnectionStatus>

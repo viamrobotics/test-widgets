@@ -7,10 +7,25 @@ import {
 	mutationCalls,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { userEvent as browserUserEvent } from 'vitest/browser'
 
+import { isWholeOnRowOf } from '../../../__tests__/fixtures/is-whole-on-row-of'
+import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../RunWidget.svelte'
 
 const props = { partID: 'test-part', resourceName: 'test-task' }
+
+const ONE_ERROR = 'Run: 1 error, show details'
+
+const NO_ERRORS = 'Run: No errors'
+
+function storeInput(text: string) {
+	localStorage.setItem('task-run-input/test-part/test-task', JSON.stringify(text))
+}
+
+function inputEditor() {
+	return screen.getByRole('textbox', { name: 'Input' })
+}
 
 function renderSubject() {
 	return render(Subject, { props })
@@ -115,14 +130,68 @@ describe('Task Run widget', () => {
 		})
 	})
 
-	it('sends nothing and says so when the input is not JSON', async () => {
-		localStorage.setItem('task-run-input/test-part/test-task', JSON.stringify('{oops'))
+	it('sends nothing and says Run failed when the input is not JSON', async () => {
+		storeInput('{oops')
 		renderSubject()
 
 		await pressRun()
 
 		expect(mutationCalls()).toHaveLength(0)
-		expect(statusLine()).toHaveTextContent('Input is not valid JSON')
-		expect(statusLine()).not.toHaveClass('text-danger-dark')
+		expect(statusLine()).toHaveTextContent('Run failed')
+		expect(statusLine()).toHaveClass('text-danger-dark')
+		expect(screen.getByRole('button', { name: ONE_ERROR })).toBeInTheDocument()
+	})
+
+	it('describes the editor with the JSON error before any Run, and draws no line for it', () => {
+		storeInput('{oops')
+
+		renderSubject()
+
+		const message = screen.getByText(/Input is not valid JSON/u)
+		expect(message).toHaveClass('sr-only')
+		expect(inputEditor()).toHaveAttribute('aria-invalid', 'true')
+		expect(inputEditor()).toHaveAttribute('aria-describedby', message.id)
+		expect(screen.getByRole('button', { name: NO_ERRORS })).toBeInTheDocument()
+	})
+
+	it('clears the failed press once the input parses', async () => {
+		storeInput('{"a": 1')
+		renderSubject()
+		await pressRun()
+		await screen.findByRole('button', { name: ONE_ERROR })
+
+		await browserUserEvent.click(inputEditor())
+		await browserUserEvent.keyboard('{End}}')
+
+		expect(await screen.findByRole('button', { name: NO_ERRORS })).toBeInTheDocument()
+		expect(statusLine().textContent.trim()).toBe('')
+		expect(inputEditor()).not.toHaveAttribute('aria-invalid')
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		await renderInPane(Subject, { resourceName: props.resourceName })
+		const button = await pressRun()
+
+		await mutationCall('run').reject(new Error('task unreachable'))
+
+		await vi.waitFor(() => {
+			expect(statusLine()).toHaveTextContent('Run failed')
+		})
+
+		expect(isWholeOnRowOf(statusLine(), button)).toBe(true)
+	})
+
+	it('shows only the parse error when a press is refused after a failed run', async () => {
+		renderSubject()
+		await pressRun()
+		await mutationCall('run').reject(new Error('not responding'))
+		expect(await screen.findByRole('button', { name: ONE_ERROR })).toBeInTheDocument()
+
+		await userEvent.click(inputEditor())
+		await browserUserEvent.keyboard('x')
+		await pressRun()
+
+		expect(mutationCalls()).toHaveLength(1)
+		expect(screen.getByRole('button', { name: ONE_ERROR })).toBeInTheDocument()
 	})
 })
