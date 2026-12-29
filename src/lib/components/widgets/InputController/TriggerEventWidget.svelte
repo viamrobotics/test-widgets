@@ -36,10 +36,11 @@ Sends one event for a control, with an event name, a value, and an optional time
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField, TextField } from '@viamrobotics/prime-controls'
-	import { Icon } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
 	import { InputControllerClient, type InputControllerEvent } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -56,7 +57,6 @@ Sends one event for a control, with an event name, a value, and an optional time
 
 	const idPrefix = $props.id()
 	const eventListId = `${idPrefix}-events`
-	const reasonId = `${idPrefix}-reason`
 
 	const client = createResourceClient(
 		InputControllerClient,
@@ -87,13 +87,15 @@ Sends one event for a control, with an event name, a value, and an optional time
 	const chosenTimeMs = $derived(trimmedTime === '' ? undefined : parseTime(trimmedTime))
 	const isTimeValid = $derived(chosenTimeMs === undefined || !Number.isNaN(chosenTimeMs))
 
-	const blockedReason = $derived.by(() => {
-		if (trimmedControl === '') return MISSING_CONTROL_REASON
-		if (trimmedEventName === '') return MISSING_EVENT_REASON
-		if (!isValueValid) return MISSING_VALUE_REASON
-		if (!isTimeValid) return INVALID_TIME_REASON
-		return undefined
+	const invalidReasons = $derived<Record<TriggerEventFieldName, string | undefined>>({
+		control: trimmedControl === '' ? MISSING_CONTROL_REASON : undefined,
+		event: trimmedEventName === '' ? MISSING_EVENT_REASON : undefined,
+		value: isValueValid ? undefined : MISSING_VALUE_REASON,
+		time: isTimeValid ? undefined : INVALID_TIME_REASON,
 	})
+	const blockedReason = $derived(
+		invalidReasons.control ?? invalidReasons.event ?? invalidReasons.value ?? invalidReasons.time
+	)
 
 	// `Date.parse` alone reads "1" as a date, and reads a time with no zone in the browser's zone.
 	// It also refuses a date or clock that `Date.parse` would roll over, such as February 30.
@@ -121,13 +123,12 @@ Sends one event for a control, with an event name, a value, and an optional time
 		blurredFields[field] = true
 	}
 
-	// One reason shows at a time, so only the field it names is marked and described.
-	function describedByFor(reason: string) {
-		return blockedReason === reason ? reasonId : undefined
+	function messageFor(field: TriggerEventFieldName) {
+		return blurredFields[field] ? invalidReasons[field] : undefined
 	}
 
-	function stateFor(reason: string, field: TriggerEventFieldName) {
-		return blockedReason === reason && blurredFields[field] ? 'error' : undefined
+	function stateFor(field: TriggerEventFieldName) {
+		return messageFor(field) === undefined ? undefined : FieldStates.Error
 	}
 
 	function buildEvent(eventValue: number): InputControllerEvent {
@@ -152,59 +153,76 @@ Sends one event for a control, with an event name, a value, and an optional time
 	mutations={[triggerEventMutation]}
 >
 	<div class="field-grid gap-y-2">
-		<TextField
-			bind:value={control}
-			label="Control"
-			placeholder={CONTROL_PLACEHOLDER}
-			state={stateFor(MISSING_CONTROL_REASON, 'control')}
-			aria-describedby={describedByFor(MISSING_CONTROL_REASON)}
-			onblur={() => markBlurred('control')}
-		/>
-		<TextField
-			bind:value={eventName}
-			label="Event"
-			list={eventListId}
-			state={stateFor(MISSING_EVENT_REASON, 'event')}
-			aria-describedby={describedByFor(MISSING_EVENT_REASON)}
-			onblur={() => markBlurred('event')}
-		/>
+		<FieldMessage
+			message={messageFor('control')}
+			state={stateFor('control')}
+		>
+			{#snippet children(field)}
+				<TextField
+					bind:value={control}
+					label="Control"
+					placeholder={CONTROL_PLACEHOLDER}
+					state={stateFor('control')}
+					onblur={() => markBlurred('control')}
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
+		<FieldMessage
+			message={messageFor('event')}
+			state={stateFor('event')}
+		>
+			{#snippet children(field)}
+				<TextField
+					bind:value={eventName}
+					label="Event"
+					list={eventListId}
+					state={stateFor('event')}
+					onblur={() => markBlurred('event')}
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
 		<datalist id={eventListId}>
 			{#each KNOWN_EVENT_NAMES as name (name)}
 				<option value={name}></option>
 			{/each}
 		</datalist>
-		<NumberField
-			bind:value={controlValue}
-			label="Value"
-			clearable
-			step={VALUE_STEP}
-			state={stateFor(MISSING_VALUE_REASON, 'value')}
-			aria-describedby={describedByFor(MISSING_VALUE_REASON)}
-			onblur={() => markBlurred('value')}
-		/>
-		<TextField
-			bind:value={time}
-			label="Time"
-			hint={TIME_HINT}
-			placeholder={TIME_PLACEHOLDER}
-			state={stateFor(INVALID_TIME_REASON, 'time')}
-			aria-describedby={describedByFor(INVALID_TIME_REASON)}
-			onblur={() => markBlurred('time')}
-		/>
+		<FieldMessage
+			message={messageFor('value')}
+			state={stateFor('value')}
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={controlValue}
+					label="Value"
+					clearable
+					step={VALUE_STEP}
+					state={stateFor('value')}
+					onblur={() => markBlurred('value')}
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
+		<FieldMessage
+			message={messageFor('time')}
+			state={stateFor('time')}
+		>
+			{#snippet children(field)}
+				<TextField
+					bind:value={time}
+					label="Time"
+					hint={TIME_HINT}
+					placeholder={TIME_PLACEHOLDER}
+					state={stateFor('time')}
+					onblur={() => markBlurred('time')}
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
 	</div>
-	{#if blockedReason !== undefined}
-		<p
-			id={reasonId}
-			class="text-subtle-1 text-xs"
-		>
-			{blockedReason}
-		</p>
-	{/if}
 	<div class="flex justify-end">
-		<HeldBack
-			reason={blockedReason}
-			{reasonId}
-		>
+		<HeldBack reason={blockedReason}>
 			{#snippet children(heldBack)}
 				<button
 					class="button button-dark button-compact"

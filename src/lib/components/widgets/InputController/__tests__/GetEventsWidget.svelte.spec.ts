@@ -134,6 +134,16 @@ describe('InputController GetEvents widget', () => {
 		)
 	})
 
+	it('draws the value box as wide for Pressed as for Released', () => {
+		renderSubject()
+
+		const widthOf = (value: string) =>
+			screen.getByText(value, { selector: '.readout-value' }).parentElement?.getBoundingClientRect()
+				.width
+
+		expect(widthOf('Pressed')).toBe(widthOf('Released'))
+	})
+
 	it('draws no status dot for an axis', () => {
 		renderSubject()
 
@@ -219,5 +229,23 @@ describe('InputController GetEvents widget in a 320 px pane', () => {
 			.toBeLessThanOrEqual(0)
 
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('keeps a long event name and its time inside the pane', async () => {
+		stageEvents([
+			{
+				control: 'AbsoluteY',
+				event: 'PositionChangeAbsWithAVeryLongEventNameThatKeepsGoing',
+				value: 0.5,
+				time: { seconds: 1_700_000_000n, nanos: 250_000_000 },
+			},
+		])
+		const { pane } = await renderInPane(Subject)
+
+		const line = screen.getAllByRole('definition')[1]
+		expect(line?.getBoundingClientRect().right).toBeLessThanOrEqual(
+			pane.getBoundingClientRect().right
+		)
+		expect(line?.scrollWidth).toBe(line?.clientWidth)
 	})
 })
