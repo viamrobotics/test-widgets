@@ -124,7 +124,7 @@ describe('Motor Move control', () => {
 		expect(screen.getByRole('spinbutton', { name: /target position/iu })).toHaveValue(2.5)
 	})
 
-	it('sends ResetZeroPosition with offset 0 from Reset zero', async () => {
+	it('sends ResetZeroPosition with offset 0 from Set as zero', async () => {
 		renderSubject()
 
 		await userEvent.click(resetZeroButton())
@@ -177,22 +177,22 @@ describe('Motor Move control', () => {
 		}
 	)
 
-	it('writes Zero reset to the status line when Reset zero succeeds', async () => {
+	it('writes Zero set to the status line when Set as zero succeeds', async () => {
 		renderSubject()
 		await userEvent.click(resetZeroButton())
 
 		await mutationCall('resetZeroPosition').resolve()
 
-		await expect.poll(statusText).toBe('Zero reset')
+		await expect.poll(statusText).toBe('Zero set')
 	})
 
-	it('writes Reset zero failed to the status line when Reset zero fails', async () => {
+	it('writes Set as zero failed to the status line when Set as zero fails', async () => {
 		renderSubject()
 		await userEvent.click(resetZeroButton())
 
 		await mutationCall('resetZeroPosition').reject(new Error('refused'))
 
-		await expect.poll(statusText).toBe('Reset zero failed')
+		await expect.poll(statusText).toBe('Set as zero failed')
 		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
@@ -283,7 +283,7 @@ describe('Motor Move control', () => {
 			expect(execute()).toHaveAccessibleDescription('Wait for the motor move in flight to finish.')
 		})
 
-		it('says why Reset zero is held back, on focus', () => {
+		it('says why Set as zero is held back, on focus', () => {
 			resetZeroButton().focus()
 
 			expect(resetZeroButton()).toBeDisabled()
@@ -293,7 +293,7 @@ describe('Motor Move control', () => {
 			)
 		})
 
-		it('sends no Reset zero', async () => {
+		it('sends no Set as zero', async () => {
 			await userEvent.click(resetZeroButton())
 
 			expect(mutationMethods()).toEqual(['goFor'])
@@ -304,12 +304,12 @@ describe('Motor Move control', () => {
 		render(InWidgetsProvider, { props: { component: [Subject, SetPower], props: motorProps } })
 		await userEvent.click(resetZeroButton())
 		await mutationCall('resetZeroPosition').resolve()
-		await expect.poll(statusText).toBe('Zero reset')
+		await expect.poll(statusText).toBe('Zero set')
 		await userEvent.click(screen.getByRole('button', { name: 'Set power' }))
 
 		await userEvent.click(execute())
 
-		expect(statusText()).toBe('Zero reset')
+		expect(statusText()).toBe('Zero set')
 	})
 
 	it('shows no distance error while the distance is a number', () => {
@@ -349,7 +349,7 @@ describe('Motor Move control', () => {
 
 		expect(screen.getByText('This motor does not report its position.')).toBeVisible()
 		expect(screen.queryByRole('button', { name: /^go (?:for|to)$/iu })).not.toBeInTheDocument()
-		expect(screen.queryByRole('button', { name: 'Reset zero' })).not.toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: 'Set as zero' })).not.toBeInTheDocument()
 	})
 
 	it("shows a call's error in the section's error indicator", async () => {

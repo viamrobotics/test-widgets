@@ -169,7 +169,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 
 		if (outcome === undefined) return
 		lastOutcome = {
-			text: outcome === 'succeeded' ? 'Zero reset' : 'Reset zero failed',
+			text: outcome === 'succeeded' ? 'Zero set' : 'Set as zero failed',
 			isFailure: outcome !== 'succeeded',
 		}
 	}
@@ -217,7 +217,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 								{...heldBack}
 								onclick={resetZero}
 							>
-								Reset zero
+								Set as zero
 							</button>
 						{/snippet}
 					</HeldBack>
