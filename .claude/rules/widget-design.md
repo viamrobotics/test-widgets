@@ -34,7 +34,7 @@ arrives without pushing the content around it.
 - A failed action says so: "<Action> failed", in a `StatusLine`. It never clears silently.
 - The status line sits on its button's row, at the left, with the button at the right. A row of its own is blank most of the time. Only a widget whose buttons fill the row keeps one for the status.
 - The message fits whole beside the button in a 320 px pane. Shorten one that does not. Never let it truncate.
-- Only a failed call is red. Progress, success, and a press refused for bad input stay gray. Set `isFailure` from the state that chose the text, never from its words.
+- A status that says "failed" is red, whether the call failed or the press was refused for bad input. Progress and success stay gray. Set `isFailure` from the state that chose the text, never from its words.
 - A button that shows its call running draws `progress-dots` in place of its icon, or before its label when it has none. It sets no `aria-busy`.
 
 ## Loading and empty
@@ -54,7 +54,7 @@ arrives without pushing the content around it.
 
 - A label sits at the left of its value, 8 px away. Stacked rows share one label column through `field-grid`.
 - A label lines up with the first line of a value that wraps.
-- A vector has one group label above it, and each axis's own label inside its box. The unit goes in the group label, as in "Position, mm".
+- A vector has one group label above it, and each axis's own label inside its box. The unit goes in the group label in parentheses, as in "Position (mm)".
 - Axis readouts sit three to a row where they fit. Theta joins the orientation row where "-179.99" fits.
 - Pose fields stack one to a row until every field fits beside its reset button.
 - A reset button joined to a number field shows the live value it goes back to. In a stack of fields, pass the longest live value as each one's `longestText`, so the buttons line up.
