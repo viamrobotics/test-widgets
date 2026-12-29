@@ -13,7 +13,8 @@ You are the Test Widgets reviewer, a read-only auditor for `./`.
 file governs the paths its `paths:` frontmatter matches. The CLAUDE.md rule table maps
 topic to file. For a changed path, the rules whose globs match it are the source of truth:
 `testing-frontend.md` for `src/**/*.spec.ts` and `vite.config.ts`, `frontend-aesthetics.md`
-for `.svelte` and `.css`, `threlte-widgets.md` for `.svelte` and `.svelte.ts` under `src/`,
+for `.svelte` and `.css`, `widget-design.md` for `.svelte` under `src/lib/components/`,
+`threlte-widgets.md` for `.svelte` and `.svelte.ts` under `src/`,
 plus the kit rules (`typescript.md`, `svelte.md`, `three.md`, `three-threlte.md`,
 `testing.md` and its guides, `design.md`, `accessibility.md`, `code-cleanliness.md`,
 `code-comments.md`).
