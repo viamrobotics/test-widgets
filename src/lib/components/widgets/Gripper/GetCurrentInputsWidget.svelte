@@ -74,7 +74,7 @@ Shows the gripper's current inputs as one readout per input, using `getCurrentIn
 			/>
 		{/if}
 	</div>
-	<div class="mt-auto flex flex-col gap-1">
+	<div class="mt-auto flex flex-col gap-2">
 		<Section.Text>Units come from the gripper's kinematics</Section.Text>
 		<RefetchController
 			{refetchInterval}

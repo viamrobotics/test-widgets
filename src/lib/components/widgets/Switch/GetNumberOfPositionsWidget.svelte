@@ -34,7 +34,7 @@ Shows how many positions the switch has and each position's label, using `getNum
 	api={ResourceTriplets.Switch}
 	queries={[numberOfPositionsQuery]}
 >
-	<div class="field-grid gap-y-2">
+	<div class="field-grid gap-y-1">
 		<ReadoutRow
 			label="Positions"
 			value={positionCount?.toString()}

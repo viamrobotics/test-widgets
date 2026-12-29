@@ -46,7 +46,7 @@ Opens the gripper, using `open`. It shares the motion group with Grab, GoToInput
 </script>
 
 <ApiSection
-	class="grow-0 flex-col gap-1"
+	class="grow-0 flex-col gap-2"
 	method="Open"
 	api={ResourceTriplets.Gripper}
 	mutations={[openMutation]}

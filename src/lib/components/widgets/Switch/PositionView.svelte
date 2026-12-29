@@ -68,7 +68,7 @@ Picks the switch's position, using `setPosition`, and reads the current position
 >
 	{#if positionQuery.data !== undefined && numberOfPositionsQuery.data !== undefined}
 		{@const labels = numberOfPositionsQuery.data[1]}
-		<div class="flex w-full min-w-0 flex-col gap-1">
+		<div class="flex w-full min-w-0 flex-col gap-2">
 			<Position
 				numPositions={numberOfPositionsQuery.data[0]}
 				{labels}

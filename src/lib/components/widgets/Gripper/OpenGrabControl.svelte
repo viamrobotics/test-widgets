@@ -77,10 +77,10 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 
 {#snippet controls()}
 	<Section.Body>
-		<div class="flex w-full min-w-0 flex-col gap-1">
+		<div class="flex w-full min-w-0 flex-col gap-2">
 			<div
 				aria-label="Open and Grab"
-				class="flex flex-wrap items-center gap-x-2 gap-y-1"
+				class="flex flex-wrap items-center gap-2"
 				role="group"
 			>
 				<HeldBack reason={busyReason}>
@@ -130,7 +130,7 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 
 <ControlSection
 	title="Open / Grab"
-	class="flex-col gap-3"
+	class="flex-col gap-2"
 	{sectionErrors}
 >
 	{@render controls()}
