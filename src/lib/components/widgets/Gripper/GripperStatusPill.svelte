@@ -54,7 +54,7 @@ Shows whether the gripper is moving and whether it holds something as one two-pa
 
 <ControlSection
 	title="Status"
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	{sectionErrors}
 >
 	<Section.Body isLoading={sectionErrors.isLoading}>

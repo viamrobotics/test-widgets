@@ -133,7 +133,7 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 
 {#snippet controls()}
 	<Section.Body isLoading={sectionErrors.isLoading}>
-		<div class="field-grid w-full min-w-0 gap-y-1">
+		<div class="field-grid w-full min-w-0 gap-y-2">
 			<JogRow
 				label="Percent open"
 				formatValue={formatPercent}

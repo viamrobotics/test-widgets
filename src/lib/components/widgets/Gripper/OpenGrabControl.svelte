@@ -3,6 +3,7 @@
 Opens and closes the gripper from one section, using `open` and `grab`. It shares the motion group with Open, Grab, and GoToInputs, so a press in any of them disables the rest while the call is in flight. The press is dropped, never queued, and Stop joins no group.
 -->
 <script lang="ts">
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { GripperClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
@@ -11,6 +12,7 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { untrack } from 'svelte'
 
+	import { closedGripperIcon, openGripperIcon } from './gripper-icons'
 	import { GRIPPER_BUSY_REASON, useGripperState } from './gripper-state'
 	import { type GripperAction } from './open-grab-control'
 
@@ -77,12 +79,13 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 
 {#snippet controls()}
 	<Section.Body>
-		<div class="flex w-full min-w-0 flex-col gap-1">
+		<div class="flex w-full min-w-0 flex-col gap-2">
 			<div
 				aria-label="Open and Grab"
-				class="flex flex-wrap items-center gap-x-2 gap-y-1"
+				class="flex flex-wrap items-center gap-2"
 				role="group"
 			>
+				<!-- The dots take the icon's width, so a button keeps its size while it runs. -->
 				<HeldBack reason={busyReason}>
 					{#snippet children(heldBack)}
 						<button
@@ -93,9 +96,14 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 						>
 							{#if isOpenBusy}
 								<span
-									class="progress-dots"
+									class="progress-dots w-3.5 justify-center"
 									aria-hidden="true"
 								></span>
+							{:else}
+								<Icon
+									icon={openGripperIcon}
+									size="sm"
+								/>
 							{/if}
 							Open
 						</button>
@@ -111,9 +119,14 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 						>
 							{#if isGrabBusy}
 								<span
-									class="progress-dots"
+									class="progress-dots w-3.5 justify-center"
 									aria-hidden="true"
 								></span>
+							{:else}
+								<Icon
+									icon={closedGripperIcon}
+									size="sm"
+								/>
 							{/if}
 							Grab
 						</button>
@@ -130,7 +143,7 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 
 <ControlSection
 	title="Open / Grab"
-	class="flex-col gap-3"
+	class="flex-col gap-2"
 	{sectionErrors}
 >
 	{@render controls()}

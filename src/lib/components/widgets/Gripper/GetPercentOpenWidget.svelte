@@ -50,7 +50,7 @@ Shows how far open the gripper is, from 0% closed to 100% open, using `getPercen
 </script>
 
 <ApiSection
-	class="grow flex-col gap-1"
+	class="grow flex-col gap-2"
 	method="GetPercentOpen"
 	api={ResourceTriplets.Gripper}
 	queries={[propertiesQuery, percentOpenQuery]}

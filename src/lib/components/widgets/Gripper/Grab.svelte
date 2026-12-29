@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { Icon } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
+	import { closedGripperIcon } from './gripper-icons'
 	import { GRIPPER_BUSY_REASON } from './gripper-state'
 
 	interface Props {
@@ -22,6 +24,10 @@
 				if (!isBusy) ongrab()
 			}}
 		>
+			<Icon
+				icon={closedGripperIcon}
+				size="sm"
+			/>
 			Grab
 		</button>
 	{/snippet}

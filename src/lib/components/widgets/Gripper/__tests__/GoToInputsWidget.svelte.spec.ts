@@ -132,6 +132,15 @@ describe('Gripper GoToInputs widget', () => {
 		expect(screen.getByRole('button', { name: /Reset Input 0/u })).toBeVisible()
 	})
 
+	it('keeps the live value on the reset button as the gripper moves', async () => {
+		renderSubject()
+		await driftInput0()
+
+		expect(field(0)).toHaveValue(0.9)
+		const reset = screen.getByRole('button', { name: /Reset Input 0/u })
+		expect(within(reset).getByText('0.30')).toBeVisible()
+	})
+
 	it('restores the live value without sending', async () => {
 		renderSubject()
 

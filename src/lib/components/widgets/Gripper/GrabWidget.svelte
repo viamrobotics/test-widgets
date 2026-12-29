@@ -46,7 +46,7 @@ Closes the gripper to grab, using `grab`. It shares the motion group with Open, 
 </script>
 
 <ApiSection
-	class="grow-0 flex-col gap-1"
+	class="grow-0 flex-col gap-2"
 	method="Grab"
 	api={ResourceTriplets.Gripper}
 	mutations={[grabMutation]}

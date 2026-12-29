@@ -8,6 +8,8 @@ Moves the gripper to input values you enter, using `goToInputs`, and reads the c
 >
 	const INPUT_DRIFT_THRESHOLD = 0.01
 	const INPUT_STEP = 0.01
+	// Inputs come in the gripper's own units, so this leaves room for degrees or millimeters.
+	const LONGEST_INPUT = '-999.99'
 </script>
 
 <script lang="ts">
@@ -102,7 +104,7 @@ Moves the gripper to input values you enter, using `goToInputs`, and reads the c
 	mutations={[goToInputsMutation]}
 >
 	{#if currentInputs.length > 0}
-		<div class="flex flex-col gap-2">
+		<div class="field-grid gap-y-2">
 			{#each currentInputs as liveValue, index (index)}
 				{@const indicator = fieldIndicator(index)}
 				<FieldMessage
@@ -124,6 +126,8 @@ Moves the gripper to input values you enter, using `goToInputs`, and reads the c
 							action={{
 								icon: mdiBackupRestore,
 								label: `Reset Input ${index} to ${formatNumeric(liveValue)}`,
+								text: formatNumeric(liveValue),
+								longestText: LONGEST_INPUT,
 								disabled: !targets.isEdited(index),
 								onclick: () => {
 									targets.reset(index)

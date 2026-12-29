@@ -60,7 +60,7 @@ Pushes the button, using `push`. It shares no state with another widget and join
 </script>
 
 <ApiSection
-	class="grow-0 flex-col gap-1"
+	class="grow-0 flex-col gap-2"
 	method="Push"
 	api={ResourceTriplets.Button}
 	mutations={[pushMutation]}
