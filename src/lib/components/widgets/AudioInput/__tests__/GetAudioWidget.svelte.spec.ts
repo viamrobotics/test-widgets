@@ -3,6 +3,7 @@ import type { AudioChunk } from '@viamrobotics/sdk'
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioInClient, commonApi } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import {
 	stageQuery,
 	stubClient,
@@ -235,44 +236,6 @@ describe('Audio input GetAudio widget', () => {
 			)
 	})
 
-	it('lists every chunk the method returned, oldest first', async () => {
-		stubGetAudio(() =>
-			(async function* () {
-				yield makeChunk(new Uint8Array(512), {
-					sequence: 1,
-					requestID: 'request-1',
-					startTimeNs: 100n,
-					endTimeNs: 200n,
-				})
-
-				yield makeChunk(new Uint8Array(256), { sequence: 2, startTimeNs: 200n, endTimeNs: 300n })
-				yield makeChunk(new Uint8Array(128), { sequence: 3, startTimeNs: 300n, endTimeNs: 400n })
-			})()
-		)
-
-		renderSubject()
-
-		await userEvent.click(startButton())
-
-		const list = await screen.findByRole('list', { name: 'Returned chunks' })
-		await expect.poll(() => within(list).queryAllByRole('listitem').length).toBe(3)
-		expect(
-			within(list)
-				.getAllByRole('listitem')
-				.map((item) => item.textContent.trim())
-		).toEqual([
-			'Sequence 1: 512 B, 100 to 200 ns, request request-1',
-			'Sequence 2: 256 B, 200 to 300 ns',
-			'Sequence 3: 128 B, 300 to 400 ns',
-		])
-	})
-
-	it('lists no chunks before the method returns one', () => {
-		renderSubject()
-
-		expect(screen.queryByRole('list', { name: 'Returned chunks' })).not.toBeInTheDocument()
-	})
-
 	it('says the capture failed when the stream throws', async () => {
 		const getAudio = stubGetAudio(() =>
 			(async function* () {
@@ -476,7 +439,8 @@ describe('Audio input GetAudio widget', () => {
 
 		renderSubject()
 		await userEvent.click(startButton())
-		await screen.findByRole('list', { name: 'Returned chunks' })
+		await screen.findByRole('group', { name: 'Capture' })
+		await expect.poll(() => readout('Capture', 'Chunks')).toBe('1')
 
 		await userEvent.click(await screen.findByRole('button', { name: 'Stop' }))
 
@@ -533,5 +497,20 @@ describe('Audio input GetAudio widget', () => {
 		await screen.findByRole('link', { name: 'Download' })
 		expect(root.scrollWidth, 'the widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'the pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		stubGetAudio(() =>
+			(async function* () {
+				yield await Promise.reject<AudioChunk>(new Error('device unplugged'))
+			})()
+		)
+		await renderInPane(Subject)
+		await userEvent.click(startButton())
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Capture failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), startButton())).toBe(true)
 	})
 })

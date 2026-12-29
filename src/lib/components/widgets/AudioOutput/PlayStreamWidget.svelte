@@ -31,6 +31,7 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 	import { AudioOutClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -48,9 +49,6 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const idPrefix = $props.id()
-	const messageId = `${idPrefix}-message`
 
 	let latestStartRequest = 0
 
@@ -164,18 +162,12 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 
 	const isStreaming = $derived(stream.status === 'streaming')
 	const isStreamShown = $derived(stream.status !== 'idle')
-	const isInvalid = $derived(invalidMessage !== undefined)
-	// An invalid form already shows its message, so the button points at that text.
 	const startBlockedReason = $derived.by(() => {
 		if (client.current === undefined) return 'The audio output is not connected.'
 		if (isStreaming) return 'Press Stop to end the stream in flight first.'
 		if (playback.isBusy) return 'Wait for the audio in flight to finish.'
 		return invalidMessage
 	})
-
-	const isStartBlockedByForm = $derived(
-		startBlockedReason !== undefined && startBlockedReason === invalidMessage
-	)
 
 	const stopBlockedReason = $derived(isStreaming ? undefined : 'No stream is running.')
 
@@ -248,50 +240,66 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 			items={SOURCE_ITEMS}
 		/>
 		{#if isFileSource}
-			<FileField
-				bind:value={() => files, setFiles}
-				label="Audio file"
-				clearLabel="Clear audio file"
-				accept={acceptedFileTypes}
+			<FieldMessage
+				message={isFileInvalid ? MESSAGE_UNSUPPORTED_FILE : undefined}
 				state={isFileInvalid ? 'error' : undefined}
-				aria-describedby={isFileInvalid ? messageId : undefined}
-			/>
+			>
+				{#snippet children(field)}
+					<FileField
+						bind:value={() => files, setFiles}
+						label="Audio file"
+						clearLabel="Clear audio file"
+						accept={acceptedFileTypes}
+						state={isFileInvalid ? 'error' : undefined}
+						{...field}
+					/>
+				{/snippet}
+			</FieldMessage>
 		{/if}
 		<Select
 			bind:value={() => selectedCodec, setCodec}
 			label="Codec"
 			items={codecItems}
 		/>
-		<NumberField
-			bind:value={() => selectedSampleRateHz, setSampleRate}
-			label="Sample rate"
-			suffix="Hz"
-			min={1}
+		<FieldMessage
+			message={isSampleRateValid ? undefined : COUNT_HINT}
 			state={isSampleRateValid ? undefined : 'error'}
-			hint={isSampleRateValid ? undefined : COUNT_HINT}
-			clearable
-		/>
-		<NumberField
-			bind:value={() => selectedNumChannels, setNumChannels}
-			label="Channels"
-			min={1}
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={() => selectedSampleRateHz, setSampleRate}
+					label="Sample rate"
+					suffix="Hz"
+					min={1}
+					state={isSampleRateValid ? undefined : 'error'}
+					clearable
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
+		<FieldMessage
+			message={isNumChannelsValid ? undefined : COUNT_HINT}
 			state={isNumChannelsValid ? undefined : 'error'}
-			hint={isNumChannelsValid ? undefined : COUNT_HINT}
-			clearable
-		/>
-		{#if isInvalid}
-			<span
-				id={messageId}
-				class="text-subtle-1 text-xs"
-			>
-				{invalidMessage}
-			</span>
-		{/if}
-		<div class="flex flex-wrap items-center gap-2">
-			<HeldBack
-				reason={startBlockedReason}
-				reasonId={isStartBlockedByForm ? messageId : undefined}
-			>
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={() => selectedNumChannels, setNumChannels}
+					label="Channels"
+					min={1}
+					state={isNumChannelsValid ? undefined : 'error'}
+					clearable
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
+		<div class="flex items-center gap-2">
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={statusText}
+					isFailure={isFailureShown}
+				/>
+			</div>
+			<HeldBack reason={startBlockedReason}>
 				{#snippet children(heldBack)}
 					<button
 						class="button button-dark button-compact"
@@ -314,7 +322,7 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 			<HeldBack reason={stopBlockedReason}>
 				{#snippet children(heldBack)}
 					<button
-						class="button button-compact"
+						class="button button-danger button-outline button-compact"
 						type="button"
 						{...heldBack}
 						onclick={stopStream}
@@ -324,10 +332,6 @@ Streams a chosen file or the microphone to the speaker with `playStream`, with a
 				{/snippet}
 			</HeldBack>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={isFailureShown}
-		/>
 		{#if isStreamShown}
 			<div class="field-grid gap-y-1">
 				<ReadoutRow

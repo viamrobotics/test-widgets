@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { AudioOutClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusLine, stopButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
@@ -355,12 +356,11 @@ describe('AudioOutput PlayStream widget', () => {
 		expect(playStream).not.toHaveBeenCalled()
 	})
 
-	it('shows the unsupported file message once', async () => {
+	it('describes the file field with the unsupported file message', async () => {
 		renderSubject()
 
 		await chooseStreamFile(new File([audioBytes], 'notes.txt', { type: 'text/plain' }))
 
-		expect(screen.getAllByText('Unsupported audio format')).toHaveLength(1)
 		expect(screen.getByLabelText('Audio file')).toHaveAccessibleDescription(
 			'Unsupported audio format'
 		)
@@ -380,7 +380,7 @@ describe('AudioOutput PlayStream widget', () => {
 
 		await userEvent.clear(sampleRateField())
 
-		expect(screen.getByText('Choose an audio file to stream')).toBeInTheDocument()
+		expectHeldBack(startButton(), 'Choose an audio file to stream')
 		expect(sampleRateField()).toHaveAccessibleDescription(expect.stringContaining(COUNT_HINT))
 	})
 
@@ -408,7 +408,6 @@ describe('AudioOutput PlayStream widget', () => {
 		await userEvent.clear(channelsField())
 		await userEvent.type(channelsField(), '2')
 
-		expect(screen.getByText(MICROPHONE_FORMAT_MESSAGE)).toBeInTheDocument()
 		expectHeldBack(startButton(), MICROPHONE_FORMAT_MESSAGE)
 	})
 
@@ -488,5 +487,18 @@ describe('AudioOutput PlayStream widget', () => {
 		})
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValue(
+			new DOMException('Permission denied', 'NotAllowedError')
+		)
+		await renderInPane(Subject)
+		await userEvent.click(startButton())
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Stream failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), startButton())).toBe(true)
 	})
 })

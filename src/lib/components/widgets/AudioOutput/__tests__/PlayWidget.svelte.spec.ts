@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AudioOutClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	stageQuery,
@@ -105,14 +106,6 @@ describe('Audio output Play widget', () => {
 		)
 	})
 
-	it('shows the unsupported file hint', async () => {
-		renderSubject()
-
-		await chooseFile(textFile())
-
-		expect(screen.getByText('Unsupported audio format')).toBeVisible()
-	})
-
 	it('holds Play back for an unsupported file', async () => {
 		renderSubject()
 
@@ -154,7 +147,7 @@ describe('Audio output Play widget', () => {
 		})
 	})
 
-	it('shows the Sample rate error after blur and hides it again on focus', async () => {
+	it('keeps the Sample rate error on focus until the value is valid', async () => {
 		renderSubject()
 		await userEvent.clear(sampleRateField())
 		await userEvent.tab()
@@ -163,6 +156,10 @@ describe('Audio output Play widget', () => {
 		expect(sampleRateField()).toHaveAccessibleDescription(expect.stringContaining(COUNT_HINT))
 
 		await userEvent.click(sampleRateField())
+
+		expect(sampleRateField()).toBeInvalid()
+
+		await userEvent.type(sampleRateField(), '22050')
 
 		expect(sampleRateField()).not.toBeInvalid()
 	})
@@ -313,5 +310,17 @@ describe('Audio output Play widget', () => {
 		})
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		play.mockRejectedValue(new Error('speaker unplugged'))
+		await renderInPane(Subject)
+		await chooseFile(wavFile())
+		await userEvent.click(playButton())
+		await expect
+			.poll(() => screen.getByTestId('status-line').textContent.trim())
+			.toBe('Play failed')
+
+		expect(isWholeOnRowOf(screen.getByTestId('status-line'), playButton())).toBe(true)
 	})
 })
