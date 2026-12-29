@@ -1,8 +1,9 @@
 <script lang="ts">
 	import type { Classification } from '@viamrobotics/sdk'
 
+	import { mdiChevronDown } from '@mdi/js'
 	import { ToggleButtons } from '@viamrobotics/prime-controls'
-	import { Collapsible } from '@viamrobotics/prime-ui'
+	import { Collapsible, Icon } from '@viamrobotics/prime-ui'
 	import { SvelteSet } from 'svelte/reactivity'
 
 	import { useDetections } from './context.svelte'
@@ -113,6 +114,16 @@
 							onpointerover={() => (hoveredLabel = label)}
 							onpointerleave={() => (hoveredLabel = undefined)}
 						>
+							{#snippet indicator()}
+								<span class="flex shrink-0 items-center gap-2">
+									<span class="pill">{detections.length}</span>
+									<Icon
+										class="text-subtle-2 transition-transform group-data-[state=open]:rotate-180"
+										icon={mdiChevronDown}
+										size="sm"
+									/>
+								</span>
+							{/snippet}
 							<span class="flex min-w-0 items-center gap-2">
 								<span
 									class="size-3 shrink-0"
@@ -120,7 +131,6 @@
 									aria-hidden="true"
 								></span>
 								<span class="min-w-0 truncate">{label}</span>
-								<span class="pill ml-auto">{detections.length}</span>
 							</span>
 						</Collapsible.Trigger>
 						<Collapsible.Content>

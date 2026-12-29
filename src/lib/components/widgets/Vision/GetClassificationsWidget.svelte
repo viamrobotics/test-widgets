@@ -14,10 +14,10 @@ Lists the top classifications the vision service gives an image the person choos
 
 <script lang="ts">
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint } from '@viamrobotics/prime-ui'
 	import { type Classification, VisionClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
 	import ChosenImageInput, { type ChosenImage } from './ChosenImageInput.svelte'
@@ -30,8 +30,6 @@ Lists the top classifications the vision service gives an image the person choos
 	}
 
 	const { partID, resourceName }: Props = $props()
-
-	const countErrorId = $props.id()
 
 	const client = createResourceClient(
 		VisionClient,
@@ -89,24 +87,22 @@ Lists the top classifications the vision service gives an image the person choos
 		isFailure={classificationsMutation.isError}
 		onexecute={execute}
 	>
-		<NumberField
-			bind:value={count}
-			label="Count"
-			class="max-w-60"
-			min={MIN_COUNT}
-			step={1}
+		<FieldMessage
+			message={validCount === undefined ? INVALID_COUNT_REASON : undefined}
 			state={validCount === undefined ? 'error' : undefined}
-			clearable
-			aria-describedby={validCount === undefined ? countErrorId : undefined}
-		/>
-		{#if validCount === undefined}
-			<Hint
-				id={countErrorId}
-				state="error"
-			>
-				{INVALID_COUNT_REASON}
-			</Hint>
-		{/if}
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={count}
+					label="Count"
+					min={MIN_COUNT}
+					step={1}
+					state={validCount === undefined ? 'error' : undefined}
+					clearable
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
 	</ChosenImageInput>
 	{#if result}
 		<StillImageDetections

@@ -27,6 +27,7 @@ import {
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import '../../../../../app.css'
 import Subject from '../CaptureAllFromCameraWidget.svelte'
 import { captureSavedBlobs } from './fixtures/capture-saved-blobs.ts'
 import HostSubject from './fixtures/CaptureAllFromCameraHost.svelte'
@@ -138,6 +139,20 @@ vi.mock('@viamrobotics/svelte-sdk', async () => ({
 describe('CaptureAllFromCamera widget', () => {
 	beforeEach(() => {
 		stageQuery(VisionClient, 'getProperties', { settled: true })
+	})
+
+	it('starts the Camera and Return boxes at one x, and ends them with Capture', async () => {
+		render(Subject, { props })
+		await document.fonts.ready
+
+		const camera = screen.getByRole('combobox', { name: 'Camera' }).getBoundingClientRect()
+		const returns = screen.getByRole('combobox', { name: 'Return' }).getBoundingClientRect()
+		const button = captureButton().getBoundingClientRect()
+
+		expect(camera.width).toBeGreaterThan(0)
+		expect(returns.left, 'left edge').toBeCloseTo(camera.left, 0)
+		expect(camera.right, 'Camera right edge').toBeCloseTo(button.right, 0)
+		expect(returns.right, 'Return right edge').toBeCloseTo(button.right, 0)
 	})
 
 	it('creates the capture query disabled, so nothing is sent on render', () => {

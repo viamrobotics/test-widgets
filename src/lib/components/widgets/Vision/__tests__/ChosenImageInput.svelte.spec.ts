@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
 import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { describe, expect, it, type Mock, vi } from 'vitest'
@@ -46,8 +47,23 @@ describe('ChosenImageInput', () => {
 
 		const field = await screen.findByLabelText('Image')
 		expect(field).toBeInvalid()
-		expect(screen.getByText('notes.txt is not a JPEG or PNG image')).toBeVisible()
 		expect(field).toHaveAccessibleDescription('notes.txt is not a JPEG or PNG image')
+	})
+
+	it.each([
+		{ how: 'hovered', open: (field: HTMLElement) => userEvent.hover(field) },
+		{ how: 'focused', open: (field: HTMLElement) => fireEvent.focusIn(field) },
+	])('opens the read error when the field is $how', async ({ open }) => {
+		const { container } = renderInput()
+		await chooseFile(container, new File(['text'], 'notes.txt', { type: 'text/plain' }))
+		const field = screen.getByLabelText('Image')
+		await waitFor(() => expect(field).toBeInvalid())
+
+		await open(field)
+
+		expect(await screen.findByRole('tooltip')).toHaveTextContent(
+			'notes.txt is not a JPEG or PNG image'
+		)
 	})
 
 	it('holds Execute back with the read error for a file that is not a JPEG or PNG', async () => {

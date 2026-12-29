@@ -27,7 +27,8 @@
 
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { FileField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 
@@ -45,8 +46,6 @@
 	}
 
 	const { blockedReason, statusText, isFailure, onexecute, children }: Props = $props()
-
-	const readErrorId = $props.id()
 
 	// A later pick wins over an earlier one that is still being read.
 	let latestPick = 0
@@ -111,30 +110,26 @@
 </script>
 
 <div class="field-grid gap-y-2">
-	<FileField
-		bind:value={() => files, setFiles}
-		label="Image"
-		placeholder="No image chosen"
-		accept={ACCEPTED_TYPES.join(',')}
+	<FieldMessage
+		message={readError}
 		state={readError === undefined ? undefined : 'error'}
-		aria-describedby={readError === undefined ? undefined : readErrorId}
-	/>
-	{#if readError !== undefined}
-		<Hint
-			id={readErrorId}
-			state="error"
-		>
-			{readError}
-		</Hint>
-	{/if}
+	>
+		{#snippet children(field)}
+			<FileField
+				bind:value={() => files, setFiles}
+				label="Image"
+				placeholder="No image chosen"
+				accept={ACCEPTED_TYPES.join(',')}
+				state={readError === undefined ? undefined : 'error'}
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
 
 	{@render children?.()}
 
 	<div class="flex justify-end">
-		<HeldBack
-			reason={heldBackReason}
-			reasonId={readError === undefined ? undefined : readErrorId}
-		>
+		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
 					class="button button-dark button-compact"

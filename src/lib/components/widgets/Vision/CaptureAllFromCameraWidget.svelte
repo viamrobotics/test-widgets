@@ -207,11 +207,11 @@ Captures one frame from a camera through the vision service on a button press, u
 	queries={[propertiesQuery, captureQuery]}
 >
 	<div class="flex flex-col gap-2">
-		{#if cameraName === undefined}
-			<CameraSelect {choice} />
-		{/if}
+		<div class="field-grid gap-y-2">
+			{#if cameraName === undefined}
+				<CameraSelect {choice} />
+			{/if}
 
-		<div class="max-w-60 min-w-40">
 			<MultiSelect
 				bind:value={() => selectedFlags, (next) => (pickedFlags = next)}
 				label="Return"
