@@ -87,7 +87,7 @@ Shows the end effector pose in the arm's own frame, read with `getEndPosition`. 
 					id={positionLabelId}
 					class="control-label min-w-0 flex-1 truncate"
 				>
-					Position, mm
+					Position (mm)
 				</span>
 				{#if pose}
 					<CopyButton data={copyData} />

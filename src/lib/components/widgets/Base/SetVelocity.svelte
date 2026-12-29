@@ -41,14 +41,14 @@
 <div class="flex w-full flex-col gap-2">
 	<Point
 		bind:value={linearVelocity}
-		label="Linear, mm/s"
+		label="Linear (mm/s)"
 		stacking="manual"
 		axesClass={AXES_CLASS}
 		hint="Y: Only Y is used for a wheeled base, since Viam’s coordinate system considers +Y to be the forward axis."
 	/>
 	<Point
 		bind:value={angularVelocity}
-		label="Angular, °/s"
+		label="Angular (°/s)"
 		stacking="manual"
 		axesClass={AXES_CLASS}
 		hint="Z: Only Z is used for a wheeled base, since Viam’s coordinate system considers +Z to point up and the angular velocity to rotate around the Z axis."

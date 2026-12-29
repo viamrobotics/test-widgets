@@ -33,7 +33,7 @@
 				const dims = geometryType.value.dimsMm
 				return [
 					{
-						label: 'Dimensions, mm',
+						label: 'Dimensions (mm)',
 						cells: [
 							{ tag: 'X', value: formatNumber(dims?.x) },
 							{ tag: 'Y', value: formatNumber(dims?.y) },
@@ -45,7 +45,7 @@
 			case 'sphere': {
 				return [
 					{
-						label: 'Radius, mm',
+						label: 'Radius (mm)',
 						cells: [{ tag: 'R', value: formatNumber(geometryType.value.radiusMm) }],
 					},
 				]
@@ -54,7 +54,7 @@
 				const capsule = geometryType.value
 				return [
 					{
-						label: 'Capsule, mm',
+						label: 'Capsule (mm)',
 						cells: [
 							{ tag: 'Radius', value: formatNumber(capsule.radiusMm) },
 							{ tag: 'Length', value: formatNumber(capsule.lengthMm) },
@@ -75,7 +75,7 @@
 		return [
 			...groups,
 			{
-				label: 'Position, mm',
+				label: 'Position (mm)',
 				cells: [
 					{ tag: 'X', value: formatNumber(center.x) },
 					{ tag: 'Y', value: formatNumber(center.y) },
@@ -83,7 +83,7 @@
 				],
 			},
 			{
-				label: 'Rotation, °',
+				label: 'Rotation (°)',
 				cells: [{ tag: 'θ', value: formatNumber(center.theta) }],
 			},
 		]

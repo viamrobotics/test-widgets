@@ -57,7 +57,7 @@ Shows the sensor's linear velocity per axis in m/s, using `getLinearVelocity`. I
 				id={labelId}
 				class="control-label"
 			>
-				Linear velocity, m/s
+				Linear velocity (m/s)
 			</span>
 			<div
 				aria-labelledby={labelId}

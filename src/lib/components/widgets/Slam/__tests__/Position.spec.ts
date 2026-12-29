@@ -26,7 +26,7 @@ function readouts(groupName: string, labels: string[]) {
 }
 
 function positionReadouts() {
-	return readouts('Current position, mm', ['X', 'Y', 'Z'])
+	return readouts('Current position (mm)', ['X', 'Y', 'Z'])
 }
 
 function orientationReadouts() {

@@ -47,7 +47,7 @@ describe('MovementSensor GetLinearVelocity widget', () => {
 
 		renderSubject()
 
-		const group = screen.getByRole('group', { name: 'Linear velocity, m/s' })
+		const group = screen.getByRole('group', { name: 'Linear velocity (m/s)' })
 		expect(group).toContainElement(screen.getByRole('group', { name: 'X' }))
 	})
 

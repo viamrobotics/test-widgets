@@ -111,7 +111,7 @@ describe('Base SetVelocity', () => {
 		expect(setVelocity).not.toHaveBeenCalled()
 	})
 
-	it.each(['Linear, mm/s', 'Angular, °/s'])('names the unit on the %s group', (name) => {
+	it.each(['Linear (mm/s)', 'Angular (°/s)'])('names the unit on the %s group', (name) => {
 		renderSubject({})
 
 		expect(screen.getByRole('group', { name })).toBeVisible()

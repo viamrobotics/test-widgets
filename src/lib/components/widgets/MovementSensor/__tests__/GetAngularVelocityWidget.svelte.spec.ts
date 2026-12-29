@@ -47,7 +47,7 @@ describe('MovementSensor GetAngularVelocity widget', () => {
 
 		renderSubject()
 
-		const group = screen.getByRole('group', { name: 'Angular velocity, °/s' })
+		const group = screen.getByRole('group', { name: 'Angular velocity (°/s)' })
 		expect(group).toContainElement(screen.getByRole('group', { name: 'X' }))
 	})
 
