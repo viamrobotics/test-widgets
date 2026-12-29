@@ -19,10 +19,10 @@ board.
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
-	import { MISSING_VALUE } from '../../missing-value'
 	import { PIN_PLACEHOLDER } from './board-pin-field'
 	import { missingPinReason } from './pin-held-back-reason'
 
@@ -44,9 +44,6 @@ board.
 	// The board reads the frequency from stored state, so this does not change the pin. It stays a mutation so the user decides when it runs.
 	const getFrequencyMutation = createResourceMutation(client, 'getPWMFrequency')
 
-	const id = $props.id()
-	const labelId = `${id}-label`
-
 	let ownPin = $state('')
 	let reading = $state.raw<{ pin: string; frequencyHz: number }>()
 
@@ -56,7 +53,7 @@ board.
 	// A reading belongs to the pin it came from, so it hides when the pin changes.
 	const frequencyHz = $derived(reading?.pin === activePin ? reading.frequencyHz : undefined)
 	const frequencyText = $derived(
-		frequencyHz === undefined ? MISSING_VALUE : formatNumeric(frequencyHz, FREQUENCY_DECIMALS)
+		frequencyHz === undefined ? undefined : formatNumeric(frequencyHz, FREQUENCY_DECIMALS)
 	)
 
 	function readFrequency() {
@@ -100,20 +97,11 @@ board.
 			</HeldBack>
 		</div>
 	</div>
-	<div
-		aria-labelledby={labelId}
-		class="flex flex-col gap-1"
-		role="group"
-	>
-		<span
-			id={labelId}
-			class="text-subtle-1 text-xs"
-		>
-			Frequency
-		</span>
-		<output class="readout font-roboto-mono">
-			<span class="readout-value">{frequencyText}</span>
-			<span class="readout-suffix">Hz</span>
-		</output>
+	<div role="status">
+		<ReadoutRow
+			label="Frequency"
+			value={frequencyText}
+			suffix="Hz"
+		/>
 	</div>
 </ApiSection>

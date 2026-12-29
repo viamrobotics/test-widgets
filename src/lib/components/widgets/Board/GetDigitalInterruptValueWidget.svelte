@@ -19,10 +19,9 @@ digital interrupt configured.
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
-
-	import { MISSING_VALUE } from '../../missing-value'
 
 	interface Props {
 		partID: string
@@ -50,7 +49,7 @@ digital interrupt configured.
 		latestCount?.interrupt === trimmedInterrupt ? latestCount.value : undefined
 	)
 
-	const countText = $derived(count === undefined ? MISSING_VALUE : formatNumeric(count, 0))
+	const countText = $derived(count === undefined ? undefined : formatNumeric(count, 0))
 
 	async function fetchValue() {
 		if (trimmedInterrupt === '') return
@@ -92,14 +91,10 @@ digital interrupt configured.
 			</HeldBack>
 		</div>
 	</div>
-	<div
-		aria-label="Value"
-		class="flex items-center gap-2"
-		role="group"
-	>
-		<span class="text-subtle-1 text-xs">Value</span>
-		<output class="readout font-roboto-mono">
-			<span class="readout-value">{countText}</span>
-		</output>
+	<div role="status">
+		<ReadoutRow
+			label="Value"
+			value={countText}
+		/>
 	</div>
 </ApiSection>

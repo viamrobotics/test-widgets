@@ -27,9 +27,9 @@ const BUSY_REASON = 'Wait for the call in flight on this pin to finish.'
 
 const FREQUENCY_REASON = 'Enter a whole number of hertz.'
 
-const DUTY_HINT = 'Enter a duty cycle from 0 to 100.'
+const DUTY_MESSAGE = 'Enter a duty cycle from 0 to 100.'
 
-const ERROR_INDICATOR = 'Pin: 1 error, show details'
+const ERROR_INDICATOR = 'Pins: 1 error, show details'
 
 const writeActions: WriteAction[] = [
 	{
@@ -611,7 +611,7 @@ describe('Board Pin', () => {
 			await typeDuty('150')
 
 			expect(dutyCycleField(), 'invalid').toHaveAttribute('aria-invalid', 'true')
-			expect(screen.getByText(DUTY_HINT), 'hint').toBeVisible()
+			expect(screen.getByRole('alert'), 'message').toHaveTextContent(DUTY_MESSAGE)
 			expect(mutationCalls(), 'sent calls').toEqual([])
 		})
 
@@ -625,13 +625,13 @@ describe('Board Pin', () => {
 			await finishWrite('setPWM')
 		})
 
-		it('clears the out of range hint once the clamped value sends', async () => {
+		it('clears the out of range message once the clamped value sends', async () => {
 			await renderWithPins('11')
 			await typeDuty('150')
 
 			await userEvent.keyboard('{Enter}')
 
-			expect(screen.queryByText(DUTY_HINT), 'hint').not.toBeInTheDocument()
+			expect(screen.queryByRole('alert'), 'message').not.toBeInTheDocument()
 			expect(dutyCycleField(), 'invalid').not.toHaveAttribute('aria-invalid')
 			await finishWrite('setPWM')
 		})
@@ -642,7 +642,7 @@ describe('Board Pin', () => {
 			await typeDuty('-5')
 
 			expect(dutySlider(), 'shown value').toHaveValue('0')
-			expect(screen.getByText(DUTY_HINT), 'hint').toBeVisible()
+			expect(screen.getByRole('alert'), 'message').toHaveTextContent(DUTY_MESSAGE)
 		})
 
 		it('steps the duty cycle by 1 for ArrowUp on the readout, and sends the step on Enter', async () => {

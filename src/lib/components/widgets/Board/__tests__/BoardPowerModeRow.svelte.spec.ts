@@ -263,6 +263,7 @@ describe('Board PowerMode', () => {
 			await chooseOfflineDeep()
 
 			await typeDuration('-5')
+			expect(await screen.findByRole('tooltip')).toHaveTextContent(DURATION_REASON)
 			await userEvent.click(executeButton())
 
 			expectHeldBack(executeButton(), DURATION_REASON)

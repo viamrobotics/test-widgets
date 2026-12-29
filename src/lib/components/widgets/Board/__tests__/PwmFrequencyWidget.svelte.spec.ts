@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/svelte'
+import { fireEvent, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
@@ -17,7 +17,7 @@ function renderSubject(pin?: string) {
 }
 
 function frequency() {
-	return within(screen.getByRole('group', { name: 'Frequency' })).getByRole('status')
+	return screen.getByRole('group', { name: 'Frequency' })
 }
 
 async function readPin(pin: string, reading: number) {
@@ -47,10 +47,11 @@ describe('Board PWMFrequency widget', () => {
 		expect(queryButton()).not.toBeDisabled()
 	})
 
-	it('shows - with its Hz suffix before any Get', async () => {
+	it('announces - with no unit before any Get', async () => {
 		await renderSubject()
 
-		expect(frequency()).toHaveTextContent('- Hz')
+		expect(frequency().textContent?.trim()).toBe('-')
+		expect(screen.getByRole('status'), 'announced').toContainElement(frequency())
 	})
 
 	it('sends the typed pin and shows the value with its unit', async () => {
@@ -86,7 +87,7 @@ describe('Board PWMFrequency widget', () => {
 		await expect.poll(() => frequency().textContent).toContain('1500 Hz')
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '2')
 
-		expect(frequency()).toHaveTextContent('- Hz')
+		expect(frequency().textContent?.trim()).toBe('-')
 	})
 
 	it('draws no Pin field, sends the passed pin and shows no hint', async () => {
@@ -116,7 +117,7 @@ describe('Board PWMFrequency widget', () => {
 		await mutationCall('getPWMFrequency').reject(new Error('board refused'))
 		await screen.findByRole('button', { name: 'PWMFrequency: 1 error, show details' })
 
-		expect(frequency()).toHaveTextContent('- Hz')
+		expect(frequency().textContent?.trim()).toBe('-')
 	})
 
 	it("shows the mutation error in the section's error indicator", async () => {

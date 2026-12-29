@@ -11,6 +11,7 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ConfirmStep from '#lib/components/ConfirmStep.svelte'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { untrack } from 'svelte'
@@ -38,7 +39,6 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 	const { partID, resourceName }: Props = $props()
 
 	const id = $props.id()
-	const durationHintId = `${id}-duration`
 	const modeReasonId = `${id}-mode-reason`
 
 	const client = createResourceClient(
@@ -66,7 +66,6 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 		durationSeconds === undefined || (Number.isFinite(durationSeconds) && durationSeconds >= 0)
 	)
 
-	const isDurationHintShown = $derived(isOfflineDeep && !isDurationValid)
 	const canExecute = $derived(!isOfflineDeep || isDurationValid)
 
 	const blockedReason = $derived.by(() => {
@@ -115,7 +114,7 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 
 <ControlSection
 	title="Power mode"
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	{sectionErrors}
 >
 	<Section.Body>
@@ -143,25 +142,24 @@ Offline deep arms before it sends. It shares SetPowerMode's conflict group.
 					/>
 					{OFFLINE_DEEP_WARNING}
 				</p>
-				<NumberField
-					bind:value={durationSeconds}
-					label="Duration"
-					suffix="s"
-					min={0}
-					step={1}
-					readonly={isArmed}
+				<FieldMessage
+					message={isDurationValid ? undefined : DURATION_HINT}
 					state={isDurationValid ? undefined : 'error'}
-					clearable
-					aria-describedby={isDurationHintShown ? durationHintId : undefined}
-				/>
-				{#if isDurationHintShown}
-					<span
-						id={durationHintId}
-						class="text-subtle-1 text-xs"
-					>
-						{DURATION_HINT}
-					</span>
-				{/if}
+				>
+					{#snippet children(field)}
+						<NumberField
+							bind:value={durationSeconds}
+							label="Duration"
+							suffix="s"
+							min={0}
+							step={1}
+							readonly={isArmed}
+							state={isDurationValid ? undefined : 'error'}
+							clearable
+							{...field}
+						/>
+					{/snippet}
+				</FieldMessage>
 			{/if}
 			<ConfirmStep
 				bind:isArmed

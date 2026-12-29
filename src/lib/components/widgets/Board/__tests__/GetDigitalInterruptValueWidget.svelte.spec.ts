@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/svelte'
+import { screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,7 @@ function typeName(name: string) {
 }
 
 function valueReadout() {
-	return within(screen.getByRole('group', { name: 'Value' })).getByRole('status')
+	return screen.getByRole('group', { name: 'Value' })
 }
 
 vi.mock(
@@ -58,6 +58,7 @@ describe('Board GetDigitalInterruptValue widget', () => {
 		})
 
 		expect(valueReadout().textContent?.trim()).toBe('1284')
+		expect(screen.getByRole('status'), 'announced').toContainElement(valueReadout())
 	})
 
 	it('trims the name before sending', async () => {

@@ -55,6 +55,20 @@ describe('BoardNamedEntry', () => {
 		expect(within(group).getByText('The row body'), 'body').toBeVisible()
 	})
 
+	it('draws the value between the name and Remove, with no body', () => {
+		const value = createRawSnippet(() => ({ render: () => '<p>The value</p>' }))
+		render(Subject, {
+			props: { name: 'a1', removeLabel: 'Remove a1', value, onremove: () => {} },
+		})
+
+		const text = screen.getByText('The value')
+
+		expect(screen.getByRole('heading', { name: 'a1' }).nextElementSibling, 'after name').toBe(text)
+		expect(text.nextElementSibling, 'before Remove').toBe(
+			screen.getByRole('button', { name: 'Remove a1' })
+		)
+	})
+
 	it('calls onremove once for a press of Remove', async () => {
 		const onremove = vi.fn()
 		render(Subject, {

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/svelte'
+import { fireEvent, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
@@ -17,7 +17,7 @@ function renderSubject(pin?: string) {
 }
 
 function dutyCycle() {
-	return within(screen.getByRole('group', { name: 'Duty cycle' })).getByRole('status')
+	return screen.getByRole('group', { name: 'Duty cycle' })
 }
 
 async function readPin(pin: string, reading: number) {
@@ -47,10 +47,11 @@ describe('Board PWM widget', () => {
 		expect(queryButton()).not.toBeDisabled()
 	})
 
-	it('shows - with its % suffix before any Get', async () => {
+	it('announces - with no unit before any Get', async () => {
 		await renderSubject()
 
-		expect(dutyCycle()).toHaveTextContent('- %')
+		expect(dutyCycle().textContent?.trim()).toBe('-')
+		expect(screen.getByRole('status'), 'announced').toContainElement(dutyCycle())
 	})
 
 	it('sends the typed pin and shows the value with its unit', async () => {
@@ -89,7 +90,7 @@ describe('Board PWM widget', () => {
 		await expect.poll(() => dutyCycle().textContent).toContain('37.50 %')
 		await userEvent.type(screen.getByRole('textbox', { name: 'Pin' }), '2')
 
-		expect(dutyCycle()).toHaveTextContent('- %')
+		expect(dutyCycle().textContent?.trim()).toBe('-')
 	})
 
 	it('draws no Pin field, sends the passed pin and shows no hint', async () => {
@@ -119,7 +120,7 @@ describe('Board PWM widget', () => {
 		await mutationCall('getPWM').reject(new Error('board refused'))
 		await screen.findByRole('button', { name: 'PWM: 1 error, show details' })
 
-		expect(dutyCycle()).toHaveTextContent('- %')
+		expect(dutyCycle().textContent?.trim()).toBe('-')
 	})
 
 	it("shows the mutation error in the section's error indicator", async () => {

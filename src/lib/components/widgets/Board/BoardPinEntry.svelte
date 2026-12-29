@@ -10,7 +10,7 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 	module
 	lang="ts"
 >
-	const DUTY_HINT = 'Enter a duty cycle from 0 to 100.'
+	const DUTY_MESSAGE = 'Enter a duty cycle from 0 to 100.'
 	const CONTROL_SELECTOR = 'input, [role="slider"]'
 	// Keys a focused range steps by. A step sends on the key's release, never per repeat.
 	const rangeStepKeys = new Set([
@@ -29,13 +29,14 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 	import type { Attachment } from 'svelte/attachments'
 
 	import { NumberField, Slider } from '@viamrobotics/prime-controls'
-	import { Hint, StatusDot } from '@viamrobotics/prime-ui'
+	import { StatusDot } from '@viamrobotics/prime-ui'
 	import { BoardClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
 		createResourceMutation,
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { useReportedError } from '#lib/components/MediaFrame/useReportedError.svelte.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
@@ -66,7 +67,6 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 
 	const id = $props.id()
 	const levelLabelId = `${id}-level`
-	const dutyHintId = `${id}-duty-hint`
 	const dutyReasonId = `${id}-duty-reason`
 
 	const client = createResourceClient(
@@ -525,17 +525,24 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 			{@render stoppedReadout('Duty cycle', retryDuty, () => dutySlot)}
 		{:else}
 			<div {@attach dutyGestures}>
-				<Slider
-					bind:value={() => dutyShown, setDutyShown}
-					label="Duty cycle"
-					suffix="%"
-					min={0}
-					max={PERCENT}
-					step={1}
+				<FieldMessage
+					message={isDutyOutOfRange ? DUTY_MESSAGE : undefined}
 					state={isDutyOutOfRange ? 'error' : undefined}
-					aria-disabled={isDutyDisabled ? true : undefined}
-					aria-describedby={isDutyDisabled ? dutyReasonId : undefined}
-				/>
+				>
+					{#snippet children(field)}
+						<Slider
+							bind:value={() => dutyShown, setDutyShown}
+							label="Duty cycle"
+							suffix="%"
+							min={0}
+							max={PERCENT}
+							step={1}
+							state={isDutyOutOfRange ? 'error' : undefined}
+							aria-disabled={isDutyDisabled ? true : undefined}
+							aria-describedby={isDutyDisabled ? dutyReasonId : field['aria-describedby']}
+						/>
+					{/snippet}
+				</FieldMessage>
 				{#if isDutyDisabled}
 					<span
 						id={dutyReasonId}
@@ -545,14 +552,6 @@ share the pin's conflict group with SetGpio, SetPwm, and SetPwmFrequency. Status
 					</span>
 				{/if}
 			</div>
-			{#if isDutyOutOfRange}
-				<Hint
-					id={dutyHintId}
-					state="error"
-				>
-					{DUTY_HINT}
-				</Hint>
-			{/if}
 		{/if}
 	</div>
 

@@ -21,6 +21,7 @@ The board must have the named analog writer configured.
 	import { BoardClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
@@ -36,9 +37,6 @@ The board must have the named analog writer configured.
 	}
 
 	const { partID, resourceName, pin: hostPin }: Props = $props()
-
-	const id = $props.id()
-	const valueHintId = `${id}-value`
 
 	const client = createResourceClient(
 		BoardClient,
@@ -85,28 +83,24 @@ The board must have the named analog writer configured.
 				placeholder={PIN_PLACEHOLDER}
 			/>
 		{/if}
-		<NumberField
-			bind:value
-			label="Value"
-			step={1}
+		<FieldMessage
+			message={isValueValid ? undefined : VALUE_HINT}
 			state={isValueValid ? undefined : 'error'}
-			clearable
-			aria-describedby={isValueValid ? undefined : valueHintId}
-		/>
-		{#if !isValueValid}
-			<span
-				id={valueHintId}
-				class="text-subtle-1 text-xs"
-			>
-				{VALUE_HINT}
-			</span>
-		{/if}
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value
+					label="Value"
+					step={1}
+					state={isValueValid ? undefined : 'error'}
+					clearable
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
 	</div>
 	<div class="flex justify-end">
-		<HeldBack
-			reason={blockedReason}
-			reasonId={blockedReason === VALUE_HINT ? valueHintId : undefined}
-		>
+		<HeldBack reason={blockedReason}>
 			{#snippet children(heldBack)}
 				<button
 					class="button button-dark button-compact"
