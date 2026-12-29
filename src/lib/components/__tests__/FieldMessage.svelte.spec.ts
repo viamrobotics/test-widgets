@@ -67,6 +67,12 @@ function columnEdges(fieldName: string) {
 	}
 }
 
+function inputFrame(input: HTMLElement) {
+	const frame = input.parentElement
+	assertExists(frame, 'The number input has no frame')
+	return frame.getBoundingClientRect()
+}
+
 /** Allows one pixel, because the tooltip is placed on whole pixels. */
 async function expectCenteredUnder(tooltip: HTMLElement, edges: { left: number; right: number }) {
 	await waitFor(() => {
@@ -193,17 +199,17 @@ describe('FieldMessage', () => {
 		})
 
 		it.each([
-			{ place: 'in a field-grid', isInGrid: true },
-			{ place: 'outside a field-grid', isInGrid: false },
+			{ place: 'in a field-grid', props: { isInGrid: true } },
+			{ place: 'outside a field-grid', props: { isInGrid: false } },
+			{ place: 'with its label inside', props: { labelPlacement: 'inset' as const } },
 		])(
-			'centers the message under the control and its reset button $place',
-			async ({ isInGrid }) => {
-				await renderFocused({ ...error, isInGrid })
+			'centers the message under the number input, not its reset button, $place',
+			async ({ props }) => {
+				await renderFocused({ ...error, ...props })
 
 				const tooltip = await screen.findByRole('tooltip')
 
-				const { controlLeft, controlRight } = columnEdges('Pin')
-				await expectCenteredUnder(tooltip, { left: controlLeft, right: controlRight })
+				await expectCenteredUnder(tooltip, inputFrame(field()))
 			}
 		)
 
@@ -214,19 +220,7 @@ describe('FieldMessage', () => {
 
 			const tooltip = await screen.findByRole('tooltip')
 
-			const frame = input.parentElement?.getBoundingClientRect()
-			assertExists(frame, 'The number input has no frame')
-			await expectCenteredUnder(tooltip, frame)
-		})
-
-		it('centers the message under a field with its label inside', async () => {
-			await renderFocused({ ...error, labelPlacement: 'inset' })
-
-			const tooltip = await screen.findByRole('tooltip')
-
-			const box = field().closest('[data-tooltip-trigger]')?.getBoundingClientRect()
-			assertExists(box, 'The field sits in no tooltip trigger')
-			await expectCenteredUnder(tooltip, box)
+			await expectCenteredUnder(tooltip, inputFrame(input))
 		})
 
 		it.each(everyState)('keeps an open $state open through a click', async ({ state }) => {

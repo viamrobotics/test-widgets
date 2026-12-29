@@ -1,8 +1,8 @@
 <!--
 @component
-Shows one field's message in a tooltip centered below the field's control, so a message never moves
-the layout. The control is everything beside the label, a joined reset button included. A `Slider`
-centers it below its number input, the part that can hold an invalid value. An
+Shows one field's message in a tooltip centered below the field's input, so a message never moves the
+layout. A number input is centered on alone, without the label, the slider or the reset button beside
+it. Any other field centers the message on everything beside its label. An
 `error` opens at once when it arrives while the field has focus. A `warn` or an `info` opens only on
 hover, focus, or a tap. An open message stays open through a click in the field. Pass the same state
 to the field, which draws its border whether or not the tooltip is open.
@@ -74,15 +74,15 @@ tooltip of its own, such as a reset or a hint, is hovered or focused, the messag
 		'aria-describedby': hasMessage ? messageId : undefined,
 	})
 
-	// Found on each opening, because a field can redraw its control. With no label beside it, the box is the control.
-	const anchor = $derived(isOpen ? findControl(hiddenCopy?.parentElement) : null)
+	// Found on each opening, because a field can redraw its input. With neither part found, the box is the anchor.
+	const anchor = $derived(isOpen ? findAnchor(hiddenCopy?.parentElement) : null)
 
-	// A `field-row` holds the label first and the control last.
-	function findControl(box: HTMLElement | null | undefined) {
+	function findAnchor(box: HTMLElement | null | undefined) {
+		// The frame around a number input also holds its suffix and stepper.
+		const numberFrame = box?.querySelector<HTMLElement>(':has(> input[type="number"])')
+		// A `field-row` holds the label first and the control last.
 		const control = box?.querySelector<HTMLElement>('.field-row > :last-child')
-		// A `Slider` puts its number input after its range, in the same cell.
-		const sliderInput = control?.querySelector<HTMLElement>('input[type="range"] + *')
-		return sliderInput ?? control ?? null
+		return numberFrame ?? control ?? null
 	}
 
 	function isInInnerTooltip(target: EventTarget | null, box: HTMLElement) {
