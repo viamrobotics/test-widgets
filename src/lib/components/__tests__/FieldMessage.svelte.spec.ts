@@ -2,13 +2,15 @@ import '../../../app.css'
 
 import type { ComponentProps } from 'svelte'
 
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { FieldStates } from '@viamrobotics/prime-ui'
+import { assertExists } from '#lib/assert.js'
 import { tick } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import Host from './fixtures/FieldMessageHost.svelte'
+import SliderHost from './fixtures/FieldMessageSliderHost.svelte'
 
 const message = 'Enter a pin.'
 const HINT = "The board's pin number."
@@ -63,6 +65,20 @@ function columnEdges(fieldName: string) {
 		controlLeft: controlBox.left,
 		controlRight: controlBox.right,
 	}
+}
+
+function inputFrame(input: HTMLElement) {
+	const frame = input.parentElement
+	assertExists(frame, 'The number input has no frame')
+	return frame.getBoundingClientRect()
+}
+
+/** Allows one pixel, because the tooltip is placed on whole pixels. */
+async function expectCenteredUnder(tooltip: HTMLElement, edges: { left: number; right: number }) {
+	await waitFor(() => {
+		const { left, right } = tooltip.getBoundingClientRect()
+		expect(Math.abs((left + right) / 2 - (edges.left + edges.right) / 2)).toBeLessThanOrEqual(1)
+	})
 }
 
 function gridHeight() {
@@ -180,6 +196,51 @@ describe('FieldMessage', () => {
 					field().getBoundingClientRect().bottom
 				)
 			})
+		})
+
+		it.each([
+			{ place: 'in a field-grid', props: { isInGrid: true } },
+			{ place: 'outside a field-grid', props: { isInGrid: false } },
+			{ place: 'with its label inside', props: { labelPlacement: 'inset' as const } },
+		])(
+			'centers the message under the number input, not its reset button, $place',
+			async ({ props }) => {
+				await renderFocused({ ...error, ...props })
+
+				const tooltip = await screen.findByRole('tooltip')
+
+				await expectCenteredUnder(tooltip, inputFrame(field()))
+			}
+		)
+
+		it("centers the message under a slider's number input, not under the slider", async () => {
+			render(SliderHost, { message })
+			const input = screen.getByRole('spinbutton', { name: 'Power' })
+			await userEvent.hover(input)
+
+			const tooltip = await screen.findByRole('tooltip')
+
+			await expectCenteredUnder(tooltip, inputFrame(input))
+		})
+
+		it.each(everyState)('keeps an open $state open through a click', async ({ state }) => {
+			render(Host, { message, state })
+			await userEvent.hover(field())
+			await screen.findByRole('tooltip')
+
+			await userEvent.click(field())
+
+			expect(messageTooltipState()).not.toBe('closed')
+		})
+
+		it('stays closed when the user types after Escape', async () => {
+			await renderFocused(error)
+			await screen.findByRole('tooltip')
+			await userEvent.keyboard('{Escape}')
+
+			await userEvent.keyboard('5')
+
+			expect(messageTooltipState()).toBe('closed')
 		})
 
 		it('closes when the message goes', async () => {

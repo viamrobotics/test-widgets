@@ -9,16 +9,23 @@
 	interface Props {
 		message?: string
 		state?: FieldState
+		labelPlacement?: 'outside' | 'inset'
+		isInGrid?: boolean
 	}
 
-	const { message, state: fieldState }: Props = $props()
+	const {
+		message,
+		state: fieldState,
+		labelPlacement = 'outside',
+		isInGrid = true,
+	}: Props = $props()
 
 	let value = $state<number>()
 	let neighborValue = $state<number>()
 </script>
 
 <div
-	class="field-grid w-100 gap-y-2"
+	class={['w-100 gap-y-2', isInGrid && 'field-grid']}
 	data-testid="grid"
 >
 	<NumberField
@@ -32,6 +39,7 @@
 		{#snippet children(field)}
 			<NumberField
 				label="Pin"
+				{labelPlacement}
 				hint="The board's pin number."
 				bind:value
 				state={fieldState}
