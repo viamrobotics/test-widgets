@@ -209,6 +209,12 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 					{maxRpm}
 				/>
 				<div class="flex items-center gap-2">
+					<div class="min-w-0 flex-1">
+						<StatusLine
+							text={status.text}
+							isFailure={status.isFailure}
+						/>
+					</div>
 					<HeldBack reason={resetZeroReason}>
 						{#snippet children(heldBack)}
 							<button
@@ -221,36 +227,31 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 							</button>
 						{/snippet}
 					</HeldBack>
-					<div class="ml-auto">
-						<HeldBack reason={moveReason}>
-							{#snippet children(heldBack)}
-								<button
-									class="button button-dark button-compact"
-									type="button"
-									{...heldBack}
-									onclick={move}
-								>
-									{#if isMovePending}
-										<span
-											class="progress-dots"
-											aria-hidden="true"
-										></span>
-									{:else}
-										<Icon
-											icon={mdiPlayCircleOutline}
-											size="sm"
-										/>
-									{/if}
-									{moveLabel}
-								</button>
-							{/snippet}
-						</HeldBack>
-					</div>
+					<HeldBack reason={moveReason}>
+						{#snippet children(heldBack)}
+							<button
+								class="button button-dark button-compact"
+								type="button"
+								{...heldBack}
+								onclick={move}
+							>
+								{#if isMovePending}
+									<!-- As wide as the icon it replaces, so the buttons keep their place. -->
+									<span
+										class="progress-dots w-3.5 justify-center"
+										aria-hidden="true"
+									></span>
+								{:else}
+									<Icon
+										icon={mdiPlayCircleOutline}
+										size="sm"
+									/>
+								{/if}
+								{moveLabel}
+							</button>
+						{/snippet}
+					</HeldBack>
 				</div>
-				<StatusLine
-					text={status.text}
-					isFailure={status.isFailure}
-				/>
 			</div>
 		{/if}
 	</Section.Body>
