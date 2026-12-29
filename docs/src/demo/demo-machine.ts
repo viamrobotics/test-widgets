@@ -35,6 +35,7 @@ export function createDemoMachine(): DemoMachine {
 			},
 			service: resource.service,
 			serve: instance.serve,
+			videoSource: instance.videoSource,
 		}))
 	)
 
