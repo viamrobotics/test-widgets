@@ -6,6 +6,7 @@ export const DEFAULT_JOG_QUEUE_TIMING: JogQueueTiming = {
 	holdRepeatDelayMs: 400,
 	holdRepeatIntervalMs: 150,
 	resultDisplayMs: JOG_RESULT_DISPLAY_MS,
+	noticeDisplayMs: 3000,
 }
 
 /** The row's value when an entry starts, and the limits its target is clamped to, in the row's units. */
@@ -23,6 +24,8 @@ export interface JogQueueEntry<TKey> extends JogRange {
 	/** Sum of every queued step, clamped so the target stays inside the limits. */
 	delta: number
 	status: JogEntryStatus
+	/** Why a `dropped` entry was not sent, as a sentence for its row. */
+	notice?: string
 }
 
 export interface JogQueueTiming {
@@ -32,8 +35,10 @@ export interface JogQueueTiming {
 	holdRepeatDelayMs: number
 	/** Time between repeats while the button stays held. */
 	holdRepeatIntervalMs: number
-	/** How long the sent, failed, or dropped result stays visible. */
+	/** How long the sent or failed result stays visible. */
 	resultDisplayMs: number
+	/** How long a dropped jog's notice stays visible. Longer than a result, because it is a sentence to read. */
+	noticeDisplayMs: number
 }
 
 interface JogQueueOptions<TKey> {
@@ -117,19 +122,25 @@ export function useJogQueue<TKey>({
 		const sending: JogQueueEntry<TKey> = { ...entry, status: 'sending' }
 		setEntry(key, sending)
 
-		let status: JogEntryStatus = 'sent'
+		let result: Pick<JogQueueEntry<TKey>, 'status' | 'notice'> = { status: 'sent' }
 		try {
 			await send(committedTargets(), key)
 		} catch (error) {
-			status = error instanceof JogDroppedError ? 'dropped' : 'failed'
+			result =
+				error instanceof JogDroppedError
+					? { status: 'dropped', notice: error.message }
+					: { status: 'failed' }
 		}
 
-		setEntry(key, { ...sending, status })
+		setEntry(key, { ...sending, ...result })
 		resultTimers.set(
 			key,
-			setTimeout(() => {
-				setEntry(key, undefined)
-			}, timing.resultDisplayMs)
+			setTimeout(
+				() => {
+					setEntry(key, undefined)
+				},
+				result.status === 'dropped' ? timing.noticeDisplayMs : timing.resultDisplayMs
+			)
 		)
 	}
 

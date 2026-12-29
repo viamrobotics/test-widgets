@@ -33,14 +33,29 @@
 		 * from screen readers, so the caller describes its controls with a copy.
 		 */
 		warning?: string
+		/**
+		 * Why the last move was not sent, as a sentence. It draws the warning's border and opens the
+		 * tooltip by itself, in place of the warning.
+		 */
+		notice?: string
 		/** True while an enabled control beside the value has focus, which opens the warning. */
 		isStepperFocused?: boolean
 	}
 
-	const { value, formatValue, unit, move, warning, isStepperFocused = false }: Props = $props()
+	const {
+		value,
+		formatValue,
+		unit,
+		move,
+		warning,
+		notice,
+		isStepperFocused = false,
+	}: Props = $props()
 
-	// Hover and Escape write over this until the focus changes again.
-	let isWarningOpen = $derived(isStepperFocused)
+	const message = $derived(notice ?? warning)
+
+	// Hover, Escape, and a notice write over this until the focus changes again.
+	let isMessageOpen = $derived(isStepperFocused)
 
 	const shown = $derived(move === undefined ? value : move.target)
 
@@ -49,7 +64,16 @@
 			return STATUS_CLASSES[move.status]
 		}
 
-		return warning === undefined ? undefined : 'readout-warning'
+		return message === undefined ? undefined : 'readout-warning'
+	})
+
+	// An effect, because a tooltip that is already open when it mounts has no trigger to sit below.
+	$effect(() => {
+		if (notice === undefined) return undefined
+		isMessageOpen = true
+		return () => {
+			isMessageOpen = isStepperFocused
+		}
 	})
 </script>
 
@@ -70,18 +94,18 @@
 	</span>
 {/snippet}
 
-{#if warning === undefined}
+{#if message === undefined}
 	{@render box()}
 {:else}
 	<Tooltip
-		bind:open={() => isWarningOpen && move === undefined, (next) => (isWarningOpen = next)}
+		bind:open={() => isMessageOpen && move === undefined, (next) => (isMessageOpen = next)}
 		disabled={move !== undefined}
 	>
 		<Tooltip.Trigger class="flex min-w-0 flex-1">
 			{@render box()}
 		</Tooltip.Trigger>
 		<Tooltip.Content side="bottom">
-			<span aria-hidden="true">{warning}</span>
+			<span aria-hidden="true">{message}</span>
 		</Tooltip.Content>
 	</Tooltip>
 {/if}

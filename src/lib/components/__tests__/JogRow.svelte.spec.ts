@@ -4,6 +4,7 @@ import type { ComponentProps } from 'svelte'
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { assertExists } from '#lib/assert.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JogMoveStatus } from '../jog-move'
@@ -22,7 +23,7 @@ function renderRow(overrides: Partial<JogRowProps> = {}) {
 	const onrelease = vi.fn<JogRowProps['onrelease']>()
 	const onseek = vi.fn<(target: number) => void>()
 	const onseekend = vi.fn<() => void>()
-	render(JogRow, {
+	const { rerender } = render(JogRow, {
 		label: 'Axis 0',
 		value: 412.5,
 		unit: 'mm',
@@ -38,7 +39,7 @@ function renderRow(overrides: Partial<JogRowProps> = {}) {
 		...overrides,
 	})
 
-	return { onpress, onrelease, onseek, onseekend }
+	return { rerender, onpress, onrelease, onseek, onseekend }
 }
 
 function numberBox(text: string) {
@@ -469,6 +470,38 @@ describe('JogRow', () => {
 		})
 	})
 
+	describe('a notice', () => {
+		const notice = 'Not sent. The axis was already moving.'
+
+		it('opens by itself below the readout, in place of a warning', async () => {
+			renderRow({ notice, warning })
+
+			const readout = screen.getByText('412.50').parentElement
+			assertExists(readout, 'The value sits in no readout')
+			expect(readout).toHaveClass('readout-warning')
+			await vi.waitFor(() => {
+				expect(queryTooltipTexts()).toEqual([notice])
+				const tooltipBox = screen.getByRole('tooltip').getBoundingClientRect()
+				const readoutBox = readout.getBoundingClientRect()
+				expect(tooltipBox.top).toBeGreaterThanOrEqual(readoutBox.bottom)
+				expect(tooltipBox.top - readoutBox.bottom).toBeLessThan(readoutBox.height)
+				expect(tooltipBox.left).toBeLessThan(readoutBox.right)
+				expect(tooltipBox.right).toBeGreaterThan(readoutBox.left)
+			})
+		})
+
+		it('is announced when it arrives', async () => {
+			const { rerender } = renderRow()
+			const announcement = screen.getByTestId('jog-notice')
+			expect(announcement).toHaveAttribute('aria-live', 'polite')
+			expect(announcement).toHaveTextContent('')
+
+			await rerender({ notice })
+
+			expect(announcement).toHaveTextContent(notice)
+		})
+	})
+
 	describe('a warning', () => {
 		it('shows while the pointer is over the value', async () => {
 			renderRow({ warning })
@@ -564,7 +597,9 @@ describe('JogRow', () => {
 			renderRow()
 
 			expect(screen.getByText('412.50').closest('[data-tooltip-trigger]')).toBeNull()
-			expect(screen.getByRole('group', { name: 'Axis 0' }).querySelector('.sr-only')).toBeNull()
+			expect(
+				screen.getByRole('group', { name: 'Axis 0' }).querySelector('.sr-only:not([aria-live])')
+			).toBeNull()
 		})
 	})
 

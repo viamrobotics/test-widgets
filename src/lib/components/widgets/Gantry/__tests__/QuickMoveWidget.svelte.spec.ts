@@ -351,19 +351,21 @@ describe('Gantry QuickMove control', () => {
 		expect(queryRequest('getPosition').fetches).toBe(before + 1)
 	})
 
-	it('says in gray that a jog was not sent when another axis moved first', async () => {
+	it('says on its own row that a jog was not sent when another axis moved first', async () => {
 		renderSubject()
 
 		await user.click(stepper('+10 mm, Axis 0'))
 		await user.click(stepper('+10 mm, Axis 1'))
 		await waitOutDebounce()
 
-		expect(statusLine()).toHaveTextContent('Not sent, the gantry was already moving')
-		expect(statusLine()).not.toHaveClass('text-danger-dark')
+		const droppedRow = within(screen.getByRole('group', { name: 'Axis 1' }))
+		expect(droppedRow.getByTestId('jog-notice')).toHaveTextContent(
+			'Not sent. The gantry was already moving.'
+		)
+
+		expect(droppedRow.queryByTestId('jog-move')).not.toBeInTheDocument()
 		expect(axisBadge('Axis 0')).toHaveClass('readout-pending')
-		expect(
-			within(screen.getByRole('group', { name: 'Axis 1' })).queryByTestId('jog-move')
-		).not.toBeInTheDocument()
+		expect(statusLine()).toMatchTextContent(/^Moving Axis 0 to/u)
 	})
 
 	it('writes "Move failed" to the status line after a step fails', async () => {

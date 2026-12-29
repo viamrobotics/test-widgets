@@ -35,7 +35,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
 	import FieldMessage from '#lib/components/FieldMessage.svelte'
-	import { describeDroppedJog, JogDroppedError } from '#lib/components/jog-dropped-error.js'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -140,11 +140,6 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 	)
 
 	const jogStatus = $derived.by(() => {
-		// Read first, because the move that dropped the jog is still running.
-		if (axisEntries.some((entry) => entry.status === 'dropped')) {
-			return { text: describeDroppedJog('gantry'), isFailure: false }
-		}
-
 		const sending = axisEntries.find((entry) => entry.status === 'sending')
 		if (sending !== undefined) {
 			const target = formatMm(queuedTarget(sending))
@@ -246,7 +241,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		unsubscribe()
 
 		// The next press on this axis starts from the position, so the row waits for it.
-		if (outcome === undefined) throw new JogDroppedError()
+		if (outcome === undefined) throw new JogDroppedError('gantry')
 		await positionQuery.refetch()
 		if (outcome !== 'succeeded') {
 			throw new Error('The gantry did not move.')
@@ -313,6 +308,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 								isBusy={motion.isBusy || jogBlockedReason !== undefined}
 								blockedReason={jogBlockedReason}
 								move={jogMoveFor(axis)}
+								notice={queue.entryFor(axis)?.notice}
 								warning={lengthsWarning}
 								onpress={(direction) => {
 									pressAxis(axis, direction)

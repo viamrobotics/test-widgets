@@ -193,7 +193,7 @@ describe('Servo Quick move widget', () => {
 		expect(statusLine()).toHaveClass('text-danger-dark')
 	})
 
-	it('says in gray that a jog was not sent when another widget moved the servo first', async () => {
+	it('says on the row that a jog was not sent when another widget moved the servo first', async () => {
 		render(InWidgetsProvider, {
 			props: {
 				component: [Subject, Move],
@@ -205,8 +205,9 @@ describe('Servo Quick move widget', () => {
 		await user.click(screen.getByRole('button', { name: 'Execute' }))
 		await waitOutDebounce()
 
-		const line = screen.getByText('Not sent, the servo was already moving')
-		expect(line).not.toHaveClass('text-danger-dark')
+		expect(screen.getByTestId('jog-notice')).toHaveTextContent(
+			'Not sent. The servo was already moving.'
+		)
 		expect(screen.queryByTestId('jog-move')).not.toBeInTheDocument()
 		expect(mutationArgs()).toEqual([[45]])
 	})

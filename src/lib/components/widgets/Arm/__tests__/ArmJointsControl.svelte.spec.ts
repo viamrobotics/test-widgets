@@ -783,19 +783,20 @@ describe('ArmJointsControl', () => {
 		expect(screen.queryByRole('button', { name: 'Zero' })).not.toBeInTheDocument()
 	})
 
-	it('says in gray that a jog was not sent when another joint moved first', async () => {
+	it('says on its own row that a jog was not sent when another joint moved first', async () => {
 		renderSubject()
 
 		await user.click(stepper('+5°, Joint 0'))
 		await tapAndSend('+5°, Joint 1')
 
-		const line = screen.getByTestId('status-line')
-		expect(line).toHaveTextContent('Not sent, the arm was already moving')
-		expect(line).not.toHaveClass('text-danger-dark')
+		const droppedRow = within(screen.getByRole('group', { name: 'Joint 1' }))
+		expect(droppedRow.getByTestId('jog-notice')).toHaveTextContent(
+			'Not sent. The arm was already moving.'
+		)
+
+		expect(droppedRow.queryByTestId('jog-move')).not.toBeInTheDocument()
 		expect(jointBadge(0)).toHaveClass('readout-pending')
-		expect(
-			within(screen.getByRole('group', { name: 'Joint 1' })).queryByTestId('jog-move')
-		).not.toBeInTheDocument()
+		expect(screen.getByTestId('status-line')).toMatchTextContent(/^Moving Joint 0 to/u)
 	})
 
 	describe('a failed move', () => {

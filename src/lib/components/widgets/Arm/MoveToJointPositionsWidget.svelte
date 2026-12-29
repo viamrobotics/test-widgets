@@ -57,7 +57,7 @@ Edits a set of joint angles and sends them with `moveToJointPositions`. It start
 			moveToJointPosMutation.mutateAsync([jointPositionsList])
 		)
 
-		if (outcome === undefined) throw new JogDroppedError()
+		if (outcome === undefined) throw new JogDroppedError('arm')
 		if (outcome !== 'succeeded') {
 			throw new Error('The arm did not move to the joint positions.')
 		}

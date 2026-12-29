@@ -3,7 +3,6 @@
 	import type { JogDirection } from '#lib/components/jog-move.js'
 
 	import { Select } from '@viamrobotics/prime-controls'
-	import { describeDroppedJog } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import {
 		jogMoveOf,
@@ -113,7 +112,8 @@
 		const target = formatTarget(entry)
 		switch (entry.status) {
 			case 'dropped': {
-				return `Joint ${entry.key}: ${describeDroppedJog('arm')}`
+				// The row announces its notice itself.
+				return ''
 			}
 			case 'queuing': {
 				return `Joint ${entry.key} will move to ${target}`
@@ -157,6 +157,7 @@
 			isBusy={reason !== undefined}
 			blockedReason={reason}
 			move={entry && jogMoveOf(entry)}
+			notice={entry?.notice}
 			onpress={(direction) => {
 				pressJoint(index, direction)
 			}}

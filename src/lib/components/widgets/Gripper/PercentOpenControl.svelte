@@ -24,7 +24,7 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
-	import { describeDroppedJog, JogDroppedError } from '#lib/components/jog-dropped-error.js'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { PERCENT } from '#lib/components/percent.js'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
@@ -89,7 +89,6 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 
 	const statusText = $derived.by(() => {
 		if (entry?.status === 'sending') return `Moving to ${queuedTarget(entry)}%`
-		if (entry?.status === 'dropped') return describeDroppedJog('gripper')
 		return entry?.status === 'failed' ? 'Set percent open failed' : ''
 	})
 
@@ -101,7 +100,7 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 		}
 
 		const outcome = await motion.run(() => setPercentOpenMutation.mutateAsync([target / PERCENT]))
-		if (outcome === undefined) throw new JogDroppedError()
+		if (outcome === undefined) throw new JogDroppedError('gripper')
 
 		if (outcome !== 'succeeded') {
 			throw new Error('The gripper did not move.')
@@ -149,6 +148,7 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 				isBusy={motion.isBusy || blockedReason !== undefined}
 				{blockedReason}
 				move={percentMove}
+				notice={entry?.notice}
 				onpress={press}
 				onrelease={queue.endHold}
 				onseek={seek}

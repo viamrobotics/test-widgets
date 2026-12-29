@@ -30,7 +30,7 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
-	import { describeDroppedJog, JogDroppedError } from '#lib/components/jog-dropped-error.js'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -105,7 +105,6 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 
 	const statusText = $derived.by(() => {
 		if (entry?.status === 'sending') return `Moving to ${queuedTarget(entry)}°`
-		if (entry?.status === 'dropped') return describeDroppedJog('servo')
 		return entry?.status === 'failed' ? 'Move failed' : ''
 	})
 
@@ -123,7 +122,7 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 		}
 
 		const outcome = await motion.run(() => moveMutation.mutateAsync([target]))
-		if (outcome === undefined) throw new JogDroppedError()
+		if (outcome === undefined) throw new JogDroppedError('servo')
 
 		recordServoMove(commanded, target, outcome)
 		if (outcome !== 'succeeded') {
@@ -182,6 +181,7 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 				isBusy={motion.isBusy || blockedReason !== undefined}
 				{blockedReason}
 				move={positionMove}
+				notice={entry?.notice}
 				onpress={press}
 				onrelease={queue.endHold}
 				onseek={seek}

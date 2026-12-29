@@ -16,7 +16,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
-	import { describeDroppedJog, JogDroppedError } from '#lib/components/jog-dropped-error.js'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { pressAndHold } from '#lib/components/press-and-hold.js'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
@@ -183,11 +183,6 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 	)
 
 	const jogStatus = $derived.by(() => {
-		// Read first, because the move that dropped the jog is still running.
-		if (jointEntries.some((entry) => entry.status === 'dropped')) {
-			return { text: describeDroppedJog('arm'), isFailure: false }
-		}
-
 		const sending = jointEntries.find((entry) => entry.status === 'sending')
 		if (sending !== undefined) {
 			const target = `${formatDegrees(queuedTarget(sending))}${DEGREES_UNIT}`
@@ -308,7 +303,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 			}
 		})
 
-		if (outcome === undefined) throw new JogDroppedError()
+		if (outcome === undefined) throw new JogDroppedError('arm')
 		if (outcome !== 'succeeded') {
 			throw new Error('The arm did not move the joints.')
 		}
@@ -454,6 +449,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 								value={degrees}
 								isBusy={isGroupBusy}
 								move={jogMoveFor(joint)}
+								notice={queue.entryFor(joint)?.notice}
 								blockedReason={jogBlockedReason}
 								onpress={(direction) => {
 									pressJoint(joint, direction)

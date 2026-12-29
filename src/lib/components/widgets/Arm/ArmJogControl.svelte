@@ -16,7 +16,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 	} from '@viamrobotics/svelte-sdk'
 	import AxisReadout from '#lib/components/AxisReadout.svelte'
 	import ControlSection from '#lib/components/ControlSection.svelte'
-	import { describeDroppedJog, JogDroppedError } from '#lib/components/jog-dropped-error.js'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -172,11 +172,6 @@ Moves the end effector in small steps along or about one axis, in the world fram
 			.map((key) => queue.entryFor(key))
 			.filter((entry) => entry !== undefined)
 
-		// Read first, because the move that dropped the jog is still running.
-		if (rowEntries.some((entry) => entry.status === 'dropped')) {
-			return { text: describeDroppedJog('arm'), isFailure: false }
-		}
-
 		const sending = rowEntries.find((entry) => entry.status === 'sending')
 		const sendingStart = sending && starts.get(sending.key)
 		if (sending !== undefined && sendingStart !== undefined) {
@@ -287,7 +282,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 			}
 		})
 
-		if (outcome === undefined) throw new JogDroppedError()
+		if (outcome === undefined) throw new JogDroppedError('arm')
 		if (outcome !== 'succeeded') {
 			throw new Error('The arm did not move.')
 		}
@@ -364,6 +359,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 			value={value(row)}
 			isBusy={isStepperBlocked}
 			move={jogMoveFor(kind, row)}
+			notice={queue.entryFor(rowKey(kind, row.axis))?.notice}
 			blockedReason={jogBlockedReason}
 			onpress={(direction) => {
 				pressRow(kind, row, direction)

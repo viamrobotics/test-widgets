@@ -73,7 +73,7 @@
 			<Icon
 				{icon}
 				size="sm"
-				class={result === 'failed' && 'text-danger-dark'}
+				class={result === 'failed' ? 'text-danger-dark' : undefined}
 			/>
 		</button>
 	</Tooltip.Trigger>
