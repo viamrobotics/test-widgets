@@ -22,7 +22,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField, ToggleButtons } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
 	import { MotorClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -30,6 +30,7 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -63,8 +64,6 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 	const goForMutation = createResourceMutation(client, 'goFor')
 	const goToMutation = createResourceMutation(client, 'goTo')
 	const resetZeroMutation = createResourceMutation(client, 'resetZeroPosition')
-	const instanceId = $props.id()
-	const distanceErrorId = `${instanceId}-distance-error`
 	// A change of part or resource swaps the guard with it.
 	const motionOf = useMotorState(
 		() => partID,
@@ -181,36 +180,35 @@ Moves the motor a set number of revolutions with `goFor` or to a position with `
 		{#if hasNoPosition}
 			<p class="text-subtle-1 text-xs">{NO_POSITION_MESSAGE}</p>
 		{:else}
-			<div class="field-grid w-full min-w-0 gap-y-1">
+			<div class="field-grid w-full min-w-0 gap-y-2">
 				<ToggleButtons
 					bind:value={mode}
 					label="Mode"
 					items={MODE_ITEMS}
 				/>
-				<NumberField
-					bind:value={distance}
-					label={distanceLabel}
-					hint={distanceHint}
-					suffix="rev"
-					step={DISTANCE_STEP}
-					state={validDistance === undefined ? 'error' : undefined}
-					clearable
-					aria-describedby={validDistance === undefined ? distanceErrorId : undefined}
-				/>
-				{#if validDistance === undefined}
-					<Hint
-						id={distanceErrorId}
-						state="error"
-					>
-						{distanceError}
-					</Hint>
-				{/if}
+				<FieldMessage
+					message={validDistance === undefined ? distanceError : undefined}
+					state={validDistance === undefined ? FieldStates.Error : undefined}
+				>
+					{#snippet children(field)}
+						<NumberField
+							bind:value={distance}
+							label={distanceLabel}
+							hint={distanceHint}
+							suffix="rev"
+							step={DISTANCE_STEP}
+							state={validDistance === undefined ? FieldStates.Error : undefined}
+							clearable
+							{...field}
+						/>
+					{/snippet}
+				</FieldMessage>
 				<RpmField
 					bind:value={rpm}
 					hint="Speed in revolutions per minute. The sign of the revolutions or the target sets the direction."
 					{maxRpm}
 				/>
-				<div class="mt-1 flex items-center gap-2">
+				<div class="flex items-center gap-2">
 					<HeldBack reason={resetZeroReason}>
 						{#snippet children(heldBack)}
 							<button

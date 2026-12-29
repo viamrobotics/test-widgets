@@ -64,10 +64,10 @@ describe('Motor RpmHold', () => {
 			renderSubject()
 		})
 
-		it('explains the empty RPM under the field', async () => {
+		it('raises an alert for the empty RPM', async () => {
 			await user.clear(rpmField())
 
-			expect(screen.getByText('Enter an RPM of 0 or more.')).toBeVisible()
+			expect(screen.getByRole('alert')).toHaveTextContent('Enter an RPM of 0 or more.')
 			expect(rpmField()).toHaveAccessibleDescription(
 				expect.stringContaining('Enter an RPM of 0 or more.')
 			)

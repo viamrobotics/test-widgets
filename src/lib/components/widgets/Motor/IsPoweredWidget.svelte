@@ -37,7 +37,7 @@ Shows whether the motor is powered and the power fraction it is running at, usin
 </script>
 
 <ApiSection
-	class="grow flex-col gap-1"
+	class="grow flex-col gap-2"
 	method="IsPowered"
 	api={ResourceTriplets.Motor}
 	queries={[isPoweredQuery]}
@@ -58,7 +58,7 @@ Shows whether the motor is powered and the power fraction it is running at, usin
 				{#if isPoweredQuery.data !== undefined}
 					<StatusDot
 						label={isPowered ? 'Powered' : 'Not powered'}
-						state={isPowered ? 'success' : 'danger'}
+						state={isPowered ? 'success' : 'disabled'}
 					/>
 				{/if}
 				{readout}

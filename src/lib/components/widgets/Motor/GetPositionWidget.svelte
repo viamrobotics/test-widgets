@@ -63,7 +63,7 @@ Shows the motor's position in revolutions, with poll controls for the refresh, u
 </script>
 
 <ApiSection
-	class="grow flex-col gap-1"
+	class="grow flex-col gap-2"
 	method="GetPosition"
 	api={ResourceTriplets.Motor}
 	queries={[propertiesQuery, positionQuery]}

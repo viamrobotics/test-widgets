@@ -14,7 +14,7 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
 	import { MotorClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -22,6 +22,7 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -37,7 +38,6 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 
 	const instanceId = $props.id()
 	const unsupportedId = `${instanceId}-unsupported`
-	const offsetErrorId = `${instanceId}-offset-error`
 	const loadingReasonId = `${instanceId}-loading`
 
 	const client = createResourceClient(
@@ -74,12 +74,7 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 	})
 
 	// A reason that is already visible on the page is pointed at, not drawn again.
-	const heldBackReasonId = $derived.by(() => {
-		if (motion.isBusy) return undefined
-		if (isUnsupported) return unsupportedId
-		if (validOffset === undefined) return offsetErrorId
-		return undefined
-	})
+	const heldBackReasonId = $derived(!motion.isBusy && isUnsupported ? unsupportedId : undefined)
 
 	// The field is held back while the motor's position support is unknown or missing.
 	const fieldHeldBackReason = $derived.by(() => {
@@ -92,7 +87,6 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 	const fieldDescribedBy = $derived.by(() => {
 		if (isUnsupported) return unsupportedId
 		if (isLoadingSupport) return loadingReasonId
-		if (validOffset === undefined) return offsetErrorId
 		return undefined
 	})
 
@@ -104,26 +98,33 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 </script>
 
 <ApiSection
-	class="grow flex-col gap-1"
+	class="grow flex-col gap-2"
 	method="ResetZeroPosition"
 	api={ResourceTriplets.Motor}
 	queries={[propertiesQuery]}
 	mutations={[resetMutation]}
 >
 	<div class="flex flex-wrap items-end gap-2">
-		<NumberField
-			bind:value={offset}
-			label="Offset"
+		<FieldMessage
 			class="min-w-40 flex-1"
-			hint="The offset, in revolutions, from the current position to set as the new zero."
-			suffix="rev"
-			step={0.1}
-			readonly={fieldHeldBackReason !== undefined}
-			state={validOffset === undefined ? 'error' : undefined}
-			clearable
-			aria-disabled={fieldHeldBackReason === undefined ? undefined : true}
-			aria-describedby={fieldDescribedBy}
-		/>
+			message={validOffset === undefined ? EMPTY_OFFSET_MESSAGE : undefined}
+			state={validOffset === undefined ? FieldStates.Error : undefined}
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={offset}
+					label="Offset"
+					hint="The offset, in revolutions, from the current position to set as the new zero."
+					suffix="rev"
+					step={0.1}
+					readonly={fieldHeldBackReason !== undefined}
+					state={validOffset === undefined ? FieldStates.Error : undefined}
+					clearable
+					aria-disabled={fieldHeldBackReason === undefined ? undefined : true}
+					aria-describedby={fieldDescribedBy ?? field['aria-describedby']}
+				/>
+			{/snippet}
+		</FieldMessage>
 		{#if isLoadingSupport}
 			<span
 				id={loadingReasonId}
@@ -158,13 +159,5 @@ Resets the motor's zero position to an offset from where it is now, using `reset
 		>
 			{UNSUPPORTED_MESSAGE}
 		</span>
-	{/if}
-	{#if validOffset === undefined}
-		<Hint
-			id={offsetErrorId}
-			state="error"
-		>
-			{EMPTY_OFFSET_MESSAGE}
-		</Hint>
 	{/if}
 </ApiSection>

@@ -114,8 +114,8 @@ describe('Motor ResetZeroPosition widget', () => {
 			expect(mutationCalls()).toHaveLength(0)
 		})
 
-		it('shows the reason in visible text', () => {
-			expect(screen.getByText(EMPTY_OFFSET_MESSAGE)).toBeVisible()
+		it('raises an alert with the reason', () => {
+			expect(screen.getByRole('alert')).toHaveTextContent(EMPTY_OFFSET_MESSAGE)
 		})
 
 		it('marks the field invalid', () => {

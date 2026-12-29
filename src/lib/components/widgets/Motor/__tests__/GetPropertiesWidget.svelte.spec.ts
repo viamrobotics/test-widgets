@@ -32,24 +32,26 @@ describe('Motor GetProperties widget', () => {
 		expect(screen.getByRole('heading', { name: 'GetProperties' })).toBeInTheDocument()
 	})
 
-	it('shows Yes when the motor reports its position', () => {
+	it('shows Supported when the motor reports its position', () => {
 		renderSubject()
 
 		expect(screen.getByText('Position reporting')).toBeInTheDocument()
-		expect(screen.getByRole('group', { name: 'Position reporting' })).toHaveTextContent('Yes')
+		expect(screen.getByRole('group', { name: 'Position reporting' })).toHaveTextContent('Supported')
 	})
 
-	it('shows No when the motor does not report its position', () => {
+	it('shows Not supported when the motor does not report its position', () => {
 		stageQuery(MotorClient, 'getProperties', { data: { positionReporting: false } })
 
 		renderSubject()
 
-		expect(screen.getByRole('group', { name: 'Position reporting' })).toHaveTextContent('No')
+		expect(screen.getByRole('group', { name: 'Position reporting' })).toHaveTextContent(
+			'Not supported'
+		)
 	})
 
 	it.each([
-		{ positionReporting: true, label: 'Reporting' },
-		{ positionReporting: false, label: 'Not reporting' },
+		{ positionReporting: true, label: 'Supported' },
+		{ positionReporting: false, label: 'Not supported' },
 	])(
 		'labels the dot $label while positionReporting is $positionReporting',
 		({ positionReporting, label }) => {
@@ -62,7 +64,7 @@ describe('Motor GetProperties widget', () => {
 		}
 	)
 
-	it('exposes no image to assistive technology, since the Yes or No beside the dot says the state', () => {
+	it('exposes no image to assistive technology, since the text beside the dot says the state', () => {
 		renderSubject()
 
 		const group = within(screen.getByRole('group', { name: 'Position reporting' }))
@@ -107,14 +109,14 @@ describe('Motor GetProperties widget', () => {
 
 describe('Motor GetProperties widget in a 320 px pane', () => {
 	beforeEach(() => {
-		stageQuery(MotorClient, 'getProperties', { data: { positionReporting: true } })
+		stageQuery(MotorClient, 'getProperties', { data: { positionReporting: false } })
 	})
 
-	it('fits the widest state, a dot beside Yes, without scrolling', async () => {
+	it('fits the widest state, a dot beside Not supported, without scrolling', async () => {
 		const { pane, root } = await renderInPane(Subject)
 
 		const readout = screen.getByRole('group', { name: 'Position reporting' })
-		expect(readout.scrollWidth, 'the readout holds the dot and Yes').toBeLessThanOrEqual(
+		expect(readout.scrollWidth, 'the readout holds the dot and Not supported').toBeLessThanOrEqual(
 			readout.clientWidth
 		)
 

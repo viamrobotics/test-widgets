@@ -208,32 +208,35 @@ describe('Motor Move control', () => {
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
-	it.each(modes)('explains an empty distance under the $mode field', async ({ mode, empty }) => {
-		renderSubject()
-		await chooseMode(mode)
-		const distance = screen.getByRole('spinbutton', { name: /revolutions|target position/iu })
+	it.each(modes)(
+		'raises an alert for an empty distance in the $mode field',
+		async ({ mode, empty }) => {
+			renderSubject()
+			await chooseMode(mode)
+			const distance = screen.getByRole('spinbutton', { name: /revolutions|target position/iu })
 
-		await userEvent.clear(distance)
+			await userEvent.clear(distance)
 
-		expect(distance).toBeInvalid()
-		expect(screen.getByText(empty)).toBeVisible()
-		expect(distance).toHaveAccessibleDescription(expect.stringContaining(empty))
-	})
+			expect(distance).toBeInvalid()
+			expect(screen.getByRole('alert')).toHaveTextContent(empty)
+			expect(distance).toHaveAccessibleDescription(expect.stringContaining(empty))
+		}
+	)
 
-	it('explains an empty RPM under the field', async () => {
+	it('raises an alert for an empty RPM', async () => {
 		renderSubject()
 
 		const rpmInput = screen.getByRole('spinbutton', { name: /rpm/iu })
 		await userEvent.clear(rpmInput)
 
 		expect(rpmInput).toBeInvalid()
-		expect(screen.getByText('Enter an RPM of 0 or more.')).toBeVisible()
+		expect(screen.getByRole('alert')).toHaveTextContent('Enter an RPM of 0 or more.')
 		expect(rpmInput).toHaveAccessibleDescription(
 			expect.stringContaining('Enter an RPM of 0 or more.')
 		)
 	})
 
-	it('explains a negative RPM under the field', async () => {
+	it('raises an alert for a negative RPM', async () => {
 		renderSubject()
 		const rpmInput = screen.getByRole('spinbutton', { name: /rpm/iu })
 		await userEvent.clear(rpmInput)
@@ -241,7 +244,7 @@ describe('Motor Move control', () => {
 		await userEvent.type(rpmInput, '-5')
 
 		expect(rpmInput).toBeInvalid()
-		expect(screen.getByText('Enter an RPM of 0 or more.')).toBeVisible()
+		expect(screen.getByRole('alert')).toHaveTextContent('Enter an RPM of 0 or more.')
 	})
 
 	it('says why Go for is held back when the distance is empty, on focus', async () => {

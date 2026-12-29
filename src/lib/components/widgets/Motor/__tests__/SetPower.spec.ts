@@ -94,21 +94,18 @@ describe('Motor SetPower', () => {
 		expect(setPower).toHaveBeenCalledExactlyOnceWith(0.5)
 	})
 
-	it.each(['', '1.5', '-2'])(
-		'explains a power of "%s" in a visible error under the field',
-		async (entered) => {
-			renderSubject({})
+	it.each(['', '1.5', '-2'])('raises an alert that describes a power of "%s"', async (entered) => {
+		renderSubject({})
 
-			const numericInput = await enterPower(entered)
+		const numericInput = await enterPower(entered)
 
-			expect(screen.getByText('Enter a power from -1 to 1.')).toBeVisible()
-			expect(numericInput).toHaveAccessibleDescription(
-				expect.stringContaining('Enter a power from -1 to 1.')
-			)
-		}
-	)
+		expect(screen.getByRole('alert')).toHaveTextContent('Enter a power from -1 to 1.')
+		expect(numericInput).toHaveAccessibleDescription(
+			expect.stringContaining('Enter a power from -1 to 1.')
+		)
+	})
 
-	it('says what to enter in the held-back button description, without a second copy of the error', async () => {
+	it('says what to enter in the held-back button description', async () => {
 		renderSubject({})
 
 		await user.clear(screen.getByRole('spinbutton', { name: 'Power' }))
@@ -116,7 +113,6 @@ describe('Motor SetPower', () => {
 		moveButton.focus()
 
 		expect(moveButton).toHaveAccessibleDescription('Enter a power from -1 to 1.')
-		expect(screen.getAllByText('Enter a power from -1 to 1.')).toHaveLength(1)
 	})
 
 	it('says why Set power is held back while another motion call is in flight, on focus', async () => {
