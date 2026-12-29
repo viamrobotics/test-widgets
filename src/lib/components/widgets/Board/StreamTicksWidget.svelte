@@ -183,7 +183,7 @@ must have each named digital interrupt configured and must support streaming tic
 			{STREAMING_REASON}
 		</span>
 	{/if}
-	<div class="flex items-center gap-2">
+	<div class="flex items-center justify-end gap-2">
 		<HeldBack reason={startBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -199,7 +199,7 @@ must have each named digital interrupt configured and must support streaming tic
 		<HeldBack reason={stopBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
-					class="button button-compact"
+					class="button button-danger button-outline button-compact"
 					type="button"
 					{...heldBack}
 					onclick={stop}

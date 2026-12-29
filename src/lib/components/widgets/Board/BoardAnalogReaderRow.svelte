@@ -50,8 +50,8 @@ row text.
 </script>
 
 <ControlSection
-	title="Analog reader"
-	class="grow flex-col gap-3"
+	title="Analog readers"
+	class="grow flex-col gap-2"
 	{sectionErrors}
 >
 	<Section.Body>

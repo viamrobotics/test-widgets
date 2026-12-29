@@ -47,8 +47,8 @@ with SetGpio, SetPwm, and SetPwmFrequency. The status line shows the latest row 
 </script>
 
 <ControlSection
-	title="Pin"
-	class="grow flex-col gap-3"
+	title="Pins"
+	class="grow flex-col gap-2"
 	{sectionErrors}
 >
 	<Section.Body>

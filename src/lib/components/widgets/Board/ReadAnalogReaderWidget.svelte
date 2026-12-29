@@ -11,6 +11,7 @@ takes no config props. The board must have the named analog reader configured.
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
@@ -97,15 +98,11 @@ takes no config props. The board must have the named analog reader configured.
 			</HeldBack>
 		</div>
 	</div>
-	<div
-		aria-label="Value"
-		class="flex items-center gap-2"
-		role="group"
-	>
-		<span class="text-subtle-1 text-xs">Value</span>
-		<output class="readout font-roboto-mono">
-			<span class="readout-value">{formatReadingValue(reading?.value)}</span>
-		</output>
+	<div role="status">
+		<ReadoutRow
+			label="Value"
+			value={formatReadingValue(reading?.value)}
+		/>
 	</div>
 	{#if reading !== undefined && hasRange}
 		<div
@@ -130,14 +127,10 @@ takes no config props. The board must have the named analog reader configured.
 			</div>
 		</div>
 	{/if}
-	<div
-		aria-label="Step size"
-		class="flex items-center gap-2"
-		role="group"
-	>
-		<span class="text-subtle-1 text-xs">Step size</span>
-		<output class="readout font-roboto-mono">
-			<span class="readout-value">{formatReadingValue(reading?.stepSize)}</span>
-		</output>
+	<div role="status">
+		<ReadoutRow
+			label="Step size"
+			value={formatReadingValue(reading?.stepSize)}
+		/>
 	</div>
 </ApiSection>

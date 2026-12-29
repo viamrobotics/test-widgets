@@ -204,7 +204,7 @@ describe('Board AnalogReader', () => {
 			stageFailedRead()
 
 			expect(
-				screen.getByRole('button', { name: 'Analog reader: 1 error, show details' })
+				screen.getByRole('button', { name: 'Analog readers: 1 error, show details' })
 			).toBeVisible()
 		})
 

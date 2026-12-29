@@ -22,7 +22,7 @@ function typeReader(reader: string) {
 }
 
 function readoutOf(name: string) {
-	return within(screen.getByRole('group', { name })).getByRole('status')
+	return screen.getByRole('group', { name })
 }
 
 async function submitRead(reader: string, reading: typeof analogReading) {
@@ -78,6 +78,9 @@ describe('Board ReadAnalogReader widget', () => {
 
 		expect(readoutOf('Value').textContent?.trim()).toBe('512')
 		expect(readoutOf('Step size').textContent?.trim()).toBe('1')
+		const [valueStatus, stepStatus] = screen.getAllByRole('status')
+		expect(valueStatus, 'Value announced').toContainElement(readoutOf('Value'))
+		expect(stepStatus, 'Step size announced').toContainElement(readoutOf('Step size'))
 	})
 
 	it('shows both ends of the range', async () => {

@@ -90,27 +90,29 @@ enclosing section's indicator.
 	removeLabel={`Remove analog reader ${name}`}
 	{onremove}
 >
-	<div
-		bind:this={readoutRow}
-		class="outline-none"
-		tabindex="-1"
-	>
-		<ReadoutRow
-			label="Value"
-			value={reading === undefined ? undefined : formatReading(reading.value)}
+	{#snippet value()}
+		<div
+			bind:this={readoutRow}
+			class="min-w-0 outline-none [&_.readout-value]:inline-block [&_.readout-value]:min-w-[4ch]"
+			tabindex="-1"
 		>
-			{#if readQuery.isError}
-				<button
-					aria-label={`Retry value of analog reader ${name}`}
-					class="button button-dark button-compact"
-					type="button"
-					onclick={(event) => retryKeepingFocus(event.currentTarget, retry, () => readoutRow)}
-				>
-					Retry
-				</button>
-			{/if}
-		</ReadoutRow>
-	</div>
+			<ReadoutRow
+				label="Value"
+				value={reading === undefined ? undefined : formatReading(reading.value)}
+			>
+				{#if readQuery.isError}
+					<button
+						aria-label={`Retry value of analog reader ${name}`}
+						class="button button-dark button-compact"
+						type="button"
+						onclick={(event) => retryKeepingFocus(event.currentTarget, retry, () => readoutRow)}
+					>
+						Retry
+					</button>
+				{/if}
+			</ReadoutRow>
+		</div>
+	{/snippet}
 
 	{#if reading !== undefined && hasRange}
 		<div

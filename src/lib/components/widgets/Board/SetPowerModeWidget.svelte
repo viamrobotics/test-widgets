@@ -13,6 +13,7 @@ back with a hint. The board must support power modes.
 	import { BoardClient, Duration, PowerMode } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
@@ -34,9 +35,6 @@ back with a hint. The board must support power modes.
 
 	const { partID, resourceName }: Props = $props()
 
-	const powerModeId = $props.id()
-	const durationHintId = `${powerModeId}-duration`
-
 	const client = createResourceClient(
 		BoardClient,
 		() => partID,
@@ -55,9 +53,9 @@ back with a hint. The board must support power modes.
 		durationSeconds === undefined || (Number.isFinite(durationSeconds) && durationSeconds >= 0)
 	)
 
-	const blockedReason = $derived(isDurationValid ? undefined : DURATION_HINT)
+	const durationMessage = $derived(isDurationValid ? undefined : DURATION_HINT)
 	const executeBlockedReason = $derived(
-		blockedReason ?? (powerModeGuard.isBusy ? BUSY_REASON : undefined)
+		durationMessage ?? (powerModeGuard.isBusy ? BUSY_REASON : undefined)
 	)
 
 	function buildArguments(): Parameters<BoardClient['setPowerMode']> {
@@ -101,21 +99,25 @@ back with a hint. The board must support power modes.
 				{OFFLINE_DEEP_WARNING}
 			</p>
 		{/if}
-		<NumberField
-			bind:value={durationSeconds}
-			label="Duration"
-			suffix="s"
-			min={0}
+		<FieldMessage
+			message={durationMessage}
 			state={isDurationValid ? undefined : 'error'}
-			clearable
-			aria-describedby={blockedReason === undefined ? undefined : durationHintId}
-		/>
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={durationSeconds}
+					label="Duration"
+					suffix="s"
+					min={0}
+					state={isDurationValid ? undefined : 'error'}
+					clearable
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
 	</div>
 	<div class="flex justify-end">
-		<HeldBack
-			reason={executeBlockedReason}
-			reasonId={blockedReason === undefined ? undefined : durationHintId}
-		>
+		<HeldBack reason={executeBlockedReason}>
 			{#snippet children(heldBack)}
 				<button
 					class="button button-dark button-compact"
@@ -129,12 +131,4 @@ back with a hint. The board must support power modes.
 			{/snippet}
 		</HeldBack>
 	</div>
-	{#if blockedReason !== undefined}
-		<span
-			id={durationHintId}
-			class="text-subtle-1 text-xs"
-		>
-			{blockedReason}
-		</span>
-	{/if}
 </ApiSection>

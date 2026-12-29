@@ -147,7 +147,7 @@ describe('Board SetPowerMode widget', () => {
 		expect(screen.queryByText(DURATION_MESSAGE)).not.toBeInTheDocument()
 		await userEvent.type(field, '-5')
 
-		expect(screen.getByText(DURATION_MESSAGE)).toBeVisible()
+		expect(await screen.findByRole('tooltip')).toHaveTextContent(DURATION_MESSAGE)
 		expect(field).toHaveAccessibleDescription(expect.stringContaining(DURATION_MESSAGE))
 		expect(executeButton()).toHaveAccessibleDescription(DURATION_MESSAGE)
 	})
@@ -194,7 +194,7 @@ describe('Board SetPowerMode widget in a 320 px pane', () => {
 		await mutationCall('setPowerMode').reject(new Error('board refused to sleep'))
 		await userEvent.clear(durationField())
 		await userEvent.type(durationField(), '-5')
-		await screen.findByText(DURATION_MESSAGE)
+		await screen.findByRole('tooltip')
 		await screen.findByRole('button', { name: ERROR_INDICATOR })
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)

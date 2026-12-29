@@ -18,10 +18,10 @@ and an empty `pin` holds Get back with a hint. The pin must support PWM on the b
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
-	import { MISSING_VALUE } from '../../missing-value'
 	import { PERCENT } from '../../percent'
 	import { PIN_PLACEHOLDER } from './board-pin-field'
 	import { missingPinReason } from './pin-held-back-reason'
@@ -44,9 +44,6 @@ and an empty `pin` holds Get back with a hint. The pin must support PWM on the b
 	// A read the person asks for, so it is a mutation rather than a polled query.
 	const getDutyCycleMutation = createResourceMutation(client, 'getPWM')
 
-	const id = $props.id()
-	const labelId = `${id}-label`
-
 	let ownPin = $state('')
 	let reading = $state.raw<{ pin: string; dutyCycleFraction: number }>()
 
@@ -60,7 +57,7 @@ and an empty `pin` holds Get back with a hint. The pin must support PWM on the b
 
 	const dutyCycleText = $derived(
 		dutyCycleFraction === undefined
-			? MISSING_VALUE
+			? undefined
 			: formatNumeric(dutyCycleFraction * PERCENT, DUTY_CYCLE_DECIMALS)
 	)
 
@@ -105,20 +102,11 @@ and an empty `pin` holds Get back with a hint. The pin must support PWM on the b
 			</HeldBack>
 		</div>
 	</div>
-	<div
-		aria-labelledby={labelId}
-		class="flex flex-col gap-1"
-		role="group"
-	>
-		<span
-			id={labelId}
-			class="text-subtle-1 text-xs"
-		>
-			Duty cycle
-		</span>
-		<output class="readout font-roboto-mono">
-			<span class="readout-value">{dutyCycleText}</span>
-			<span class="readout-suffix">%</span>
-		</output>
+	<div role="status">
+		<ReadoutRow
+			label="Duty cycle"
+			value={dutyCycleText}
+			suffix="%"
+		/>
 	</div>
 </ApiSection>

@@ -85,25 +85,27 @@ Status text goes to `onstatuschange` and every error to the enclosing section's 
 	removeLabel={`Remove digital interrupt ${name}`}
 	{onremove}
 >
-	<div
-		bind:this={readoutRow}
-		class="outline-none"
-		tabindex="-1"
-	>
-		<ReadoutRow
-			label="Value"
-			value={countText}
+	{#snippet value()}
+		<div
+			bind:this={readoutRow}
+			class="min-w-0 outline-none [&_.readout-value]:inline-block [&_.readout-value]:min-w-[4ch]"
+			tabindex="-1"
 		>
-			{#if countQuery.isError}
-				<button
-					aria-label={`Retry value of digital interrupt ${name}`}
-					class="button button-dark button-compact"
-					type="button"
-					onclick={(event) => retryKeepingFocus(event.currentTarget, retry, () => readoutRow)}
-				>
-					Retry
-				</button>
-			{/if}
-		</ReadoutRow>
-	</div>
+			<ReadoutRow
+				label="Value"
+				value={countText}
+			>
+				{#if countQuery.isError}
+					<button
+						aria-label={`Retry value of digital interrupt ${name}`}
+						class="button button-dark button-compact"
+						type="button"
+						onclick={(event) => retryKeepingFocus(event.currentTarget, retry, () => readoutRow)}
+					>
+						Retry
+					</button>
+				{/if}
+			</ReadoutRow>
+		</div>
+	{/snippet}
 </BoardNamedEntry>

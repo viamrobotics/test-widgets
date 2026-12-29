@@ -155,7 +155,7 @@ describe('Board WriteAnalog widget in a 320 px pane', () => {
 		await pressExecute()
 		await mutationCall('writeAnalog').reject(new Error('analog write failed'))
 		await replaceValue('1.5')
-		await screen.findByText(VALUE_HINT)
+		await screen.findByRole('tooltip')
 		await screen.findByRole('button', { name: ERROR_INDICATOR })
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)

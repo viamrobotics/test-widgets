@@ -22,6 +22,7 @@ Execute back with a hint. The pin must support PWM on the board.
 	import { BoardClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceMutation } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
@@ -38,9 +39,6 @@ Execute back with a hint. The pin must support PWM on the board.
 	}
 
 	const { partID, resourceName, pin: sharedPin }: Props = $props()
-
-	const id = $props.id()
-	const valueHintId = `${id}-value`
 
 	const client = createResourceClient(
 		BoardClient,
@@ -92,31 +90,27 @@ Execute back with a hint. The pin must support PWM on the board.
 				placeholder={PIN_PLACEHOLDER}
 			/>
 		{/if}
-		<NumberField
-			bind:value={frequencyHz}
-			label="Frequency"
-			class="min-w-40 flex-1"
-			suffix="Hz"
-			min={MIN_FREQUENCY_HZ}
-			step={1}
+		<FieldMessage
+			message={isFrequencyValid ? undefined : VALUE_HINT}
 			state={isFrequencyValid ? undefined : 'error'}
-			clearable
-			aria-describedby={isFrequencyValid ? undefined : valueHintId}
-		/>
+			class="min-w-40 flex-1"
+		>
+			{#snippet children(field)}
+				<NumberField
+					bind:value={frequencyHz}
+					label="Frequency"
+					suffix="Hz"
+					min={MIN_FREQUENCY_HZ}
+					step={1}
+					state={isFrequencyValid ? undefined : 'error'}
+					clearable
+					{...field}
+				/>
+			{/snippet}
+		</FieldMessage>
 	</div>
-	{#if !isFrequencyValid}
-		<span
-			id={valueHintId}
-			class="text-subtle-1 text-xs"
-		>
-			{VALUE_HINT}
-		</span>
-	{/if}
 	<div class="flex justify-end">
-		<HeldBack
-			reason={blockedReason}
-			reasonId={blockedReason === VALUE_HINT ? valueHintId : undefined}
-		>
+		<HeldBack reason={blockedReason}>
 			{#snippet children(heldBack)}
 				<button
 					class="button button-dark button-compact"

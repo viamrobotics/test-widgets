@@ -49,8 +49,8 @@ persist per board. The status line shows the latest row text.
 </script>
 
 <ControlSection
-	title="Digital interrupt"
-	class="grow flex-col gap-3"
+	title="Digital interrupts"
+	class="grow flex-col gap-2"
 	{sectionErrors}
 >
 	<Section.Body>

@@ -170,7 +170,7 @@ describe('Board SetPWMFrequency widget in a 320 px pane', () => {
 	it('does not scroll horizontally with the frequency hint shown', async () => {
 		const { pane, root } = await renderSubject()
 		await enterFrequency('1.5')
-		await screen.findByText(VALUE_HINT)
+		await screen.findByRole('tooltip')
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)

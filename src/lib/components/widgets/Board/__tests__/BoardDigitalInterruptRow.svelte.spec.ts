@@ -143,7 +143,7 @@ describe('Board DigitalInterrupt', () => {
 			stageFailedRead()
 
 			expect(
-				screen.getByRole('button', { name: 'Digital interrupt: 1 error, show details' })
+				screen.getByRole('button', { name: 'Digital interrupts: 1 error, show details' })
 			).toBeVisible()
 		})
 

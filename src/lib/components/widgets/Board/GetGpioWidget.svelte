@@ -121,7 +121,7 @@ holds Get back with a hint.
 	{/if}
 	<div
 		aria-labelledby={labelId}
-		class="flex items-center gap-1"
+		class="flex items-center gap-2"
 		role="group"
 	>
 		<span

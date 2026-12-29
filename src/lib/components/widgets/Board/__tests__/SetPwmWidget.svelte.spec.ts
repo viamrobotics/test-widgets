@@ -178,7 +178,7 @@ describe('Board SetPWM widget in a 320 px pane', () => {
 	it('does not scroll horizontally with the duty cycle hint shown', async () => {
 		const { pane, root } = await renderSubject()
 		await enterDutyCycle('150')
-		await screen.findByText(VALUE_HINT)
+		await screen.findByRole('tooltip')
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
