@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'svelte'
 
-import { render, screen } from '@testing-library/svelte'
+import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,12 +20,13 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 		max: 180,
 		move,
 		isBusy: false,
+		isMoving: false,
 		...props,
 	})
 }
 
 function restoreButton() {
-	return screen.getByRole('button', { name: /reset desired angle/iu })
+	return screen.getByRole('button', { name: /reset angle/iu })
 }
 
 async function typeAngle(typed: string) {
@@ -53,7 +54,7 @@ describe('Servo Move', () => {
 		await rerender({ currentPosition: 50 })
 
 		expect(angleField()).toHaveValue(120)
-		expect(restoreButton()).toHaveAccessibleName('Reset desired angle to 50°')
+		expect(restoreButton()).toHaveAccessibleName('Reset angle to 50°')
 	})
 
 	it('resets the field to the live position from the restore button', async () => {
@@ -67,7 +68,7 @@ describe('Servo Move', () => {
 		expect(restoreButton()).toHaveAttribute('aria-disabled', 'true')
 	})
 
-	it('calls move with the desired angle when the Execute button is clicked', async () => {
+	it('calls move with the entered angle when the Execute button is clicked', async () => {
 		renderSubject({})
 
 		await typeAngle('90')
@@ -77,18 +78,20 @@ describe('Servo Move', () => {
 	})
 
 	it.each([
-		{ typed: '-1', min: 0, max: 180, message: 'Desired angle must be between 0° and 180°' },
-		{ typed: '181', min: 0, max: 180, message: 'Desired angle must be between 0° and 180°' },
-		{ typed: '10', min: 20, max: 270, message: 'Desired angle must be between 20° and 270°' },
+		{ typed: '-1', min: 0, max: 180, message: 'Angle must be between 0° and 180°' },
+		{ typed: '181', min: 0, max: 180, message: 'Angle must be between 0° and 180°' },
+		{ typed: '10', min: 20, max: 270, message: 'Angle must be between 20° and 270°' },
 	])(
-		'puts the field in the error state with the visible hint "$message" while $typed is typed',
+		'puts the field in the error state and opens "$message" while $typed is typed',
 		async ({ typed, min, max, message }) => {
 			renderSubject({ min, max })
 
-			await typeAngle(typed)
+			// `type` would click the field again, and a click closes the open message.
+			await user.clear(angleField())
+			await user.keyboard(typed)
 
 			expect(angleField()).toBeInvalid()
-			expect(screen.getByText(message)).toBeVisible()
+			expect(await screen.findByRole('tooltip')).toHaveTextContent(message)
 			expect(angleField()).toHaveAccessibleDescription(expect.stringContaining(message))
 		}
 	)
@@ -110,11 +113,38 @@ describe('Servo Move', () => {
 		}
 	)
 
+	it('shows the live angle on the reset button', async () => {
+		const { rerender } = renderSubject({ currentPosition: 45 })
+
+		await rerender({ currentPosition: 50 })
+
+		expect(within(restoreButton()).getByText('50°')).toBeVisible()
+	})
+
+	it.each([
+		{ isMoving: true, dots: 1 },
+		{ isMoving: false, dots: 0 },
+	])('draws $dots progress dots on Execute when isMoving is $isMoving', ({ isMoving, dots }) => {
+		renderSubject({ isBusy: isMoving, isMoving })
+
+		expect(executeButton().querySelectorAll('.progress-dots')).toHaveLength(dots)
+	})
+
 	it('starts empty and holds Execute back before the first read', () => {
 		renderSubject({ currentPosition: undefined })
 
 		expect(angleField()).toHaveValue(null)
-		expect(executeButton()).toHaveAccessibleDescription('Enter a desired angle')
+		expect(executeButton()).toHaveAccessibleDescription('Enter an angle')
+	})
+
+	it('is not in the error state before the first read, until the user empties the field', async () => {
+		renderSubject({ currentPosition: undefined })
+		expect(angleField()).not.toBeInvalid()
+
+		await user.type(angleField(), '9')
+		await user.clear(angleField())
+
+		expect(angleField()).toBeInvalid()
 	})
 
 	it('fills the field when the first read arrives', async () => {
@@ -143,8 +173,8 @@ describe('Servo Move', () => {
 	})
 
 	it.each([
-		{ typed: '', reason: 'Enter a desired angle' },
-		{ typed: '90.5', reason: 'Desired angle must be a whole number of degrees' },
+		{ typed: '', reason: 'Enter an angle' },
+		{ typed: '90.5', reason: 'Angle must be a whole number of degrees' },
 	])('describes Execute with "$reason" when "$typed" is typed', async ({ typed, reason }) => {
 		renderSubject({ currentPosition: 45 })
 
@@ -155,20 +185,17 @@ describe('Servo Move', () => {
 	})
 
 	it.each([
-		{ typed: '', reason: 'Enter a desired angle' },
-		{ typed: '90.5', reason: 'Desired angle must be a whole number of degrees' },
-	])(
-		'shows "$reason" under the field and names it as the field description',
-		async ({ typed, reason }) => {
-			renderSubject({ currentPosition: 45 })
+		{ typed: '', reason: 'Enter an angle' },
+		{ typed: '90.5', reason: 'Angle must be a whole number of degrees' },
+	])('announces "$reason" and names it as the field description', async ({ typed, reason }) => {
+		renderSubject({ currentPosition: 45 })
 
-			await typeAngle(`${typed}{Tab}`)
+		await typeAngle(`${typed}{Tab}`)
 
-			expect(angleField()).toBeInvalid()
-			expect(screen.getByText(reason, { selector: 'p' })).toBeVisible()
-			expect(angleField()).toHaveAccessibleDescription(expect.stringContaining(reason))
-		}
-	)
+		expect(angleField()).toBeInvalid()
+		expect(screen.getByRole('alert')).toHaveTextContent(reason)
+		expect(angleField()).toHaveAccessibleDescription(expect.stringContaining(reason))
+	})
 
 	it('sends no move for an angle that is not a whole number', async () => {
 		renderSubject({})

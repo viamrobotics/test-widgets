@@ -166,7 +166,7 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 
 {#snippet controls()}
 	<Section.Body isLoading={sectionErrors.isLoading}>
-		<div class="field-grid w-full min-w-0 gap-y-1">
+		<div class="field-grid w-full min-w-0 gap-y-2">
 			<JogRow
 				label="Position"
 				formatValue={formatDegrees}

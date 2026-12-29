@@ -5,7 +5,7 @@ Moves the servo to an angle chosen on a slider, using `move`, and offers a butto
 <script lang="ts">
 	import { mdiBackupRestore } from '@mdi/js'
 	import { NumberField, Slider } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { ServoClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -13,6 +13,7 @@ Moves the servo to an angle chosen on a slider, using `move`, and offers a butto
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
@@ -77,8 +78,8 @@ Moves the servo to an angle chosen on a slider, using `move`, and offers a butto
 	// that Move is in flight. So a step key sends once, on its keyup, from where the thumb ended.
 	let isKeyStepping = false
 
-	const maxHintId = $props.id()
-	const sliderReasonId = `${maxHintId}-slider-reason`
+	const id = $props.id()
+	const sliderReasonId = `${id}-slider-reason`
 
 	const sectionErrors = useSectionErrors(() => ({
 		queries: [positionQuery],
@@ -128,6 +129,11 @@ Moves the servo to an angle chosen on a slider, using `move`, and offers a butto
 			maxField >= lowestUserMax &&
 			maxField <= SERVO_MAX_DEGREES_CAP
 	)
+
+	const maxMessage = $derived(
+		isMaxFieldValid ? undefined : `Enter a Max from ${lowestUserMax}° to ${SERVO_MAX_DEGREES_CAP}°.`
+	)
+	const maxState = $derived(isMaxFieldValid ? undefined : 'error')
 
 	function setMaxField(value: number | undefined) {
 		maxField = value
@@ -222,19 +228,25 @@ Moves the servo to an angle chosen on a slider, using `move`, and offers a butto
 			</div>
 			<div class="flex flex-wrap items-end gap-2">
 				{#if !hasConfiguredMax}
-					<div class="w-28">
-						<NumberField
-							bind:value={() => maxField, setMaxField}
-							label="Max"
-							suffix="°"
-							min={lowestUserMax}
-							max={SERVO_MAX_DEGREES_CAP}
-							step={1}
-							state={isMaxFieldValid ? undefined : 'error'}
-							clearable
-							aria-describedby={isMaxFieldValid ? undefined : maxHintId}
-						/>
-					</div>
+					<FieldMessage
+						message={maxMessage}
+						state={maxState}
+						class="w-28"
+					>
+						{#snippet children(message)}
+							<NumberField
+								bind:value={() => maxField, setMaxField}
+								label="Max"
+								suffix="°"
+								min={lowestUserMax}
+								max={SERVO_MAX_DEGREES_CAP}
+								step={1}
+								state={maxState}
+								clearable
+								{...message}
+							/>
+						{/snippet}
+					</FieldMessage>
 				{/if}
 				<div class="ml-auto">
 					<HeldBack reason={lowestHeldBackReason}>
@@ -255,14 +267,6 @@ Moves the servo to an angle chosen on a slider, using `move`, and offers a butto
 					</HeldBack>
 				</div>
 			</div>
-			{#if !hasConfiguredMax && !isMaxFieldValid}
-				<Hint
-					id={maxHintId}
-					state="error"
-				>
-					Enter a Max from {lowestUserMax}° to {SERVO_MAX_DEGREES_CAP}°.
-				</Hint>
-			{/if}
 			<StatusLine
 				text={statusText}
 				isFailure={movingTo === undefined && failedText !== ''}
@@ -273,7 +277,7 @@ Moves the servo to an angle chosen on a slider, using `move`, and offers a butto
 
 <ControlSection
 	title="Move to"
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	{sectionErrors}
 >
 	{@render controls()}

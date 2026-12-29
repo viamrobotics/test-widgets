@@ -102,6 +102,16 @@ describe('Servo Move widget', () => {
 			.toBeNull()
 	})
 
+	it('draws progress dots on Execute only while its Move is in flight', async () => {
+		renderSubject()
+		await userEvent.click(executeButton())
+		await expect.poll(() => executeButton().querySelector('.progress-dots')).not.toBeNull()
+
+		await mutationCall('move').resolve()
+
+		await expect.poll(() => executeButton().querySelector('.progress-dots')).toBeNull()
+	})
+
 	it("starts the next QuickMove step from the read position after Move's Execute fails", async () => {
 		render(InWidgetsProvider, {
 			props: { component: [Subject, QuickMoveWidget], props: servoProps },
@@ -141,15 +151,15 @@ describe('Servo Move widget', () => {
 })
 
 describe('Servo Move widget in a pane', () => {
-	it('does not scroll horizontally while the longest hint shows', async () => {
+	it('does not scroll horizontally while the longest message shows', async () => {
 		stageQuery(ServoClient, 'getPosition', { data: 359 })
 		const { pane, root } = await renderInPane(Subject, { resourceName: 'test-servo' })
 		await userEvent.clear(angleField())
-		await userEvent.type(angleField(), '90.5{Tab}')
-		expect(
-			screen.getByText('Desired angle must be a whole number of degrees', { selector: 'p' }),
-			'the hint the widget shows in this state'
-		).toBeVisible()
+		// No Tab: it focuses the reset button, whose own tooltip closes the message.
+		await userEvent.type(angleField(), '90.5')
+		expect(await screen.findByRole('tooltip'), 'the message open in this state').toHaveTextContent(
+			'Angle must be a whole number of degrees'
+		)
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)

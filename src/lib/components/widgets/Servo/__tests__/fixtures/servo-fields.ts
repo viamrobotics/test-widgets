@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/svelte'
 
-/** The desired angle field of the Move widget. */
+/** The angle field of the Move widget. */
 export function angleField() {
-	return screen.getByRole('spinbutton', { name: /desired angle/iu })
+	return screen.getByRole('spinbutton', { name: /angle/iu })
 }
 
 /** The Max field of the Move to control. */
