@@ -294,7 +294,33 @@ describe('CustomControl', () => {
 		})
 	})
 
+	describe('the heading', () => {
+		it('names the control and its indicator by the model', () => {
+			renderSubject({ model: 'acme:weather:station' })
+
+			expect(screen.getByRole('heading', { name: 'station Control' })).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: 'station Control: No errors' })).toBeInTheDocument()
+		})
+
+		it('reads Custom control without a model', () => {
+			renderSubject()
+
+			expect(screen.getByRole('heading', { name: 'Custom control' })).toBeInTheDocument()
+		})
+	})
+
 	describe('inside a host section scope', () => {
+		it('draws no heading of its own', () => {
+			render(WithSibling, {
+				partID: 'part-id',
+				resourceName: 'my-sensor',
+				html: idleGuest,
+				inHostScope: true,
+			})
+
+			expect(screen.queryByRole('heading', { name: 'Custom control' })).not.toBeInTheDocument()
+		})
+
 		it('draws no error indicator of its own', () => {
 			render(WithSibling, {
 				partID: 'part-id',
@@ -390,7 +416,7 @@ describe('CustomControl', () => {
 			renderSubject({ error })
 
 			expect(within(screen.getByRole('alert')).getByText('Host failure')).toBeInTheDocument()
-			expect(screen.getByRole('button', { name: 'No errors' })).toBeInTheDocument()
+			expect(screen.getByRole('button', { name: 'Custom control: No errors' })).toBeInTheDocument()
 		})
 	})
 })

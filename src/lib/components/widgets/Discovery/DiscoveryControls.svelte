@@ -1,19 +1,19 @@
 <!--
 @component
-Lists the configs the discovery service found, using `discoverResources`, grouped by name with a picker for the variants of one resource. It reads on demand: the refresh row starts paused with Resume and Refresh buttons, and offers the rate picker once resumed. Each result has buttons to copy its resource config or its attributes. It is a read, so it joins no conflict group. It takes `onaddcomponent`, which adds an Add to config button that receives the chosen config, and `componentPreview`, a snippet that draws a preview of the chosen variant. The preview needs the service to implement a `preview` DoCommand.
+Lists the configs the discovery service found, using `discoverResources`, grouped by name with a picker for the variants of one resource. It reads on demand: the refresh row starts paused with Resume and Refresh buttons, and offers the rate picker once resumed. Each result has buttons to copy its resource config or its attributes. Once there are results, Copy all configs on the refresh row copies the chosen variant's config of every result as one JSON array. It is a read, so it joins no conflict group. It takes `onaddcomponent`, which adds an Add to config button that receives the chosen config, and `componentPreview`, a snippet that draws a preview of the chosen variant. The preview needs the service to implement a `preview` DoCommand.
 -->
 <script lang="ts">
-	import { Progress } from '@viamrobotics/prime-ui'
 	import { appRobotApi, DiscoveryClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import CopyButton from '#lib/components/CopyButton.svelte'
 	import {
 		createRefetchIntervalStore,
 		RefetchIntervals,
 	} from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
-	import { useSectionErrors } from '#lib/components/Section/index.js'
+	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import { SvelteMap } from 'svelte/reactivity'
 
 	import type { ComponentPreviewSnippet } from './component-preview'
@@ -21,6 +21,7 @@ Lists the configs the discovery service found, using `discoverResources`, groupe
 	import ComponentPreviewFrame from './ComponentPreviewFrame.svelte'
 	import DiscoveredResourceBlock from './DiscoveredResourceBlock.svelte'
 	import { type DiscoveredResource, groupDiscoveries } from './group-discoveries'
+	import { formatJson, toResourceJson } from './serialize-config'
 
 	interface Props {
 		partID: string
@@ -87,6 +88,15 @@ Lists the configs the discovery service found, using `discoverResources`, groupe
 		if (variant !== undefined) pickedVariants.set(key, variant.name)
 	}
 
+	const allConfigsJson = $derived(
+		formatJson(
+			keyedResources.flatMap(({ resource, key }) => {
+				const variant = resource.variants[selectedIndex(resource, key)]
+				return variant === undefined ? [] : [toResourceJson(variant)]
+			})
+		)
+	)
+
 	// A pick belongs to one discovery service, so it does not carry to another.
 	$effect.pre(() => {
 		void partID
@@ -127,39 +137,47 @@ Lists the configs the discovery service found, using `discoverResources`, groupe
 				class="min-w-0 flex-col gap-2"
 				{sectionErrors}
 			>
-				<RefetchController
-					{refetchInterval}
-					queries={[discoveryQuery]}
-				/>
-
-				{#if discoveryQuery.isFetching}
-					<Progress label="Discovering resources" />
-				{/if}
-
-				{#if isNoneFound}
-					<p class="text-subtle-2 text-xs">No resources discovered</p>
-				{/if}
-
-				{#if resources.length > 0}
-					<div
-						class={['grid min-w-0 grid-cols-1 gap-2', resources.length > 1 && '@2xl:grid-cols-2']}
-					>
-						{#each keyedResources as { resource, key } (key)}
-							<DiscoveredResourceBlock
-								{resource}
-								bind:selectedIndex={
-									() => selectedIndex(resource, key),
-									(index) => {
-										selectVariant(resource, key, index)
-									}
-								}
-								preview={componentPreview ? preview : undefined}
-								oncopy={copy}
-								{onaddcomponent}
+				<Section.Body isLoading={discoveryQuery.isFetching}>
+					<div class="flex items-center gap-2">
+						<div class="min-w-0 flex-1">
+							<RefetchController
+								{refetchInterval}
+								queries={[discoveryQuery]}
 							/>
-						{/each}
+						</div>
+						{#if resources.length > 0}
+							<CopyButton
+								data={allConfigsJson}
+								ariaLabel="Copy all configs"
+							/>
+						{/if}
 					</div>
-				{/if}
+
+					{#if isNoneFound}
+						<p class="text-subtle-2 text-xs">No resources discovered</p>
+					{/if}
+
+					{#if resources.length > 0}
+						<div
+							class={['grid min-w-0 grid-cols-1 gap-2', resources.length > 1 && '@2xl:grid-cols-2']}
+						>
+							{#each keyedResources as { resource, key } (key)}
+								<DiscoveredResourceBlock
+									{resource}
+									bind:selectedIndex={
+										() => selectedIndex(resource, key),
+										(index) => {
+											selectVariant(resource, key, index)
+										}
+									}
+									preview={componentPreview ? preview : undefined}
+									oncopy={copy}
+									{onaddcomponent}
+								/>
+							{/each}
+						</div>
+					{/if}
+				</Section.Body>
 			</ControlSection>
 		</div>
 	{/snippet}

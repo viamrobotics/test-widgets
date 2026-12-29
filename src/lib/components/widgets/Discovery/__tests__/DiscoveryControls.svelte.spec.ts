@@ -388,7 +388,7 @@ describe('DiscoveryControls', () => {
 
 		render(Pane)
 
-		expect(screen.getByRole('progressbar', { name: 'Discovering resources' })).toBeInTheDocument()
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
 	})
 
 	it('sets no aria-busy on the bar', () => {
@@ -396,9 +396,7 @@ describe('DiscoveryControls', () => {
 
 		render(Pane)
 
-		expect(screen.getByRole('progressbar', { name: 'Discovering resources' })).not.toHaveAttribute(
-			'aria-busy'
-		)
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).not.toHaveAttribute('aria-busy')
 	})
 
 	it('draws no blocks on the first run', () => {
@@ -414,8 +412,57 @@ describe('DiscoveryControls', () => {
 
 		render(Pane)
 
-		expect(screen.getByRole('progressbar', { name: 'Discovering resources' })).toBeInTheDocument()
+		expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument()
 		expect(blockNames()).toEqual(['fake1', 'fake2'])
+	})
+
+	it('keeps the refresh row and the first block in place when a later run ends', async () => {
+		stageQuery(DiscoveryClient, 'discoverResources', { data: fakeServices, refetching: true })
+		render(Pane)
+		await settleLayout()
+		function tops() {
+			return [
+				screen.getByRole('button', { name: 'Resume' }).getBoundingClientRect().top,
+				block('fake1').getBoundingClientRect().top,
+			]
+		}
+
+		await expect.poll(() => screen.queryByRole('progressbar')).toBeInTheDocument()
+		const during = tops()
+
+		stageDiscovery(fakeServices)
+		await tick()
+
+		expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+		expect(tops()).toEqual(during)
+	})
+
+	it('copies the chosen variant of every result as one array, following a pick', async () => {
+		stageDiscovery([...webcamModes, ...fakeServices])
+		const writeText = stubClipboard()
+		render(Pane)
+		await pickToggle(block('IntegratedCamera'), 'width_px', '1280')
+
+		await userEvent.click(screen.getByRole('button', { name: 'Copy all configs' }))
+
+		expect(lastCopied(writeText)).toEqual([
+			{ name: 'fake1', api: 'rdk:component:motor', model: 'viam:motor:fake', attributes: {} },
+			{ name: 'fake2', api: 'rdk:component:sensor', model: 'viam:motor:fake', attributes: {} },
+			{
+				name: 'IntegratedCamera-1',
+				api: cameraApi,
+				model: 'viam:camera:webcam',
+				attributes: { video_path: 'video0', width_px: 1280, height_px: 720, frame_rate: 30 },
+			},
+		])
+	})
+
+	it('offers no Copy all configs without results', () => {
+		stageDiscovery([])
+
+		render(Pane)
+
+		expect(screen.queryByRole('button', { name: 'Copy all configs' })).not.toBeInTheDocument()
 	})
 
 	it('sends a failed discovery to the indicator', () => {
@@ -655,6 +702,20 @@ describe('DiscoveryControls', () => {
 		).toBeInTheDocument()
 
 		expect(within(block('fake1')).getByText('fake1: loading')).toBeInTheDocument()
+	})
+
+	it('keeps the preview in place when its bar goes', async () => {
+		stageDiscovery(fakeServices.slice(0, 1))
+		stageQuery(DiscoveryClient, 'doCommand', {})
+		render(Pane, { props: { withPreview: true } })
+		await settleLayout()
+		const during = screen.getByText('fake1: loading').getBoundingClientRect().top
+
+		stagePreview({ preview: 'preview-a' })
+		await tick()
+
+		expect(screen.queryByRole('progressbar', { name: 'Loading preview' })).not.toBeInTheDocument()
+		expect(screen.getByText('fake1: preview-a').getBoundingClientRect().top).toBe(during)
 	})
 
 	it('reloads the preview through the preview DoCommand when the pick changes', async () => {
