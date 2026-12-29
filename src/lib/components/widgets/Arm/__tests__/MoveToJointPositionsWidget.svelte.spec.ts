@@ -234,3 +234,20 @@ describe('Arm move-to-joint-positions widget in a 320 px pane', () => {
 		}
 	)
 })
+
+describe('Arm move-to-joint-positions editor layout', () => {
+	it.each([320, 600])('ends Move arm where the sliders end at %i px', async (width) => {
+		stageSixJoints()
+		await renderInPane(Subject, { resourceName: 'test-arm', width })
+
+		await switchToJointPositions()
+
+		// The reset button keeps its box while hidden, 4 px past the slider it belongs to.
+		const reset = screen.getByLabelText(/^Reset joint 0 to/u)
+		const move = screen.getByRole('button', { name: /move arm/iu })
+		expect(move.getBoundingClientRect().right).toBeCloseTo(
+			reset.getBoundingClientRect().left - 4,
+			0
+		)
+	})
+})

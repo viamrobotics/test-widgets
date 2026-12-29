@@ -18,6 +18,7 @@
 		useRobotClient,
 	} from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
 
@@ -64,6 +65,8 @@
 
 	let userChoice = $state<MoveControlMode>()
 	let userServiceChoice = $state<string>()
+	let hasFailed = $state(false)
+	const statusText = $derived(hasFailed ? 'Move failed' : '')
 
 	const motionServiceNames = $derived(
 		motionServices.current
@@ -149,20 +152,29 @@
 		return moveToPosMutation.mutateAsync([position])
 	}
 
+	async function sendGuardedMove(position: Pose) {
+		const outcome = await motionGuard.run(() => {
+			hasFailed = false
+			return sendMove(position)
+		})
+
+		if (outcome === 'failed') hasFailed = true
+	}
+
 	function moveToPosition(position: Pose) {
-		void motionGuard.run(() => sendMove(position))
+		void sendGuardedMove(position)
 	}
 </script>
 
 <ApiSection
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	method="MoveToPosition"
 	api={ResourceTriplets.Arm}
 	queries={[frameSystemQuery, activeQuery]}
 	mutations={[activeMutation]}
 >
 	{#if motionAvailable || showServiceSelect}
-		<div class="field-grid gap-y-3">
+		<div class="field-grid gap-y-2">
 			{#if motionAvailable}
 				<ToggleButtons
 					bind:value={
@@ -209,10 +221,12 @@
 		</div>
 	{/if}
 	{#if frameSystem !== undefined}
-		<!-- The compact banner holds one line at card width. The no-frame case names the arm, so it takes the stacked layout. -->
+		<!-- A banner with only a description stays compact, though its text may wrap at card width. The no-frame case names the arm, so it takes the stacked layout. -->
 		<Banner variant={mode === 'motion' ? 'info' : 'danger'}>
 			{#if mode === 'motion'}
-				<Banner.Description>Motion planning avoids obstacles.</Banner.Description>
+				<Banner.Description>
+					Movement goes through motion planning and attempts to avoid obstacles.
+				</Banner.Description>
 			{:else if hasMotionService && !motionAvailable}
 				<Banner.Title>No obstacle avoidance</Banner.Title>
 				<Banner.Description>
@@ -234,4 +248,8 @@
 			/>
 		{/if}
 	{/key}
+	<StatusLine
+		text={statusText}
+		isFailure={hasFailed}
+	/>
 </ApiSection>

@@ -91,7 +91,7 @@ describe('Arm SetManualModeWidget', () => {
 
 			await fireEvent.input(enabledForField(), { target: { value: '-5' } })
 
-			expect(screen.getByText(NEGATIVE_HINT)).toBeVisible()
+			expect(screen.getByRole('alert')).toHaveTextContent(NEGATIVE_HINT)
 			expect(enabledForField()).toHaveAccessibleDescription(expect.stringContaining(NEGATIVE_HINT))
 		})
 
@@ -327,7 +327,7 @@ describe('Arm SetManualModeWidget in a 320 px pane', () => {
 		const { pane, root } = await renderInPane(Subject)
 		await fireEvent.input(enabledForField(), { target: { value: '-5' } })
 
-		expect(screen.getByText(NEGATIVE_HINT)).toBeVisible()
+		expect(screen.getByRole('alert')).toHaveTextContent(NEGATIVE_HINT)
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})

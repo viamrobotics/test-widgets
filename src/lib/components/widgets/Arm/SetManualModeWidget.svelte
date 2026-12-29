@@ -15,7 +15,7 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { Checkbox, NumberField } from '@viamrobotics/prime-controls'
-	import { Hint, Icon } from '@viamrobotics/prime-ui'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { ArmClient } from '@viamrobotics/sdk'
 	import {
 		createResourceClient,
@@ -23,6 +23,7 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
@@ -40,7 +41,6 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 	const { partID, resourceName }: Props = $props()
 
 	const enabledForId = $props.id()
-	const enabledForHintId = `${enabledForId}-hint`
 	const unsupportedHintId = `${enabledForId}-unsupported`
 	const loadingReasonId = `${enabledForId}-loading`
 
@@ -91,12 +91,10 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 		return undefined
 	})
 
-	// The two visible hints already say their reason, so HeldBack draws no hidden copy for them.
-	const shownReasonId = $derived.by(() => {
-		if (blockedReason === MANUAL_MODE_UNSUPPORTED_HINT) return unsupportedHintId
-		if (blockedReason === ENABLED_FOR_HINT) return enabledForHintId
-		return undefined
-	})
+	// The visible hint already says its reason, so HeldBack draws no hidden copy for it.
+	const shownReasonId = $derived(
+		blockedReason === MANUAL_MODE_UNSUPPORTED_HINT ? unsupportedHintId : undefined
+	)
 
 	async function sendManualMode() {
 		if (blockedReason !== undefined) return
@@ -138,27 +136,27 @@ Sets manual mode with `setManualMode`, from a checkbox for the mode and a field 
 		>
 			Enabled for
 		</span>
-		<NumberField
-			bind:value={enabledForSeconds}
-			aria-labelledby={enabledForId}
+		<FieldMessage
 			class="min-w-16 flex-1"
-			suffix="s"
-			min={MIN_ENABLED_FOR_SECONDS}
+			message={isEnabledForValid ? undefined : ENABLED_FOR_HINT}
 			state={isEnabledForValid ? undefined : 'error'}
-			readonly={fieldHeldBackReason !== undefined}
-			clearable
-			aria-disabled={fieldAriaDisabled}
-			aria-describedby={fieldReasonId ?? (isEnabledForValid ? undefined : enabledForHintId)}
-		/>
-	</div>
-	{#if !isEnabledForValid}
-		<Hint
-			id={enabledForHintId}
-			state="error"
 		>
-			{ENABLED_FOR_HINT}
-		</Hint>
-	{/if}
+			{#snippet children(message)}
+				<NumberField
+					bind:value={enabledForSeconds}
+					aria-labelledby={enabledForId}
+					class="w-full"
+					suffix="s"
+					min={MIN_ENABLED_FOR_SECONDS}
+					state={isEnabledForValid ? undefined : 'error'}
+					readonly={fieldHeldBackReason !== undefined}
+					clearable
+					aria-disabled={fieldAriaDisabled}
+					aria-describedby={fieldReasonId ?? message['aria-describedby']}
+				/>
+			{/snippet}
+		</FieldMessage>
+	</div>
 {/snippet}
 
 <ApiSection

@@ -27,10 +27,15 @@ vi.mock(
 
 describe('Arm GetProperties widget', () => {
 	it.each([
-		{ manual: true, cartesian: false, manualText: 'Yes', cartesianText: 'No' },
-		{ manual: false, cartesian: true, manualText: 'No', cartesianText: 'Yes' },
-		{ manual: true, cartesian: true, manualText: 'Yes', cartesianText: 'Yes' },
-		{ manual: false, cartesian: false, manualText: 'No', cartesianText: 'No' },
+		{ manual: true, cartesian: false, manualText: 'Supported', cartesianText: 'Not supported' },
+		{ manual: false, cartesian: true, manualText: 'Not supported', cartesianText: 'Supported' },
+		{ manual: true, cartesian: true, manualText: 'Supported', cartesianText: 'Supported' },
+		{
+			manual: false,
+			cartesian: false,
+			manualText: 'Not supported',
+			cartesianText: 'Not supported',
+		},
 	])(
 		'draws Manual mode $manualText and Cartesian commands $cartesianText for flags $manual and $cartesian',
 		({ manual, cartesian, manualText, cartesianText }) => {

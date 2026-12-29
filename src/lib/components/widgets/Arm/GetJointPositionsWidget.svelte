@@ -42,9 +42,7 @@ Shows the angle of each joint, read with `getJointPositions`. It joins no confli
 	api={ResourceTriplets.Arm}
 	queries={[query]}
 >
-	{#if query.data}
-		<GetJointPositions positions={query.data.values} />
-	{/if}
+	<GetJointPositions positions={query.data?.values ?? []} />
 	<div class="mt-auto">
 		<RefetchController
 			{refetchInterval}

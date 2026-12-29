@@ -184,7 +184,13 @@
 	</div>
 </div>
 
-<div class="flex items-center gap-2">
+<!-- The right padding is the reset column, so the button ends where the sliders do. -->
+<div class="flex items-center justify-end gap-2 pr-7">
+	<span role="status">
+		{#if isMoving}
+			<span class="badge badge-success">Arm is moving</span>
+		{/if}
+	</span>
 	<HeldBack reason={movingReason}>
 		{#snippet children(heldBack)}
 			<button
@@ -201,11 +207,6 @@
 			</button>
 		{/snippet}
 	</HeldBack>
-	<span role="status">
-		{#if isMoving}
-			<span class="badge badge-success">Arm is moving</span>
-		{/if}
-	</span>
 </div>
 <StatusLine
 	text={statusText}

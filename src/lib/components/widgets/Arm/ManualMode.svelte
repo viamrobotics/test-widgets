@@ -10,6 +10,7 @@
 <script lang="ts">
 	import { NumberField } from '@viamrobotics/prime-controls'
 	import { Hint } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	import { MANUAL_MODE_BUSY_REASON } from './arm-widget-reasons'
@@ -26,8 +27,6 @@
 	const { isManualMode, isPending, setManualMode }: Props = $props()
 
 	const instanceId = $props.id()
-	const enabledForHintId = `${instanceId}-enabled-for`
-	const enableAfterHintId = `${instanceId}-enable-after`
 	const noTimeLimitHintId = `${instanceId}-no-time-limit`
 
 	const countdown = useCountdown(() => {
@@ -62,10 +61,6 @@
 	let enableAfter = $state<number | undefined>(5)
 	let lastAction = $state<'enter' | 'exit' | undefined>()
 
-	const enabledForDescribedBy = $derived(
-		enabledForField.isOutOfRange ? `${noTimeLimitHintId} ${enabledForHintId}` : noTimeLimitHintId
-	)
-
 	const isEntering = $derived(countdown.isCounting || (isPending && lastAction === 'enter'))
 	const isExiting = $derived(isPending && lastAction === 'exit')
 	const pendingAnnouncement = $derived.by(() => {
@@ -84,6 +79,11 @@
 	})
 
 	const exitReason = $derived(isPending ? MANUAL_MODE_BUSY_REASON : undefined)
+
+	// The note about 0 s stays in the description beside a message.
+	function enabledForDescribedBy(messageId: string | undefined) {
+		return messageId === undefined ? noTimeLimitHintId : `${noTimeLimitHintId} ${messageId}`
+	}
 
 	function enter() {
 		if (enterReason !== undefined) return
@@ -170,46 +170,46 @@
 			role="group"
 		>
 			<span>Enable for</span>
-			<NumberField
-				aria-label="Enable for, seconds"
+			<FieldMessage
 				class="min-w-16 flex-1 @[584px]:w-20 @[584px]:flex-none"
-				suffix="s"
-				min={enabledForField.min}
-				max={enabledForField.max}
+				message={enabledForField.isOutOfRange ? RANGE_HINT : undefined}
 				state={enabledForField.state}
-				aria-describedby={enabledForDescribedBy}
-				{...enabledForField.attributes}
-				bind:value={enabledForField.getValue, enabledForField.setValue}
-			/>
+			>
+				{#snippet children(message)}
+					<NumberField
+						aria-label="Enable for, seconds"
+						class="w-full"
+						suffix="s"
+						min={enabledForField.min}
+						max={enabledForField.max}
+						state={enabledForField.state}
+						aria-describedby={enabledForDescribedBy(message['aria-describedby'])}
+						{...enabledForField.attributes}
+						bind:value={enabledForField.getValue, enabledForField.setValue}
+					/>
+				{/snippet}
+			</FieldMessage>
 			<span>after</span>
-			<NumberField
-				aria-label="Enable after, seconds"
+			<FieldMessage
 				class="min-w-16 flex-1 @[584px]:w-20 @[584px]:flex-none"
-				suffix="s"
-				min={enableAfterField.min}
-				max={enableAfterField.max}
+				message={enableAfterField.isOutOfRange ? RANGE_HINT : undefined}
 				state={enableAfterField.state}
-				aria-describedby={enableAfterField.isOutOfRange ? enableAfterHintId : undefined}
-				{...enableAfterField.attributes}
-				bind:value={enableAfterField.getValue, enableAfterField.setValue}
-			/>
+			>
+				{#snippet children(message)}
+					<NumberField
+						aria-label="Enable after, seconds"
+						class="w-full"
+						suffix="s"
+						min={enableAfterField.min}
+						max={enableAfterField.max}
+						state={enableAfterField.state}
+						{...message}
+						{...enableAfterField.attributes}
+						bind:value={enableAfterField.getValue, enableAfterField.setValue}
+					/>
+				{/snippet}
+			</FieldMessage>
 		</div>
 	</div>
 	<Hint id={noTimeLimitHintId}>Enable for 0 s means no time limit.</Hint>
-	{#if enabledForField.isOutOfRange}
-		<Hint
-			id={enabledForHintId}
-			state="error"
-		>
-			Enable for: {RANGE_HINT}
-		</Hint>
-	{/if}
-	{#if enableAfterField.isOutOfRange}
-		<Hint
-			id={enableAfterHintId}
-			state="error"
-		>
-			Enable after: {RANGE_HINT}
-		</Hint>
-	{/if}
 </div>

@@ -78,7 +78,7 @@
 	}
 </script>
 
-<div class="flex min-w-0 flex-col gap-3">
+<div class="flex min-w-0 flex-col gap-2">
 	<PoseEditor
 		pose={desiredPosition}
 		fieldStatus={(key) => ({
@@ -125,7 +125,12 @@
 			</button>
 		</div>
 	</div>
-	<div class="mt-auto flex items-center gap-2">
+	<div class="mt-auto flex items-center justify-end gap-2">
+		<span role="status">
+			{#if isMoving}
+				<span class="badge badge-success">Arm is moving</span>
+			{/if}
+		</span>
 		<HeldBack reason={movingReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -142,10 +147,5 @@
 				</button>
 			{/snippet}
 		</HeldBack>
-		<span role="status">
-			{#if isMoving}
-				<span class="badge badge-success">Arm is moving</span>
-			{/if}
-		</span>
 	</div>
 </div>

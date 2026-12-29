@@ -215,7 +215,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getEndPosition: {
 				component: Arm.GetEndPosition,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
 			},
 			isMoving: {
 				component: Arm.IsMoving,

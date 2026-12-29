@@ -6,8 +6,8 @@ Shows the end effector pose in the arm's own frame, read with `getEndPosition`. 
 	import { ArmClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import AxisReadout from '#lib/components/AxisReadout.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
-	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { formatNumeric } from '#lib/format.js'
@@ -20,7 +20,9 @@ Shows the end effector pose in the arm's own frame, read with `getEndPosition`. 
 
 	const { partID, resourceName }: Props = $props()
 
-	const labelId = $props.id()
+	const instanceId = $props.id()
+	const positionLabelId = `${instanceId}-position`
+	const orientationLabelId = `${instanceId}-orientation`
 
 	const client = createResourceClient(
 		ArmClient,
@@ -40,14 +42,20 @@ Shows the end effector pose in the arm's own frame, read with `getEndPosition`. 
 
 	const pose = $derived(query.data)
 
-	const readouts = $derived([
-		{ label: 'X', value: pose?.x, suffix: 'mm' },
-		{ label: 'Y', value: pose?.y, suffix: 'mm' },
-		{ label: 'Z', value: pose?.z, suffix: 'mm' },
-		{ label: 'OX', value: pose?.oX },
-		{ label: 'OY', value: pose?.oY },
-		{ label: 'OZ', value: pose?.oZ },
-		{ label: 'Theta', value: pose?.theta, suffix: '°' },
+	function formatOrUndefined(value: number | undefined) {
+		return value === undefined ? undefined : formatNumeric(value)
+	}
+
+	const positionCells = $derived([
+		{ label: 'X', value: formatOrUndefined(pose?.x) },
+		{ label: 'Y', value: formatOrUndefined(pose?.y) },
+		{ label: 'Z', value: formatOrUndefined(pose?.z) },
+	])
+
+	const orientationCells = $derived([
+		{ label: 'OX', value: formatOrUndefined(pose?.oX) },
+		{ label: 'OY', value: formatOrUndefined(pose?.oY) },
+		{ label: 'OZ', value: formatOrUndefined(pose?.oZ) },
 	])
 
 	const copyData = $derived(
@@ -71,31 +79,61 @@ Shows the end effector pose in the arm's own frame, read with `getEndPosition`. 
 	api={ResourceTriplets.Arm}
 	queries={[query]}
 >
-	<div class="flex min-w-0 flex-col gap-3">
-		<div class="flex items-center gap-1">
-			<span
-				id={labelId}
-				class="control-label min-w-0 flex-1 truncate"
+	<div class="flex min-w-0 flex-col gap-2">
+		<div class="flex min-w-0 flex-col gap-1">
+			<!-- The height of the copy button, so the first read moves nothing when it arrives. -->
+			<div class="flex h-6 items-center gap-1">
+				<span
+					id={positionLabelId}
+					class="control-label min-w-0 flex-1 truncate"
+				>
+					Position, mm
+				</span>
+				{#if pose}
+					<CopyButton data={copyData} />
+				{/if}
+			</div>
+			<div
+				aria-labelledby={positionLabelId}
+				class="grid grid-cols-3 gap-1"
+				role="group"
 			>
-				Current Position
-			</span>
-			{#if pose}
-				<CopyButton data={copyData} />
-			{/if}
+				{#each positionCells as cell (cell.label)}
+					<AxisReadout
+						label={cell.label}
+						value={cell.value}
+					/>
+				{/each}
+			</div>
 		</div>
 
-		<div
-			aria-labelledby={labelId}
-			class="flex flex-col gap-1"
-			role="group"
-		>
-			{#each readouts as readout (readout.label)}
-				<ReadoutRow
-					label={readout.label}
-					value={readout.value === undefined ? undefined : formatNumeric(readout.value)}
-					suffix={readout.suffix}
-				/>
-			{/each}
+		<div class="@container flex min-w-0 flex-col gap-1">
+			<span
+				id={orientationLabelId}
+				class="control-label"
+			>
+				Orientation
+			</span>
+			<!-- Theta takes its own row until it fits beside the others with "-179.99 °". -->
+			<div
+				aria-labelledby={orientationLabelId}
+				class="grid grid-cols-3 gap-1 @min-[21.5rem]:grid-cols-[1fr_1fr_1fr_1.25fr]"
+				role="group"
+			>
+				{#each orientationCells as cell (cell.label)}
+					<AxisReadout
+						label={cell.label}
+						value={cell.value}
+					/>
+				{/each}
+				<div class="col-span-3 grid @min-[21.5rem]:col-span-1">
+					<AxisReadout
+						label="θ"
+						value={formatOrUndefined(pose?.theta)}
+						suffix="°"
+					/>
+				</div>
+			</div>
 		</div>
 	</div>
 	<div class="mt-auto">

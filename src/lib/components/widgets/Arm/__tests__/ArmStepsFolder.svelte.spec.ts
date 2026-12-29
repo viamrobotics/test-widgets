@@ -64,7 +64,7 @@ describe('ArmStepsFolder', () => {
 			key: 'positionMillimeters',
 			min: 1,
 			max: 100,
-			hint: 'Position step: enter 1 to 100 mm.',
+			hint: 'Enter 1 to 100 mm.',
 		},
 		{
 			field: 'orientation',
@@ -72,7 +72,7 @@ describe('ArmStepsFolder', () => {
 			key: 'orientationDegrees',
 			min: 1,
 			max: 45,
-			hint: 'Orientation step: enter 1 to 45 °.',
+			hint: 'Enter 1 to 45°.',
 		},
 		{
 			field: 'joint',
@@ -80,7 +80,7 @@ describe('ArmStepsFolder', () => {
 			key: 'jointDegrees',
 			min: 1,
 			max: 45,
-			hint: 'Joint step: enter 1 to 45 °.',
+			hint: 'Enter 1 to 45°.',
 		},
 	] as const)('the $label field', ({ field, label, key, min, max, hint }) => {
 		it('has its range', async () => {
@@ -119,7 +119,7 @@ describe('ArmStepsFolder', () => {
 				await typeValue(label, typed)
 
 				expect(stepInput(label)).toHaveAttribute('aria-invalid', 'true')
-				expect(screen.getByText(hint)).toBeVisible()
+				expect(screen.getByRole('alert')).toHaveTextContent(hint)
 				expect(stepInput(label)).toHaveAccessibleDescription(expect.stringContaining(hint))
 			}
 		)

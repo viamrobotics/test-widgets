@@ -19,9 +19,14 @@
 	)
 
 	const copyData = $derived(`[${displayPositions.join(', ')}]`)
+
+	// With no value yet, the first joint's row is already in place and the rest appear under it.
+	const rows = $derived(
+		displayPositions.length > 0 ? displayPositions.map((pos) => formatNumeric(pos)) : [undefined]
+	)
 </script>
 
-<div class="flex min-w-0 flex-col gap-3">
+<div class="flex min-w-0 flex-col gap-2">
 	<div class="flex items-center gap-1">
 		<span
 			id={labelId}
@@ -30,19 +35,24 @@
 			Current Positions
 		</span>
 		<AngleUnitToggle bind:useRadians />
-		<CopyButton data={copyData} />
+		<!-- Keeps the button's box while there is nothing to copy, so the toggle never moves. -->
+		<span class="flex size-6 shrink-0">
+			{#if positions.length > 0}
+				<CopyButton data={copyData} />
+			{/if}
+		</span>
 	</div>
 
 	<div
 		aria-labelledby={labelId}
-		class="flex flex-col gap-1"
+		class="field-grid gap-y-1"
 		role="group"
 	>
 		<!-- joint ids are just the index in the list of values, we need to use index for the key -->
-		{#each displayPositions as pos, index (index)}
+		{#each rows as value, index (index)}
 			<ReadoutRow
 				label="Joint {index}"
-				value={formatNumeric(pos)}
+				{value}
 				suffix={useRadians ? 'rad' : '°'}
 			/>
 		{/each}

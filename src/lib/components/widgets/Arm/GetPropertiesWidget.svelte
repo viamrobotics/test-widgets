@@ -28,14 +28,14 @@ Shows what the arm supports, read with `getProperties`, such as manual mode and 
 	const query = createResourceQuery(client, 'getProperties', { refetchInterval: false })
 	useRetryUntilRead(query)
 
-	function yesNo(supported: boolean | undefined) {
+	function supportText(supported: boolean | undefined) {
 		if (supported === undefined) return undefined
-		return supported ? 'Yes' : 'No'
+		return supported ? 'Supported' : 'Not supported'
 	}
 
 	const rows = $derived([
-		{ label: 'Manual mode', text: yesNo(query.data?.supportManualMode) },
-		{ label: 'Cartesian commands', text: yesNo(query.data?.supportCartesianCommands) },
+		{ label: 'Manual mode', text: supportText(query.data?.supportManualMode) },
+		{ label: 'Cartesian commands', text: supportText(query.data?.supportCartesianCommands) },
 	])
 </script>
 
@@ -53,7 +53,7 @@ Shows what the arm supports, read with `getProperties`, such as manual mode and 
 	{/snippet}
 	<div
 		aria-label="Properties"
-		class="flex flex-col gap-1"
+		class="field-grid gap-y-1"
 		role="group"
 	>
 		{#each rows as row (row.label)}

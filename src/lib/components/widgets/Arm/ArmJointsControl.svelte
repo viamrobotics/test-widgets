@@ -67,6 +67,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 
 	const instanceId = $props.id()
 	const manualModeHintId = `${instanceId}-manual-mode`
+	const holdWordsId = `${instanceId}-hold-words`
 
 	const {
 		motion: motionGuard,
@@ -101,6 +102,8 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 
 	let jogFailure = $state<Error | undefined>()
 	let pressedControl = $state.raw<HeldControl | undefined>()
+	// The status line speaks for the newest action, so a failure of the other kind is out of date.
+	let newestAction = $state<'hold' | 'jog'>()
 
 	const motionServiceName = $derived(
 		moveMotionServiceName(
@@ -187,9 +190,16 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 		return { text: hasFailed ? 'Move failed' : '', isFailure: hasFailed }
 	})
 
-	const status = $derived(
-		heldControl === undefined ? jogStatus : { text: movingText(heldControl), isFailure: false }
-	)
+	const holdStatus = $derived.by(() => {
+		if (heldControl !== undefined) return { text: movingText(heldControl), isFailure: false }
+		if (pressedControl === undefined || hold.failure === undefined) {
+			return { text: '', isFailure: false }
+		}
+
+		return { text: `${controlLabel(pressedControl)} failed`, isFailure: true }
+	})
+
+	const status = $derived(newestAction === 'hold' ? holdStatus : jogStatus)
 
 	// Why the joint rows are held back, when a hint below says so. Otherwise the row says the move is busy.
 	const jogBlockedReason = $derived.by(() => {
@@ -231,8 +241,17 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 		return value.toFixed(READOUT_DECIMALS)
 	}
 
+	function controlLabel(control: HeldControl) {
+		return control.kind === 'zero' ? ZERO_LABEL : HOME_LABEL
+	}
+
 	function movingText(control: HeldControl) {
-		return `Moving to ${control.kind === 'zero' ? ZERO_LABEL : HOME_LABEL}`
+		return `Moving to ${controlLabel(control)}`
+	}
+
+	// The hold words stay in the description beside a reason, so a held-back button still says how to hold it.
+	function describedBy(reasonId: string | undefined) {
+		return reasonId === undefined ? holdWordsId : `${holdWordsId} ${reasonId}`
 	}
 
 	function connectedMotionClient() {
@@ -307,6 +326,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 		}
 
 		const step = direction === 'decrease' ? -steps.jointDegrees : steps.jointDegrees
+		newestAction = 'jog'
 		queue.beginHold(joint, step, rangeFor(joint))
 	}
 
@@ -315,6 +335,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 			return
 		}
 
+		newestAction = 'jog'
 		queue.seek(joint, target, rangeFor(joint))
 	}
 
@@ -326,6 +347,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 
 		if (hold.press(jointGoalDriver(goal, pose))) {
 			pressedControl = control
+			newestAction = 'hold'
 		}
 	}
 
@@ -375,6 +397,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 				class="button button-compact touch-none"
 				type="button"
 				{...heldBack}
+				aria-describedby={describedBy(heldBack['aria-describedby'])}
 				{@attach pressAndHold({
 					onPress: () => {
 						if (goalReason(kind) === undefined) pressGoal({ kind }, goal())
@@ -435,11 +458,19 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 							/>
 						{/each}
 					</div>
-					<div class="flex flex-wrap items-center gap-1.5">
+					<div class="flex flex-wrap items-center gap-2">
+						<span
+							id={holdWordsId}
+							class="text-subtle-2 text-xs"
+						>
+							Hold to move to
+						</span>
 						{@render goalButton('zero', ZERO_LABEL, zeroGoal)}
 						{#if armHome.jointDegrees !== undefined}
 							{@render goalButton('home', HOME_LABEL, () => armHome.jointDegrees)}
 						{/if}
+					</div>
+					<div class="flex">
 						<HeldBack reason={setHomeReason}>
 							{#snippet children(heldBack)}
 								<button
@@ -454,7 +485,6 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 								</button>
 							{/snippet}
 						</HeldBack>
-						<span class="text-subtle-2 text-xs">Press and hold</span>
 					</div>
 				</div>
 				{#if isManualMode}
