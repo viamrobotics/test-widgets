@@ -61,7 +61,7 @@
 		id={holdHintId}
 		class="text-subtle-2 text-xs"
 	>
-		Hold to spin
+		Hold to move
 	</p>
 	<HeldBack reason={forwardReason}>
 		{#snippet children(heldBack)}

@@ -76,7 +76,7 @@ describe('Motor HoldDirectionButtons', () => {
 			renderSubject()
 
 			expect(find()).not.toBeDisabled()
-			expect(find()).toHaveAccessibleDescription('Hold to spin')
+			expect(find()).toHaveAccessibleDescription('Hold to move')
 		}
 	)
 
