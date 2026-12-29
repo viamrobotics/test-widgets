@@ -6,10 +6,12 @@ import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
+	holdRefetches,
 	mutationArgs,
 	mutationCall,
 	mutationCalls,
 	queryRequest,
+	refetchCall,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
@@ -17,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../QuickMoveWidget.svelte'
+import Stop from '../StopWidget.svelte'
 
 let user: ReturnType<typeof userEvent.setup>
 
@@ -338,8 +341,8 @@ describe('Gantry QuickMove control', () => {
 
 	it('reads the position again after a step', async () => {
 		renderSubject()
-		const before = queryRequest('getPosition').fetches
 		await tap('+10 mm, Axis 0')
+		const before = queryRequest('getPosition').fetches
 
 		await mutationCall('moveToPosition').resolve()
 
@@ -501,6 +504,71 @@ describe('Gantry QuickMove control', () => {
 			await waitOutDebounce()
 
 			expect(mutationArgs()).toEqual([])
+		})
+	})
+
+	describe('the position read just before a move', () => {
+		async function jogUntilRead() {
+			holdRefetches('getPosition')
+			await tap('+10 mm, Axis 0')
+		}
+
+		it('sends another axis to where it is now, after something else moved it', async () => {
+			renderSubject()
+			await jogUntilRead()
+			expect(mutationArgs()).toEqual([])
+
+			stageQuery(GantryClient, 'getPosition', { data: [11, 200] })
+			await refetchCall('getPosition').resolve()
+			await settle()
+
+			expect(mutationArgs()).toEqual([
+				[
+					[21, 200],
+					[50, 50],
+				],
+			])
+		})
+
+		it('sends nothing when the jogged axis itself moved, and says to jog again', async () => {
+			renderSubject()
+			await jogUntilRead()
+
+			stageQuery(GantryClient, 'getPosition', { data: [150, 22] })
+			await refetchCall('getPosition').resolve()
+			await settle()
+
+			expect(mutationArgs()).toEqual([])
+			await refetchCall('getPosition').resolve()
+			await settle()
+			expect(statusLine()).toHaveTextContent('Axis 0 moved, jog again')
+		})
+
+		it('sends nothing when the read fails', async () => {
+			renderSubject()
+			await jogUntilRead()
+
+			await refetchCall('getPosition').reject(new Error('not responding'))
+			await settle()
+
+			expect(mutationArgs()).toEqual([])
+		})
+
+		it('sends nothing when Stop is pressed during the read', async () => {
+			render(InWidgetsProvider, {
+				props: {
+					component: [Subject, Stop],
+					props: { partID: 'test-part', resourceName: 'test-gantry' },
+				},
+			})
+
+			await jogUntilRead()
+
+			await user.click(screen.getByRole('button', { name: 'Stop' }))
+			await refetchCall('getPosition').resolve()
+			await settle()
+
+			expect(mutationCalls().map((call) => call.method)).toEqual(['stop'])
 		})
 	})
 
