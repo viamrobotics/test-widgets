@@ -84,7 +84,7 @@
 			args = parseMoveArgs(frameName, input)
 		} catch (error) {
 			parseError = toError(error)
-			status = { text: MOVE_FAILED, isFailure: false }
+			status = { text: MOVE_FAILED, isFailure: true }
 			return
 		}
 

@@ -174,7 +174,7 @@
 				<div class="min-w-0 flex-1 @2xl:flex-none">
 					<StatusLine
 						text={statusText}
-						isFailure={!isInputRefused && commandError !== null}
+						isFailure={lastError !== null}
 					/>
 				</div>
 			</div>

@@ -184,7 +184,7 @@ describe('DoCommand', () => {
 		expect(await screen.findByRole('button', { name: ONE_ERROR })).toBeInTheDocument()
 		expect(mutationCalls()).toHaveLength(0)
 		await expect.poll(statusText).toBe('Execute failed')
-		expect(screen.getByTestId('status-line')).not.toHaveClass('text-danger-dark')
+		expect(screen.getByTestId('status-line')).toHaveClass('text-danger-dark')
 	})
 
 	it('leaves valid JSON input unmarked', () => {

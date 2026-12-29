@@ -163,7 +163,7 @@ describe('Motion move form', () => {
 		await user.click(executeButton())
 
 		expect(statusLine()).toHaveTextContent('Move failed')
-		expect(statusLine()).not.toHaveClass('text-danger-dark')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 		expect(mutationCalls()).toHaveLength(0)
 	})
 

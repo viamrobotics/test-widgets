@@ -142,7 +142,7 @@ Runs the task once, using `run`, with the JSON input the reader types. It ignore
 		<div class="min-w-0 flex-1">
 			<StatusLine
 				text={isInputRefused ? 'Run failed' : status.text}
-				isFailure={!isInputRefused && status.isFailure}
+				isFailure={isInputRefused || status.isFailure}
 			/>
 		</div>
 		<HeldBack reason={busyReason}>

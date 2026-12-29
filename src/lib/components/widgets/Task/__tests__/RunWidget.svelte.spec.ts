@@ -138,7 +138,7 @@ describe('Task Run widget', () => {
 
 		expect(mutationCalls()).toHaveLength(0)
 		expect(statusLine()).toHaveTextContent('Run failed')
-		expect(statusLine()).not.toHaveClass('text-danger-dark')
+		expect(statusLine()).toHaveClass('text-danger-dark')
 		expect(screen.getByRole('button', { name: ONE_ERROR })).toBeInTheDocument()
 	})
 
