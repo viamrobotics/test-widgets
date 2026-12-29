@@ -14,8 +14,8 @@ const props = { partID: 'test-part', resourceName: 'test-encoder' }
 const BUSY_REASON = 'Wait for the reset in flight to finish.'
 
 function resetButton(index: number) {
-	const button = screen.getAllByRole('button', { name: 'Reset to zero' })[index]
-	if (button === undefined) throw new Error(`No Reset to zero button at index ${index}`)
+	const button = screen.getAllByRole('button', { name: 'Set as zero' })[index]
+	if (button === undefined) throw new Error(`No Set as zero button at index ${index}`)
 	return button
 }
 
@@ -104,21 +104,21 @@ describe('Encoder widgets sharing one WidgetsProvider', () => {
 
 		await failReset()
 
-		await expect.poll(statusLines).toEqual(['Reset failed', 'Reset failed'])
+		await expect.poll(statusLines).toEqual(['Set as zero failed', 'Set as zero failed'])
 	})
 
-	it('reads Position reset after a failed reset is followed by a success', async () => {
+	it('reads Zero set after a failed reset is followed by a success', async () => {
 		render(InWidgetsProvider, {
 			props: { component: [ResetPosition, ZeroPosition], props },
 		})
 
 		await fireEvent.click(resetButton(0))
 		await failReset()
-		await expect.poll(statusLines).toEqual(['Reset failed', 'Reset failed'])
+		await expect.poll(statusLines).toEqual(['Set as zero failed', 'Set as zero failed'])
 
 		await fireEvent.click(resetButton(0))
 		await mutationCall('resetPosition').resolve()
 
-		await expect.poll(statusLines).toEqual(['Position reset', ''])
+		await expect.poll(statusLines).toEqual(['Zero set', ''])
 	})
 })

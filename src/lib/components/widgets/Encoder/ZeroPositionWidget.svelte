@@ -112,9 +112,9 @@ Shows the live position next to a two-step reset, so a person sees the value the
 	)
 
 	const statusText = $derived.by(() => {
-		if (resetGuard.isBusy) return 'Resetting to zero.'
+		if (resetGuard.isBusy) return 'Setting zero'
 		if (isArmed) return 'Confirm to zero.'
-		if (isResetFailureShown) return 'Reset failed'
+		if (isResetFailureShown) return 'Set as zero failed'
 		return ''
 	})
 </script>
@@ -125,7 +125,7 @@ Shows the live position next to a two-step reset, so a person sees the value the
 		class="min-w-0 grow flex-col gap-2"
 		{sectionErrors}
 	>
-		<!-- Reset to zero needs no read, so the body stays drawn and pressable on the first load. -->
+		<!-- Set as zero needs no read, so the body stays drawn and pressable on the first load. -->
 		<Section.Body
 			isLoading={sectionErrors.isLoading}
 			skeleton
@@ -151,8 +151,8 @@ Shows the live position next to a two-step reset, so a person sees the value the
 						</div>
 						<ConfirmStep
 							bind:isArmed
-							label="Reset to zero"
-							confirmLabel="Confirm reset"
+							label="Set as zero"
+							confirmLabel="Confirm zero"
 							isConfirmRequired
 							blockedReason={busyReason}
 							onconfirm={reset}

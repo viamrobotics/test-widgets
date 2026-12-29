@@ -31,7 +31,7 @@ vi.mock(
 )
 
 describe('Encoder ResetPosition widget', () => {
-	it('calls the resetPosition mutation with no arguments when Reset to zero is pressed', async () => {
+	it('calls the resetPosition mutation with no arguments when Set as zero is pressed', async () => {
 		await startReset()
 
 		expect(mutationCall('resetPosition').args).toEqual([])
@@ -49,7 +49,7 @@ describe('Encoder ResetPosition widget', () => {
 	it('names the reset in the status line while it is in flight', async () => {
 		await startReset()
 
-		expect(statusText()).toBe('Resetting')
+		expect(statusText()).toBe('Setting zero')
 	})
 
 	it('sends no second reset for a press made while one is in flight', async () => {
@@ -63,12 +63,12 @@ describe('Encoder ResetPosition widget', () => {
 	it.each([
 		{
 			settles: 'resolves',
-			text: 'Position reset',
+			text: 'Zero set',
 			settle: () => mutationCall('resetPosition').resolve(),
 		},
 		{
 			settles: 'rejects',
-			text: 'Reset failed',
+			text: 'Set as zero failed',
 			settle: () => mutationCall('resetPosition').reject(new Error('encoder refused to reset')),
 		},
 	])('reads $text in the status line when the reset $settles', async ({ text, settle }) => {
@@ -90,7 +90,7 @@ describe('Encoder ResetPosition widget', () => {
 
 		await settle()
 
-		await expect.poll(statusText).not.toBe('Resetting')
+		await expect.poll(statusText).not.toBe('Setting zero')
 		expect(resetButton()).toBeEnabled()
 	})
 
@@ -118,13 +118,13 @@ describe('Encoder ResetPosition widget in a 320 px pane', () => {
 
 		await mutationCall('resetPosition').reject(new Error('encoder refused to reset'))
 
-		await expect.poll(statusText).toBe('Reset failed')
+		await expect.poll(statusText).toBe('Set as zero failed')
 		expect(isWholeOnRowOf(statusLine(), resetButton())).toBe(true)
 	})
 
 	it('does not scroll horizontally', async () => {
 		const { pane, root } = await renderInPane(Subject)
-		await screen.findByRole('button', { name: 'Reset to zero' })
+		await screen.findByRole('button', { name: 'Set as zero' })
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)

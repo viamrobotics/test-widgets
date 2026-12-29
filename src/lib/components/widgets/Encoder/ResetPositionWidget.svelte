@@ -35,9 +35,9 @@ Sets the current position as the new zero position in one press, with `resetPosi
 	const busyReason = $derived(resetGuard.isBusy ? RESET_IN_FLIGHT_REASON : undefined)
 	// Another widget for this encoder can send the reset, and it reads the same here.
 	const statusText = $derived.by(() => {
-		if (resetGuard.isBusy) return 'Resetting'
-		if (encoderState.lastResetOutcome === 'succeeded') return 'Position reset'
-		if (encoderState.lastResetOutcome === 'failed') return 'Reset failed'
+		if (resetGuard.isBusy) return 'Setting zero'
+		if (encoderState.lastResetOutcome === 'succeeded') return 'Zero set'
+		if (encoderState.lastResetOutcome === 'failed') return 'Set as zero failed'
 		return ''
 	})
 
@@ -74,7 +74,7 @@ Sets the current position as the new zero position in one press, with `resetPosi
 							aria-hidden="true"
 						></span>
 					{/if}
-					Reset to zero
+					Set as zero
 				</button>
 			{/snippet}
 		</HeldBack>

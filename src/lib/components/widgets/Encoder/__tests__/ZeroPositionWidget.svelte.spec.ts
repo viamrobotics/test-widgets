@@ -41,7 +41,7 @@ function readoutText(label: string) {
 }
 
 function confirmButton() {
-	return screen.getByRole('button', { name: 'Confirm reset' })
+	return screen.getByRole('button', { name: 'Confirm zero' })
 }
 
 function positionRequests() {
@@ -139,7 +139,7 @@ describe('Encoder ZeroPosition widget', () => {
 		expect(positionRequests().map(({ fetches }) => fetches)).toEqual([0, 0])
 	})
 
-	it('sends one ResetPosition with no arguments when Confirm reset is pressed', async () => {
+	it('sends one ResetPosition with no arguments when Confirm zero is pressed', async () => {
 		await startReset()
 
 		expect(mutationCall('resetPosition').args).toEqual([])
@@ -162,7 +162,7 @@ describe('Encoder ZeroPosition widget', () => {
 		const fetchesBefore = positionRequests().map(({ fetches }) => fetches)
 
 		await mutationCall('resetPosition').reject(new Error('encoder is not running'))
-		await expect.poll(statusText).toBe('Reset failed')
+		await expect.poll(statusText).toBe('Set as zero failed')
 		expect(statusLine()).toHaveClass('text-danger-dark')
 
 		expect(positionRequests().map(({ fetches }) => fetches)).toEqual(fetchesBefore)
@@ -171,7 +171,7 @@ describe('Encoder ZeroPosition widget', () => {
 	it('names the reset in the status line while it is in flight', async () => {
 		await startReset()
 
-		expect(statusText()).toBe('Resetting to zero.')
+		expect(statusText()).toBe('Setting zero')
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
@@ -191,16 +191,16 @@ describe('Encoder ZeroPosition widget', () => {
 		).toBeInTheDocument()
 	})
 
-	it('reads Reset failed in the status line after a failed reset', async () => {
+	it('reads Set as zero failed in the status line after a failed reset', async () => {
 		await failReset()
 
-		await expect.poll(statusText).toBe('Reset failed')
+		await expect.poll(statusText).toBe('Set as zero failed')
 	})
 
 	it('frees the reset button after a failed reset', async () => {
 		await failReset()
 
-		await expect.poll(statusText).toBe('Reset failed')
+		await expect.poll(statusText).toBe('Set as zero failed')
 		expect(resetButton()).toBeEnabled()
 	})
 
@@ -344,7 +344,7 @@ describe.each([{ width: 302 }, { width: CONTAINER_FLOOR_PX }])(
 
 			await fireEvent.click(confirmButton())
 
-			expect(statusText()).toBe('Resetting to zero.')
+			expect(statusText()).toBe('Setting zero')
 			expect(isWholeOnRowOf(statusLine(), resetButton())).toBe(true)
 		})
 
@@ -354,7 +354,7 @@ describe.each([{ width: 302 }, { width: CONTAINER_FLOOR_PX }])(
 
 			await mutationCall('resetPosition').reject(new Error('encoder is not running'))
 
-			await expect.poll(statusText).toBe('Reset failed')
+			await expect.poll(statusText).toBe('Set as zero failed')
 			expect(isWholeOnRowOf(statusLine(), resetButton())).toBe(true)
 		})
 	}
