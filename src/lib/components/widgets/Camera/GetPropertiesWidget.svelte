@@ -6,6 +6,7 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	import { CameraClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
+	import AxisReadout from '#lib/components/AxisReadout.svelte'
 	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import RefreshButton from '#lib/components/RefreshButton.svelte'
@@ -35,7 +36,7 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	const distortion = $derived(properties?.distortionParameters)
 
 	function numberText(value: number | undefined) {
-		return value === undefined ? MISSING_VALUE : String(value)
+		return value === undefined ? undefined : String(value)
 	}
 
 	const mimeTypesText = $derived(
@@ -61,18 +62,6 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 
 	const distortionModel = $derived(distortion?.model === '' ? undefined : distortion?.model)
 </script>
-
-{#snippet cell(text: string, label: string, suffix?: string)}
-	<div class="flex min-w-0 flex-col gap-0.5">
-		<span class="control-label truncate">{label}</span>
-		<span class="readout font-roboto-mono">
-			<span class="readout-value">{text}</span>
-			{#if suffix !== undefined && text !== MISSING_VALUE}
-				<span class="readout-suffix">{suffix}</span>
-			{/if}
-		</span>
-	</div>
-{/snippet}
 
 <ApiSection
 	class="grow flex-col gap-2"
@@ -107,11 +96,15 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	<h4 class="text-xs font-semibold">Intrinsics</h4>
 	<div
 		aria-label="Intrinsics"
-		class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-1 gap-y-2"
+		class="field-grid gap-y-1"
 		role="group"
 	>
 		{#each intrinsicReadouts as readout (readout.label)}
-			{@render cell(numberText(readout.value), readout.label, 'px')}
+			<ReadoutRow
+				label={readout.label}
+				value={numberText(readout.value)}
+				suffix="px"
+			/>
 		{/each}
 	</div>
 
@@ -122,11 +115,20 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	/>
 	<div
 		aria-label="Distortion parameters"
-		class="grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-x-1 gap-y-2"
+		class="grid grid-cols-3 gap-1"
 		role="group"
 	>
 		{#each distortionParameters as parameter, index (index)}
-			{@render cell(numberText(parameter), String(index + 1))}
+			<!-- A parameter can be longer than its cell, which cuts it, so the title holds all of it. -->
+			<span
+				class="flex min-w-0"
+				title={numberText(parameter)}
+			>
+				<AxisReadout
+					label={String(index + 1)}
+					value={numberText(parameter)}
+				/>
+			</span>
 		{/each}
 	</div>
 </ApiSection>

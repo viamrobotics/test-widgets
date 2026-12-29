@@ -62,7 +62,7 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 </script>
 
 <ApiSection
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	method="GetPointCloudMap"
 	api={ResourceTriplets.Slam}
 	queries={[pointCloudMapQuery]}
@@ -73,7 +73,7 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 	/>
 
 	<div class="flex flex-col gap-2">
-		<div class="flex items-start">
+		<div class="flex items-start justify-end">
 			<HeldBack reason={pointCloudMapQuery.isFetching ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
@@ -93,10 +93,8 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 		/>
 	</div>
 
-	{#if pointCloudMapQuery.data !== undefined}
-		<PcdWidget
-			label={resourceName}
-			data={pointCloudMapQuery.data}
-		/>
-	{/if}
+	<PcdWidget
+		label={resourceName}
+		data={pointCloudMapQuery.data}
+	/>
 </ApiSection>

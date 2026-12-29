@@ -60,18 +60,21 @@ describe('Camera GetPointCloud widget', () => {
 		expect(mutationCalls()).toEqual([])
 	})
 
-	it('draws no point cloud frame before the first response', () => {
+	it('draws the frame with its actions held back before the first response', () => {
 		render(Host, { props: { widget: Subject } })
 
-		expect(screen.queryByRole('group', { name: 'test-camera' })).not.toBeInTheDocument()
+		const options = within(openFrameOptions('test-camera'))
+		expect(options.getByRole('button', { name: 'Screenshot' })).toBeDisabled()
+		expect(options.getByRole('button', { name: 'Download raw data' })).toBeDisabled()
 	})
 
-	it('shows the point cloud frame labeled with the camera after the button is pressed', async () => {
+	it('releases the frame actions once the point cloud lands', async () => {
 		render(Host, { props: { widget: Subject } })
 
 		await fetchPointCloud()
 
-		expect(await screen.findByRole('group', { name: 'test-camera' })).toBeInTheDocument()
+		const options = within(openFrameOptions('test-camera'))
+		expect(options.getByRole('button', { name: 'Screenshot' })).not.toBeDisabled()
 	})
 
 	it('keeps the fetched point cloud when a live view polls the same camera', async () => {
@@ -113,7 +116,8 @@ describe('Camera GetPointCloud widget', () => {
 
 		await rerender({ resourceName: 'camera-2' })
 
-		expect(screen.queryByRole('group', { name: /^camera-/u })).not.toBeInTheDocument()
+		const options = within(openFrameOptions('camera-2'))
+		expect(options.getByRole('button', { name: 'Download raw data' })).toBeDisabled()
 	})
 
 	it('offers Add to dataset for getPointCloud and the camera through the dialog', async () => {

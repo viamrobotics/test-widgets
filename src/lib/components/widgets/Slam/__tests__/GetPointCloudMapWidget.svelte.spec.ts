@@ -34,11 +34,11 @@ describe('SLAM GetPointCloudMap widget', () => {
 		stageQuery(SlamClient, 'getPointCloudMap', { data: new Uint8Array([1, 2, 3]) })
 	})
 
-	it('shows no view and fetches nothing until the button is pressed', () => {
+	it('draws an empty view and fetches nothing until the button is pressed', () => {
 		renderSubject()
 
 		expect(queryRequest('getPointCloudMap').fetches).toBe(0)
-		expect(screen.queryByTestId('pcd')).not.toBeInTheDocument()
+		expect(screen.getByTestId('pcd')).not.toHaveAttribute('data-bytes')
 	})
 
 	it('holds back the button while a fetch is in flight', async () => {
@@ -95,15 +95,15 @@ describe('SLAM GetPointCloudMap widget', () => {
 
 		await userEvent.click(queryButton())
 
-		const pcd = await screen.findByTestId('pcd')
+		const pcd = screen.getByTestId('pcd')
 		expect(pcd).toHaveAttribute('data-label', 'test-slam')
-		expect(pcd).toHaveAttribute('data-bytes', '3')
+		await expect.poll(() => pcd.dataset.bytes).toBe('3')
 	})
 
 	it('replaces the point cloud when fetched again', async () => {
 		renderSubject()
 		await userEvent.click(queryButton())
-		await screen.findByTestId('pcd')
+		await expect.poll(() => screen.getByTestId('pcd').dataset.bytes).toBe('3')
 		stageQuery(SlamClient, 'getPointCloudMap', { data: new Uint8Array([1, 2, 3, 4, 5]) })
 
 		await userEvent.click(queryButton())
@@ -114,7 +114,7 @@ describe('SLAM GetPointCloudMap widget', () => {
 	it('keeps the point cloud it shows when a refetch fails', async () => {
 		renderSubject()
 		await userEvent.click(queryButton())
-		await screen.findByTestId('pcd')
+		await expect.poll(() => screen.getByTestId('pcd').dataset.bytes).toBe('3')
 		stageQuery(SlamClient, 'getPointCloudMap', {
 			data: new Uint8Array([1, 2, 3]),
 			error: new Error('slam unreachable'),

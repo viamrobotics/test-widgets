@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HeldBack from '../../HeldBack.svelte'
+	import { NO_POINT_CLOUD_REASON } from './no-point-cloud-reason'
 
 	interface Props {
 		/** `undefined` holds the button back until a point cloud has loaded. */
@@ -8,7 +9,7 @@
 
 	const { data }: Props = $props()
 
-	const blockedReason = $derived(data === undefined ? 'No point cloud has loaded yet.' : undefined)
+	const blockedReason = $derived(data === undefined ? NO_POINT_CLOUD_REASON : undefined)
 
 	function downloadRawData() {
 		if (data === undefined) return

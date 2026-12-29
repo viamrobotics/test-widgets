@@ -83,13 +83,13 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 </script>
 
 <ApiSection
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	method="GetPointCloud"
 	api={ResourceTriplets.Camera}
 	mutations={[pointCloudMutation]}
 >
 	<div class="flex flex-col gap-2">
-		<div class="flex">
+		<div class="flex justify-end">
 			<HeldBack reason={isGettingPointCloud ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button
@@ -115,11 +115,9 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 		/>
 	</div>
 
-	{#if pointCloud !== undefined}
-		<PcdWidget
-			label={resourceName}
-			data={pointCloud}
-			addToDataset={readAddToDatasetAction()}
-		/>
-	{/if}
+	<PcdWidget
+		label={resourceName}
+		data={pointCloud}
+		addToDataset={readAddToDatasetAction()}
+	/>
 </ApiSection>

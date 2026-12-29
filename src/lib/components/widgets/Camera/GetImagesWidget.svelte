@@ -169,7 +169,7 @@ Fetches images from the camera and previews each one with its source name, MIME 
 </script>
 
 <ApiSection
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	method="GetImages"
 	api={ResourceTriplets.Camera}
 	mutations={[imagesMutation]}
@@ -181,7 +181,7 @@ Fetches images from the camera and previews each one with its source name, MIME 
 			hint={SOURCES_HINT}
 			placeholder={SOURCES_PLACEHOLDER}
 		/>
-		<div class="flex">
+		<div class="flex justify-end">
 			<HeldBack reason={isGettingImages ? BUSY_REASON : undefined}>
 				{#snippet children(heldBack)}
 					<button

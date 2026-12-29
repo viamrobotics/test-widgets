@@ -22,12 +22,16 @@
 	import { MediaFrame } from '../../MediaFrame/index'
 	import Download from './Download.svelte'
 	import Inputs from './Inputs.svelte'
+	import { NO_POINT_CLOUD_REASON } from './no-point-cloud-reason'
 	import PointCloudView from './PointCloudView.svelte'
 	import ReleaseWorldOnUnmount from './ReleaseWorldOnUnmount.svelte'
 	import SceneCapture from './SceneCapture.svelte'
 
 	interface Props {
-		/** The bytes of a PCD file. `undefined` before the first cloud lands, which draws `placeholder`. */
+		/**
+		 * The bytes of a PCD file. `undefined` before the first cloud lands, which draws an empty box,
+		 * or `placeholder`, and holds back the frame's actions.
+		 */
 		data: Uint8Array | undefined
 		/** Names the frame, such as the host section's heading. */
 		label: string
@@ -44,9 +48,11 @@
 		/** With `onstart` set, `false` shows the frame's splash and draws no scene. */
 		running?: boolean
 		startLabel?: string
+		/** Set for a cloud that keeps updating. A still cloud has nothing to play in picture-in-picture. */
+		hasPictureInPicture?: boolean
 		/** Host controls, such as its poll control, placed last. */
 		children?: Snippet
-		/** Drawn in place of the scene until the first cloud lands, such as a progress bar. */
+		/** Drawn in place of the empty box until the first cloud lands, such as a progress bar. */
 		placeholder?: Snippet
 		onstart?: () => void
 	}
@@ -58,6 +64,7 @@
 		fit,
 		startAutomatically = $bindable(),
 		addToDataset,
+		hasPictureInPicture = false,
 		running = true,
 		onstart,
 		startLabel,
@@ -84,6 +91,13 @@
 	function findCanvas() {
 		return container?.querySelector('canvas') ?? undefined
 	}
+
+	// The frame outlives its cloud when the host's source changes, so the last cloud's state goes with it.
+	$effect(() => {
+		if (data !== undefined) return
+		drawnData = undefined
+		parseError = undefined
+	})
 
 	let captureScene = $state<() => Promise<MediaFrameCapture>>()
 	let redrawScene = $state<() => void>()
@@ -138,8 +152,10 @@
 				<MeasureTool />
 				<ReleaseWorldOnUnmount />
 			</Visualizer>
+		{:else if placeholder}
+			{@render placeholder()}
 		{:else}
-			{@render placeholder?.()}
+			<div class="bg-medium absolute inset-0"></div>
 		{/if}
 		{#if parseError}
 			<!-- Centered, clear of the visualizer's toolbar at the top and its buttons in the corners. -->
@@ -170,10 +186,13 @@
 	{running}
 	{startLabel}
 	{onstart}
+	emptyReason={data === undefined ? NO_POINT_CLOUD_REASON : undefined}
 >
 	<MediaFrame.Actions {fit}>
 		<MediaFrame.Screenshot {captureFrame} />
-		<MediaFrame.PictureInPicture {pictureInPicture} />
+		{#if hasPictureInPicture}
+			<MediaFrame.PictureInPicture {pictureInPicture} />
+		{/if}
 		{#if pointCloudDataset}
 			<MediaFrame.AddToDataset addToDataset={pointCloudDataset} />
 		{/if}
