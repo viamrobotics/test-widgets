@@ -187,7 +187,7 @@ describe('Encoder ZeroPosition widget', () => {
 		await failReset()
 
 		expect(
-			screen.getByRole('button', { name: 'Zero position: 1 error, show details' })
+			screen.getByRole('button', { name: 'Set zero position: 1 error, show details' })
 		).toBeInTheDocument()
 	})
 

@@ -121,7 +121,7 @@ Shows the live position next to a two-step reset, so a person sees the value the
 
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
-		title="Zero position"
+		title="Set zero position"
 		class="min-w-0 grow flex-col gap-2"
 		{sectionErrors}
 	>
