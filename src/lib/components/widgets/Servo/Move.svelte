@@ -2,9 +2,9 @@
 	module
 	lang="ts"
 >
-	const EMPTY_MESSAGE = 'Enter a desired angle'
+	const EMPTY_MESSAGE = 'Enter an angle'
 	// The Servo API takes a whole number of degrees.
-	const FRACTION_MESSAGE = 'Desired angle must be a whole number of degrees'
+	const FRACTION_MESSAGE = 'Angle must be a whole number of degrees'
 </script>
 
 <script lang="ts">
@@ -49,7 +49,7 @@
 	const isEmpty = $derived(Number.isNaN(desiredAngle))
 	const isOutOfRange = $derived(typed !== undefined && (typed < min || typed > max))
 
-	const rangeMessage = $derived(`Desired angle must be between ${min}° and ${max}°`)
+	const rangeMessage = $derived(`Angle must be between ${min}° and ${max}°`)
 
 	const blockedReason = $derived.by(() => {
 		if (isEmpty) return EMPTY_MESSAGE
@@ -122,7 +122,7 @@
 			{#snippet children(message)}
 				<NumberField
 					bind:value={resolveField, setField}
-					label="Desired angle"
+					label="Angle"
 					hint="Accepts angles between {min}-{max} degrees"
 					suffix="°"
 					step={1}
@@ -131,7 +131,7 @@
 					state={fieldState}
 					action={{
 						icon: mdiBackupRestore,
-						label: `Reset desired angle to ${current ?? '-'}`,
+						label: `Reset angle to ${current ?? '-'}`,
 						text: current ?? '-',
 						longestText: longestAngle,
 						disabled: !isEdited || current === undefined,

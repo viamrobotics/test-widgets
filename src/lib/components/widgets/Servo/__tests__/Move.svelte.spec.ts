@@ -26,7 +26,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 }
 
 function restoreButton() {
-	return screen.getByRole('button', { name: /reset desired angle/iu })
+	return screen.getByRole('button', { name: /reset angle/iu })
 }
 
 async function typeAngle(typed: string) {
@@ -54,7 +54,7 @@ describe('Servo Move', () => {
 		await rerender({ currentPosition: 50 })
 
 		expect(angleField()).toHaveValue(120)
-		expect(restoreButton()).toHaveAccessibleName('Reset desired angle to 50°')
+		expect(restoreButton()).toHaveAccessibleName('Reset angle to 50°')
 	})
 
 	it('resets the field to the live position from the restore button', async () => {
@@ -68,7 +68,7 @@ describe('Servo Move', () => {
 		expect(restoreButton()).toHaveAttribute('aria-disabled', 'true')
 	})
 
-	it('calls move with the desired angle when the Execute button is clicked', async () => {
+	it('calls move with the entered angle when the Execute button is clicked', async () => {
 		renderSubject({})
 
 		await typeAngle('90')
@@ -78,9 +78,9 @@ describe('Servo Move', () => {
 	})
 
 	it.each([
-		{ typed: '-1', min: 0, max: 180, message: 'Desired angle must be between 0° and 180°' },
-		{ typed: '181', min: 0, max: 180, message: 'Desired angle must be between 0° and 180°' },
-		{ typed: '10', min: 20, max: 270, message: 'Desired angle must be between 20° and 270°' },
+		{ typed: '-1', min: 0, max: 180, message: 'Angle must be between 0° and 180°' },
+		{ typed: '181', min: 0, max: 180, message: 'Angle must be between 0° and 180°' },
+		{ typed: '10', min: 20, max: 270, message: 'Angle must be between 20° and 270°' },
 	])(
 		'puts the field in the error state and opens "$message" while $typed is typed',
 		async ({ typed, min, max, message }) => {
@@ -134,7 +134,7 @@ describe('Servo Move', () => {
 		renderSubject({ currentPosition: undefined })
 
 		expect(angleField()).toHaveValue(null)
-		expect(executeButton()).toHaveAccessibleDescription('Enter a desired angle')
+		expect(executeButton()).toHaveAccessibleDescription('Enter an angle')
 	})
 
 	it('is not in the error state before the first read, until the user empties the field', async () => {
@@ -173,8 +173,8 @@ describe('Servo Move', () => {
 	})
 
 	it.each([
-		{ typed: '', reason: 'Enter a desired angle' },
-		{ typed: '90.5', reason: 'Desired angle must be a whole number of degrees' },
+		{ typed: '', reason: 'Enter an angle' },
+		{ typed: '90.5', reason: 'Angle must be a whole number of degrees' },
 	])('describes Execute with "$reason" when "$typed" is typed', async ({ typed, reason }) => {
 		renderSubject({ currentPosition: 45 })
 
@@ -185,8 +185,8 @@ describe('Servo Move', () => {
 	})
 
 	it.each([
-		{ typed: '', reason: 'Enter a desired angle' },
-		{ typed: '90.5', reason: 'Desired angle must be a whole number of degrees' },
+		{ typed: '', reason: 'Enter an angle' },
+		{ typed: '90.5', reason: 'Angle must be a whole number of degrees' },
 	])('announces "$reason" and names it as the field description', async ({ typed, reason }) => {
 		renderSubject({ currentPosition: 45 })
 

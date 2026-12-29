@@ -158,7 +158,7 @@ describe('Servo Move widget in a pane', () => {
 		// No Tab: it focuses the reset button, whose own tooltip closes the message.
 		await userEvent.type(angleField(), '90.5')
 		expect(await screen.findByRole('tooltip'), 'the message open in this state').toHaveTextContent(
-			'Desired angle must be a whole number of degrees'
+			'Angle must be a whole number of degrees'
 		)
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
