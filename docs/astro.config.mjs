@@ -26,6 +26,7 @@ export default defineConfig({
 		'/recipes/board/': `${base}resources/board/`,
 		'/recipes/button/': `${base}resources/button/`,
 		'/recipes/camera/': `${base}resources/camera/`,
+		'/recipes/chat-model/': `${base}resources/chat-model/`,
 		'/recipes/discovery/': `${base}resources/discovery/`,
 		'/recipes/encoder/': `${base}resources/encoder/`,
 		'/recipes/gantry/': `${base}resources/gantry/`,

@@ -37,6 +37,18 @@ jobs:
       - name: Check
         run: pnpm check
 
+  docs-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - name: Install docs deps
+        working-directory: docs
+        run: pnpm install --frozen-lockfile
+      - name: Test docs
+        working-directory: docs
+        run: pnpm test
+
   test:
     # Pinned: ubuntu-latest is now 26.04, and Playwright 1.59 has no Chromium build for it.
     # Unpin after bumping Playwright. 1.65.1 supports 26.04.

@@ -1,0 +1,39 @@
+---
+title: Chat model
+description: The ChatModel widgets, how to compose them, and each widget's props.
+---
+
+import { Code } from 'starlight-theme-nova/components'
+import testCard from '$recipes/chat-model/test-card.svelte?raw'
+import WidgetList from '../../../../components/doc/WidgetList.astro'
+import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+
+The `ChatModel` widgets chat with a Viam chat model service, list the models it serves, and load adapters onto it.
+
+<WidgetList namespace="ChatModel" />
+
+## Usage
+
+Wrap the widgets for one chat model service in a single `<WidgetsProvider>`. Each finds the service by `partID` and `resourceName`, so no prop wires one widget to another.
+
+A chat model service has no state to watch, so the recipe has no glance group. [`ChatModel.Chat`](#chat-model-chat) leads, since it is what the service is for. [`ChatModel.ListModels`](#chat-model-list-models) and [`ChatModel.Adapters`](#chat-model-adapters) follow it.
+
+The recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+
+### Test card
+
+The three widgets stack at every width. Each section is headed by the API method it calls, and [`ChatModel.Adapters`](#chat-model-adapters) is headed by `LoadAdapter`, the first of its two. [`ChatModel.ListModels`](#chat-model-list-models) does not read again on its own, so press its Refresh to see an adapter you loaded or unloaded.
+
+<Code
+	code={testCard}
+	lang="svelte"
+	meta='title="test-card.svelte"'
+/>
+
+## Conflict groups
+
+No `ChatModel` widget joins a conflict group. [`ChatModel.Chat`](#chat-model-chat) holds back only its own Send and Clear while a reply streams, and [`ChatModel.Adapters`](#chat-model-adapters) holds back only its own buttons while a call is in flight.
+
+## API
+
+<WidgetApi namespace="ChatModel" />

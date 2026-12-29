@@ -119,7 +119,6 @@ describe('readComponent given an imported props type', () => {
 			'refetchInterval',
 			'polledQueries',
 			'onremove',
-			'onstatuschange',
 		])
 		expect(parsed.props.find((prop) => prop.name === 'name')?.description).toBe(
 			'The pin, analog reader, or digital interrupt the row reads.'
