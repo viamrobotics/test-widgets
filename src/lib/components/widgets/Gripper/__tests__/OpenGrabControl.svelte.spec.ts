@@ -23,7 +23,7 @@ function renderSubject() {
 }
 
 function hasBusyCue(button: HTMLElement) {
-	return button.querySelector('[aria-hidden="true"]') !== null
+	return button.querySelector('.progress-dots') !== null
 }
 
 function grabWidgetButton() {
@@ -71,6 +71,17 @@ describe('Gripper Open / Grab control', () => {
 
 		expect(hasBusyCue(open()), 'Open').toBe(true)
 		expect(hasBusyCue(grab()), 'Grab').toBe(false)
+	})
+
+	it('keeps each button in place while Open is in flight', async () => {
+		await renderInPane(Subject)
+		const measure = () => [open(), grab()].map((button) => button.getBoundingClientRect().toJSON())
+		const before = measure()
+
+		await userEvent.click(open())
+
+		expect(hasBusyCue(open())).toBe(true)
+		expect(measure()).toEqual(before)
 	})
 
 	it.each(['Open', 'Grab'])('holds %s back with a reason while Open is in flight', async (name) => {
