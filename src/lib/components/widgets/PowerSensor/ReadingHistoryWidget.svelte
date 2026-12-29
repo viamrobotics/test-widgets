@@ -85,32 +85,34 @@ Shows the voltage, current, and power readings together, using `getVoltage`, `ge
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
 		title="Reading history"
-		class="min-w-0 grow flex-col gap-3"
+		class="min-w-0 grow flex-col gap-2"
 		{sectionErrors}
 	>
 		<Section.Body isLoading={sectionErrors.isLoading}>
-			<div class="flex w-full min-w-0 grow flex-col gap-3">
-				<div class="flex min-w-0 items-center gap-2">
+			<div class="flex w-full min-w-0 grow flex-col gap-2">
+				<!--
+					One grid for the three rows, so the lines start at one x. The value column is never
+					narrower than "12.0400 V DC": 11 characters, the unit's gap, the padding, the border, and 2 px for text rounding.
+				-->
+				<div
+					class="[&>.field-row>:last-child]:font-roboto-mono grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-2 [&>.field-row]:contents [&>.field-row>:last-child]:min-w-[calc(11ch+--spacing(6))] [&>.field-row>:last-child]:text-xs"
+				>
 					<VoltageReading data={voltageQuery.data} />
-					<div class="min-w-0 flex-1">
+					<div class="min-w-0">
 						<HistoryLine
 							samples={voltageHistory.samples}
 							capacity={HISTORY_SAMPLES}
 						/>
 					</div>
-				</div>
-				<div class="flex min-w-0 items-center gap-2">
 					<CurrentReading data={currentQuery.data} />
-					<div class="min-w-0 flex-1">
+					<div class="min-w-0">
 						<HistoryLine
 							samples={currentHistory.samples}
 							capacity={HISTORY_SAMPLES}
 						/>
 					</div>
-				</div>
-				<div class="flex min-w-0 items-center gap-2">
 					<PowerReading data={powerQuery.data} />
-					<div class="min-w-0 flex-1">
+					<div class="min-w-0">
 						<HistoryLine
 							samples={powerHistory.samples}
 							capacity={HISTORY_SAMPLES}

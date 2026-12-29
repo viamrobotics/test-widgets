@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { EncoderClient, EncoderPositionType, EncoderProperties } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
 import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
@@ -315,5 +316,69 @@ describe('Encoder ZeroPosition widget in an 800 px pane', () => {
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+})
+
+describe.each([{ width: 302 }, { width: CONTAINER_FLOOR_PX }])(
+	'Encoder ZeroPosition status line in a $width px pane',
+	({ width }) => {
+		beforeEach(() => {
+			stageBothSupported()
+			localStorage.clear()
+		})
+
+		async function armInPane() {
+			await renderInPane(Subject, { width })
+			await fireEvent.click(resetButton())
+		}
+
+		it('shows the armed text whole on the row of its buttons', async () => {
+			await armInPane()
+			const cancel = await screen.findByRole('button', { name: 'Cancel' })
+
+			expect(isWholeOnRowOf(statusLine(), cancel)).toBe(true)
+		})
+
+		it('shows the text in flight whole on the row of its button', async () => {
+			await armInPane()
+
+			await fireEvent.click(confirmButton())
+
+			expect(statusText()).toBe('Resetting to zero.')
+			expect(isWholeOnRowOf(statusLine(), resetButton())).toBe(true)
+		})
+
+		it('shows a failure whole on the row of its button', async () => {
+			await armInPane()
+			await fireEvent.click(confirmButton())
+
+			await mutationCall('resetPosition').reject(new Error('encoder is not running'))
+
+			await expect.poll(statusText).toBe('Reset failed')
+			expect(isWholeOnRowOf(statusLine(), resetButton())).toBe(true)
+		})
+	}
+)
+
+describe('Encoder ZeroPosition widget arming in a 320 px pane', () => {
+	beforeEach(() => {
+		stageBothSupported()
+		localStorage.clear()
+	})
+
+	it('moves nothing above the button row', async () => {
+		await renderInPane(Subject)
+		function topsAbove() {
+			return ['Angle', 'Ticks'].map(
+				(name) => screen.getByRole('group', { name }).getBoundingClientRect().top
+			)
+		}
+
+		const before = topsAbove()
+
+		await fireEvent.click(resetButton())
+		await screen.findByRole('button', { name: 'Cancel' })
+
+		expect(topsAbove()).toEqual(before)
 	})
 })

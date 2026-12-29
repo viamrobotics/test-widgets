@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
-import { statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -111,6 +112,16 @@ describe('Encoder ResetPosition widget', () => {
 })
 
 describe('Encoder ResetPosition widget in a 320 px pane', () => {
+	it('shows a failure whole on the row of its button', async () => {
+		await renderInPane(Subject)
+		await fireEvent.click(resetButton())
+
+		await mutationCall('resetPosition').reject(new Error('encoder refused to reset'))
+
+		await expect.poll(statusText).toBe('Reset failed')
+		expect(isWholeOnRowOf(statusLine(), resetButton())).toBe(true)
+	})
+
 	it('does not scroll horizontally', async () => {
 		const { pane, root } = await renderInPane(Subject)
 		await screen.findByRole('button', { name: 'Reset to zero' })

@@ -204,3 +204,53 @@ describe('PowerSensor ReadingHistory widget in a 320 px pane', () => {
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
 })
+
+describe('PowerSensor ReadingHistory widget lines in a 302 px pane', () => {
+	const PANE_WIDTH = 302
+
+	function lineStarts() {
+		return lines().map((line) => line.closest('svg')?.getBoundingClientRect().left)
+	}
+
+	function stageNoReading() {
+		stageQuery(PowerSensorClient, 'getVoltage', {})
+		stageQuery(PowerSensorClient, 'getCurrent', {})
+		stageQuery(PowerSensorClient, 'getPower', {})
+	}
+
+	beforeEach(() => {
+		localStorage.clear()
+		stageNoReading()
+	})
+
+	it('starts the three lines at one x', async () => {
+		await renderInPane(Subject, { width: PANE_WIDTH })
+
+		stageReadings(12.04, 0.82, 9.9)
+		flushSync()
+
+		expect(new Set(lineStarts()).size).toBe(1)
+	})
+
+	it('shows 12.0400 V DC whole', async () => {
+		await renderInPane(Subject, { width: PANE_WIDTH })
+
+		stageReadings(12.04, 0.82, 9.9)
+		flushSync()
+
+		const voltage = screen.getByRole('group', { name: 'Voltage' })
+		const value = voltage.firstElementChild
+		expect(voltage).toHaveTextContent('12.0400 V DC')
+		expect(value?.scrollWidth).toBeLessThanOrEqual(value?.clientWidth ?? 0)
+	})
+
+	it('keeps the lines where they are when the first reply arrives', async () => {
+		await renderInPane(Subject, { width: PANE_WIDTH })
+		const before = lineStarts()
+
+		stageReadings(12.04, 0.82, 9.9)
+		flushSync()
+
+		expect(lineStarts()).toEqual(before)
+	})
+})

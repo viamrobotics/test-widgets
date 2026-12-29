@@ -9,6 +9,7 @@ Lists the sensor's readings, each as a term and its value, using `getReadings`. 
 	import ConnectionStatus from '#lib/components/ConnectionStatus.svelte'
 	import CopyButton from '#lib/components/CopyButton.svelte'
 	import ReadingsList from '#lib/components/ReadingsList.svelte'
+	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
@@ -35,6 +36,11 @@ Lists the sensor's readings, each as a term and its value, using `getReadings`. 
 	const readingsQuery = createResourceQuery(client, 'getReadings', () => ({
 		refetchInterval: refetchInterval.current,
 	}))
+
+	// A reply with no readings draws as no reply does: one dash and nothing to copy.
+	const readings = $derived(
+		Object.keys(readingsQuery.data ?? {}).length > 0 ? readingsQuery.data : undefined
+	)
 </script>
 
 <ConnectionStatus {partID}>
@@ -46,16 +52,21 @@ Lists the sensor's readings, each as a term and its value, using `getReadings`. 
 			api={ResourceTriplets.Sensor}
 		>
 			{#snippet actions()}
-				{#if readingsQuery.data !== undefined}
+				{#if readings !== undefined}
 					<CopyButton
-						data={JSON.stringify(readingsQuery.data, null, 2)}
+						data={JSON.stringify(readings, null, 2)}
 						ariaLabel="Copy JSON"
 					/>
 				{/if}
 			{/snippet}
-			{#if readingsQuery.data !== undefined}
+			{#if readings === undefined}
+				<ReadoutRow
+					label="Readings"
+					value={undefined}
+				/>
+			{:else}
 				<ReadingsList
-					data={readingsQuery.data}
+					data={readings}
 					showCopy={false}
 				/>
 			{/if}

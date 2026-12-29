@@ -48,7 +48,10 @@ Lists every reading the sensor returns, using `getReadings`, with a button that 
 		refetchInterval: refetchInterval.current,
 	}))
 
-	const readings = $derived(readingsQuery.data)
+	// A reply with no readings draws as no reply does: one dash and nothing to copy.
+	const readings = $derived(
+		Object.keys(readingsQuery.data ?? {}).length > 0 ? readingsQuery.data : undefined
+	)
 </script>
 
 <ApiSection

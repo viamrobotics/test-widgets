@@ -47,13 +47,19 @@ Sets the current position as the new zero position in one press, with `resetPosi
 </script>
 
 <ApiSection
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	method="ResetPosition"
 	api={ResourceTriplets.Encoder}
 	mutations={[resetMutation]}
 >
 	<Section.Text>Set the current position as the new zero position</Section.Text>
-	<div class="flex">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={!resetGuard.isBusy && encoderState.lastResetOutcome === 'failed'}
+			/>
+		</div>
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -73,8 +79,4 @@ Sets the current position as the new zero position in one press, with `resetPosi
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={statusText}
-		isFailure={!resetGuard.isBusy && encoderState.lastResetOutcome === 'failed'}
-	/>
 </ApiSection>
