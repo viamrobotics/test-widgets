@@ -111,6 +111,18 @@ describe('PowerSensor GetReadings widget', () => {
 		expect(screen.queryByRole('button', { name: 'Copy JSON' })).not.toBeInTheDocument()
 	})
 
+	it.each([
+		{ reply: 'no reply yet', staged: {} },
+		{ reply: 'a reply with no readings', staged: { data: {} } },
+	])('draws a dash and no Copy JSON with $reply', ({ staged }) => {
+		stageQuery(PowerSensorClient, 'getReadings', staged)
+
+		renderSubject()
+
+		expect(screen.getByRole('group', { name: 'Readings' })).toHaveTextContent('-')
+		expect(screen.queryByRole('button', { name: 'Copy JSON' })).not.toBeInTheDocument()
+	})
+
 	it("shows the query error in the section's error indicator", () => {
 		stageQuery(PowerSensorClient, 'getReadings', { error: new Error('readings unavailable') })
 

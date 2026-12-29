@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/svelte'
 
-/** The Reset to zero button. */
+/** The Set as zero button. */
 export function resetButton() {
-	return screen.getByRole('button', { name: 'Reset to zero' })
+	return screen.getByRole('button', { name: 'Set as zero' })
 }

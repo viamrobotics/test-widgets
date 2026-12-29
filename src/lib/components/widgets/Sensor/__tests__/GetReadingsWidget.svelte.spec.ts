@@ -96,11 +96,15 @@ describe('Sensor.GetReadings', () => {
 		expect(copy.left, 'Copy JSON sits to the right of the heading').toBeGreaterThan(heading.right)
 	})
 
-	it('draws no Copy JSON button without data', () => {
-		stageQuery(SensorClient, 'getReadings', {})
+	it.each([
+		{ reply: 'no reply yet', staged: {} },
+		{ reply: 'a reply with no readings', staged: { data: {} } },
+	])('draws a dash and no Copy JSON with $reply', ({ staged }) => {
+		stageQuery(SensorClient, 'getReadings', staged)
 
 		renderSubject()
 
+		expect(screen.getByRole('group', { name: 'Readings' })).toHaveTextContent('-')
 		expect(screen.queryByRole('button', { name: 'Copy JSON' })).not.toBeInTheDocument()
 	})
 

@@ -35,9 +35,9 @@ Sets the current position as the new zero position in one press, with `resetPosi
 	const busyReason = $derived(resetGuard.isBusy ? RESET_IN_FLIGHT_REASON : undefined)
 	// Another widget for this encoder can send the reset, and it reads the same here.
 	const statusText = $derived.by(() => {
-		if (resetGuard.isBusy) return 'Resetting'
-		if (encoderState.lastResetOutcome === 'succeeded') return 'Position reset'
-		if (encoderState.lastResetOutcome === 'failed') return 'Reset failed'
+		if (resetGuard.isBusy) return 'Setting zero'
+		if (encoderState.lastResetOutcome === 'succeeded') return 'Zero set'
+		if (encoderState.lastResetOutcome === 'failed') return 'Set as zero failed'
 		return ''
 	})
 
@@ -47,13 +47,19 @@ Sets the current position as the new zero position in one press, with `resetPosi
 </script>
 
 <ApiSection
-	class="grow flex-col gap-3"
+	class="grow flex-col gap-2"
 	method="ResetPosition"
 	api={ResourceTriplets.Encoder}
 	mutations={[resetMutation]}
 >
 	<Section.Text>Set the current position as the new zero position</Section.Text>
-	<div class="flex">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={!resetGuard.isBusy && encoderState.lastResetOutcome === 'failed'}
+			/>
+		</div>
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -68,13 +74,9 @@ Sets the current position as the new zero position in one press, with `resetPosi
 							aria-hidden="true"
 						></span>
 					{/if}
-					Reset to zero
+					Set as zero
 				</button>
 			{/snippet}
 		</HeldBack>
 	</div>
-	<StatusLine
-		text={statusText}
-		isFailure={!resetGuard.isBusy && encoderState.lastResetOutcome === 'failed'}
-	/>
 </ApiSection>

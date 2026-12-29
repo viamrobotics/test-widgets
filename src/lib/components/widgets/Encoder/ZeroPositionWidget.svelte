@@ -112,9 +112,9 @@ Shows the live position next to a two-step reset, so a person sees the value the
 	)
 
 	const statusText = $derived.by(() => {
-		if (resetGuard.isBusy) return 'Resetting to zero.'
-		if (isArmed) return 'Confirm to zero the position.'
-		if (isResetFailureShown) return 'Reset failed'
+		if (resetGuard.isBusy) return 'Setting zero'
+		if (isArmed) return 'Confirm to zero.'
+		if (isResetFailureShown) return 'Set as zero failed'
 		return ''
 	})
 </script>
@@ -122,37 +122,43 @@ Shows the live position next to a two-step reset, so a person sees the value the
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
 		title="Zero position"
-		class="min-w-0 grow flex-col gap-3"
+		class="min-w-0 grow flex-col gap-2"
 		{sectionErrors}
 	>
-		<!-- Reset to zero needs no read, so the body stays drawn and pressable on the first load. -->
+		<!-- Set as zero needs no read, so the body stays drawn and pressable on the first load. -->
 		<Section.Body
 			isLoading={sectionErrors.isLoading}
 			skeleton
 		>
-			<div class="flex w-full min-w-0 grow flex-col gap-1">
-				<div class="flex min-w-0 flex-col gap-1 @2xl:flex-row @2xl:items-center @2xl:gap-2">
-					{#each readouts as readout (readout.label)}
-						<div class="min-w-0 @2xl:flex-1">
-							<Position
-								label={readout.label}
-								data={readout.data}
+			<div class="flex w-full min-w-0 grow flex-col gap-2">
+				<div class="flex min-w-0 flex-col gap-2 @2xl:flex-row @2xl:items-center">
+					<div class="flex min-w-0 flex-col gap-1 @2xl:flex-1 @2xl:flex-row @2xl:gap-2">
+						{#each readouts as readout (readout.label)}
+							<div class="min-w-0 @2xl:flex-1">
+								<Position
+									label={readout.label}
+									data={readout.data}
+								/>
+							</div>
+						{/each}
+					</div>
+					<div class="flex min-w-0 items-center gap-2">
+						<div class="min-w-0 flex-1 @2xl:w-28 @2xl:flex-none @2xl:text-right">
+							<StatusLine
+								text={statusText}
+								isFailure={isResetFailureShown}
 							/>
 						</div>
-					{/each}
-					<ConfirmStep
-						bind:isArmed
-						label="Reset to zero"
-						confirmLabel="Confirm reset"
-						isConfirmRequired
-						blockedReason={busyReason}
-						onconfirm={reset}
-					/>
+						<ConfirmStep
+							bind:isArmed
+							label="Set as zero"
+							confirmLabel="Confirm zero"
+							isConfirmRequired
+							blockedReason={busyReason}
+							onconfirm={reset}
+						/>
+					</div>
 				</div>
-				<StatusLine
-					text={statusText}
-					isFailure={isResetFailureShown}
-				/>
 				<div class="mt-auto">
 					<RefetchController
 						{refetchInterval}
