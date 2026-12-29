@@ -92,6 +92,15 @@ describe('MovementSensor GetReadings widget', () => {
 		expect(screen.getByRole('button', { name: 'Copy JSON' })).toBeInTheDocument()
 	})
 
+	it('draws one dash and no Copy JSON for a reply with no readings', () => {
+		stageQuery(MovementSensorClient, 'getReadings', { data: {} })
+
+		renderSubject()
+
+		expect(screen.getByRole('group', { name: 'Readings' })).toHaveTextContent('-')
+		expect(screen.queryByRole('button', { name: 'Copy JSON' })).not.toBeInTheDocument()
+	})
+
 	it('copies the readings as indented JSON', async () => {
 		stageQuery(MovementSensorClient, 'getReadings', { data: readings })
 		const writeText = vi.spyOn(globalThis.navigator.clipboard, 'writeText')

@@ -10,7 +10,7 @@ import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../PositionMap.svelte'
 import { stagePosition } from './fixtures/stage-position'
 
-async function renderLoadedMap() {
+async function renderLoadedMap(options: { width?: number } = {}) {
 	const controlAdded = Promise.withResolvers<void>()
 	const addControl = MapLibreMap.prototype.addControl
 	vi.spyOn(MapLibreMap.prototype, 'addControl').mockImplementation(function (
@@ -23,7 +23,7 @@ async function renderLoadedMap() {
 		return added
 	})
 
-	const rendered = await renderInPane(Subject)
+	const rendered = await renderInPane(Subject, options)
 	await controlAdded.promise
 	await tick()
 	screen.getByRole('button', { name: 'Zoom in' })
@@ -76,12 +76,56 @@ describe('MovementSensor PositionMap on the real map', () => {
 		)
 	})
 
-	it('draws the Follow, Center, and Satellite controls', async () => {
+	it('draws the Follow and Satellite controls', async () => {
 		await renderLoadedMap()
 
 		expect(screen.getByRole('checkbox', { name: 'Follow' })).toBeEnabled()
-		expect(screen.getByRole('group', { name: 'Latitude, longitude' })).toBeVisible()
 		expect(screen.getByRole('checkbox', { name: 'Satellite' })).toBeVisible()
+	})
+
+	it('closes the panel to a Map view button that takes focus', async () => {
+		await renderLoadedMap()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Close map view panel' }))
+
+		expect(screen.queryByRole('checkbox', { name: 'Follow' })).not.toBeInTheDocument()
+		expect(screen.queryByRole('checkbox', { name: 'Satellite' })).not.toBeInTheDocument()
+		await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Map view')
+	})
+
+	it('reopens the panel and focuses its close button', async () => {
+		await renderLoadedMap()
+		await userEvent.click(screen.getByRole('button', { name: 'Close map view panel' }))
+
+		await userEvent.click(screen.getByRole('button', { name: 'Map view' }))
+
+		expect(screen.getByRole('checkbox', { name: 'Satellite' })).toBeVisible()
+		expect(screen.queryByRole('button', { name: 'Map view' })).not.toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Close map view panel' })).toHaveFocus()
+	})
+
+	it('keeps following the sensor while the panel is closed', async () => {
+		const setCenter = vi.spyOn(MapLibreMap.prototype, 'setCenter')
+		await renderLoadedMap()
+		await userEvent.click(screen.getByRole('button', { name: 'Close map view panel' }))
+
+		stagePosition(new commonApi.GeoPoint({ latitude: 41.5, longitude: -72.25 }))
+
+		await expect.poll(() => setCenter.mock.lastCall?.[0]).toEqual([-72.25, 41.5])
+	})
+
+	it('ends the open panel short of the center of a 302 px map', async () => {
+		await renderLoadedMap({ width: 302 })
+		const [widgetRegion] = screen.getAllByRole('region', { name: 'Map' })
+		if (widgetRegion === undefined) throw new Error('The widget drew no map region')
+
+		const region = widgetRegion.getBoundingClientRect()
+		const panel = screen.getByRole('group', { name: 'Map view panel' }).getBoundingClientRect()
+
+		expect(region.width, 'map no wider than the 302 px floor').toBeLessThanOrEqual(302)
+		expect(panel.left, 'panel starts right of the map center').toBeGreaterThan(
+			region.left + region.width / 2
+		)
 	})
 
 	it('draws a marker at the position', async () => {
@@ -100,49 +144,5 @@ describe('MovementSensor PositionMap on the real map', () => {
 
 		expect(marker(container)).toBeNull()
 		expect(screen.getByRole('checkbox', { name: 'Follow' })).toBeDisabled()
-	})
-
-	it.each(['Lat', 'Lng'])(
-		'holds %s back while Follow is on, focusable and described by the reason',
-		async (label) => {
-			await renderLoadedMap()
-			const field = screen.getByLabelText<HTMLInputElement>(label)
-			const valueOnceFollowRecenters = label === 'Lat' ? '40.5' : '-73.25'
-			await expect.poll(() => field.value).toBe(valueOnceFollowRecenters)
-			const before = field.value
-
-			expect(field).not.toHaveAttribute('disabled')
-			expect(field).toHaveAttribute('readonly')
-			expect(field).toHaveAccessibleDescription(/Stop following the sensor to move the map\./u)
-
-			await userEvent.click(field)
-			expect(field).toHaveFocus()
-			await userEvent.keyboard('7')
-
-			expect(field.value).toBe(before)
-		}
-	)
-
-	it('does not move the map when typing in a held-back field', async () => {
-		await renderLoadedMap()
-		const lat = screen.getByLabelText<HTMLInputElement>('Lat')
-		const lng = screen.getByLabelText<HTMLInputElement>('Lng')
-		await expect.poll(() => [lat.value, lng.value]).toEqual(['40.5', '-73.25'])
-		const before = [lat.value, lng.value]
-
-		await userEvent.type(lat, '12')
-		await userEvent.type(lng, '12')
-
-		expect([lat.value, lng.value]).toEqual(before)
-	})
-
-	it('frees Center once Follow is turned off', async () => {
-		await renderLoadedMap()
-
-		await userEvent.click(screen.getByRole('checkbox', { name: 'Follow' }))
-
-		const lat = screen.getByLabelText('Lat')
-		expect(lat).not.toHaveAttribute('readonly')
-		expect(lat).not.toHaveAccessibleDescription(/Stop following/u)
 	})
 })

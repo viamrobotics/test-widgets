@@ -28,16 +28,16 @@ beforeEach(() => {
 })
 
 describe('MovementSensor GetLinearAcceleration widget', () => {
-	it('renders each component rounded to two decimals with the unit', () => {
+	it('renders each component rounded to two decimals under a label with the unit', () => {
 		stageQuery(MovementSensorClient, 'getLinearAcceleration', {
 			data: new Vector3({ x: 1.111, y: 2.222, z: 3.333 }),
 		})
 
 		renderSubject()
 
-		expect(screen.getByRole('group', { name: 'X' })).toHaveTextContent('1.11 m/s²')
-		expect(screen.getByRole('group', { name: 'Y' })).toHaveTextContent('2.22 m/s²')
-		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('3.33 m/s²')
+		expect(screen.getByRole('group', { name: 'X' })).toHaveTextContent('1.11')
+		expect(screen.getByRole('group', { name: 'Y' })).toHaveTextContent('2.22')
+		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('3.33')
 	})
 
 	it('groups the components under the Linear acceleration label', () => {
@@ -47,8 +47,18 @@ describe('MovementSensor GetLinearAcceleration widget', () => {
 
 		renderSubject()
 
-		const group = screen.getByRole('group', { name: 'Linear acceleration' })
+		const group = screen.getByRole('group', { name: 'Linear acceleration, m/s²' })
 		expect(group).toContainElement(screen.getByRole('group', { name: 'X' }))
+	})
+
+	it('draws a dash in each of the three cells before the first value', () => {
+		stageQuery(MovementSensorClient, 'getLinearAcceleration', {})
+
+		renderSubject()
+
+		for (const name of ['X', 'Y', 'Z']) {
+			expect(screen.getByRole('group', { name })).toHaveTextContent('-')
+		}
 	})
 
 	it('polls getLinearAcceleration every second until Pause is pressed', async () => {
@@ -131,8 +141,23 @@ describe('MovementSensor GetLinearAcceleration widget', () => {
 
 		const { pane, root } = await renderInPane(Subject)
 
-		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('-3333.33 m/s²')
+		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('-3333.33')
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('shows each widest value whole in a 302 px widget', async () => {
+		stageQuery(MovementSensorClient, 'getLinearAcceleration', {
+			data: new Vector3({ x: -1234.56, y: -1234.56, z: -1234.56 }),
+		})
+
+		await renderInPane(Subject, { width: 302 })
+
+		const values = screen.getAllByText('-1234.56')
+		expect(values).toHaveLength(3)
+		expect(
+			values.filter((value) => value.scrollWidth > value.clientWidth),
+			'values cut short'
+		).toEqual([])
 	})
 })

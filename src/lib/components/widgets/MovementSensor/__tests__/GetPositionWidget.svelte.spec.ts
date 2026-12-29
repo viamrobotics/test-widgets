@@ -72,6 +72,16 @@ describe('MovementSensor GetPosition widget', () => {
 		expect(queryRequest('getPosition').options.refetchInterval).toBe(false)
 	})
 
+	it('draws a dash in each row before the first value', () => {
+		stageQuery(MovementSensorClient, 'getPosition', {})
+
+		renderSubject()
+
+		for (const name of ['Latitude', 'Longitude', 'Altitude']) {
+			expect(screen.getByRole('group', { name }).textContent?.trim()).toBe('-')
+		}
+	})
+
 	it('says the sensor does not report position when getProperties reports it unsupported', () => {
 		stageProperties({ positionSupported: false })
 

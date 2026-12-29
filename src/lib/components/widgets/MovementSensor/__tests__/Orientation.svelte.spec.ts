@@ -45,14 +45,17 @@ describe('MovementSensor Orientation', () => {
 		expect(cutValues, 'values cut short at the 21.5rem cutoff').toEqual([])
 	})
 
-	it('stacks the boxes one a line below 21.5rem', async () => {
+	it('puts θ on its own full-width row below 21.5rem', async () => {
 		renderAtWidth(ROW_FROM_PX - 1)
 		await document.fonts.ready
 
-		const tops = axisBoxes().map((box) => box.getBoundingClientRect().top)
-		expect(
-			tops.slice(1).map((top, index) => top > tops[index]),
-			'each box below the one before, 1 px under the 21.5rem cutoff'
-		).toEqual([true, true, true])
+		const [x, y, z, theta] = axisBoxes().map((box) => box.getBoundingClientRect())
+		if (x === undefined || y === undefined || z === undefined || theta === undefined) {
+			throw new Error('An axis box is missing')
+		}
+
+		expect([y.top, z.top], 'the three axes share a row').toEqual([x.top, x.top])
+		expect(theta.top, 'θ below them').toBeGreaterThan(x.top)
+		expect(theta.width, 'θ spans the row').toBeGreaterThan(2 * x.width)
 	})
 })

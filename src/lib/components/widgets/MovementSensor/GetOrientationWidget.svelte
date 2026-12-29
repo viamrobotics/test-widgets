@@ -50,9 +50,7 @@ Shows the sensor's orientation, using `getOrientation`. It is a read, so it join
 	{#if support.isUnsupported}
 		<Section.Text>{support.unsupportedMessage}</Section.Text>
 	{:else}
-		{#if query.data !== undefined}
-			<Orientation data={query.data} />
-		{/if}
+		<Orientation data={query.data} />
 		<div class="mt-auto">
 			<RefetchController
 				{refetchInterval}
