@@ -66,6 +66,28 @@ describe('Base Spin', () => {
 		expect(spin).not.toHaveBeenCalled()
 	})
 
+	it.each([
+		{ name: 'Angle', field: /^angle/iu, message: 'Enter an angle.' },
+		{
+			name: 'Angular velocity',
+			field: /^angular velocity/iu,
+			message: 'Enter an angular velocity.',
+		},
+	])('says what to enter while $name is empty', async ({ field, message }) => {
+		renderSubject({})
+		const input = screen.getByRole('spinbutton', { name: field })
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+		await user.clear(input)
+
+		expect(screen.getByRole('alert')).toHaveTextContent(message)
+		expect(input).toHaveAccessibleDescription(expect.stringContaining(message))
+
+		await user.type(input, '5')
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+	})
+
 	it('holds Execute back while a field is empty, and says why', async () => {
 		renderSubject({})
 		await user.clear(screen.getByRole('spinbutton', { name: /^angle/iu }))

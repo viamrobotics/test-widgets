@@ -3,12 +3,15 @@
 	lang="ts"
 >
 	const MISSING_VALUE_REASON = 'Enter a distance and a speed.'
+	const MISSING_DISTANCE_MESSAGE = 'Enter a distance.'
+	const MISSING_SPEED_MESSAGE = 'Enter a speed.'
 </script>
 
 <script lang="ts">
 	import { mdiPlayCircleOutline } from '@mdi/js'
 	import { NumberField } from '@viamrobotics/prime-controls'
-	import { Icon } from '@viamrobotics/prime-ui'
+	import { FieldStates, Icon } from '@viamrobotics/prime-ui'
+	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 
 	import { BASE_BUSY_REASON } from './base-state'
@@ -41,22 +44,38 @@
 </script>
 
 <div class="field-grid w-full gap-y-2">
-	<NumberField
-		bind:value={distanceMm}
-		label="Distance"
-		hint="Positive is forward, negative is backward"
-		suffix="mm"
-		state={validDistance === undefined ? 'error' : undefined}
-		clearable
-	/>
-	<NumberField
-		bind:value={mmPerSec}
-		label="Speed"
-		hint="Positive is forward, negative is backward"
-		suffix="mm/s"
-		state={validSpeed === undefined ? 'error' : undefined}
-		clearable
-	/>
+	<FieldMessage
+		message={validDistance === undefined ? MISSING_DISTANCE_MESSAGE : undefined}
+		state={FieldStates.Error}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={distanceMm}
+				label="Distance"
+				hint="Positive is forward, negative is backward"
+				suffix="mm"
+				state={validDistance === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
+	<FieldMessage
+		message={validSpeed === undefined ? MISSING_SPEED_MESSAGE : undefined}
+		state={FieldStates.Error}
+	>
+		{#snippet children(field)}
+			<NumberField
+				bind:value={mmPerSec}
+				label="Speed"
+				hint="Positive is forward, negative is backward"
+				suffix="mm/s"
+				state={validSpeed === undefined ? FieldStates.Error : undefined}
+				clearable
+				{...field}
+			/>
+		{/snippet}
+	</FieldMessage>
 	<div class="flex justify-end">
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
