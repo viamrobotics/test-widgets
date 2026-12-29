@@ -2,18 +2,10 @@
 @component
 Shows the sensor's angular velocity per axis in °/s, using `getAngularVelocity`. It is a read, so it joins no conflict group. It polls on a rate the Pause, Refresh, and rate controls set. It first reads `getProperties` and polls only when the sensor reports angular velocity, and says so when it does not.
 -->
-<script
-	module
-	lang="ts"
->
-	const UNIT = '°/s'
-</script>
-
 <script lang="ts">
 	import { MovementSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ApiSection from '#lib/components/ApiSection.svelte'
-	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import { createRefetchIntervalStore } from '#lib/components/refetch-interval-store.svelte.js'
 	import RefetchController from '#lib/components/RefetchController.svelte'
 	import { Section } from '#lib/components/Section/index.js'
@@ -65,28 +57,15 @@ Shows the sensor's angular velocity per axis in °/s, using `getAngularVelocity`
 				id={labelId}
 				class="control-label"
 			>
-				Angular velocity
+				Angular velocity, °/s
 			</span>
-			{#if angularVelocityQuery.data === undefined}
-				<span
-					aria-labelledby={labelId}
-					class="readout font-roboto-mono"
-					role="group"
-				>
-					<span class="readout-value">{MISSING_VALUE}</span>
-				</span>
-			{:else}
-				<div
-					aria-labelledby={labelId}
-					class="min-w-0"
-					role="group"
-				>
-					<Vector3
-						data={angularVelocityQuery.data}
-						unit={UNIT}
-					/>
-				</div>
-			{/if}
+			<div
+				aria-labelledby={labelId}
+				class="min-w-0"
+				role="group"
+			>
+				<Vector3 data={angularVelocityQuery.data} />
+			</div>
 		</div>
 		<div class="mt-auto">
 			<RefetchController

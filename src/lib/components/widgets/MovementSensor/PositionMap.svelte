@@ -1,6 +1,6 @@
 <!--
 @component
-Draws the sensor's position on a map with Follow, Center, and Satellite controls in a Map view panel, using `getProperties` once and then `getPosition` and `getCompassHeading` every 500 ms. While `MovementSensor.GetPosition` or `MovementSensor.GetCompassHeading` is mounted for the same sensor, the map runs no timer for that read. It draws what that widget reads, at the widget's rate, and holds still while the widget is paused. It is a read, so it joins no conflict group. The marker points along the compass heading when the sensor reports one. It needs a movement sensor that reports position, and a sensor that does not shows a "Not supported" row instead of the map. It takes no config props.
+Draws the sensor's position on a map with Follow and Satellite controls in a panel that closes to a Map view button, using `getProperties` once and then `getPosition` and `getCompassHeading` every 500 ms. While `MovementSensor.GetPosition` or `MovementSensor.GetCompassHeading` is mounted for the same sensor, the map runs no timer for that read. It draws what that widget reads, at the widget's rate, and holds still while the widget is paused. It is a read, so it joins no conflict group. The marker points along the compass heading when the sensor reports one. It needs a movement sensor that reports position, and a sensor that does not shows a "Not supported" row instead of the map. It takes no config props.
 -->
 <script
 	module
@@ -12,9 +12,9 @@ Draws the sensor's position on a map with Follow, Center, and Satellite controls
 </script>
 
 <script lang="ts">
-	import { Folder, Panel } from '@viamrobotics/prime-controls'
+	import { mdiClose, mdiDotsVertical } from '@mdi/js'
+	import { Panel } from '@viamrobotics/prime-controls'
 	import {
-		CenterControls,
 		DirectionalMarker,
 		FollowControls,
 		MapLibre,
@@ -23,11 +23,13 @@ Draws the sensor's position on a map with Follow, Center, and Satellite controls
 		NavigationControls,
 		SatelliteControls,
 	} from '@viamrobotics/prime-map'
+	import { Icon } from '@viamrobotics/prime-ui'
 	import { MovementSensorClient } from '@viamrobotics/sdk'
 	import { createResourceClient, createResourceQuery } from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import SupportRow from '#lib/components/SupportRow.svelte'
+	import { tick } from 'svelte'
 
 	import { useMovementSensorState } from './movement-sensor-state.svelte'
 	import { safeReadCoordinate, safeReadLatitude } from './safe-read-coordinate'
@@ -48,9 +50,22 @@ Draws the sensor's position on a map with Follow, Center, and Satellite controls
 	// The properties do not change while the sensor runs, so they are read once.
 	const propertiesQuery = createResourceQuery(client, 'getProperties', { refetchInterval: false })
 
-	const centerReasonId = $props.id()
-
 	let isFollowing = $state(true)
+	let isPanelOpen = $state(true)
+	let openButton = $state<HTMLButtonElement>()
+	let closeButton = $state<HTMLButtonElement>()
+
+	async function openPanel() {
+		isPanelOpen = true
+		await tick()
+		closeButton?.focus()
+	}
+
+	async function closePanel() {
+		isPanelOpen = false
+		await tick()
+		openButton?.focus()
+	}
 
 	const isPositionSupported = $derived(propertiesQuery.data?.positionSupported === true)
 	const isHeadingSupported = $derived(propertiesQuery.data?.compassHeadingSupported === true)
@@ -89,16 +104,12 @@ Draws the sensor's position on a map with Follow, Center, and Satellite controls
 	const heading = $derived(
 		isPositionSupported && isHeadingSupported ? compassHeadingQuery.data : undefined
 	)
-
-	const centerHeldBackReason = $derived(
-		isFollowing ? 'Stop following the sensor to move the map.' : undefined
-	)
 </script>
 
 <div class="@container flex min-w-0 grow flex-col">
 	<ControlSection
 		title="Map"
-		class="min-w-0 grow flex-col gap-3"
+		class="min-w-0 grow flex-col gap-2"
 		{sectionErrors}
 	>
 		<Section.Body isLoading={sectionErrors.isLoading}>
@@ -120,37 +131,53 @@ Draws the sensor's position on a map with Follow, Center, and Satellite controls
 								showCompass={false}
 							/>
 							<div
-								class="absolute top-2 right-2 z-10 flex max-h-full max-w-[calc(100%-1rem)] flex-col"
+								class="absolute top-2 right-2 z-10 flex max-h-full max-w-[calc(100%-1rem)] flex-col items-end"
 							>
+								<!-- Hidden, not unmounted: FollowControls moves the map from its own effect. -->
 								<Panel
 									aria-label="Map view panel"
-									class="min-h-0 w-full min-w-44 overflow-auto"
+									class="min-h-0 w-30 overflow-auto"
+									hidden={!isPanelOpen}
 								>
-									<FollowControls
-										bind:following={isFollowing}
-										lat={latitude}
-										lng={longitude}
-									/>
-									<Folder title="Map view">
-										<div class="flex flex-col gap-2 px-2 pb-2">
-											<CenterControls
-												readonly={centerHeldBackReason !== undefined}
-												aria-describedby={centerHeldBackReason === undefined
-													? undefined
-													: centerReasonId}
+									<div class="col-span-full flex items-center justify-between gap-1">
+										<FollowControls
+											bind:following={isFollowing}
+											lat={latitude}
+											lng={longitude}
+										/>
+										<button
+											bind:this={closeButton}
+											aria-label="Close map view panel"
+											class="icon-button size-6 shrink-0"
+											type="button"
+											onclick={closePanel}
+										>
+											<Icon
+												icon={mdiClose}
+												size="sm"
 											/>
-											{#if centerHeldBackReason !== undefined}
-												<span
-													id={centerReasonId}
-													class="sr-only"
-												>
-													{centerHeldBackReason}
-												</span>
-											{/if}
-											<SatelliteControls />
-										</div>
-									</Folder>
+										</button>
+									</div>
+									<div class="col-span-full">
+										<SatelliteControls />
+									</div>
 								</Panel>
+								{#if !isPanelOpen}
+									<div class="border-light bg-light rounded-sm border p-0.5">
+										<button
+											bind:this={openButton}
+											aria-label="Map view"
+											class="icon-button size-6"
+											type="button"
+											onclick={openPanel}
+										>
+											<Icon
+												icon={mdiDotsVertical}
+												size="sm"
+											/>
+										</button>
+									</div>
+								{/if}
 							</div>
 
 							{#if latitude !== undefined && longitude !== undefined && heading !== undefined}

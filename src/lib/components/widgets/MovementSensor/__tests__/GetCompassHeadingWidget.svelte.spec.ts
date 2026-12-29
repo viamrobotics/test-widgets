@@ -6,6 +6,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
@@ -45,8 +46,20 @@ describe('MovementSensor GetCompassHeading widget', () => {
 
 		const { container } = renderSubject()
 
-		const needle = container.querySelector('g:has(circle)')
-		expect(needle).toHaveAttribute('transform', 'rotate(123.456 16 16)')
+		const needle = container.querySelector('svg[aria-hidden="true"] path[transform]')
+		expect(needle).toHaveAttribute('transform', 'rotate(123.456 12 12)')
+	})
+
+	it('keeps the row height when the arrow arrives', async () => {
+		stageQuery(MovementSensorClient, 'getCompassHeading', {})
+		const { root } = await renderInPane(Subject)
+		const before = root.getBoundingClientRect().height
+
+		stageQuery(MovementSensorClient, 'getCompassHeading', { data: 90 })
+		await tick()
+
+		expect(root.querySelector('path[transform]'), 'the arrow').not.toBeNull()
+		expect(root.getBoundingClientRect().height).toBe(before)
 	})
 
 	it('polls getCompassHeading every second until Pause is pressed', async () => {
@@ -64,6 +77,16 @@ describe('MovementSensor GetCompassHeading widget', () => {
 			queryRequest('getCompassHeading').options.refetchInterval,
 			'refetchInterval after Pause'
 		).toBe(false)
+	})
+
+	it('draws a dash in each row before the first value', () => {
+		stageQuery(MovementSensorClient, 'getCompassHeading', {})
+
+		renderSubject()
+
+		for (const name of ['Heading']) {
+			expect(screen.getByRole('group', { name }).textContent?.trim()).toBe('-')
+		}
 	})
 
 	it('says the sensor does not report compass heading when getProperties reports it unsupported', () => {

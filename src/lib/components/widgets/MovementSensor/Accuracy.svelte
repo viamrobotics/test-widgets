@@ -1,13 +1,13 @@
 <script lang="ts">
 	import type { MovementSensorAccuracy } from '@viamrobotics/sdk'
 
-	import { TextField } from '@viamrobotics/prime-controls'
 	import { MISSING_VALUE } from '#lib/components/missing-value.js'
 	import ReadoutRow from '#lib/components/ReadoutRow.svelte'
 	import { formatNumeric } from '#lib/format.js'
 
 	interface Props {
-		data: MovementSensorAccuracy
+		/** `undefined` before the first value. */
+		data: MovementSensorAccuracy | undefined
 	}
 
 	const { data }: Props = $props()
@@ -45,17 +45,17 @@
 		return undefined
 	}
 
-	const hint = $derived(fixHint(data.positionNmeaGgaFix))
+	const hint = $derived(fixHint(data?.positionNmeaGgaFix))
 
-	const mapEntries = $derived(Object.entries(data.accuracy))
+	const mapEntries = $derived(Object.entries(data?.accuracy ?? {}))
 
 	const rows = $derived([
-		{ key: 'hdop', label: 'HDOP', value: formatOrUndefined(data.positionHdop), suffix: undefined },
-		{ key: 'vdop', label: 'VDOP', value: formatOrUndefined(data.positionVdop), suffix: undefined },
+		{ key: 'hdop', label: 'HDOP', value: formatOrUndefined(data?.positionHdop), suffix: undefined },
+		{ key: 'vdop', label: 'VDOP', value: formatOrUndefined(data?.positionVdop), suffix: undefined },
 		{
 			key: 'compass',
 			label: 'Compass error',
-			value: formatOrUndefined(data.compassDegreesError),
+			value: formatOrUndefined(data?.compassDegreesError),
 			suffix: '°',
 		},
 		...mapEntries.map(([name, value]) => ({
@@ -67,12 +67,11 @@
 	])
 </script>
 
-<div class="field-grid min-w-0 gap-y-2">
-	<TextField
+<div class="field-grid min-w-0 gap-y-1">
+	<ReadoutRow
 		label="Fix quality"
 		{hint}
-		readonly
-		value={fixLabel(data.positionNmeaGgaFix)}
+		value={fixLabel(data?.positionNmeaGgaFix)}
 	/>
 
 	{#each rows as row (row.key)}

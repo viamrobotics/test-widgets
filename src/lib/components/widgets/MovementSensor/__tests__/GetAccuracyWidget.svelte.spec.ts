@@ -20,8 +20,8 @@ function stageAccuracy(init: ConstructorParameters<typeof MovementSensorAccuracy
 	stageQuery(MovementSensorClient, 'getAccuracy', { data: new MovementSensorAccuracy(init) })
 }
 
-function fixField() {
-	return screen.getByRole('textbox', { name: 'Fix quality' })
+function fixReadout() {
+	return screen.getByRole('group', { name: 'Fix quality' })
 }
 
 vi.mock(
@@ -46,15 +46,7 @@ describe('MovementSensor GetAccuracy widget', () => {
 
 		renderSubject()
 
-		expect(fixField()).toHaveValue(label)
-	})
-
-	it('keeps the fix quality field read-only', () => {
-		stageAccuracy({ positionNmeaGgaFix: 1, accuracy: {} })
-
-		renderSubject()
-
-		expect(fixField()).toHaveAttribute('readonly')
+		expect(fixReadout().textContent?.trim()).toBe(label)
 	})
 
 	it.each([
@@ -69,7 +61,7 @@ describe('MovementSensor GetAccuracy widget', () => {
 
 		renderSubject()
 
-		expect(fixField()).toHaveAccessibleDescription(hint)
+		expect(fixReadout()).toHaveAccessibleDescription(hint)
 	})
 
 	it.each([
@@ -134,6 +126,16 @@ describe('MovementSensor GetAccuracy widget', () => {
 			screen.getByRole('group', { name: 'north' }),
 			screen.getByRole('group', { name: 'up' }),
 		])
+	})
+
+	it('draws a dash in each fixed row before the first value', () => {
+		stageQuery(MovementSensorClient, 'getAccuracy', {})
+
+		renderSubject()
+
+		for (const name of ['Fix quality', 'HDOP', 'VDOP', 'Compass error']) {
+			expect(screen.getByRole('group', { name }).textContent?.trim()).toBe('-')
+		}
 	})
 
 	it('polls getAccuracy every second until Pause is pressed', async () => {

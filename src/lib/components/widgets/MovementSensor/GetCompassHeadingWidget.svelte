@@ -59,9 +59,7 @@ Shows the sensor's compass heading in degrees, using `getCompassHeading`. It is 
 	{#if support.isUnsupported}
 		<Section.Text>{support.unsupportedMessage}</Section.Text>
 	{:else}
-		{#if query.data !== undefined}
-			<CompassHeading data={query.data} />
-		{/if}
+		<CompassHeading data={query.data} />
 		<div class="mt-auto">
 			<RefetchController
 				{refetchInterval}

@@ -59,9 +59,7 @@ Shows the sensor's coordinate and altitude, using `getPosition`. It is a read, s
 	{#if support.isUnsupported}
 		<Section.Text>{support.unsupportedMessage}</Section.Text>
 	{:else}
-		{#if query.data !== undefined}
-			<Position data={query.data} />
-		{/if}
+		<Position data={query.data} />
 		<div class="mt-auto">
 			<RefetchController
 				{refetchInterval}

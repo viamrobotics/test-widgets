@@ -94,6 +94,16 @@ describe('MovementSensor GetOrientation widget', () => {
 		).toBe(false)
 	})
 
+	it('draws a dash in each row before the first value', () => {
+		stageQuery(MovementSensorClient, 'getOrientation', {})
+
+		renderSubject()
+
+		for (const name of ['OX', 'OY', 'OZ', 'θ']) {
+			expect(screen.getByRole('group', { name }).textContent?.trim()).toBe('-')
+		}
+	})
+
 	it('says the sensor does not report orientation when getProperties reports it unsupported', () => {
 		stageProperties({ orientationSupported: false })
 

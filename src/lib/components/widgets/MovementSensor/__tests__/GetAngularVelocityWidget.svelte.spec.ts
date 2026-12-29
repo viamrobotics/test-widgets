@@ -28,16 +28,16 @@ beforeEach(() => {
 })
 
 describe('MovementSensor GetAngularVelocity widget', () => {
-	it('renders each component rounded to two decimals with the unit', () => {
+	it('renders each component rounded to two decimals under a label with the unit', () => {
 		stageQuery(MovementSensorClient, 'getAngularVelocity', {
 			data: new Vector3({ x: 1.111, y: 2.222, z: 3.333 }),
 		})
 
 		renderSubject()
 
-		expect(screen.getByRole('group', { name: 'X' })).toHaveTextContent('1.11 °/s')
-		expect(screen.getByRole('group', { name: 'Y' })).toHaveTextContent('2.22 °/s')
-		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('3.33 °/s')
+		expect(screen.getByRole('group', { name: 'X' })).toHaveTextContent('1.11')
+		expect(screen.getByRole('group', { name: 'Y' })).toHaveTextContent('2.22')
+		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('3.33')
 	})
 
 	it('groups the components under the Angular velocity label', () => {
@@ -47,8 +47,18 @@ describe('MovementSensor GetAngularVelocity widget', () => {
 
 		renderSubject()
 
-		const group = screen.getByRole('group', { name: 'Angular velocity' })
+		const group = screen.getByRole('group', { name: 'Angular velocity, °/s' })
 		expect(group).toContainElement(screen.getByRole('group', { name: 'X' }))
+	})
+
+	it('draws a dash in each of the three cells before the first value', () => {
+		stageQuery(MovementSensorClient, 'getAngularVelocity', {})
+
+		renderSubject()
+
+		for (const name of ['X', 'Y', 'Z']) {
+			expect(screen.getByRole('group', { name })).toHaveTextContent('-')
+		}
 	})
 
 	it('polls getAngularVelocity every second until Pause is pressed', async () => {
@@ -129,7 +139,7 @@ describe('MovementSensor GetAngularVelocity widget', () => {
 
 		const { pane, root } = await renderInPane(Subject)
 
-		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('-3333.33 °/s')
+		expect(screen.getByRole('group', { name: 'Z' })).toHaveTextContent('-3333.33')
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})

@@ -42,9 +42,7 @@ Shows the accuracy figures the sensor reports for its readings, using `getAccura
 	api={ResourceTriplets.MovementSensor}
 	queries={[query]}
 >
-	{#if query.data !== undefined}
-		<Accuracy data={query.data} />
-	{/if}
+	<Accuracy data={query.data} />
 	<div class="mt-auto">
 		<RefetchController
 			{refetchInterval}

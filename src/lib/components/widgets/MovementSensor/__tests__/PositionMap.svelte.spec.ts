@@ -65,15 +65,13 @@ function follow() {
 }
 
 vi.mock('@viamrobotics/prime-map', async () => {
-	const [center, follow, map, satellite] = await Promise.all([
-		import('./fixtures/CenterStub.svelte'),
+	const [follow, map, satellite] = await Promise.all([
 		import('./fixtures/FollowStub.svelte'),
 		import('./fixtures/MapStub.svelte'),
 		import('./fixtures/SatelliteStub.svelte'),
 	])
 
 	return {
-		CenterControls: center.default,
 		FollowControls: follow.default,
 		MapLibre: map.default,
 		MapProviders: { googleMaps: 'google-maps' },
@@ -160,15 +158,16 @@ describe('MovementSensor PositionMap widget', () => {
 		expect(pollIntervals('getPosition').at(0)).toBe(500)
 	})
 
-	it('draws the Map view folder panel inside the map region', async () => {
+	it('draws the Map view panel open inside the map region', async () => {
 		seed({ positionSupported: true, compassHeadingSupported: true })
 		await renderInPane(Subject)
 
-		const panel = within(screen.getByRole('region', { name: 'Map' })).getByLabelText(
-			'Map view panel'
-		)
+		const panel = within(screen.getByRole('region', { name: 'Map' })).getByRole('group', {
+			name: 'Map view panel',
+		})
 
-		expect(within(panel).getByRole('button', { name: 'Map view', expanded: true })).toBeVisible()
+		expect(within(panel).getByRole('checkbox', { name: 'Follow' })).toBeVisible()
+		expect(screen.queryByRole('button', { name: 'Map view' })).not.toBeInTheDocument()
 	})
 
 	it('takes the section inner width at 4:3', async () => {
@@ -297,17 +296,5 @@ describe('MovementSensor PositionMap widget', () => {
 
 		expect(follow()).toHaveAttribute('data-lat', '40.5')
 		expect(follow()).toHaveAttribute('data-lng', '-73.25')
-	})
-
-	it('keeps Follow on the map after the folder closes', async () => {
-		seed({ positionSupported: true, compassHeadingSupported: false })
-		await renderInPane(Subject)
-
-		await userEvent.click(screen.getByRole('button', { name: 'Map view' }))
-
-		expect(screen.queryByText('Center')).not.toBeInTheDocument()
-		expect(screen.queryByText('Satellite')).not.toBeInTheDocument()
-		expect(follow()).toBeVisible()
-		expect(follow()).toBeChecked()
 	})
 })

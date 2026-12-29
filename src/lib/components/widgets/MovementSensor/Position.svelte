@@ -13,7 +13,8 @@
 	import { formatNumeric } from '#lib/format.js'
 
 	interface Props {
-		data: MovementSensorPosition
+		/** `undefined` before the first value. */
+		data: MovementSensorPosition | undefined
 	}
 
 	const { data }: Props = $props()
@@ -23,20 +24,20 @@
 	}
 </script>
 
-<div class="field-grid min-w-0 gap-y-2">
+<div class="field-grid min-w-0 gap-y-1">
 	<ReadoutRow
 		label="Latitude"
-		value={formatOrUndefined(data.coordinate?.latitude, COORDINATE_DECIMALS)}
+		value={formatOrUndefined(data?.coordinate?.latitude, COORDINATE_DECIMALS)}
 		suffix="°"
 	/>
 	<ReadoutRow
 		label="Longitude"
-		value={formatOrUndefined(data.coordinate?.longitude, COORDINATE_DECIMALS)}
+		value={formatOrUndefined(data?.coordinate?.longitude, COORDINATE_DECIMALS)}
 		suffix="°"
 	/>
 	<ReadoutRow
 		label="Altitude"
-		value={formatOrUndefined(data.altitudeM)}
+		value={formatOrUndefined(data?.altitudeM)}
 		suffix="m"
 	/>
 </div>
