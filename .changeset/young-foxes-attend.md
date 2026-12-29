@@ -2,4 +2,4 @@
 '@viamrobotics/test-widgets': patch
 ---
 
-The Encoder zero button reads "Set as zero" in place of "Reset to zero".
+The Encoder zero control is titled "Set zero position", and the zero buttons read "Set as zero".
