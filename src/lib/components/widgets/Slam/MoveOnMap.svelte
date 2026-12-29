@@ -110,7 +110,13 @@
 		/>
 	</div>
 
-	<div class="flex flex-wrap items-center justify-end gap-2">
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				{isFailure}
+			/>
+		</div>
 		<HeldBack reason={blockedReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -140,8 +146,4 @@
 			Stop
 		</button>
 	</div>
-	<StatusLine
-		text={statusText}
-		{isFailure}
-	/>
 </div>

@@ -2,6 +2,8 @@ import type { ComponentProps } from 'svelte'
 
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveOnMap.svelte'
@@ -146,5 +148,25 @@ describe('Slam move on map', () => {
 		await user.click(screen.getByRole('button', { name: 'Stop' }))
 
 		expect(stopPlan).toHaveBeenCalledOnce()
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		await renderInPane(Subject, {
+			props: {
+				moveOnMap,
+				stopPlan,
+				isMoving: false,
+				isWaitingForPosition: false,
+				statusText: 'Move on map failed',
+				isFailure: true,
+			},
+		})
+
+		expect(
+			isWholeOnRowOf(
+				screen.getByTestId('status-line'),
+				screen.getByRole('button', { name: 'Execute' })
+			)
+		).toBe(true)
 	})
 })
