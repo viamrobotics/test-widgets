@@ -8,6 +8,7 @@ import {
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { flushSync } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
 
@@ -157,4 +158,44 @@ describe('Gantry MoveToPosition widget with the longest position', () => {
 
 		await expect.poll(() => input.scrollWidth - input.clientWidth).toBeLessThanOrEqual(0)
 	})
+})
+
+describe('Gantry MoveToPosition widget reset buttons', () => {
+	function resetWidths() {
+		return screen
+			.getAllByRole('button', { name: /^reset axis/iu })
+			.map((button) => Math.round(button.getBoundingClientRect().width))
+	}
+
+	function outerEdges() {
+		return screen.getAllByRole('spinbutton').map((input) => {
+			const row = input.closest('.field-row')?.getBoundingClientRect()
+			return [row?.left, row?.right, row?.top]
+		})
+	}
+
+	it('share the width of the longest live position', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [1.5, 123.456, -1234.5] })
+
+		await renderInPane(Subject)
+
+		expect(new Set(resetWidths()).size).toBe(1)
+	})
+
+	it.each([320, 600])(
+		'move no field in a %i px pane when a position gets longer',
+		async (width) => {
+			await page.viewport(width + 80, 900)
+			stageQuery(GantryClient, 'getPosition', { data: [1.5, 2.5] })
+			await renderInPane(Subject, { width })
+			const [shortWidth = 0] = resetWidths()
+			const before = outerEdges()
+
+			stageQuery(GantryClient, 'getPosition', { data: [1.5, -1234.5] })
+			flushSync()
+
+			expect(resetWidths()[0]).toBeGreaterThan(shortWidth)
+			expect(outerEdges()).toEqual(before)
+		}
+	)
 })

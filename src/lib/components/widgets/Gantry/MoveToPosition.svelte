@@ -3,8 +3,6 @@
 	module
 >
 	const DEFAULT_SPEED = 50
-	// The reset button holds this width, so a live position never moves the row. Few gantries reach ten meters.
-	const LONGEST_POSITION = '-9999.99 mm'
 	const BUSY_REASON = 'Wait for the move in flight to finish.'
 	// Tight enough to catch a real move, loose enough to ignore encoder noise.
 	const DRIFT_THRESHOLD_MM = 1
@@ -16,6 +14,7 @@
 	import { Icon } from '@viamrobotics/prime-ui'
 	import FieldMessage from '#lib/components/FieldMessage.svelte'
 	import HeldBack from '#lib/components/HeldBack.svelte'
+	import { findLongestText } from '#lib/components/longest-text.js'
 	import { useEditedTargets } from '#lib/components/useEditedTargets.js'
 	import { formatNumeric } from '#lib/format.js'
 	import { SvelteMap } from 'svelte/reactivity'
@@ -42,6 +41,10 @@
 		(index) => positions[index] ?? 0,
 		() => DRIFT_THRESHOLD_MM
 	)
+
+	const currentTexts = $derived(positions.map((position) => `${formatNumeric(position)} mm`))
+	// Every reset button takes the width of the longest live position, so the buttons line up.
+	const longestCurrentText = $derived(findLongestText(currentTexts))
 
 	const desiredSpeeds = $derived(
 		positions.map((_, index) => editedSpeeds.get(index) ?? DEFAULT_SPEED)
@@ -122,7 +125,7 @@
 		{#each [...positions.keys()] as index (index)}
 			{@const positionHint = positionNote(index)}
 			{@const speedHint = speedNote(index)}
-			{@const current = `${formatNumeric(positions[index])} mm`}
+			{@const current = currentTexts[index] ?? '-'}
 			{@const axisLabelId = `${instanceId}-axis-${index}`}
 			<div
 				aria-labelledby={axisLabelId}
@@ -157,7 +160,7 @@
 									icon: mdiBackupRestore,
 									label: `Reset Axis ${index} position to ${current}`,
 									text: current,
-									longestText: LONGEST_POSITION,
+									longestText: longestCurrentText,
 									disabled: !targets.isEdited(index),
 									onclick: () => {
 										targets.reset(index)

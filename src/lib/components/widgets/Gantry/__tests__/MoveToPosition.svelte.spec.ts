@@ -218,7 +218,7 @@ describe('Gantry move-to-position', () => {
 		await rerender({ positions: [175.5] })
 
 		const reset = screen.getByRole('button', { name: 'Reset Axis 0 position to 175.50 mm' })
-		expect(within(reset).getByText('175.50 mm')).toBeVisible()
+		expect(within(reset).getByText('175.50 mm', { ignore: '[aria-hidden]' })).toBeVisible()
 	})
 
 	it('draws no drift warning while the gantry moves less than 1 mm from an edited position', async () => {
