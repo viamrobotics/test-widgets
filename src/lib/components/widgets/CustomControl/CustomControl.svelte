@@ -13,10 +13,13 @@
 	import type { ControlFailureSnippet } from './control-failure'
 
 	import ControlFrame from './ControlFrame.svelte'
+	import { customControlTitle } from './custom-control-title'
 
 	interface Props {
 		partID: string
 		resourceName: string
+		/** The resource's model triplet, such as `acme:weather:station`. Its last part names the heading. */
+		model?: string
 		html: string
 		loading?: Snippet
 		error?: ControlFailureSnippet
@@ -30,9 +33,11 @@
 		onlayout?: (layout: GuestLayout) => void
 	}
 
-	const { partID, resourceName, html, loading, error, onlayout }: Props = $props()
+	const { partID, resourceName, model, html, loading, error, onlayout }: Props = $props()
 
-	// Inside a host's scope the host's header carries the indicator. Bare, the widget scopes itself.
+	const title = $derived(customControlTitle(model))
+
+	// Inside a host's scope the host's header carries the title and the indicator. Bare, the widget scopes itself.
 	const hostScope = claimSectionHostScope()
 	function buildOwnSources() {
 		return {}
@@ -47,8 +52,13 @@
 </script>
 
 {#if hostScope === undefined}
-	<div class="flex justify-end px-2 py-1">
-		<Section.Errors />
+	<div class="px-2 pb-2">
+		<Section.Heading>
+			<span class="font-mono">{title}</span>
+			{#snippet aside()}
+				<Section.Errors label={title} />
+			{/snippet}
+		</Section.Heading>
 	</div>
 {/if}
 

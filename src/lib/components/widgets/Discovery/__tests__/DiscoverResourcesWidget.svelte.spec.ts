@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { DiscoveryClient } from '@viamrobotics/sdk'
+import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	holdRefetches,
 	queryRequest,
@@ -111,14 +113,42 @@ describe('Discovery DiscoverResources widget', () => {
 		expect(fetches()).toBe(before)
 	})
 
-	it('says Discovering resources. while a discovery is in flight', async () => {
+	it('says Discovering. while a discovery is in flight', async () => {
 		stageDiscovery(alphaAndZeta())
 		renderSubject()
 		await pressDiscover()
 		holdRefetches('discoverResources')
 		await pressDiscover()
 
-		await expect.poll(statusText).toBe('Discovering resources.')
+		await expect.poll(statusText).toBe('Discovering.')
+	})
+
+	it('shows dots on the button only while a discovery is in flight', async () => {
+		stageDiscovery(alphaAndZeta())
+		renderSubject()
+		await pressDiscover()
+		const button = screen.getByRole('button', { name: 'Discover resources' })
+		expect(button.querySelector('.progress-dots')).not.toBeInTheDocument()
+		holdRefetches('discoverResources')
+
+		await pressDiscover()
+
+		expect(button.querySelector('.progress-dots')).toBeInTheDocument()
+	})
+
+	it('shows a failure whole on the row of its button', async () => {
+		stageFailure()
+		await renderInPane(Subject, { partID: 'test-part', resourceName: 'test-discovery' })
+
+		await pressDiscover()
+
+		await expect.poll(statusText).toBe('Discovery failed')
+		expect(
+			isWholeOnRowOf(
+				screen.getByTestId('status-line'),
+				screen.getByRole('button', { name: 'Discover resources' })
+			)
+		).toBe(true)
 	})
 
 	it('says the discovery failed', async () => {
@@ -127,14 +157,14 @@ describe('Discovery DiscoverResources widget', () => {
 
 		await pressDiscover()
 
-		await expect.poll(statusText).toBe('Discover resources failed')
+		await expect.poll(statusText).toBe('Discovery failed')
 	})
 
 	it('clears the failure line on the next press', async () => {
 		stageFailure()
 		renderSubject()
 		await pressDiscover()
-		await expect.poll(statusText).toBe('Discover resources failed')
+		await expect.poll(statusText).toBe('Discovery failed')
 		stageDiscovery([])
 
 		await pressDiscover()
@@ -146,7 +176,7 @@ describe('Discovery DiscoverResources widget', () => {
 		stageFailure()
 		const { rerender } = renderSubject()
 		await pressDiscover()
-		await expect.poll(statusText).toBe('Discover resources failed')
+		await expect.poll(statusText).toBe('Discovery failed')
 
 		await rerender({ widget: Subject, resourceName: 'other-discovery' })
 
@@ -157,7 +187,7 @@ describe('Discovery DiscoverResources widget', () => {
 		stageFailure()
 		const { rerender } = renderSubject()
 		await pressDiscover()
-		await expect.poll(statusText).toBe('Discover resources failed')
+		await expect.poll(statusText).toBe('Discovery failed')
 
 		await rerender({ widget: Subject, partID: 'other-part' })
 
@@ -206,22 +236,6 @@ describe('Discovery DiscoverResources widget', () => {
 
 		expect(screen.getByRole('button', { name: 'alpha' })).toHaveAttribute('aria-expanded', 'true')
 		expect(screen.getByRole('button', { name: 'zeta' })).toHaveAttribute('aria-expanded', 'false')
-	})
-
-	it('copies the whole JSON of one result from its button', async () => {
-		stageDiscovery(alphaAndZeta())
-		const writeText = stubClipboard()
-		renderSubject()
-		await pressDiscover()
-
-		await userEvent.click(screen.getByRole('button', { name: 'Copy alpha JSON' }))
-
-		expect(lastCopied(writeText)).toEqual({
-			name: 'alpha',
-			api: camera,
-			model: 'v:c:a',
-			attributes: { nested: { deep: 1 } },
-		})
 	})
 
 	it('copies every config, sorted by name, as one array from Copy JSON', async () => {

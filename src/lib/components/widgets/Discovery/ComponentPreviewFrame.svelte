@@ -45,9 +45,12 @@
 	})
 </script>
 
-<div class="flex w-full min-w-0 flex-col gap-1">
+<div class="relative flex w-full min-w-0 flex-col gap-1">
+	<!-- Out of flow, so the preview never moves when the bar comes or goes. -->
 	{#if previewQuery.isFetching}
-		<Progress label="Loading preview" />
+		<div class="absolute inset-x-0 top-0 z-10">
+			<Progress label="Loading preview" />
+		</div>
 	{/if}
 	{@render componentPreview(preview)}
 	<Section.Error error={previewQuery.error} />

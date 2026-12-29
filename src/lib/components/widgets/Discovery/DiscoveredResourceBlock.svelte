@@ -1,10 +1,3 @@
-<script
-	module
-	lang="ts"
->
-	const JSON_INDENT = 2
-</script>
-
 <script lang="ts">
 	import type { appRobotApi, JsonValue } from '@viamrobotics/sdk'
 	import type { Snippet } from 'svelte'
@@ -18,6 +11,7 @@
 	import { fieldLabel } from './field-label'
 	import { fieldValueLabel } from './field-value-label'
 	import { pickVariant } from './pick-variant'
+	import { formatJson, toResourceJson } from './serialize-config'
 	import { transformComponentConfig } from './transform-component-config'
 	import { variantAttributes, variantFields } from './variant-fields'
 	import VariantFieldSelect from './VariantFieldSelect.svelte'
@@ -63,11 +57,11 @@
 
 	function copyResource() {
 		if (variant === undefined) return
-		oncopy(JSON.stringify(transformComponentConfig(variant).toJson(), null, JSON_INDENT))
+		oncopy(formatJson(toResourceJson(variant)))
 	}
 
 	function copyAttributes() {
-		oncopy(JSON.stringify(variant?.attributes?.toJson() ?? {}, null, JSON_INDENT))
+		oncopy(formatJson(variant?.attributes?.toJson() ?? {}))
 	}
 </script>
 

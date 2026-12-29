@@ -1,6 +1,6 @@
 <!--
 @component
-Asks the discovery service which resources it can find, using `discoverResources`, and lists each config with its API, model, and attributes. The call runs only on the button press, and a press during a discovery is held back. Each config and the whole list have a copy button. It is a read, so it joins no conflict group. It takes no config props.
+Asks the discovery service which resources it can find, using `discoverResources`, and lists each config with its API, model, and attributes. The call runs only on the button press, and a press during a discovery is held back. The whole list has a copy button, and each config's attributes can be copied from their code block. It is a read, so it joins no conflict group. It takes no config props.
 -->
 <script
 	module
@@ -58,8 +58,8 @@ Asks the discovery service which resources it can find, using `discoverResources
 	}
 
 	const statusText = $derived.by(() => {
-		if (isBusy) return 'Discovering resources.'
-		return hasLastDiscoveryFailed ? 'Discover resources failed' : ''
+		if (isBusy) return 'Discovering.'
+		return hasLastDiscoveryFailed ? 'Discovery failed' : ''
 	})
 
 	const configs = $derived(
@@ -74,10 +74,6 @@ Asks the discovery service which resources it can find, using `discoverResources
 		)
 	)
 
-	function configJson(config: (typeof configs)[number]) {
-		return JSON.stringify(config.toJson(), null, 2)
-	}
-
 	function attributesJson(config: (typeof configs)[number]) {
 		return JSON.stringify({ attributes: config.attributes?.toJson() ?? {} }, null, 2)
 	}
@@ -91,25 +87,31 @@ Asks the discovery service which resources it can find, using `discoverResources
 	api={ResourceTriplets.Discovery}
 	queries={[discoverQuery]}
 >
-	<div class="flex flex-col gap-2">
-		<div class="flex">
-			<HeldBack reason={isBusy ? BUSY_REASON : undefined}>
-				{#snippet children(heldBack)}
-					<button
-						class="button button-dark button-compact"
-						type="button"
-						{...heldBack}
-						onclick={discover}
-					>
-						Discover resources
-					</button>
-				{/snippet}
-			</HeldBack>
+	<div class="flex items-center gap-2">
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={!isBusy && hasLastDiscoveryFailed}
+			/>
 		</div>
-		<StatusLine
-			text={statusText}
-			isFailure={!isBusy && hasLastDiscoveryFailed}
-		/>
+		<HeldBack reason={isBusy ? BUSY_REASON : undefined}>
+			{#snippet children(heldBack)}
+				<button
+					class="button button-dark button-compact"
+					type="button"
+					{...heldBack}
+					onclick={discover}
+				>
+					{#if isBusy}
+						<span
+							class="progress-dots"
+							aria-hidden="true"
+						></span>
+					{/if}
+					Discover resources
+				</button>
+			{/snippet}
+		</HeldBack>
 	</div>
 
 	<ReadoutRow
@@ -136,19 +138,13 @@ Asks the discovery service which resources it can find, using `discoverResources
 					open={index === 0}
 				>
 					<div class="flex min-w-0 flex-col gap-2">
-						<div class="flex min-w-0 items-start justify-between gap-2">
-							<div class="flex min-w-0 flex-col gap-0.5">
-								<span class="text-subtle-1 font-roboto-mono text-xs wrap-anywhere">
-									{config.api}
-								</span>
-								<span class="text-subtle-1 font-roboto-mono text-xs wrap-anywhere">
-									{config.model}
-								</span>
-							</div>
-							<CopyButton
-								data={configJson(config)}
-								ariaLabel={`Copy ${config.name} JSON`}
-							/>
+						<div class="flex min-w-0 flex-col gap-0.5">
+							<span class="text-subtle-1 font-roboto-mono text-xs wrap-anywhere">
+								{config.api}
+							</span>
+							<span class="text-subtle-1 font-roboto-mono text-xs wrap-anywhere">
+								{config.model}
+							</span>
 						</div>
 						<CodeSnippet
 							class="min-w-0"
