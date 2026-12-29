@@ -236,11 +236,54 @@ describe('PCD widget', () => {
 	})
 
 	it('offers the screenshot, picture-in-picture, and raw data downloads', () => {
-		render(Subject, { data, label })
+		render(Subject, { data, label, hasPictureInPicture: true })
 
 		expect(options().getByRole('button', { name: /screenshot/iu })).toBeInTheDocument()
 		expect(options().getByRole('button', { name: /picture-in-picture/iu })).toBeInTheDocument()
 		expect(options().getByRole('button', { name: /download raw data/iu })).toBeInTheDocument()
+	})
+
+	it('offers no picture-in-picture unless the host asks for it', () => {
+		render(Subject, { data, label })
+
+		expect(
+			options().queryByRole('button', { name: /picture-in-picture/iu })
+		).not.toBeInTheDocument()
+	})
+
+	it('holds the frame actions back before a point cloud has loaded', () => {
+		const form = createRawSnippet(() => ({ render: () => '<p>Host form</p>' }))
+		render(Subject, {
+			data: undefined,
+			label,
+			hasPictureInPicture: true,
+			addToDataset: { form, ...captureSource, onconfirm: async () => {} },
+		})
+
+		for (const name of ['Screenshot', 'Picture-in-picture', 'Add to dataset']) {
+			const action = options().getByRole('button', { name })
+			expect(action).toBeDisabled()
+			expect(action).toHaveAccessibleDescription('No point cloud has loaded yet.')
+		}
+	})
+
+	it('keeps the same frame when the first cloud lands', async () => {
+		const { rerender } = render(Subject, { data: undefined, label })
+		const frame = screen.getByRole('group', { name: label })
+
+		await rerender({ data: centeredData, label })
+
+		expect(screen.getByRole('group', { name: label })).toBe(frame)
+		expect(options().getByRole('button', { name: 'Screenshot' })).not.toBeDisabled()
+	})
+
+	it('drops the parse error when the cloud is taken away', async () => {
+		const { rerender } = render(Subject, { data: unreadableData, label })
+		await screen.findByRole('alert')
+
+		await rerender({ data: undefined, label })
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 	})
 
 	it('stands the cloud on its own +z by default', async () => {

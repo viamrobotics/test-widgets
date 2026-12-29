@@ -444,12 +444,12 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getPointCloud: {
 				component: Camera.GetPointCloud,
 				kind: 'api',
-				size: { width: { min: 'xs', max: '2xl' }, height: 'sm' },
+				size: { width: { min: 'xs', max: '2xl' }, height: 'lg' },
 			},
 			getProperties: {
 				component: Camera.GetProperties,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'xl' },
 			},
 		},
 	},
@@ -878,7 +878,7 @@ export const resourceWidgets: ResourceWidgetsCatalog = {
 			getPointCloudMap: {
 				component: Slam.GetPointCloudMap,
 				kind: 'api',
-				size: { width: { min: 'xs', max: 'xs' }, height: 'md' },
+				size: { width: { min: 'xs', max: 'xs' }, height: 'lg' },
 			},
 			getProperties: {
 				component: Slam.GetProperties,

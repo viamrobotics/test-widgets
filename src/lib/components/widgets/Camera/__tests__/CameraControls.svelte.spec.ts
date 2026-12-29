@@ -906,6 +906,7 @@ describe('CameraControls', () => {
 		}))
 
 		stageProperties(true)
+		stageQuery(CameraClient, 'getPointCloud', { data: new TextEncoder().encode(pcd) })
 		render(Subject, {
 			props: { partID, resourceName, datasetForm: { form, onconfirm: async () => {} } },
 		})

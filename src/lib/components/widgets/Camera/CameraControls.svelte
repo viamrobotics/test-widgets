@@ -566,6 +566,7 @@ The continuous view of a camera, as a live or polling feed, using `getImages`, `
 		data={pointcloudQuery.data}
 		fit={pointCloudFit}
 		addToDataset={readPointCloudDatasetAction()}
+		hasPictureInPicture
 		running={isPointCloudRunning}
 		startLabel="Start point cloud"
 		placeholder={pointCloudLoading}
@@ -581,7 +582,7 @@ The continuous view of a camera, as a live or polling feed, using `getImages`, `
 			title="Live feed"
 			class={['flex-col', isFillingHeight && 'h-full min-h-0']}
 			{sectionErrors}
-			headingClass="pb-3"
+			headingClass="pb-2"
 		>
 			<div
 				bind:this={modeGroup}

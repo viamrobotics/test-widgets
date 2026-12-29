@@ -13,6 +13,8 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	import SupportRow from '#lib/components/SupportRow.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 
+	import { distortionCoefficientName } from './distortion-coefficient-name.ts'
+
 	interface Props {
 		partID: string
 		resourceName: string
@@ -35,7 +37,7 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	const distortion = $derived(properties?.distortionParameters)
 
 	function numberText(value: number | undefined) {
-		return value === undefined ? MISSING_VALUE : String(value)
+		return value === undefined ? undefined : String(value)
 	}
 
 	const mimeTypesText = $derived(
@@ -53,26 +55,17 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 		{ label: 'Center Y', value: intrinsics?.centerYPx },
 	])
 
-	const distortionParameters = $derived(
-		distortion === undefined || distortion.parameters.length === 0
-			? [undefined]
-			: distortion.parameters
-	)
-
 	const distortionModel = $derived(distortion?.model === '' ? undefined : distortion?.model)
-</script>
 
-{#snippet cell(text: string, label: string, suffix?: string)}
-	<div class="flex min-w-0 flex-col gap-0.5">
-		<span class="control-label truncate">{label}</span>
-		<span class="readout font-roboto-mono">
-			<span class="readout-value">{text}</span>
-			{#if suffix !== undefined && text !== MISSING_VALUE}
-				<span class="readout-suffix">{suffix}</span>
-			{/if}
-		</span>
-	</div>
-{/snippet}
+	const distortionReadouts = $derived(
+		distortion === undefined || distortion.parameters.length === 0
+			? [{ label: 'Parameters', value: undefined }]
+			: distortion.parameters.map((value, index) => ({
+					label: distortionCoefficientName(distortionModel, index),
+					value,
+				}))
+	)
+</script>
 
 <ApiSection
 	class="grow flex-col gap-2"
@@ -107,26 +100,33 @@ Shows what the camera supports, using `getProperties`: point cloud support, fram
 	<h4 class="text-xs font-semibold">Intrinsics</h4>
 	<div
 		aria-label="Intrinsics"
-		class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-x-1 gap-y-2"
+		class="field-grid gap-y-1"
 		role="group"
 	>
 		{#each intrinsicReadouts as readout (readout.label)}
-			{@render cell(numberText(readout.value), readout.label, 'px')}
+			<ReadoutRow
+				label={readout.label}
+				value={numberText(readout.value)}
+				suffix="px"
+			/>
 		{/each}
 	</div>
 
 	<h4 class="text-xs font-semibold">Distortion</h4>
-	<ReadoutRow
-		label="Distortion model"
-		value={distortionModel}
-	/>
 	<div
-		aria-label="Distortion parameters"
-		class="grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-x-1 gap-y-2"
+		aria-label="Distortion"
+		class="field-grid gap-y-1"
 		role="group"
 	>
-		{#each distortionParameters as parameter, index (index)}
-			{@render cell(numberText(parameter), String(index + 1))}
+		<ReadoutRow
+			label="Distortion model"
+			value={distortionModel}
+		/>
+		{#each distortionReadouts as readout (readout.label)}
+			<ReadoutRow
+				label={readout.label}
+				value={numberText(readout.value)}
+			/>
 		{/each}
 	</div>
 </ApiSection>
