@@ -1,4 +1,4 @@
-import { mdiCheck, mdiClose } from '@mdi/js'
+import { mdiCheck, mdiClipboardAlertOutline } from '@mdi/js'
 
 export type CopyResult = 'copied' | 'failed'
 
@@ -11,11 +11,17 @@ export const COPY_RESULT_TEXT: Record<CopyResult, string> = {
 	failed: 'Copy failed',
 }
 
-export const COPY_RESULT_ICON: Record<CopyResult, string> = { copied: mdiCheck, failed: mdiClose }
+export const COPY_RESULT_ICON: Record<CopyResult, string> = {
+	copied: mdiCheck,
+	failed: mdiClipboardAlertOutline,
+}
 
 export const PASTE_RESULT_TEXT: Record<PasteResult, string> = {
 	pasted: 'Pasted',
 	failed: 'Paste failed',
 }
 
-export const PASTE_RESULT_ICON: Record<PasteResult, string> = { pasted: mdiCheck, failed: mdiClose }
+export const PASTE_RESULT_ICON: Record<PasteResult, string> = {
+	pasted: mdiCheck,
+	failed: mdiClipboardAlertOutline,
+}

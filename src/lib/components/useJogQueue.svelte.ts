@@ -1,10 +1,12 @@
-import { JOG_RESULT_DISPLAY_MS, type JogMoveStatus } from './jog-move'
+import { JogDroppedError } from './jog-dropped-error'
+import { JOG_RESULT_DISPLAY_MS, type JogMove, type JogMoveStatus } from './jog-move'
 
 export const DEFAULT_JOG_QUEUE_TIMING: JogQueueTiming = {
 	sendDebounceMs: 300,
 	holdRepeatDelayMs: 400,
 	holdRepeatIntervalMs: 150,
 	resultDisplayMs: JOG_RESULT_DISPLAY_MS,
+	noticeDisplayMs: 3000,
 }
 
 /** The row's value when an entry starts, and the limits its target is clamped to, in the row's units. */
@@ -14,11 +16,16 @@ export interface JogRange {
 	max: number
 }
 
+/** How an entry stands. A `dropped` one was never sent, because another move was in flight. */
+export type JogEntryStatus = JogMoveStatus | 'dropped'
+
 export interface JogQueueEntry<TKey> extends JogRange {
 	key: TKey
 	/** Sum of every queued step, clamped so the target stays inside the limits. */
 	delta: number
-	status: JogMoveStatus
+	status: JogEntryStatus
+	/** Why a `dropped` entry was not sent, as a sentence for its row. */
+	notice?: string
 }
 
 export interface JogQueueTiming {
@@ -30,19 +37,32 @@ export interface JogQueueTiming {
 	holdRepeatIntervalMs: number
 	/** How long the sent or failed result stays visible. */
 	resultDisplayMs: number
+	/** How long a dropped jog's notice stays visible. Longer than a result, because it is a sentence to read. */
+	noticeDisplayMs: number
 }
 
 interface JogQueueOptions<TKey> {
 	timing?: JogQueueTiming
 	// The map holds the row being sent plus any row whose earlier move is still in flight or just
 	// finished, so a new move never drags those rows back to a stale value. Rejects when the move
-	// fails.
+	// fails, and with a `JogDroppedError` when nothing was sent.
 	send: (targets: ReadonlyMap<TKey, number>, key: TKey) => Promise<void>
 }
 
 /** The value the entry moves its row to. */
 export function queuedTarget<TKey>(entry: JogQueueEntry<TKey>) {
 	return entry.start + entry.delta
+}
+
+/**
+ * The move a row draws for its entry, at `target` in the row's units. A dropped jog has none, so the
+ * row shows its live value again.
+ */
+export function jogMoveOf<TKey>(
+	entry: JogQueueEntry<TKey>,
+	target = queuedTarget(entry)
+): JogMove | undefined {
+	return entry.status === 'dropped' ? undefined : { target, status: entry.status }
 }
 
 /**
@@ -102,19 +122,25 @@ export function useJogQueue<TKey>({
 		const sending: JogQueueEntry<TKey> = { ...entry, status: 'sending' }
 		setEntry(key, sending)
 
-		let status: JogMoveStatus = 'sent'
+		let result: Pick<JogQueueEntry<TKey>, 'status' | 'notice'> = { status: 'sent' }
 		try {
 			await send(committedTargets(), key)
-		} catch {
-			status = 'failed'
+		} catch (error) {
+			result =
+				error instanceof JogDroppedError
+					? { status: 'dropped', notice: error.message }
+					: { status: 'failed' }
 		}
 
-		setEntry(key, { ...sending, status })
+		setEntry(key, { ...sending, ...result })
 		resultTimers.set(
 			key,
-			setTimeout(() => {
-				setEntry(key, undefined)
-			}, timing.resultDisplayMs)
+			setTimeout(
+				() => {
+					setEntry(key, undefined)
+				},
+				result.status === 'dropped' ? timing.noticeDisplayMs : timing.resultDisplayMs
+			)
 		)
 	}
 

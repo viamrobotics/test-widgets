@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { createHoldCancelSignal } from '#lib/components/hold-cancel-signal.js'
+import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 import { DEFAULT_JOG_QUEUE_TIMING } from '#lib/components/useJogQueue.svelte.js'
 import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -336,6 +337,19 @@ describe('Arm joint-position-jogging', () => {
 		await tick()
 
 		expect(rowStatus(0)).toMatchTextContent('Move of joint 0 to 5.00° failed')
+	})
+
+	it('reports a jog that was not sent, and shows the live angle again', async () => {
+		renderSubject({ moveToJointPositions: vi.fn().mockRejectedValue(new JogDroppedError('arm')) })
+
+		await user.click(increaseButton(0, 5))
+		await vi.advanceTimersByTimeAsync(timing.sendDebounceMs)
+		await tick()
+
+		const row = within(screen.getByRole('group', { name: 'Joint 0' }))
+		expect(row.getByTestId('jog-notice')).toHaveTextContent('Not sent. The arm was already moving.')
+		expect(rowStatus(0), 'the row announces it once').toMatchTextContent('')
+		expect(screen.queryByTestId('jog-move')).not.toBeInTheDocument()
 	})
 
 	it('does not queue while the arm is moving', async () => {

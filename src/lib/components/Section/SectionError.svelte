@@ -1,11 +1,10 @@
 <script lang="ts">
 	import type { ClassValue } from 'svelte/elements'
 
-	import { mdiCheck, mdiContentCopy } from '@mdi/js'
-	import { Banner, Icon, Tooltip } from '@viamrobotics/prime-ui'
+	import { Banner } from '@viamrobotics/prime-ui'
 	import { untrack } from 'svelte'
 
-	import { RESULT_MS } from '../clipboard-result'
+	import CopyButton from '../CopyButton.svelte'
 	import { useSectionErrorReporter } from './section-error-reporter'
 
 	interface Props {
@@ -20,11 +19,7 @@
 
 	const { error, id = `error_${defaultId}`, class: className }: Props = $props()
 
-	let copySuccessTimeoutId: ReturnType<typeof setTimeout> | undefined
-
 	const readReporter = useSectionErrorReporter()
-
-	let isShowingCopySuccess = $state(false)
 
 	const reporter = $derived(readReporter?.())
 	const errorText = $derived(error?.name && error.message ? `${error.name}: ${error.message}` : '')
@@ -34,21 +29,6 @@
 		// Registering writes the section's error set, so it must not subscribe this effect to it.
 		return untrack(() => current?.report(() => error ?? null))
 	})
-
-	async function copyErrorToClipboard() {
-		try {
-			await globalThis.navigator.clipboard.writeText(errorText)
-			isShowingCopySuccess = true
-			clearTimeout(copySuccessTimeoutId)
-			copySuccessTimeoutId = setTimeout(() => {
-				isShowingCopySuccess = false
-			}, RESULT_MS)
-		} catch (copyError) {
-			console.error('Failed to copy error to clipboard', copyError)
-		}
-	}
-
-	$effect(() => () => clearTimeout(copySuccessTimeoutId))
 </script>
 
 <!--
@@ -64,19 +44,10 @@
 			{errorText}
 		</Banner.Description>
 		<Banner.Actions>
-			<Tooltip>
-				<Tooltip.Trigger class="flex shrink-0">
-					<button
-						aria-label="Copy error"
-						class="icon-button"
-						type="button"
-						onclick={copyErrorToClipboard}
-					>
-						<Icon icon={isShowingCopySuccess ? mdiCheck : mdiContentCopy} />
-					</button>
-				</Tooltip.Trigger>
-				<Tooltip.Content>Copy error</Tooltip.Content>
-			</Tooltip>
+			<CopyButton
+				data={errorText}
+				ariaLabel="Copy error"
+			/>
 		</Banner.Actions>
 	</Banner>
 {/if}

@@ -175,6 +175,20 @@ describe('Gripper Percent open control', () => {
 		expect(mutationArgs()).toEqual([[0.8]])
 	})
 
+	it('says on the row that a drag was not sent when Open moved the gripper first', async () => {
+		renderWith(OpenGrabControl)
+		await releaseAt(80)
+
+		await user.click(open())
+		await waitOutDebounce()
+
+		expect(screen.getByTestId('jog-notice')).toHaveTextContent(
+			'Not sent. The gripper was already moving.'
+		)
+		expect(screen.queryByTestId('jog-move')).not.toBeInTheDocument()
+		expect(mutationMethods()).toEqual(['open'])
+	})
+
 	it('reads Set percent open failed, and sends nothing more, when the call fails', async () => {
 		renderSubject()
 		await releaseAt(80)

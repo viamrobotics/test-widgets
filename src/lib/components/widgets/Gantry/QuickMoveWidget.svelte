@@ -35,10 +35,16 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
 	import FieldMessage from '#lib/components/FieldMessage.svelte'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
-	import { type JogRange, queuedTarget, useJogQueue } from '#lib/components/useJogQueue.svelte.js'
+	import {
+		jogMoveOf,
+		type JogRange,
+		queuedTarget,
+		useJogQueue,
+	} from '#lib/components/useJogQueue.svelte.js'
 	import { untrack } from 'svelte'
 
 	import { useGantryState } from './gantry-state.svelte'
@@ -211,7 +217,6 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		return positions.map((current, index) => targets.get(index) ?? current)
 	}
 
-	// A press dropped while the group is busy moved nothing, so it fails.
 	async function moveAxesTo(targets: ReadonlyMap<number, number>, axis: number) {
 		jogFailure = MOVE_FAILED
 		const speedPerAxis = validSpeed
@@ -236,7 +241,8 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 		unsubscribe()
 
 		// The next press on this axis starts from the position, so the row waits for it.
-		if (outcome !== undefined) await positionQuery.refetch()
+		if (outcome === undefined) throw new JogDroppedError('gantry')
+		await positionQuery.refetch()
 		if (outcome !== 'succeeded') {
 			throw new Error('The gantry did not move.')
 		}
@@ -266,7 +272,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 
 	function jogMoveFor(axis: number) {
 		const entry = queue.entryFor(axis)
-		return entry && { target: queuedTarget(entry), status: entry.status }
+		return entry && jogMoveOf(entry)
 	}
 
 	function refresh() {
@@ -302,6 +308,7 @@ Steps one axis at a time while a jog button is held, using `moveToPosition`, and
 								isBusy={motion.isBusy || jogBlockedReason !== undefined}
 								blockedReason={jogBlockedReason}
 								move={jogMoveFor(axis)}
+								notice={queue.entryFor(axis)?.notice}
 								warning={lengthsWarning}
 								onpress={(direction) => {
 									pressAxis(axis, direction)

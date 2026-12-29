@@ -56,6 +56,11 @@
 		 * are described by it.
 		 */
 		warning?: string
+		/**
+		 * Why the last press was not sent, as a sentence. It opens in a tooltip below the readout by itself,
+		 * and a screen reader announces it.
+		 */
+		notice?: string
 		formatValue: (value: number) => string
 		/** Fires once when a hold starts on an enabled stepper. */
 		onpress: (direction: JogDirection) => void
@@ -87,6 +92,7 @@
 		describedBy,
 		move,
 		warning,
+		notice,
 		onseek,
 		onseekend,
 	}: Props = $props()
@@ -289,6 +295,7 @@
 		{unit}
 		{move}
 		{warning}
+		{notice}
 		isStepperFocused={isEnabledStepperFocused}
 	/>
 {/snippet}
@@ -363,5 +370,13 @@
 				{warning}
 			</span>
 		{/if}
+		<!-- Always mounted, so a screen reader is already watching it when a notice arrives. -->
+		<span
+			class="sr-only"
+			aria-live="polite"
+			data-testid="jog-notice"
+		>
+			{notice}
+		</span>
 	</div>
 </div>

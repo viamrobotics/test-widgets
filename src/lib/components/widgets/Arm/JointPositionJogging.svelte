@@ -5,6 +5,7 @@
 	import { Select } from '@viamrobotics/prime-controls'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import {
+		jogMoveOf,
 		type JogQueueEntry,
 		type JogRange,
 		queuedTarget,
@@ -30,7 +31,7 @@
 		isMoving: boolean
 		/** Raised by the arm's Stop. A jog still waiting to be sent is dropped on it. */
 		holdCancel: HoldCancelSignal
-		/** Sends the move. Rejects when it fails. */
+		/** Sends the move. Rejects when it fails, and with a `JogDroppedError` when nothing was sent. */
 		moveToJointPositions: (jointPositions: number[]) => Promise<void>
 	}
 
@@ -110,6 +111,10 @@
 	function describeEntry(entry: JogQueueEntry<number>) {
 		const target = formatTarget(entry)
 		switch (entry.status) {
+			case 'dropped': {
+				// The row announces its notice itself.
+				return ''
+			}
 			case 'queuing': {
 				return `Joint ${entry.key} will move to ${target}`
 			}
@@ -151,7 +156,8 @@
 			value={position}
 			isBusy={reason !== undefined}
 			blockedReason={reason}
-			move={entry && { target: queuedTarget(entry), status: entry.status }}
+			move={entry && jogMoveOf(entry)}
+			notice={entry?.notice}
 			onpress={(direction) => {
 				pressJoint(index, direction)
 			}}

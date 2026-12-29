@@ -16,10 +16,11 @@ Moves the end effector in small steps along or about one axis, in the world fram
 	} from '@viamrobotics/svelte-sdk'
 	import AxisReadout from '#lib/components/AxisReadout.svelte'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
-	import { useJogQueue } from '#lib/components/useJogQueue.svelte.js'
+	import { jogMoveOf, useJogQueue } from '#lib/components/useJogQueue.svelte.js'
 	import { toError } from '#lib/to-error.js'
 	import { untrack } from 'svelte'
 	import { SvelteMap } from 'svelte/reactivity'
@@ -250,7 +251,6 @@ Moves the end effector in small steps along or about one axis, in the world fram
 		return client
 	}
 
-	// A press dropped while the group is busy moved nothing, so it fails.
 	async function moveRow(key: string) {
 		const start = starts.get(key)
 		const entry = queue.entryFor(key)
@@ -282,6 +282,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 			}
 		})
 
+		if (outcome === undefined) throw new JogDroppedError('arm')
 		if (outcome !== 'succeeded') {
 			throw new Error('The arm did not move.')
 		}
@@ -316,7 +317,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 			return undefined
 		}
 
-		return { target: rowTarget(start, entry.delta), status: entry.status }
+		return jogMoveOf(entry, rowTarget(start, entry.delta))
 	}
 
 	function formatTarget(start: JogStart, amount: number) {
@@ -358,6 +359,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 			value={value(row)}
 			isBusy={isStepperBlocked}
 			move={jogMoveFor(kind, row)}
+			notice={queue.entryFor(rowKey(kind, row.axis))?.notice}
 			blockedReason={jogBlockedReason}
 			onpress={(direction) => {
 				pressRow(kind, row, direction)

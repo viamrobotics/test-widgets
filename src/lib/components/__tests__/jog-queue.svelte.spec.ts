@@ -1,12 +1,15 @@
+import { assertExists } from '#lib/assert.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { type JogQueueTiming, type JogRange, useJogQueue } from '../useJogQueue.svelte'
+import { JogDroppedError } from '../jog-dropped-error'
+import { jogMoveOf, type JogQueueTiming, type JogRange, useJogQueue } from '../useJogQueue.svelte'
 
 const TIMING: JogQueueTiming = {
 	sendDebounceMs: 200,
 	holdRepeatDelayMs: 500,
 	holdRepeatIntervalMs: 100,
 	resultDisplayMs: 1000,
+	noticeDisplayMs: 2000,
 }
 
 function from(
@@ -299,6 +302,31 @@ describe('useJogQueue', () => {
 		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
 
 		expect(queue.entryFor(0)?.status).toBe('failed')
+	})
+
+	it('marks the entry dropped, with no move to draw, when nothing was sent', async () => {
+		const { queue } = createSubject(vi.fn().mockRejectedValue(new JogDroppedError('arm')))
+
+		queue.tap(0, 5, from(0))
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
+
+		const entry = queue.entryFor(0)
+		assertExists(entry, 'The dropped entry is gone')
+		expect(entry.status).toBe('dropped')
+		expect(entry.notice).toBe('Not sent. The arm was already moving.')
+		expect(jogMoveOf(entry)).toBeUndefined()
+	})
+
+	it('keeps a dropped entry past the result time, and clears it after the notice time', async () => {
+		const { queue } = createSubject(vi.fn().mockRejectedValue(new JogDroppedError('arm')))
+		queue.tap(0, 5, from(0))
+		await vi.advanceTimersByTimeAsync(TIMING.sendDebounceMs)
+
+		await vi.advanceTimersByTimeAsync(TIMING.resultDisplayMs)
+		expect(queue.entryFor(0)?.status).toBe('dropped')
+		await vi.advanceTimersByTimeAsync(TIMING.noticeDisplayMs - TIMING.resultDisplayMs)
+
+		expect(queue.entryFor(0)).toBeUndefined()
 	})
 
 	it('clears a failed entry after the result display time', async () => {

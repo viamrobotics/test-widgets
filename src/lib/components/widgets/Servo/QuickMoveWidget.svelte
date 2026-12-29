@@ -30,10 +30,16 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 		createResourceQuery,
 	} from '@viamrobotics/svelte-sdk'
 	import ControlSection from '#lib/components/ControlSection.svelte'
+	import { JogDroppedError } from '#lib/components/jog-dropped-error.js'
 	import JogRow from '#lib/components/JogRow.svelte'
 	import { Section, useSectionErrors } from '#lib/components/Section/index.js'
 	import StatusLine from '#lib/components/StatusLine.svelte'
-	import { type JogRange, queuedTarget, useJogQueue } from '#lib/components/useJogQueue.svelte.js'
+	import {
+		jogMoveOf,
+		type JogRange,
+		queuedTarget,
+		useJogQueue,
+	} from '#lib/components/useJogQueue.svelte.js'
 	import { untrack } from 'svelte'
 
 	import { effectiveServoMax, resolveServoRange } from './servo-angle-limits'
@@ -102,7 +108,7 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 		return entry?.status === 'failed' ? 'Move failed' : ''
 	})
 
-	const positionMove = $derived(entry && { target: queuedTarget(entry), status: entry.status })
+	const positionMove = $derived(entry && jogMoveOf(entry))
 
 	function selectStep(next: string | undefined) {
 		const selected = Number(next)
@@ -110,16 +116,13 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 		if (step !== undefined) stepDegrees = step
 	}
 
-	// A press dropped while the group is busy moved nothing, so it fails.
 	async function moveTo(target: number | undefined) {
 		if (target === undefined) {
 			throw new Error('The jog has no target.')
 		}
 
 		const outcome = await motion.run(() => moveMutation.mutateAsync([target]))
-		if (outcome === undefined) {
-			throw new Error('The servo is already moving.')
-		}
+		if (outcome === undefined) throw new JogDroppedError('servo')
 
 		recordServoMove(commanded, target, outcome)
 		if (outcome !== 'succeeded') {
@@ -178,6 +181,7 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 				isBusy={motion.isBusy || blockedReason !== undefined}
 				{blockedReason}
 				move={positionMove}
+				notice={entry?.notice}
 				onpress={press}
 				onrelease={queue.endHold}
 				onseek={seek}
