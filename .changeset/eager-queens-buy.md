@@ -2,4 +2,4 @@
 '@viamrobotics/test-widgets': patch
 ---
 
-The copy button of an inline error line says when the copy fails.
+A failed copy or paste shows a red clipboard icon, also on the copy button of an inline error line.

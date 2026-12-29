@@ -70,6 +70,7 @@
 			<Icon
 				{icon}
 				size="sm"
+				class={result === 'failed' && 'text-danger-dark'}
 			/>
 		</button>
 	</Tooltip.Trigger>

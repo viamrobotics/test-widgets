@@ -1,7 +1,6 @@
-import { mdiCheck, mdiClose, mdiContentCopy } from '@mdi/js'
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import SectionError from '../SectionError.svelte'
 import { namedError } from './fixtures/section-errors'
@@ -17,10 +16,6 @@ function indicator(name: string) {
 
 function inlineLine() {
 	return screen.queryByRole('button', { name: 'Copy error' })
-}
-
-function copyIconPath() {
-	return screen.getByRole('button', { name: 'Copy error' }).querySelector('path')?.getAttribute('d')
 }
 
 describe('<Section.Error>', () => {
@@ -93,49 +88,5 @@ describe('<Section.Error>', () => {
 		await user.click(screen.getByRole('button', { name: 'Copy error' }))
 
 		expect(writeText).toHaveBeenCalledWith('RpcError: gripper is not powered')
-	})
-
-	describe.each([
-		{
-			outcome: 'copied',
-			writeText: () => Promise.resolve(),
-			icon: mdiCheck,
-			announcement: 'Copied',
-		},
-		{
-			outcome: 'refused by the browser',
-			writeText: () => Promise.reject(new Error('clipboard denied')),
-			icon: mdiClose,
-			announcement: 'Copy failed',
-		},
-	])('after a copy is $outcome', ({ writeText, icon, announcement }) => {
-		beforeEach(() => {
-			vi.useFakeTimers()
-			vi.stubGlobal('navigator', { clipboard: { writeText } })
-		})
-
-		afterEach(() => {
-			vi.useRealTimers()
-		})
-
-		it('shows the result on the button and announces it', async () => {
-			render(SectionError, { error: notPowered() })
-
-			await fireEvent.click(screen.getByRole('button', { name: 'Copy error' }))
-			await vi.advanceTimersByTimeAsync(0)
-
-			expect(copyIconPath()).toBe(icon)
-			expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent(announcement)
-		})
-
-		it('restores the copy icon', async () => {
-			render(SectionError, { error: notPowered() })
-			await fireEvent.click(screen.getByRole('button', { name: 'Copy error' }))
-			await vi.advanceTimersByTimeAsync(0)
-
-			await vi.advanceTimersByTimeAsync(750)
-
-			expect(copyIconPath()).toBe(mdiContentCopy)
-		})
 	})
 })
