@@ -37,7 +37,7 @@ Organize code by feature with **one focused unit per file**. File names should d
 
 ## Topic-specific rules
 
-Detailed guidance lives in `.claude/rules/`. Each rule's `paths:` frontmatter sets when it loads. Repo-owned rules: `testing-frontend.md`, `frontend-aesthetics.md`, `threlte-widgets.md`, `viam-context.md`. The rest are kit-managed by houserules.
+Detailed guidance lives in `.claude/rules/`. Each rule's `paths:` frontmatter sets when it loads. Repo-owned rules: `testing-frontend.md`, `frontend-aesthetics.md`, `widget-design.md`, `threlte-widgets.md`, `viam-context.md`. The rest are kit-managed by houserules.
 
 <!-- houserules:claude-md start -->
 
