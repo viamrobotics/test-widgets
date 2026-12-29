@@ -50,9 +50,9 @@ describe('Arm GetEndPosition widget', () => {
 	})
 
 	it.each([
-		{ group: 'Position, mm', label: 'X', text: /^312\.40\s*$/u },
-		{ group: 'Position, mm', label: 'Y', text: /^152\.50\s*$/u },
-		{ group: 'Position, mm', label: 'Z', text: /^420\.00\s*$/u },
+		{ group: 'Position (mm)', label: 'X', text: /^312\.40\s*$/u },
+		{ group: 'Position (mm)', label: 'Y', text: /^152\.50\s*$/u },
+		{ group: 'Position (mm)', label: 'Z', text: /^420\.00\s*$/u },
 		{ group: 'Orientation', label: 'OX', text: /^0\.00\s*$/u },
 		{ group: 'Orientation', label: 'OY', text: /^0\.00\s*$/u },
 		{ group: 'Orientation', label: 'OZ', text: /^1\.00\s*$/u },

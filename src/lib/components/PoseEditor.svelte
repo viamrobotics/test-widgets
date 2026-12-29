@@ -265,7 +265,7 @@
 					applyPoint(POSITION_KEYS, positionValue, next)
 				}
 			}
-			label="Position, mm"
+			label="Position (mm)"
 			stacking="manual"
 			axesClass="flex-col @min-[51rem]:flex-row"
 			step={POSITION_STEP}

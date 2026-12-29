@@ -65,11 +65,11 @@
 
 <div class="flex flex-col gap-2">
 	<div
-		aria-label="Current position, mm"
+		aria-label="Current position (mm)"
 		class="flex flex-col gap-1"
 		role="group"
 	>
-		<span class="text-xs font-semibold">Current position, mm</span>
+		<span class="text-xs font-semibold">Current position (mm)</span>
 		<div class="grid grid-cols-3 gap-1">
 			{#each positionCells as cell (cell.tag)}
 				<div class="min-w-0">

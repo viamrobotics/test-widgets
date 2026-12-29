@@ -128,7 +128,7 @@ function countLines(group: string) {
 }
 
 function countAxisLines() {
-	return { position: countLines('Position, mm'), orientation: countLines('Orientation') }
+	return { position: countLines('Position (mm)'), orientation: countLines('Orientation') }
 }
 
 function queryAxesRow(group: string) {
@@ -167,7 +167,7 @@ describe('PoseEditor', () => {
 	it('states the position unit once, in the group label, with three fields under it', () => {
 		renderSubject()
 
-		const position = screen.getByRole('group', { name: 'Position, mm' })
+		const position = screen.getByRole('group', { name: 'Position (mm)' })
 
 		expect(within(position).getAllByRole('spinbutton')).toHaveLength(3)
 		expect(within(position).queryByText('mm')).not.toBeInTheDocument()
@@ -279,7 +279,7 @@ describe('PoseEditor', () => {
 	])('puts orientation $name position at $width px', ({ width, columns }) => {
 		renderAtWidth(width)
 
-		const lefts = ['Position, mm', 'Orientation'].map(
+		const lefts = ['Position (mm)', 'Orientation'].map(
 			(name) => screen.getByRole('group', { name }).getBoundingClientRect().left
 		)
 
@@ -319,7 +319,7 @@ describe('PoseEditor', () => {
 		expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth)
 	})
 
-	it.each([{ group: 'Position, mm' }, { group: 'Orientation' }])(
+	it.each([{ group: 'Position (mm)' }, { group: 'Orientation' }])(
 		'fits the $group row in the row width with the margin floor to spare',
 		async ({ group }) => {
 			await renderRows(POSE_AXES_ROW_PX, { useRadians: true, hasResets: true })

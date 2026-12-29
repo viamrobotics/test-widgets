@@ -57,7 +57,7 @@ Shows the sensor's linear acceleration per axis in m/s², using `getLinearAccele
 				id={labelId}
 				class="control-label"
 			>
-				Linear acceleration, m/s²
+				Linear acceleration (m/s²)
 			</span>
 			<div
 				aria-labelledby={labelId}

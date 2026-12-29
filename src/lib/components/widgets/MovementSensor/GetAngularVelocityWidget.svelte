@@ -57,7 +57,7 @@ Shows the sensor's angular velocity per axis in °/s, using `getAngularVelocity`
 				id={labelId}
 				class="control-label"
 			>
-				Angular velocity, °/s
+				Angular velocity (°/s)
 			</span>
 			<div
 				aria-labelledby={labelId}

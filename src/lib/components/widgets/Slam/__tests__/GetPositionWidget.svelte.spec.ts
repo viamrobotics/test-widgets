@@ -57,7 +57,7 @@ describe('SLAM GetPosition widget', () => {
 
 		renderSubject()
 
-		const position = screen.getByRole('group', { name: 'Current position, mm' })
+		const position = screen.getByRole('group', { name: 'Current position (mm)' })
 		expect(position.textContent).toContain('1234.00')
 		expect(position.textContent).toContain('5678.00')
 		expect(position.textContent).toContain('9012.00')

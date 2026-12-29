@@ -398,7 +398,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 								id={worldReadoutLabelId}
 								class="control-label"
 							>
-								Position in world, mm
+								Position in world (mm)
 							</span>
 							<div class="grid grid-cols-3 gap-1">
 								{#each POSITION_ROWS as row (row.axis)}
