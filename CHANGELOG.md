@@ -1,5 +1,12 @@
 # @viamrobotics/test-widgets
 
+## 1.6.1
+
+### Patch Changes
+
+- b2ba898: Widgets with an action and no input fields put the button at the left and show progress inside it.
+- 0ef4307: Fix `Slam.Map` ignoring clicks. A click on the map sets the destination that `Slam.MoveOnMap` moves to.
+
 ## 1.6.0
 
 ### Minor Changes
