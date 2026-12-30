@@ -37,7 +37,8 @@ function requireNonZeroSpeed(speed: number): void {
 
 /**
  * The demo base. `isMoving` follows one flag, and a timeout exists only while a bounded move runs.
- * `SetPower` and `SetVelocity` run until `Stop`, `Spin` and `MoveStraight` stop on their own.
+ * `SetPower` and `SetVelocity` answer at once and run until `Stop`. `Spin` and `MoveStraight` stop on
+ * their own, and hold their call until the move ends or something else ends it.
  */
 export const demoResource = defineDemoResource<typeof BaseService>({
 	type: 'component',
@@ -46,6 +47,7 @@ export const demoResource = defineDemoResource<typeof BaseService>({
 	create: () => {
 		let isMoving = false
 		let stopTimer: ReturnType<typeof setTimeout> | undefined
+		let settleMove: (() => void) | undefined
 
 		function clearStopTimer(): void {
 			if (stopTimer !== undefined) {
@@ -54,27 +56,33 @@ export const demoResource = defineDemoResource<typeof BaseService>({
 			}
 		}
 
+		function settlePendingMove(): void {
+			const settle = settleMove
+			settleMove = undefined
+			settle?.()
+		}
+
 		function halt(): void {
 			clearStopTimer()
 			isMoving = false
+			settlePendingMove()
 		}
 
 		function runUntilStopped(): void {
-			clearStopTimer()
+			halt()
 			isMoving = true
 		}
 
-		function scheduleStop(durationMs: number): void {
-			stopTimer = setTimeout(halt, durationMs)
-		}
-
-		function runFor(extent: number, speed: number): void {
+		function runFor(extent: number, speed: number): Promise<void> {
 			halt()
 			if (extent === 0) {
-				return
+				return Promise.resolve()
 			}
 			isMoving = true
-			scheduleStop(resolveDurationMs(extent, speed))
+			return new Promise((resolve) => {
+				settleMove = resolve
+				stopTimer = setTimeout(halt, resolveDurationMs(extent, speed))
+			})
 		}
 
 		function runWhileNonZero(linear: Vector3Like | undefined, angular: Vector3Like | undefined) {
@@ -95,14 +103,14 @@ export const demoResource = defineDemoResource<typeof BaseService>({
 					runWhileNonZero(request.linear, request.angular)
 					return {}
 				},
-				spin: (request) => {
+				spin: async (request) => {
 					requireNonZeroSpeed(request.degsPerSec)
-					runFor(request.angleDeg, request.degsPerSec)
+					await runFor(request.angleDeg, request.degsPerSec)
 					return {}
 				},
-				moveStraight: (request) => {
+				moveStraight: async (request) => {
 					requireNonZeroSpeed(request.mmPerSec)
-					runFor(Number(request.distanceMm), request.mmPerSec)
+					await runFor(Number(request.distanceMm), request.mmPerSec)
 					return {}
 				},
 				stop: () => {

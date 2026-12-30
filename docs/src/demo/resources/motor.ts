@@ -35,7 +35,9 @@ function requireNonZeroRpm(rpm: number): void {
 
 /**
  * The demo motor. Motion runs on one interval timer that exists only while the motor moves.
- * `SetPower` and `SetRPM` run until `Stop`, `GoFor` and `GoTo` run to a target and stop there.
+ * `SetPower`, `SetRPM`, and a `GoFor` of zero revolutions answer at once and run until `Stop`. Any
+ * other `GoFor`, and `GoTo`, run to a target, and hold their call until they reach it or something
+ * else ends the move.
  */
 export const demoResource = defineDemoResource<typeof MotorService>({
 	type: 'component',
@@ -49,6 +51,7 @@ export const demoResource = defineDemoResource<typeof MotorService>({
 		// The raw position a bounded move stops at, or undefined when the move runs until `Stop`.
 		let targetRawPosition: number | undefined
 		let timer: ReturnType<typeof setInterval> | undefined
+		let settleMove: (() => void) | undefined
 
 		function clearTimer(): void {
 			if (timer !== undefined) {
@@ -57,10 +60,17 @@ export const demoResource = defineDemoResource<typeof MotorService>({
 			}
 		}
 
+		function settlePendingMove(): void {
+			const settle = settleMove
+			settleMove = undefined
+			settle?.()
+		}
+
 		function halt(): void {
 			clearTimer()
 			signedRpm = 0
 			targetRawPosition = undefined
+			settlePendingMove()
 		}
 
 		function hasReachedTarget(): boolean {
@@ -78,42 +88,49 @@ export const demoResource = defineDemoResource<typeof MotorService>({
 			}
 		}
 
-		function run(rpm: number, target: number | undefined): void {
+		function runUntilStopped(rpm: number): void {
 			halt()
 			if (rpm === 0) {
 				return
 			}
 			signedRpm = rpm
-			targetRawPosition = target
 			timer = setInterval(tick, TICK_PERIOD_MS)
+		}
+
+		function runToTarget(rpm: number, target: number): Promise<void> {
+			runUntilStopped(rpm)
+			targetRawPosition = target
+			return new Promise((resolve) => {
+				settleMove = resolve
+			})
 		}
 
 		return {
 			handlers: {
 				setPower: (request) => {
-					run(clampPowerFraction(request.powerPct) * NOMINAL_MAX_RPM, undefined)
+					runUntilStopped(clampPowerFraction(request.powerPct) * NOMINAL_MAX_RPM)
 					return {}
 				},
 				setRPM: (request) => {
-					run(request.rpm, undefined)
+					runUntilStopped(request.rpm)
 					return {}
 				},
-				goFor: (request) => {
+				goFor: async (request) => {
 					requireNonZeroRpm(request.rpm)
 					const direction = resolveGoForDirection(request.rpm, request.revolutions)
 					const speed = Math.abs(request.rpm) * direction
-					const target =
-						request.revolutions === 0
-							? undefined
-							: rawPosition + Math.abs(request.revolutions) * direction
-					run(speed, target)
+					if (request.revolutions === 0) {
+						runUntilStopped(speed)
+						return {}
+					}
+					await runToTarget(speed, rawPosition + Math.abs(request.revolutions) * direction)
 					return {}
 				},
-				goTo: (request) => {
+				goTo: async (request) => {
 					requireNonZeroRpm(request.rpm)
 					const target = request.positionRevolutions + zeroOffset
 					const direction = target >= rawPosition ? 1 : -1
-					run(Math.abs(request.rpm) * direction, target)
+					await runToTarget(Math.abs(request.rpm) * direction, target)
 					return {}
 				},
 				stop: () => {
@@ -121,7 +138,8 @@ export const demoResource = defineDemoResource<typeof MotorService>({
 					return {}
 				},
 				resetZeroPosition: (request) => {
-					zeroOffset = rawPosition - request.offset
+					// The offset is where the new zero sits from here, so this position then reads `-offset`.
+					zeroOffset = rawPosition + request.offset
 					return {}
 				},
 				getPosition: () => ({ position: rawPosition - zeroOffset }),

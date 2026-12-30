@@ -27,6 +27,12 @@ describe('demo motor', () => {
 		return new MotorClient(machine.client, demoResourceName('motor'))
 	}
 
+	/** Runs the clock past the end of a bounded move, whose call settles only then. */
+	async function finish(move: Promise<void>): Promise<void> {
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * 5)
+		await move
+	}
+
 	it('holds no timer while idle', async () => {
 		const motor = demoMotor()
 
@@ -81,25 +87,51 @@ describe('demo motor', () => {
 
 	it('stops GoFor at the relative revolutions', async () => {
 		const motor = demoMotor()
-		await motor.goTo(600, 1)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
+		await finish(motor.goTo(600, 1))
 
-		await motor.goFor(60, 2)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * 5)
+		await finish(motor.goFor(60, 2))
 
 		await expect(motor.getPosition()).resolves.toBeCloseTo(3, 5)
 		await expect(motor.isMoving()).resolves.toBe(false)
 		expect(vi.getTimerCount()).toBe(0)
 	})
 
+	it.each([
+		{ call: 'GoFor', start: (motor: MotorClient) => motor.goFor(60, 2) },
+		{ call: 'GoTo', start: (motor: MotorClient) => motor.goTo(60, 2) },
+	])('holds a $call call until the motor reaches its target', async ({ start }) => {
+		const motor = demoMotor()
+		const onSettled = vi.fn()
+
+		const move = start(motor).then(onSettled)
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
+		await expect(motor.isMoving()).resolves.toBe(true)
+		expect(onSettled).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
+		await move
+
+		await expect(motor.getPosition()).resolves.toBeCloseTo(2, 5)
+		await expect(motor.isMoving()).resolves.toBe(false)
+	})
+
+	it('settles a held move where Stop ends it', async () => {
+		const motor = demoMotor()
+		const move = motor.goFor(60, 5)
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
+
+		await motor.stop()
+		await move
+
+		await expect(motor.getPosition()).resolves.toBeCloseTo(1, 5)
+		await expect(motor.isMoving()).resolves.toBe(false)
+	})
+
 	it('multiplies the rpm sign and the revolutions sign in GoFor', async () => {
 		const motor = demoMotor()
 
-		await motor.goFor(-60, 2)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * 5)
+		await finish(motor.goFor(-60, 2))
 		const reversed = await motor.getPosition()
-		await motor.goFor(-60, -1)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * 5)
+		await finish(motor.goFor(-60, -1))
 
 		expect(reversed).toBeCloseTo(-2, 5)
 		await expect(motor.getPosition()).resolves.toBeCloseTo(-1, 5)
@@ -118,27 +150,23 @@ describe('demo motor', () => {
 	it('runs GoTo to the position in either direction and stops', async () => {
 		const motor = demoMotor()
 
-		await motor.goTo(60, 2)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * 5)
+		await finish(motor.goTo(60, 2))
 		await expect(motor.getPosition()).resolves.toBeCloseTo(2, 5)
 
-		await motor.goTo(60, -1)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * 5)
+		await finish(motor.goTo(60, -1))
 
 		await expect(motor.getPosition()).resolves.toBeCloseTo(-1, 5)
 		await expect(motor.isMoving()).resolves.toBe(false)
 	})
 
-	it('reads the current position as the offset after ResetZeroPosition', async () => {
+	it('puts the new zero at the offset from the current position after ResetZeroPosition', async () => {
 		const motor = demoMotor()
-		await motor.goTo(60, 2)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * 5)
+		await finish(motor.goTo(60, 2))
 
 		await motor.resetZeroPosition(0.5)
 
-		await expect(motor.getPosition()).resolves.toBeCloseTo(0.5, 5)
-		await motor.goTo(60, 1.5)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * 5)
+		await expect(motor.getPosition()).resolves.toBeCloseTo(-0.5, 5)
+		await finish(motor.goTo(60, 1.5))
 		await expect(motor.getPosition()).resolves.toBeCloseTo(1.5, 5)
 	})
 

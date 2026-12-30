@@ -2,9 +2,7 @@ import { fileURLToPath } from 'node:url'
 
 import type { Plugin } from 'vite'
 
-const ROBOT_CLIENTS_MODULE = /\/@viamrobotics\/svelte-sdk\/dist\/hooks\/robot-clients\.svelte\.js$/u
-
-const DEMO_ROBOT_CLIENTS = fileURLToPath(new URL('../robot-clients.svelte.ts', import.meta.url))
+import { replaceModulePlugin } from './replace-module-plugin.ts'
 
 /**
  * Swaps svelte-sdk's internal robot-clients hooks for the demo machine's, so `ViamProvider` serves
@@ -12,15 +10,10 @@ const DEMO_ROBOT_CLIENTS = fileURLToPath(new URL('../robot-clients.svelte.ts', i
  * client, runs unchanged on top of it.
  */
 export function demoRobotClientsPlugin(): Plugin {
-	return {
+	return replaceModulePlugin({
 		name: 'docs-demo-robot-clients',
-		enforce: 'pre',
-		async resolveId(source, importer, options) {
-			if (importer === undefined || !source.endsWith('/robot-clients.svelte')) {
-				return null
-			}
-			const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
-			return resolved !== null && ROBOT_CLIENTS_MODULE.test(resolved.id) ? DEMO_ROBOT_CLIENTS : null
-		},
-	}
+		importSuffix: '/robot-clients.svelte',
+		module: /\/@viamrobotics\/svelte-sdk\/dist\/hooks\/robot-clients\.svelte\.js$/u,
+		replacement: fileURLToPath(new URL('../robot-clients.svelte.ts', import.meta.url)),
+	})
 }

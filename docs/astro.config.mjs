@@ -8,6 +8,7 @@ import remarkGfm from 'remark-gfm'
 import starlightThemeNova from 'starlight-theme-nova'
 
 import { sidebarPages } from './sidebar-pages.mjs'
+import { clientOnlyDemoPlugin } from './src/demo/vite/client-only-demo-plugin.ts'
 import { demoMapStylePlugin } from './src/demo/vite/demo-map-style-plugin.ts'
 import { demoRobotClientsPlugin } from './src/demo/vite/demo-robot-clients-plugin.ts'
 import { sharedPackagesPlugin } from './src/demo/vite/shared-packages-plugin.ts'
@@ -18,6 +19,10 @@ if (!base.startsWith('/') || !base.endsWith('/')) {
 	throw new Error(`DOCS_BASE must start and end with "/", got "${base}"`)
 }
 const site = process.env.DOCS_SITE ?? 'https://viamrobotics.github.io'
+
+// Without this, the Svelte integration bundles `svelte` for the dev server's own code, and Astro then
+// answers every page with a 500. The live previews are `client:only`, so the server never renders Svelte.
+const SERVER_ENVIRONMENT = { optimizeDeps: { exclude: ['svelte'] } }
 
 export default defineConfig({
 	site,
@@ -69,6 +74,7 @@ export default defineConfig({
 					href: 'https://github.com/viamrobotics/test-widgets',
 				},
 			],
+			components: { Head: './src/components/Head.astro' },
 			customCss: [
 				'@fontsource-variable/roboto-mono',
 				'@fontsource-variable/public-sans',
@@ -90,7 +96,12 @@ export default defineConfig({
 			sharedPackagesPlugin(fileURLToPath(new URL('..', import.meta.url))),
 			demoRobotClientsPlugin(),
 			demoMapStylePlugin(),
+			clientOnlyDemoPlugin(),
 		],
+		environments: {
+			ssr: SERVER_ENVIRONMENT,
+			astro: SERVER_ENVIRONMENT,
+		},
 		resolve: {
 			alias: [
 				// The resource pages print the playground's recipe components byte for byte, and mount them live.

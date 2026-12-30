@@ -79,36 +79,57 @@ describe('demo base', () => {
 		expect(vi.getTimerCount()).toBe(0)
 	})
 
-	it('ends a Spin on its own after the angle and speed imply', async () => {
+	it('holds a Spin call until the time its angle and speed imply', async () => {
 		const base = demoBase()
+		const onSettled = vi.fn()
 
-		await base.spin(SPIN_ANGLE_DEG, SPIN_DEGS_PER_SEC)
+		const spin = base.spin(SPIN_ANGLE_DEG, SPIN_DEGS_PER_SEC).then(onSettled)
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
 		await expect(base.isMoving()).resolves.toBe(true)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * SPIN_DURATION_SECONDS)
+		expect(onSettled).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * (SPIN_DURATION_SECONDS - 1))
+		await spin
 
 		await expect(base.isMoving()).resolves.toBe(false)
 		expect(vi.getTimerCount()).toBe(0)
 	})
 
-	it('ends a MoveStraight on its own after the distance and speed imply', async () => {
+	it('holds a MoveStraight call until the time its distance and speed imply', async () => {
 		const base = demoBase()
+		const onSettled = vi.fn()
 
-		await base.moveStraight(STRAIGHT_DISTANCE_MM, STRAIGHT_MM_PER_SEC)
+		const move = base.moveStraight(STRAIGHT_DISTANCE_MM, STRAIGHT_MM_PER_SEC).then(onSettled)
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
 		await expect(base.isMoving()).resolves.toBe(true)
-		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * STRAIGHT_DURATION_SECONDS)
+		expect(onSettled).not.toHaveBeenCalled()
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS * (STRAIGHT_DURATION_SECONDS - 1))
+		await move
 
 		await expect(base.isMoving()).resolves.toBe(false)
 		expect(vi.getTimerCount()).toBe(0)
+	})
+
+	it('settles a held move and keeps moving when SetPower replaces it', async () => {
+		const base = demoBase()
+		const move = base.moveStraight(STRAIGHT_DISTANCE_MM, STRAIGHT_MM_PER_SEC)
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
+
+		await base.setPower(FORWARD_POWER, IDLE_VECTOR)
+		await move
+		await vi.advanceTimersByTimeAsync(LONG_RUN_MS)
+
+		await expect(base.isMoving()).resolves.toBe(true)
 	})
 
 	it('keeps an extreme Spin moving until Stop instead of firing its timer at once', async () => {
 		const base = demoBase()
 
-		await base.spin(EXTREME_SPIN_ANGLE_DEG, EXTREME_SPIN_DEGS_PER_SEC)
+		const spin = base.spin(EXTREME_SPIN_ANGLE_DEG, EXTREME_SPIN_DEGS_PER_SEC)
 		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
 		await expect(base.isMoving()).resolves.toBe(true)
 
 		await base.stop()
+		await spin
 
 		await expect(base.isMoving()).resolves.toBe(false)
 	})
@@ -119,18 +140,22 @@ describe('demo base', () => {
 		await base.isMoving()
 		await base.setPower(FORWARD_POWER, IDLE_VECTOR)
 		await base.stop()
-		await base.spin(SPIN_ANGLE_DEG, SPIN_DEGS_PER_SEC)
+		const spin = base.spin(SPIN_ANGLE_DEG, SPIN_DEGS_PER_SEC)
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
 		await base.stop()
+		await spin
 
 		expect(vi.getTimerCount()).toBe(0)
 	})
 
-	it('clears the timer on dispose', async () => {
+	it('clears the timer and settles a held call on dispose', async () => {
 		const base = demoBase()
-		await base.spin(SPIN_ANGLE_DEG, SPIN_DEGS_PER_SEC)
+		const spin = base.spin(SPIN_ANGLE_DEG, SPIN_DEGS_PER_SEC)
+		await vi.advanceTimersByTimeAsync(ONE_SECOND_MS)
 		expect(vi.getTimerCount()).toBe(1)
 
 		machine?.dispose()
+		await spin
 
 		expect(vi.getTimerCount()).toBe(0)
 	})
