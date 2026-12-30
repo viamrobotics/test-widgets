@@ -13,17 +13,19 @@
 	<div class="@container flex min-w-0 flex-col gap-2 p-2">
 		<div
 			aria-label="At a glance"
-			class="flex flex-wrap items-start gap-2 *:grow-0 *:last:ml-auto"
+			class="flex items-start gap-2 *:grow-0 *:last:ml-auto *:last:shrink-0"
 			role="group"
 		>
-			<Motor.IsMoving
-				{partID}
-				{resourceName}
-			/>
-			<Motor.IsPowered
-				{partID}
-				{resourceName}
-			/>
+			<div class="flex min-w-0 flex-wrap items-start gap-2 *:grow-0">
+				<Motor.IsMoving
+					{partID}
+					{resourceName}
+				/>
+				<Motor.IsPowered
+					{partID}
+					{resourceName}
+				/>
+			</div>
 			<Motor.Stop
 				{partID}
 				{resourceName}

@@ -57,11 +57,6 @@ Asks the discovery service which resources it can find, using `discoverResources
 		if (error) failedTarget = pressedTarget
 	}
 
-	const statusText = $derived.by(() => {
-		if (isBusy) return 'Discovering.'
-		return hasLastDiscoveryFailed ? 'Discovery failed' : ''
-	})
-
 	const configs = $derived(
 		(discoverQuery.data ?? []).toSorted((a, b) => a.name.localeCompare(b.name))
 	)
@@ -79,6 +74,13 @@ Asks the discovery service which resources it can find, using `discoverResources
 	}
 
 	const countText = $derived(discoverQuery.data && String(configs.length))
+
+	const isFailureShown = $derived(!isBusy && hasLastDiscoveryFailed)
+	const statusText = $derived.by(() => {
+		if (isBusy) return 'Discovering.'
+		if (hasLastDiscoveryFailed) return 'Discovery failed'
+		return discoverQuery.data === undefined ? '' : 'Discovery finished.'
+	})
 </script>
 
 <ApiSection
@@ -88,12 +90,6 @@ Asks the discovery service which resources it can find, using `discoverResources
 	queries={[discoverQuery]}
 >
 	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1">
-			<StatusLine
-				text={statusText}
-				isFailure={!isBusy && hasLastDiscoveryFailed}
-			/>
-		</div>
 		<HeldBack reason={isBusy ? BUSY_REASON : undefined}>
 			{#snippet children(heldBack)}
 				<button
@@ -112,6 +108,13 @@ Asks the discovery service which resources it can find, using `discoverResources
 				</button>
 			{/snippet}
 		</HeldBack>
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={isFailureShown}
+				isSpokenOnly={!isFailureShown}
+			/>
+		</div>
 	</div>
 
 	<ReadoutRow

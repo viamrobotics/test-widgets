@@ -6,9 +6,11 @@ copy them onto a button that only ends something in the page.
 <script lang="ts">
 	interface Props {
 		onstop: () => void
+		/** Draws the progress dots. The button stays live, since a stop always sends. */
+		isSending: boolean
 	}
 
-	const { onstop }: Props = $props()
+	const { onstop, isSending }: Props = $props()
 </script>
 
 <button
@@ -16,5 +18,11 @@ copy them onto a button that only ends something in the page.
 	type="button"
 	onclick={onstop}
 >
+	{#if isSending}
+		<span
+			class="progress-dots"
+			aria-hidden="true"
+		></span>
+	{/if}
 	Stop
 </button>

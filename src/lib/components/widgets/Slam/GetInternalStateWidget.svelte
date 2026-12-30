@@ -82,9 +82,11 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 		lastDownloadBytes = result.data.byteLength
 	}
 
+	const isFailureShown = $derived(!internalStateQuery.isFetching && hasLastDownloadFailed)
 	const statusText = $derived.by(() => {
 		if (internalStateQuery.isFetching) return 'Downloading.'
-		return hasLastDownloadFailed ? 'Download failed' : ''
+		if (hasLastDownloadFailed) return 'Download failed'
+		return lastDownloadBytes === undefined ? '' : 'Downloaded.'
 	})
 </script>
 
@@ -95,12 +97,6 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 	queries={[internalStateQuery]}
 >
 	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1">
-			<StatusLine
-				text={statusText}
-				isFailure={!internalStateQuery.isFetching && hasLastDownloadFailed}
-			/>
-		</div>
 		<HeldBack reason={internalStateQuery.isFetching ? BUSY_REASON : undefined}>
 			{#snippet children(heldBack)}
 				<button
@@ -109,10 +105,23 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 					{...heldBack}
 					onclick={downloadInternalState}
 				>
+					{#if internalStateQuery.isFetching}
+						<span
+							class="progress-dots"
+							aria-hidden="true"
+						></span>
+					{/if}
 					Download internal state
 				</button>
 			{/snippet}
 		</HeldBack>
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={isFailureShown}
+				isSpokenOnly={!isFailureShown}
+			/>
+		</div>
 	</div>
 	<ReadoutRow
 		label="Last download"

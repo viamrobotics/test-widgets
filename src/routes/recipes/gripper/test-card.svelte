@@ -14,24 +14,28 @@
 		<div class="flex flex-col @2xl:flex-row-reverse">
 			<div
 				aria-label="At a glance"
-				class="border-light flex flex-wrap items-start gap-2 border-b p-2 *:grow-0 @2xl:min-w-52 @2xl:shrink-0 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch @2xl:border-b-0 @2xl:border-l"
+				class="border-light flex items-start gap-2 border-b p-2 *:grow-0 @2xl:min-w-52 @2xl:shrink-0 @2xl:flex-col @2xl:items-stretch @2xl:border-b-0 @2xl:border-l"
 				role="group"
 			>
 				<!-- First, so Stop is the first control a keyboard or screen reader reaches. -->
-				<div class="order-last ml-auto @2xl:order-none @2xl:ml-0">
+				<div class="order-last ml-auto shrink-0 @2xl:order-none @2xl:ml-0">
 					<Gripper.Stop
 						{partID}
 						{resourceName}
 					/>
 				</div>
-				<Gripper.IsMoving
-					{partID}
-					{resourceName}
-				/>
-				<Gripper.IsHoldingSomething
-					{partID}
-					{resourceName}
-				/>
+				<div
+					class="flex min-w-0 flex-wrap items-start gap-2 *:grow-0 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch"
+				>
+					<Gripper.IsMoving
+						{partID}
+						{resourceName}
+					/>
+					<Gripper.IsHoldingSomething
+						{partID}
+						{resourceName}
+					/>
+				</div>
 			</div>
 
 			<div class="divide-light @container flex min-w-0 grow flex-col divide-y">

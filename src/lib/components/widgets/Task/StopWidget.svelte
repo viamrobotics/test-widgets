@@ -31,8 +31,5 @@ Stops the task's current run, using `stop`. It joins no conflict group, so it al
 	api={ResourceTriplets.Task}
 	mutations={[stopMutation]}
 >
-	<StopRow
-		onstop={() => stopMutation.mutateAsync([])}
-		successText="Stopped"
-	/>
+	<StopRow onstop={() => stopMutation.mutateAsync([])} />
 </ApiSection>

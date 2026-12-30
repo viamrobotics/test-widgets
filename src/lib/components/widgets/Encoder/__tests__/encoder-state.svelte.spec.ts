@@ -107,7 +107,7 @@ describe('Encoder widgets sharing one WidgetsProvider', () => {
 		await expect.poll(statusLines).toEqual(['Set as zero failed', 'Set as zero failed'])
 	})
 
-	it('reads Zero set after a failed reset is followed by a success', async () => {
+	it('drops the failure on both widgets when the next reset succeeds', async () => {
 		render(InWidgetsProvider, {
 			props: { component: [ResetPosition, ZeroPosition], props },
 		})

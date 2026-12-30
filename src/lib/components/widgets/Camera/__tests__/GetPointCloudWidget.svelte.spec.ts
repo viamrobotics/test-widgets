@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { CameraClient } from '@viamrobotics/sdk'
 import { openFrameOptions } from '#lib/components/__tests__/fixtures/frame-options.js'
 import InPane from '#lib/components/__tests__/fixtures/InPane.svelte'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -163,10 +164,12 @@ describe('Camera GetPointCloud widget', () => {
 		expect(button).toHaveAccessibleDescription('Wait for the point cloud in flight to finish.')
 	})
 
-	it('says Getting point cloud. while a fetch is in flight', async () => {
+	it('shows progress on the button while a fetch is in flight', async () => {
 		await renderWithFetchInFlight()
 
-		expect(screen.getByText('Getting point cloud.')).toBeInTheDocument()
+		const button = screen.getByRole('button', { name: 'Get point cloud' })
+		expect(isShowingProgress(button)).toBe(true)
+		expect(screen.getByText('Getting point cloud.')).toHaveClass('sr-only')
 	})
 
 	it('releases Get point cloud once the fetch settles', async () => {
@@ -174,8 +177,10 @@ describe('Camera GetPointCloud widget', () => {
 
 		await fetchPointCloud()
 
-		await expect.poll(() => screen.queryByText('Getting point cloud.')).not.toBeInTheDocument()
-		expect(screen.getByRole('button', { name: 'Get point cloud' })).not.toBeDisabled()
+		const button = screen.getByRole('button', { name: 'Get point cloud' })
+		await expect.poll(() => isShowingProgress(button)).toBe(false)
+		expect(screen.getByText('Got point cloud.')).toHaveClass('sr-only')
+		expect(button).not.toBeDisabled()
 	})
 
 	it('says a failed fetch failed and shows its error', async () => {
@@ -199,6 +204,6 @@ describe('Camera GetPointCloud widget', () => {
 		await mutationCall('getPointCloud').reject(new Error('no camera'))
 
 		const line = await screen.findByText('Get point cloud failed')
-		expect(isWholeOnRowOf(line, screen.getByRole('button', { name: 'Get point cloud' }))).toBe(true)
+		expect(isWholeRightOf(line, screen.getByRole('button', { name: 'Get point cloud' }))).toBe(true)
 	})
 })

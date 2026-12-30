@@ -55,9 +55,11 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 		hasLastFetchFailed = Boolean(error)
 	}
 
+	const isFailureShown = $derived(!pointCloudMapQuery.isFetching && hasLastFetchFailed)
 	const statusText = $derived.by(() => {
 		if (pointCloudMapQuery.isFetching) return 'Getting point cloud map.'
-		return hasLastFetchFailed ? 'Get point cloud map failed' : ''
+		if (hasLastFetchFailed) return 'Get point cloud map failed'
+		return pointCloudMapQuery.data === undefined ? '' : 'Got point cloud map.'
 	})
 </script>
 
@@ -73,12 +75,6 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 	/>
 
 	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1">
-			<StatusLine
-				text={statusText}
-				isFailure={!pointCloudMapQuery.isFetching && hasLastFetchFailed}
-			/>
-		</div>
 		<HeldBack reason={pointCloudMapQuery.isFetching ? BUSY_REASON : undefined}>
 			{#snippet children(heldBack)}
 				<button
@@ -87,10 +83,23 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 					{...heldBack}
 					onclick={fetchPointCloudMap}
 				>
+					{#if pointCloudMapQuery.isFetching}
+						<span
+							class="progress-dots"
+							aria-hidden="true"
+						></span>
+					{/if}
 					Get point cloud map
 				</button>
 			{/snippet}
 		</HeldBack>
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={isFailureShown}
+				isSpokenOnly={!isFailureShown}
+			/>
+		</div>
 	</div>
 
 	<PcdWidget

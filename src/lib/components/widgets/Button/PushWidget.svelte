@@ -36,6 +36,7 @@ Pushes the button, using `push`. It shares no state with another widget and join
 	// One guard per widget. Its promise settles with the call itself, so a change of resource mid-call cannot leave Push held back.
 	const guard = createInFlightGuard()
 
+	// A button has no reading to check a push against, so a push that succeeded says so.
 	const STATUS_TEXT = {
 		idle: '',
 		pushing: 'Pushing',
@@ -66,12 +67,6 @@ Pushes the button, using `push`. It shares no state with another widget and join
 	mutations={[pushMutation]}
 >
 	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1">
-			<StatusLine
-				text={statusText}
-				isFailure={phase === 'failed'}
-			/>
-		</div>
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -90,5 +85,12 @@ Pushes the button, using `push`. It shares no state with another widget and join
 				</button>
 			{/snippet}
 		</HeldBack>
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={statusText}
+				isFailure={phase === 'failed'}
+				isSpokenOnly={phase === 'pushing'}
+			/>
+		</div>
 	</div>
 </ApiSection>

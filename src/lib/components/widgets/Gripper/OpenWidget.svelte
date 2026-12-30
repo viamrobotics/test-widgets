@@ -29,15 +29,19 @@ Opens the gripper, using `open`. It shares the motion group with Grab, GoToInput
 	const openMutation = createResourceMutation(client, 'open')
 	const { motion } = untrack(() => useGripperState(partID, resourceName))
 
+	// Only this widget's own call. The group is busy for any gripper move.
+	let isOpening = $state(false)
 	let status = $state({ text: '', isFailure: false })
 
 	async function open() {
 		const outcome = await motion.run(() => {
+			isOpening = true
 			status = { text: 'Opening', isFailure: false }
 			return openMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
+		isOpening = false
 		status = {
 			text: outcome === 'succeeded' ? 'Opened' : 'Open failed',
 			isFailure: outcome !== 'succeeded',
@@ -52,15 +56,17 @@ Opens the gripper, using `open`. It shares the motion group with Grab, GoToInput
 	mutations={[openMutation]}
 >
 	<div class="flex items-center gap-2">
+		<Open
+			isBusy={motion.isBusy}
+			{isOpening}
+			onopen={open}
+		/>
 		<div class="min-w-0 flex-1">
 			<StatusLine
 				text={status.text}
 				isFailure={status.isFailure}
+				isSpokenOnly={!status.isFailure}
 			/>
 		</div>
-		<Open
-			isBusy={motion.isBusy}
-			onopen={open}
-		/>
 	</div>
 </ApiSection>

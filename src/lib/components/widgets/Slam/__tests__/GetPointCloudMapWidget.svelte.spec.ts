@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { SlamClient } from '@viamrobotics/sdk'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
+import { shownStatusText, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	holdRefetches,
@@ -60,7 +62,9 @@ describe('SLAM GetPointCloudMap widget', () => {
 		)
 
 		expect(queryRequest('getPointCloudMap').fetches).toBe(2)
-		expect(screen.getByTestId('status-line').textContent.trim()).toBe('Getting point cloud map.')
+		expect(isShowingProgress(queryButton())).toBe(true)
+		expect(statusText()).toBe('Getting point cloud map.')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it('says the fetch failed', async () => {
@@ -72,6 +76,27 @@ describe('SLAM GetPointCloudMap widget', () => {
 		await expect
 			.poll(() => screen.getByTestId('status-line').textContent.trim())
 			.toBe('Get point cloud map failed')
+	})
+
+	it('hides its failure while another widget fetches the same map', async () => {
+		stageQuery(SlamClient, 'getPointCloudMap', { error: new Error('slam unreachable') })
+		renderSubject()
+		await userEvent.click(queryButton())
+		await expect.poll(() => shownStatusText()).toBe('Get point cloud map failed')
+
+		stageQuery(SlamClient, 'getPointCloudMap', { data: new Uint8Array([1]), refetching: true })
+
+		await expect.poll(() => isShowingProgress(queryButton())).toBe(true)
+		expect(shownStatusText()).toBe('')
+	})
+
+	it('tells only a screen reader that the fetch succeeded', async () => {
+		renderSubject()
+
+		await userEvent.click(queryButton())
+
+		await expect.poll(statusText).toBe('Got point cloud map.')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it.each([
@@ -138,6 +163,6 @@ describe('SLAM GetPointCloudMap widget', () => {
 		await userEvent.click(queryButton())
 
 		const line = await screen.findByText('Get point cloud map failed')
-		expect(isWholeOnRowOf(line, queryButton())).toBe(true)
+		expect(isWholeRightOf(line, queryButton())).toBe(true)
 	})
 })

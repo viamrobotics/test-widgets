@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { DiscoveryClient } from '@viamrobotics/sdk'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
+import { shownStatusText, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	holdRefetches,
@@ -39,10 +40,6 @@ function renderSubject() {
 
 function pressDiscover() {
 	return userEvent.click(screen.getByRole('button', { name: 'Discover resources' }))
-}
-
-function statusText() {
-	return screen.getByTestId('status-line').textContent.trim()
 }
 
 vi.mock(
@@ -113,16 +110,6 @@ describe('Discovery DiscoverResources widget', () => {
 		expect(fetches()).toBe(before)
 	})
 
-	it('says Discovering. while a discovery is in flight', async () => {
-		stageDiscovery(alphaAndZeta())
-		renderSubject()
-		await pressDiscover()
-		holdRefetches('discoverResources')
-		await pressDiscover()
-
-		await expect.poll(statusText).toBe('Discovering.')
-	})
-
 	it('shows dots on the button only while a discovery is in flight', async () => {
 		stageDiscovery(alphaAndZeta())
 		renderSubject()
@@ -134,6 +121,8 @@ describe('Discovery DiscoverResources widget', () => {
 		await pressDiscover()
 
 		expect(button.querySelector('.progress-dots')).toBeInTheDocument()
+		expect(statusText()).toBe('Discovering.')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it('shows a failure whole on the row of its button', async () => {
@@ -144,7 +133,7 @@ describe('Discovery DiscoverResources widget', () => {
 
 		await expect.poll(statusText).toBe('Discovery failed')
 		expect(
-			isWholeOnRowOf(
+			isWholeRightOf(
 				screen.getByTestId('status-line'),
 				screen.getByRole('button', { name: 'Discover resources' })
 			)
@@ -169,7 +158,20 @@ describe('Discovery DiscoverResources widget', () => {
 
 		await pressDiscover()
 
-		await expect.poll(statusText).toBe('')
+		await expect.poll(statusText).toBe('Discovery finished.')
+		expect(shownStatusText()).toBe('')
+	})
+
+	it('hides its failure while another widget runs the same discovery', async () => {
+		stageFailure()
+		renderSubject()
+		await pressDiscover()
+		await expect.poll(() => shownStatusText()).toBe('Discovery failed')
+
+		stageQuery(DiscoveryClient, 'discoverResources', { data: alphaAndZeta(), refetching: true })
+
+		await expect.poll(statusText).toBe('Discovering.')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it('does not show a failure against another discovery service', async () => {

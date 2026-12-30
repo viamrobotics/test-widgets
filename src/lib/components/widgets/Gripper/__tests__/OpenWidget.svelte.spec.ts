@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
-import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
+import {
+	shownStatusText,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -9,8 +14,9 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
+import GrabWidget from '../GrabWidget.svelte'
 import Subject from '../OpenWidget.svelte'
-import { open } from './fixtures/gripper-buttons'
+import { grab, open } from './fixtures/gripper-buttons'
 
 const BUSY_REASON = 'Wait for the gripper to finish moving.'
 
@@ -39,22 +45,25 @@ describe('Gripper Open widget', () => {
 		})
 	})
 
-	it('says Opened when Open returns', async () => {
+	it('shows progress until Open returns, and tells only a screen reader it is done', async () => {
 		renderSubject()
 		await fireEvent.click(open())
+		expect(isShowingProgress(open())).toBe(true)
 
 		await mutationCall('open').resolve()
 
-		expect(await screen.findByText('Opened')).toBeInTheDocument()
+		await expect.poll(() => isShowingProgress(open())).toBe(false)
+		await expect.poll(statusText).toBe('Opened')
+		expect(shownStatusText()).toBe('')
 	})
 
-	it('announces Opening while its call is in flight', async () => {
+	it('keeps its size while its call is in flight', async () => {
 		renderSubject()
+		const before = open().getBoundingClientRect().width
 
 		await fireEvent.click(open())
 
-		expect(screen.getByText('Opening')).toBeInTheDocument()
-		expect(statusLine()).not.toHaveClass('text-danger-dark')
+		expect(open().getBoundingClientRect().width).toBe(before)
 	})
 
 	it('holds Open back and says why while its call is in flight', async () => {
@@ -66,6 +75,20 @@ describe('Gripper Open widget', () => {
 		expect(open()).not.toHaveAttribute('disabled')
 		expect(open()).not.toHaveAttribute('aria-busy')
 		expect(open()).toHaveAccessibleDescription(BUSY_REASON)
+	})
+
+	it('shows no progress while Grab is in flight', async () => {
+		render(InWidgetsProvider, {
+			props: {
+				component: [Subject, GrabWidget],
+				props: { partID: 'test-part', resourceName: 'test-gripper' },
+			},
+		})
+
+		await fireEvent.click(grab())
+
+		expect(open()).toBeDisabled()
+		expect(isShowingProgress(open())).toBe(false)
 	})
 
 	it('says Open failed when the call fails', async () => {
@@ -118,6 +141,6 @@ describe('Gripper Open status in a 320 px pane', () => {
 			expect(screen.getByTestId('status-line').textContent.trim()).toMatch(/failed$/u)
 		})
 
-		expect(isWholeOnRowOf(screen.getByTestId('status-line'), open())).toBe(true)
+		expect(isWholeRightOf(screen.getByTestId('status-line'), open())).toBe(true)
 	})
 })

@@ -69,7 +69,6 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 
 		if (outcome === undefined) return
 		activeAction = undefined
-		// The SDK's Grab resolves with no value, so whether it closed on something is the Holding badge's to say.
 		status = {
 			text: outcome === 'succeeded' ? 'Grab finished' : 'Grab failed',
 			isFailure: outcome !== 'succeeded',
@@ -80,12 +79,6 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 {#snippet controls()}
 	<Section.Body>
 		<div class="flex w-full min-w-0 items-center gap-2">
-			<div class="min-w-0 flex-1">
-				<StatusLine
-					text={status.text}
-					isFailure={status.isFailure}
-				/>
-			</div>
 			<div
 				aria-label="Open and Grab"
 				class="flex items-center gap-2"
@@ -138,6 +131,13 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 						</button>
 					{/snippet}
 				</HeldBack>
+			</div>
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={status.text}
+					isFailure={status.isFailure}
+					isSpokenOnly={!status.isFailure}
+				/>
 			</div>
 		</div>
 	</Section.Body>

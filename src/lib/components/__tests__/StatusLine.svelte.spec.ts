@@ -2,6 +2,7 @@ import { render } from '@testing-library/svelte'
 import { describe, expect, it } from 'vitest'
 
 import StatusLine from '../StatusLine.svelte'
+import { shownStatusText } from './fixtures/locators'
 
 describe('<StatusLine>', () => {
 	it('Renders the polite live region with no text when empty', () => {
@@ -35,5 +36,14 @@ describe('<StatusLine>', () => {
 		const { getByTestId } = render(StatusLine, { props: { text: 'Moving to position' } })
 
 		expect(getByTestId('status-line')).not.toHaveClass('text-danger-dark')
+	})
+
+	it('keeps spoken-only text in the live region and off the screen', () => {
+		const { getByTestId } = render(StatusLine, {
+			props: { text: 'Stopping', isSpokenOnly: true },
+		})
+
+		expect(getByTestId('status-line')).toHaveTextContent('Stopping')
+		expect(shownStatusText()).toBe('')
 	})
 })

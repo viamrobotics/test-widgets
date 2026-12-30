@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
-import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
+import {
+	shownStatusText,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -21,10 +26,6 @@ const props = { partID: 'test-part', resourceName: 'test-gripper' }
 
 function renderSubject() {
 	render(InWidgetsProvider, { props: { component: Subject, props } })
-}
-
-function hasBusyCue(button: HTMLElement) {
-	return button.querySelector('.progress-dots') !== null
 }
 
 function grabWidgetButton() {
@@ -70,8 +71,8 @@ describe('Gripper Open / Grab control', () => {
 
 		await userEvent.click(open())
 
-		expect(hasBusyCue(open()), 'Open').toBe(true)
-		expect(hasBusyCue(grab()), 'Grab').toBe(false)
+		expect(isShowingProgress(open()), 'Open').toBe(true)
+		expect(isShowingProgress(grab()), 'Grab').toBe(false)
 	})
 
 	it('keeps each button in place while Open is in flight', async () => {
@@ -81,7 +82,7 @@ describe('Gripper Open / Grab control', () => {
 
 		await userEvent.click(open())
 
-		expect(hasBusyCue(open())).toBe(true)
+		expect(isShowingProgress(open())).toBe(true)
 		expect(measure()).toEqual(before)
 	})
 
@@ -97,18 +98,26 @@ describe('Gripper Open / Grab control', () => {
 		expect(button).toHaveAccessibleDescription(BUSY_REASON)
 	})
 
-	it('reads Opening while Open is in flight, then Opened', async () => {
-		renderSubject()
+	it.each([
+		{ method: 'open', name: 'Open', done: 'Opened' },
+		{ method: 'grab', name: 'Grab', done: 'Grab finished' },
+	])(
+		'shows progress on $name until it succeeds, and tells only a screen reader it is done',
+		async ({ method, name, done }) => {
+			renderSubject()
+			const button = screen.getByRole('button', { name })
+			await userEvent.click(button)
+			expect(isShowingProgress(button)).toBe(true)
 
-		await userEvent.click(open())
-		expect(statusLine()).toHaveTextContent('Opening')
+			await mutationCall(method).resolve()
 
-		await mutationCall('open').resolve()
-
-		await vi.waitFor(() => {
-			expect(statusLine()).toHaveTextContent('Opened')
-		})
-	})
+			await vi.waitFor(() => {
+				expect(isShowingProgress(button)).toBe(false)
+			})
+			await expect.poll(statusText).toBe(done)
+			expect(shownStatusText()).toBe('')
+		}
+	)
 
 	it('sends nothing for a Grab press while Open is in flight, then or after', async () => {
 		renderSubject()
@@ -142,7 +151,7 @@ describe('Gripper Open / Grab control', () => {
 		await userEvent.click(grabWidgetButton())
 
 		expect(open()).toBeDisabled()
-		expect(hasBusyCue(open())).toBe(false)
+		expect(isShowingProgress(open())).toBe(false)
 	})
 
 	it('lets Grab be pressed after Open fails', async () => {
@@ -156,34 +165,31 @@ describe('Gripper Open / Grab control', () => {
 	})
 
 	it.each([
-		{ method: 'open', button: 'Open', settles: 'resolve', text: 'Opened', isFailure: false },
-		{ method: 'open', button: 'Open', settles: 'reject', text: 'Open failed', isFailure: true },
-		{ method: 'grab', button: 'Grab', settles: 'resolve', text: 'Grab finished', isFailure: false },
-		{ method: 'grab', button: 'Grab', settles: 'reject', text: 'Grab failed', isFailure: true },
-	])('reads $text when $method $settles', async ({ method, button, settles, text, isFailure }) => {
+		{ method: 'open', button: 'Open', text: 'Open failed' },
+		{ method: 'grab', button: 'Grab', text: 'Grab failed' },
+	])('reads $text in red when $method fails', async ({ method, button, text }) => {
 		renderSubject()
 		await userEvent.click(screen.getByRole('button', { name: button }))
 
-		const call = mutationCall(method)
-		await (settles === 'resolve' ? call.resolve() : call.reject(new Error(`${method} failed`)))
+		await mutationCall(method).reject(new Error(`${method} failed`))
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent(text)
-			expect(statusLine().classList.contains('text-danger-dark')).toBe(isFailure)
+			expect(statusLine()).toHaveClass('text-danger-dark')
 		})
 	})
 
-	it('clears the result on the next press', async () => {
+	it('clears a failure on the next press', async () => {
 		renderSubject()
 		await userEvent.click(grab())
-		await mutationCall('grab').resolve()
+		await mutationCall('grab').reject(new Error('refused'))
 		await vi.waitFor(() => {
-			expect(statusLine()).toHaveTextContent('Grab finished')
+			expect(statusLine()).toHaveTextContent('Grab failed')
 		})
 
 		await userEvent.click(open())
 
-		expect(statusLine()).toHaveTextContent('Opening')
+		expect(shownStatusText()).toBe('')
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
@@ -203,13 +209,13 @@ describe('Gripper Open / Grab control', () => {
 })
 
 describe('Gripper Open / Grab control in a 320 px pane', () => {
-	it('does not scroll horizontally after Grab finished', async () => {
+	it('does not scroll horizontally after Grab fails', async () => {
 		const { pane, root } = await renderInPane(Subject)
 		await fireEvent.click(within(root).getByRole('button', { name: 'Grab' }))
-		await mutationCall('grab').resolve()
+		await mutationCall('grab').reject(new Error('refused'))
 
 		await vi.waitFor(() => {
-			expect(within(root).getByTestId('status-line')).toHaveTextContent('Grab finished')
+			expect(within(root).getByTestId('status-line')).toHaveTextContent('Grab failed')
 		})
 
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
@@ -228,6 +234,6 @@ describe('Gripper Open / Grab status in a 320 px pane', () => {
 			expect(screen.getByTestId('status-line').textContent.trim()).toMatch(/failed$/u)
 		})
 
-		expect(isWholeOnRowOf(screen.getByTestId('status-line'), open())).toBe(true)
+		expect(isWholeRightOf(screen.getByTestId('status-line'), open())).toBe(true)
 	})
 })
