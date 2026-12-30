@@ -1,6 +1,14 @@
 @import 'tailwindcss';
 @import '@viamrobotics/tailwind-config';
+@import '@viamrobotics/tailwind-config/dark';
 @import 'starlight-theme-nova/tailwind.css';
+@import '@viamrobotics/prime-ui/styles.css';
+@import '@viamrobotics/prime-controls/styles.css';
+@import '@viamrobotics/prime-map/styles.css';
+
+/* Tailwind skips files outside the docs root, so the widgets and recipes the demos render need naming. */
+@source '../../src/lib';
+@source '../../src/routes/recipes';
 
 :root {
 	--sl-font: var(--font-public-sans);

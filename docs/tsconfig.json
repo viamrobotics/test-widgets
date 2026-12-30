@@ -1,5 +1,12 @@
 {
 	"extends": "astro/tsconfigs/strict",
+	"compilerOptions": {
+		"paths": {
+			// Types only: the SDK exports no service descriptors, and demo resources type their handlers
+			// with `import type` from its generated `*_connect` modules.
+			"@viamrobotics/sdk/dist/gen/*": ["../node_modules/@viamrobotics/sdk/dist/gen/*"]
+		}
+	},
 	"include": [".astro/types.d.ts", "**/*"],
 	"exclude": ["dist"]
 }

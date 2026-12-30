@@ -3,11 +3,12 @@ title: Audio output
 description: The AudioOutput widgets, how to compose them, and each widget's props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/audio-output/test-card.svelte?raw'
 import controlInterface from '$recipes/audio-output/control-interface.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `AudioOutput` widgets play files and streams through a Viam audio output and read its properties.
 
@@ -23,27 +24,35 @@ Each recipe follows the same three-layer order:
 2. The mutators, [`AudioOutput.Play`](#audio-output-play) and [`AudioOutput.PlayStream`](#audio-output-play-stream), the widgets that drive the speaker. The control interface adds [`AudioOutput.HoldToTalk`](#audio-output-hold-to-talk) and [`AudioOutput.PlayFile`](#audio-output-play-file), which plays a file at the device's own format.
 3. The queries, [`AudioOutput.GetProperties`](#audio-output-get-properties), the widget that only reads.
 
-Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`.
+Each recipe below is a Svelte component. Pass it your machine part's `partID` and the resource's `resourceName`. The live demos play a short chime for whatever audio they are sent.
 
 ### Test card
 
 Each section is headed by the API method it calls. The two mutators sit side by side from a 672 px container.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="audio-output/test-card"
+	/>
+</Example>
 
 ### Control interface
 
 [`AudioOutput.HoldToTalk`](#audio-output-hold-to-talk) and [`AudioOutput.PlayFile`](#audio-output-play-file) come first, side by side from a 672 px container. [`AudioOutput.Play`](#audio-output-play) and [`AudioOutput.PlayStream`](#audio-output-play-stream) sit below them in the same way, with the properties last.
 
-<Code
+<Example
 	code={controlInterface}
-	lang="svelte"
-	meta='title="control-interface.svelte"'
-/>
+	title="control-interface.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="audio-output/control-interface"
+	/>
+</Example>
 
 ## Conflict groups
 

@@ -1,0 +1,16 @@
+---
+/**
+ * Starlight's head, plus the script that keeps the live previews on the site's theme. Starlight
+ * writes `data-theme` on `<html>`, and the token package's dark palette reads a class, so the
+ * bridge mirrors one into the other.
+ */
+import Default from '@astrojs/starlight/components/Head.astro'
+---
+
+<Default />
+
+<script>
+	import { bridgeTheme } from '../theme-bridge'
+
+	bridgeTheme(document.documentElement)
+</script>

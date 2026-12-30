@@ -3,11 +3,12 @@ title: Motor
 description: The Motor widgets, how to compose them, and each widget's props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/motor/test-card.svelte?raw'
 import controlInterface from '$recipes/motor/control-interface.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `Motor` widgets command a Viam motor and read its state.
 
@@ -29,21 +30,29 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 Each section is headed by the API method it calls. From a 672 px container, the two state readings and [`Motor.Stop`](#motor-stop) are a rail down the right side, with Stop on top. In a narrower container they are a row above the rest. Paired widgets sit side by side once the column beside the rail is 672 px wide.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="motor/test-card"
+	/>
+</Example>
 
 ### Control interface
 
 [`Motor.QuickMove`](#motor-quick-move) holds the motor at a speed or power while a button is pressed, and [`Motor.Move`](#motor-move) runs it for a distance or to a position. They share the motion group, so a move in one disables the other.
 
-<Code
+<Example
 	code={controlInterface}
-	lang="svelte"
-	meta='title="control-interface.svelte"'
-/>
+	title="control-interface.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="motor/control-interface"
+	/>
+</Example>
 
 ## Conflict groups
 

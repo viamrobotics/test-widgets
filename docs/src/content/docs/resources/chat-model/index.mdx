@@ -3,10 +3,11 @@ title: Chat model
 description: The ChatModel widgets, how to compose them, and each widget's props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/chat-model/test-card.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `ChatModel` widgets chat with a Viam chat model service, list the models it serves, and load adapters onto it.
 
@@ -24,11 +25,15 @@ The recipe below is a Svelte component. Pass it your machine part's `partID` and
 
 The three widgets stack at every width. Each section is headed by the API method it calls, and [`ChatModel.Adapters`](#chat-model-adapters) is headed by `LoadAdapter`, the first of its two. [`ChatModel.ListModels`](#chat-model-list-models) does not read again on its own, so press its Refresh to see an adapter you loaded or unloaded.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="chat-model/test-card"
+	/>
+</Example>
 
 ## Conflict groups
 

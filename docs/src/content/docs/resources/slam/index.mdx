@@ -3,11 +3,12 @@ title: SLAM
 description: The Slam widgets, how to compose them, and each widget's props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/slam/test-card.svelte?raw'
 import controlInterface from '$recipes/slam/control-interface.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `Slam` widgets show a SLAM service's map and position, and move a base on the map.
 
@@ -29,21 +30,29 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 Each section is headed by the API method it calls.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="slam/test-card"
+	/>
+</Example>
 
 ### Control interface
 
 [`Slam.Map`](#slam-map) draws the 2D map with the base's pose and its current plan, and a click on it sets the destination. [`Slam.MoveOnMap`](#slam-move-on-map) moves the base there, or to a typed end position.
 
-<Code
+<Example
 	code={controlInterface}
-	lang="svelte"
-	meta='title="control-interface.svelte"'
-/>
+	title="control-interface.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="slam/control-interface"
+	/>
+</Example>
 
 ## Conflict groups
 

@@ -8,20 +8,26 @@
 		"build": "astro build",
 		"preview": "astro preview",
 		"build:app": "BASE_PATH=${DOCS_BASE:-/test-widgets/}playground VITE_PLAYGROUND_ROBOTS= pnpm --dir .. exec vite build && rm -rf public/playground && cp -R ../build public/playground",
-		"test": "vitest run"
+		"test": "vitest run",
+		"test:e2e": "playwright test"
 	},
 	"dependencies": {
 		"@astrojs/starlight": "0.41.6",
+		"@astrojs/svelte": "9.1.6",
+		"@bufbuild/protobuf": "1.10.1",
+		"@connectrpc/connect": "1.7.0",
 		"@tailwindcss/vite": "4.2.4",
 		"astro": "7.4.7",
 		"sharp": "0.35.5",
 		"starlight-theme-nova": "^0.12.2",
+		"svelte": "5.59.1",
 		"tailwindcss": "4.2.4"
 	},
 	"devDependencies": {
 		"@fontsource-variable/public-sans": "^5.2.7",
 		"@fontsource-variable/roboto-mono": "^5.2.8",
 		"@mdi/js": "^7.4.47",
+		"@playwright/test": "1.65.1",
 		"@viamrobotics/tailwind-config": "^1.16.0",
 		"remark-gfm": "^4.0.1",
 		"typescript": "5.9.2",

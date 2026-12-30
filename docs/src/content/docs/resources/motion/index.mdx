@@ -3,10 +3,11 @@ title: Motion
 description: The Motion widget, how to compose it, and its props.
 ---
 
-import { Code } from 'starlight-theme-nova/components'
 import testCard from '$recipes/motion/test-card.svelte?raw'
+import Example from '../../../../components/doc/Example.astro'
 import WidgetList from '../../../../components/doc/WidgetList.astro'
 import WidgetApi from '../../../../components/doc/WidgetApi.astro'
+import DemoMachine from '../../../../demo/DemoMachine.svelte'
 
 The `Motion` widget moves a component of a Viam machine to a pose chosen from its frame system.
 
@@ -22,11 +23,15 @@ Each recipe below is a Svelte component. Pass it your machine part's `partID` an
 
 The section is headed by the API method it calls.
 
-<Code
+<Example
 	code={testCard}
-	lang="svelte"
-	meta='title="test-card.svelte"'
-/>
+	title="test-card.svelte"
+>
+	<DemoMachine
+		client:only="svelte"
+		recipe="motion/test-card"
+	/>
+</Example>
 
 ## API
 
