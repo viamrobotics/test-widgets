@@ -39,7 +39,7 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	}))
 
 	let activeAction = $state<GripperAction | undefined>()
-	let status = $state({ text: '', isFailure: false })
+	let failedText = $state('')
 
 	const isOpenBusy = $derived(motion.isBusy && activeAction === 'open')
 	const isGrabBusy = $derived(motion.isBusy && activeAction === 'grab')
@@ -48,44 +48,31 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	async function open() {
 		const outcome = await motion.run(() => {
 			activeAction = 'open'
-			status = { text: 'Opening', isFailure: false }
+			failedText = ''
 			return openMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
 		activeAction = undefined
-		status = {
-			text: outcome === 'succeeded' ? 'Opened' : 'Open failed',
-			isFailure: outcome !== 'succeeded',
-		}
+		if (outcome === 'failed') failedText = 'Open failed'
 	}
 
 	async function grab() {
 		const outcome = await motion.run(() => {
 			activeAction = 'grab'
-			status = { text: 'Grabbing', isFailure: false }
+			failedText = ''
 			return grabMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
 		activeAction = undefined
-		// The SDK's Grab resolves with no value, so whether it closed on something is the Holding badge's to say.
-		status = {
-			text: outcome === 'succeeded' ? 'Grab finished' : 'Grab failed',
-			isFailure: outcome !== 'succeeded',
-		}
+		if (outcome === 'failed') failedText = 'Grab failed'
 	}
 </script>
 
 {#snippet controls()}
 	<Section.Body>
 		<div class="flex w-full min-w-0 items-center gap-2">
-			<div class="min-w-0 flex-1">
-				<StatusLine
-					text={status.text}
-					isFailure={status.isFailure}
-				/>
-			</div>
 			<div
 				aria-label="Open and Grab"
 				class="flex items-center gap-2"
@@ -138,6 +125,12 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 						</button>
 					{/snippet}
 				</HeldBack>
+			</div>
+			<div class="min-w-0 flex-1">
+				<StatusLine
+					text={failedText}
+					isFailure={failedText !== ''}
+				/>
 			</div>
 		</div>
 	</Section.Body>

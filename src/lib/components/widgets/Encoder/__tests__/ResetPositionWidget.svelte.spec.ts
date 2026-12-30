@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
 import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
@@ -46,10 +47,11 @@ describe('Encoder ResetPosition widget', () => {
 		expect(resetButton()).toHaveAccessibleDescription(BUSY_REASON)
 	})
 
-	it('names the reset in the status line while it is in flight', async () => {
+	it('shows progress on the button while the reset is in flight', async () => {
 		await startReset()
 
-		expect(statusText()).toBe('Setting zero')
+		expect(isShowingProgress(resetButton())).toBe(true)
+		expect(statusText()).toBe('')
 	})
 
 	it('sends no second reset for a press made while one is in flight', async () => {
@@ -60,23 +62,21 @@ describe('Encoder ResetPosition widget', () => {
 		expect(mutationCalls()).toHaveLength(1)
 	})
 
-	it.each([
-		{
-			settles: 'resolves',
-			text: 'Zero set',
-			settle: () => mutationCall('resetPosition').resolve(),
-		},
-		{
-			settles: 'rejects',
-			text: 'Set as zero failed',
-			settle: () => mutationCall('resetPosition').reject(new Error('encoder refused to reset')),
-		},
-	])('reads $text in the status line when the reset $settles', async ({ text, settle }) => {
+	it('says a failed reset failed', async () => {
 		await startReset()
 
-		await settle()
+		await mutationCall('resetPosition').reject(new Error('encoder refused to reset'))
 
-		await expect.poll(statusText).toBe(text)
+		await expect.poll(statusText).toBe('Set as zero failed')
+	})
+
+	it('says nothing once the reset succeeds', async () => {
+		await startReset()
+
+		await mutationCall('resetPosition').resolve()
+
+		await expect.poll(() => isShowingProgress(resetButton())).toBe(false)
+		expect(statusText()).toBe('')
 	})
 
 	it.each([
@@ -90,7 +90,7 @@ describe('Encoder ResetPosition widget', () => {
 
 		await settle()
 
-		await expect.poll(statusText).not.toBe('Setting zero')
+		await expect.poll(() => isShowingProgress(resetButton())).toBe(false)
 		expect(resetButton()).toBeEnabled()
 	})
 
@@ -119,7 +119,7 @@ describe('Encoder ResetPosition widget in a 320 px pane', () => {
 		await mutationCall('resetPosition').reject(new Error('encoder refused to reset'))
 
 		await expect.poll(statusText).toBe('Set as zero failed')
-		expect(isWholeOnRowOf(statusLine(), resetButton())).toBe(true)
+		expect(isWholeRightOf(statusLine(), resetButton())).toBe(true)
 	})
 
 	it('does not scroll horizontally', async () => {

@@ -31,8 +31,5 @@ Stops the state machine, using `stop`. The machine stays in its state, answers `
 	api={ResourceTriplets.StateMachine}
 	mutations={[stopMutation]}
 >
-	<StopRow
-		onstop={() => stopMutation.mutateAsync([])}
-		successText="Stopped"
-	/>
+	<StopRow onstop={() => stopMutation.mutateAsync([])} />
 </ApiSection>

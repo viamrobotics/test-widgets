@@ -40,18 +40,6 @@ describe('Task Stop widget', () => {
 		expect(mutationCalls()).toHaveLength(2)
 	})
 
-	it('announces Stopped when the Stop succeeds', async () => {
-		renderSubject()
-		await pressStop()
-
-		await mutationCall('stop').resolve()
-
-		await vi.waitFor(() => {
-			expect(statusLine()).toHaveTextContent('Stopped')
-			expect(statusLine()).not.toHaveClass('text-danger-dark')
-		})
-	})
-
 	it('announces Stop failed when the Stop fails', async () => {
 		renderSubject()
 		await pressStop()

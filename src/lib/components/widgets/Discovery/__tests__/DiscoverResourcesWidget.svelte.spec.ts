@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { DiscoveryClient } from '@viamrobotics/sdk'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	holdRefetches,
@@ -113,16 +113,6 @@ describe('Discovery DiscoverResources widget', () => {
 		expect(fetches()).toBe(before)
 	})
 
-	it('says Discovering. while a discovery is in flight', async () => {
-		stageDiscovery(alphaAndZeta())
-		renderSubject()
-		await pressDiscover()
-		holdRefetches('discoverResources')
-		await pressDiscover()
-
-		await expect.poll(statusText).toBe('Discovering.')
-	})
-
 	it('shows dots on the button only while a discovery is in flight', async () => {
 		stageDiscovery(alphaAndZeta())
 		renderSubject()
@@ -144,7 +134,7 @@ describe('Discovery DiscoverResources widget', () => {
 
 		await expect.poll(statusText).toBe('Discovery failed')
 		expect(
-			isWholeOnRowOf(
+			isWholeRightOf(
 				screen.getByTestId('status-line'),
 				screen.getByRole('button', { name: 'Discover resources' })
 			)

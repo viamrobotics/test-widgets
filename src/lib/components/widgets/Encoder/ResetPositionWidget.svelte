@@ -1,6 +1,6 @@
 <!--
 @component
-Sets the current position as the new zero position in one press, with `resetPosition`. It joins the reset conflict group, shared with `Encoder.ZeroPosition`, so while a reset is in flight the other member is disabled and a press is dropped, never queued. Its status line reports the last reset, even one sent by another widget for the same encoder. It takes no config props.
+Sets the current position as the new zero position in one press, with `resetPosition`. It joins the reset conflict group, shared with `Encoder.ZeroPosition`, so while a reset is in flight the other member is disabled and a press is dropped, never queued. Its status line reports a failed reset, even one sent by another widget for the same encoder. It takes no config props.
 -->
 <script lang="ts">
 	import { EncoderClient } from '@viamrobotics/sdk'
@@ -34,12 +34,7 @@ Sets the current position as the new zero position in one press, with `resetPosi
 
 	const busyReason = $derived(resetGuard.isBusy ? RESET_IN_FLIGHT_REASON : undefined)
 	// Another widget for this encoder can send the reset, and it reads the same here.
-	const statusText = $derived.by(() => {
-		if (resetGuard.isBusy) return 'Setting zero'
-		if (encoderState.lastResetOutcome === 'succeeded') return 'Zero set'
-		if (encoderState.lastResetOutcome === 'failed') return 'Set as zero failed'
-		return ''
-	})
+	const hasLastResetFailed = $derived(encoderState.lastResetOutcome === 'failed')
 
 	function reset() {
 		void encoderState.runReset(() => resetMutation.mutateAsync([]))
@@ -54,12 +49,6 @@ Sets the current position as the new zero position in one press, with `resetPosi
 >
 	<Section.Text>Set the current position as the new zero position</Section.Text>
 	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1">
-			<StatusLine
-				text={statusText}
-				isFailure={!resetGuard.isBusy && encoderState.lastResetOutcome === 'failed'}
-			/>
-		</div>
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -78,5 +67,11 @@ Sets the current position as the new zero position in one press, with `resetPosi
 				</button>
 			{/snippet}
 		</HeldBack>
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={hasLastResetFailed ? 'Set as zero failed' : ''}
+				isFailure={hasLastResetFailed}
+			/>
+		</div>
 	</div>
 </ApiSection>

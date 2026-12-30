@@ -1,64 +1,100 @@
 import '../../../app.css'
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
 
 import StopRow from '../StopRow.svelte'
-import { isWholeOnRowOf } from './fixtures/is-whole-on-row-of'
-import { statusLine } from './fixtures/locators'
+import { isShowingProgress } from './fixtures/is-showing-progress'
+import { isWholeRightOf } from './fixtures/is-whole-right-of'
+import { statusLine, statusText, stopButton } from './fixtures/locators'
 
-function stopButton() {
-	return screen.getByRole('button', { name: 'Stop' })
+async function failStop() {
+	await fireEvent.click(stopButton())
+	await waitFor(() => {
+		expect(statusText()).toBe('Stop failed')
+	})
 }
 
 describe('<StopRow>', () => {
-	it('shows a failed stop in red at the left of the button', async () => {
+	it('draws the button at the left edge of the row', () => {
+		const { container } = render(StopRow, { props: { onstop: vi.fn() } })
+
+		expect(stopButton().getBoundingClientRect().left).toBe(container.getBoundingClientRect().left)
+	})
+
+	it('shows a failed stop whole and in red, at the right of the button', async () => {
 		const { container } = render(StopRow, {
 			props: { onstop: vi.fn().mockRejectedValue(new Error('refused')) },
 		})
 		container.style.width = '20rem'
 
-		await fireEvent.click(stopButton())
-
-		await waitFor(() => {
-			expect(statusLine()).toHaveTextContent('Stop failed')
-		})
+		await failStop()
 
 		expect(statusLine()).toHaveClass('text-danger-dark')
-		expect(isWholeOnRowOf(statusLine(), stopButton())).toBe(true)
+		expect(isWholeRightOf(statusLine(), stopButton())).toBe(true)
 	})
 
-	it.each([
-		{ successText: 'Stopped', shown: 'Stopped' },
-		{ successText: undefined, shown: '' },
-	])('shows "$shown" once a stop with successText $successText succeeds', async (stopCase) => {
-		const onstop = vi.fn().mockRejectedValueOnce(new Error('refused')).mockResolvedValue(undefined)
-		render(StopRow, { props: { onstop, successText: stopCase.successText } })
-		await fireEvent.click(stopButton())
-		await waitFor(() => {
-			expect(statusLine()).toHaveTextContent('Stop failed')
-		})
+	it('shows progress until the stop succeeds, then says nothing', async () => {
+		const call = Promise.withResolvers<void>()
+		render(StopRow, { props: { onstop: () => call.promise } })
+		expect(isShowingProgress(stopButton())).toBe(false)
 
 		await fireEvent.click(stopButton())
+		expect(isShowingProgress(stopButton())).toBe(true)
 
+		call.resolve()
 		await waitFor(() => {
-			expect(statusLine().textContent.trim()).toBe(stopCase.shown)
+			expect(isShowingProgress(stopButton())).toBe(false)
 		})
+		expect(statusText()).toBe('')
 	})
 
-	it('keeps the result of the newest press when an older one settles later', async () => {
+	it('drops the progress when the stop fails', async () => {
+		render(StopRow, { props: { onstop: vi.fn().mockRejectedValue(new Error('refused')) } })
+
+		await failStop()
+
+		expect(isShowingProgress(stopButton())).toBe(false)
+	})
+
+	it('clears a failure on the next press, before that stop settles', async () => {
+		const onstop = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('refused'))
+			.mockReturnValue(Promise.withResolvers<void>().promise)
+		render(StopRow, { props: { onstop } })
+		await failStop()
+
+		await fireEvent.click(stopButton())
+
+		expect(statusText()).toBe('')
+		expect(isShowingProgress(stopButton())).toBe(true)
+	})
+
+	it('sends again while a stop is being sent', async () => {
+		const onstop = vi.fn().mockReturnValue(Promise.withResolvers<void>().promise)
+		render(StopRow, { props: { onstop } })
+
+		await fireEvent.click(stopButton())
+		await fireEvent.click(stopButton())
+
+		expect(onstop).toHaveBeenCalledTimes(2)
+	})
+
+	it('keeps showing the newest press when an older one fails', async () => {
 		const first = Promise.withResolvers<void>()
-		const onstop = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(undefined)
-		render(StopRow, { props: { onstop, successText: 'Stopped' } })
+		const onstop = vi
+			.fn()
+			.mockReturnValueOnce(first.promise)
+			.mockReturnValue(Promise.withResolvers<void>().promise)
+		render(StopRow, { props: { onstop } })
 		await fireEvent.click(stopButton())
 		await fireEvent.click(stopButton())
-		await waitFor(() => {
-			expect(statusLine()).toHaveTextContent('Stopped')
-		})
 
 		first.reject(new Error('refused'))
 		await expect(first.promise).rejects.toThrow('refused')
 
-		expect(statusLine()).toHaveTextContent('Stopped')
+		expect(statusText()).toBe('')
+		expect(isShowingProgress(stopButton())).toBe(true)
 	})
 })

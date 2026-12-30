@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { slamApi, SlamClient } from '@viamrobotics/sdk'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
 import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	holdRefetches,
@@ -144,7 +145,7 @@ describe('SLAM GetInternalState widget', () => {
 		)
 
 		expect(queryRequest('getInternalState').fetches).toBe(2)
-		expect(statusLine().textContent.trim()).toBe('Downloading.')
+		expect(isShowingProgress(downloadButton())).toBe(true)
 	})
 
 	it.each([
@@ -225,6 +226,6 @@ describe('SLAM GetInternalState widget', () => {
 			.poll(() => screen.getByTestId('status-line').textContent.trim())
 			.toBe('Download failed')
 
-		expect(isWholeOnRowOf(screen.getByTestId('status-line'), downloadButton())).toBe(true)
+		expect(isWholeRightOf(screen.getByTestId('status-line'), downloadButton())).toBe(true)
 	})
 })

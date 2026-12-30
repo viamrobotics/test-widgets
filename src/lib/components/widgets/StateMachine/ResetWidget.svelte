@@ -1,6 +1,6 @@
 <!--
 @component
-Resets the state machine to its initial state and starts a new job, using `reset`. It ignores a press while its own reset is in flight, and the press is dropped, never queued. It joins no conflict group. Its status line reports whether the reset succeeded or failed. It takes no config props.
+Resets the state machine to its initial state and starts a new job, using `reset`. It ignores a press while its own reset is in flight, and the press is dropped, never queued. It joins no conflict group. Its status line reports a failed reset. It takes no config props.
 -->
 <script
 	module
@@ -35,21 +35,18 @@ Resets the state machine to its initial state and starts a new job, using `reset
 
 	const guard = createInFlightGuard()
 
-	let status = $state({ text: '', isFailure: false })
+	let hasLastResetFailed = $state(false)
 
 	const busyReason = $derived(guard.isBusy ? BUSY_REASON : undefined)
 
 	async function reset() {
 		const outcome = await guard.run(() => {
-			status = { text: 'Resetting', isFailure: false }
+			hasLastResetFailed = false
 			return resetMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
-		status = {
-			text: outcome === 'succeeded' ? 'Reset' : 'Reset failed',
-			isFailure: outcome !== 'succeeded',
-		}
+		hasLastResetFailed = outcome === 'failed'
 	}
 </script>
 
@@ -60,12 +57,6 @@ Resets the state machine to its initial state and starts a new job, using `reset
 	mutations={[resetMutation]}
 >
 	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1">
-			<StatusLine
-				text={status.text}
-				isFailure={status.isFailure}
-			/>
-		</div>
 		<HeldBack reason={busyReason}>
 			{#snippet children(heldBack)}
 				<button
@@ -84,5 +75,11 @@ Resets the state machine to its initial state and starts a new job, using `reset
 				</button>
 			{/snippet}
 		</HeldBack>
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={hasLastResetFailed ? 'Reset failed' : ''}
+				isFailure={hasLastResetFailed}
+			/>
+		</div>
 	</div>
 </ApiSection>

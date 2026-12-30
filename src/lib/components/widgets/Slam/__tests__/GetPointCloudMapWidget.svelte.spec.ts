@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { SlamClient } from '@viamrobotics/sdk'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
+import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	holdRefetches,
@@ -60,7 +61,7 @@ describe('SLAM GetPointCloudMap widget', () => {
 		)
 
 		expect(queryRequest('getPointCloudMap').fetches).toBe(2)
-		expect(screen.getByTestId('status-line').textContent.trim()).toBe('Getting point cloud map.')
+		expect(isShowingProgress(queryButton())).toBe(true)
 	})
 
 	it('says the fetch failed', async () => {
@@ -138,6 +139,6 @@ describe('SLAM GetPointCloudMap widget', () => {
 		await userEvent.click(queryButton())
 
 		const line = await screen.findByText('Get point cloud map failed')
-		expect(isWholeOnRowOf(line, queryButton())).toBe(true)
+		expect(isWholeRightOf(line, queryButton())).toBe(true)
 	})
 })

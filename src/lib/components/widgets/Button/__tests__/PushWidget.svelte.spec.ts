@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { isWholeOnRowOf } from '#lib/components/__tests__/fixtures/is-whole-on-row-of.js'
-import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
+import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -59,14 +59,6 @@ describe('Button Push widget', () => {
 		expect(button).not.toHaveAttribute('aria-busy')
 	})
 
-	it('announces Pushing while in flight', async () => {
-		renderSubject()
-
-		await pressPush()
-
-		expect(statusLine()).toHaveTextContent('Pushing')
-	})
-
 	it('announces Pushed when the Push succeeds', async () => {
 		renderSubject()
 		await pressPush()
@@ -91,7 +83,7 @@ describe('Button Push widget', () => {
 
 		await pressPush()
 
-		expect(statusLine()).toHaveTextContent('Pushing')
+		expect(statusText()).toBe('')
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 
@@ -170,7 +162,7 @@ describe('Button Push status in a 320 px pane', () => {
 		})
 
 		expect(
-			isWholeOnRowOf(
+			isWholeRightOf(
 				screen.getByTestId('status-line'),
 				screen.getByRole('button', { name: 'Push' })
 			)

@@ -1,7 +1,8 @@
 <!--
 @component
-A resource's Stop button with the result of the last press at the left of its row. Presses can
-overlap, so only the newest one writes the result.
+A resource's Stop button, with "Stop failed" at its right when the last press failed. The button
+shows a press being sent and still takes another, since a stop always sends. Presses can overlap, so
+only the newest one settles the row.
 
 ```svelte
 <StopRow onstop={() => stopMutation.mutateAsync([])} />
@@ -14,41 +15,39 @@ overlap, so only the newest one writes the result.
 	interface Props {
 		/** Sends the stop. A rejection reads "Stop failed", and the section carries the error itself. */
 		onstop: () => Promise<unknown>
-		/**
-		 * What a stop that succeeded reads, such as "Stopped".
-		 * @default ''
-		 */
-		successText?: string
 	}
 
-	const { onstop, successText = '' }: Props = $props()
+	const { onstop }: Props = $props()
 
 	let latestPress = 0
-	let status = $state.raw({ text: '', isFailure: false })
+	let phase = $state<'idle' | 'sending' | 'failed'>('idle')
+
+	const isFailure = $derived(phase === 'failed')
 
 	async function stop() {
 		latestPress += 1
 		const press = latestPress
-		status = { text: '', isFailure: false }
+		phase = 'sending'
 		try {
 			await onstop()
-			if (press === latestPress) status = { text: successText, isFailure: false }
+			if (press === latestPress) phase = 'idle'
 		} catch {
-			if (press === latestPress) status = { text: 'Stop failed', isFailure: true }
+			if (press === latestPress) phase = 'failed'
 		}
 	}
 </script>
 
 <div class="flex items-center gap-2">
-	<div class="min-w-0 flex-1">
-		<StatusLine
-			text={status.text}
-			isFailure={status.isFailure}
-		/>
-	</div>
 	<StopButton
+		isSending={phase === 'sending'}
 		onstop={() => {
 			void stop()
 		}}
 	/>
+	<div class="min-w-0 flex-1">
+		<StatusLine
+			text={isFailure ? 'Stop failed' : ''}
+			{isFailure}
+		/>
+	</div>
 </div>

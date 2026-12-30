@@ -75,11 +75,6 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 			isGettingPointCloud = false
 		}
 	}
-
-	const statusText = $derived.by(() => {
-		if (isGettingPointCloud) return 'Getting point cloud.'
-		return hasLastFetchFailed ? 'Get point cloud failed' : ''
-	})
 </script>
 
 <ApiSection
@@ -89,12 +84,6 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 	mutations={[pointCloudMutation]}
 >
 	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1">
-			<StatusLine
-				text={statusText}
-				isFailure={hasLastFetchFailed}
-			/>
-		</div>
 		<HeldBack reason={isGettingPointCloud ? BUSY_REASON : undefined}>
 			{#snippet children(heldBack)}
 				<button
@@ -113,6 +102,12 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 				</button>
 			{/snippet}
 		</HeldBack>
+		<div class="min-w-0 flex-1">
+			<StatusLine
+				text={hasLastFetchFailed ? 'Get point cloud failed' : ''}
+				isFailure={hasLastFetchFailed}
+			/>
+		</div>
 	</div>
 
 	<PcdWidget
