@@ -4,7 +4,9 @@ import { Plane, Raycaster, Vector2, Vector3 } from 'three'
 
 import { normalizeDeviceCoordinates } from './normalize-device-coordinates'
 
-const EPSILON = 0.001
+// How far the pointer may stray during a press, in CSS pixels, before the press pans the map instead
+// of clicking it.
+const CLICK_TOLERANCE_PX = 4
 
 // Reports the intersection of a ray cast from the mouse coordinate to an infinite xy plane at z=0.
 type ClickHandler = (value: Vector3) => void
@@ -13,27 +15,36 @@ export function useRaycastClick(onClick: ClickHandler) {
 	const { renderer, camera, dom } = useThrelte()
 	const canvas = renderer.domElement
 	const raycaster = new Raycaster()
-	const pointerDown = new Vector2()
-	const pointerUp = new Vector2()
+	const pressPoint = new Vector2()
+	const currentPoint = new Vector2()
+	const clickCoordinates = new Vector2()
 	const plane = new Plane()
 	plane.normal.set(0, 0, -1)
 
+	// The farthest the pointer has been from the press, since a pan can end back where it began.
+	let farthestTravelPx = 0
+
+	function recordTravel(event: MouseEvent) {
+		currentPoint.set(event.clientX, event.clientY)
+		farthestTravelPx = Math.max(farthestTravelPx, pressPoint.distanceTo(currentPoint))
+	}
+
 	function onpointerdown(event: PointerEvent) {
-		normalizeDeviceCoordinates(canvas, event.clientX, event.clientY, pointerDown)
+		pressPoint.set(event.clientX, event.clientY)
+		farthestTravelPx = 0
 	}
 
 	function onclick(event: MouseEvent) {
-		normalizeDeviceCoordinates(canvas, event.clientX, event.clientY, pointerUp)
+		recordTravel(event)
 
-		const pointerMoved = pointerDown.sub(pointerUp).lengthSq() > EPSILON
-
-		if (pointerMoved) {
+		if (farthestTravelPx > CLICK_TOLERANCE_PX) {
 			return
 		}
 
 		const vec3 = new Vector3()
 
-		raycaster.setFromCamera(pointerUp, camera.current)
+		normalizeDeviceCoordinates(canvas, event.clientX, event.clientY, clickCoordinates)
+		raycaster.setFromCamera(clickCoordinates, camera.current)
 		raycaster.ray.intersectPlane(plane, vec3)
 
 		onClick(vec3)
@@ -43,10 +54,12 @@ export function useRaycastClick(onClick: ClickHandler) {
 	// wrapper, so the browser sends the click there and it never reaches the canvas.
 	onMount(() => {
 		dom.addEventListener('pointerdown', onpointerdown)
+		dom.addEventListener('pointermove', recordTravel)
 		dom.addEventListener('click', onclick)
 
 		return () => {
 			dom.removeEventListener('pointerdown', onpointerdown)
+			dom.removeEventListener('pointermove', recordTravel)
 			dom.removeEventListener('click', onclick)
 		}
 	})
