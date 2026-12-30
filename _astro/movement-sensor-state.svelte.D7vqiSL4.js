@@ -1,0 +1,1 @@
+import{ut as e,vt as t,wt as n}from"./client.DrxX66W8.js";import{n as r}from"./WidgetsProvider.DAwQV95z.js";var i=r(`movement sensor`,o);function a(e,r){n(()=>{let{pollingWidgets:n}=e();return t(()=>{n[r]+=1}),()=>{--n[r]}})}function o(){return e({pollingWidgets:{getPosition:0,getCompassHeading:0}})}export{a as n,i as t};

@@ -1,0 +1,1 @@
+function e(e,t=2){return e===void 0?`––`:Number.isNaN(e)?`NaN`:e===1/0?`+∞`:e===-1/0?`-∞`:e.toFixed(t)}function t(e){return Math.PI/180*e}function n(e){return 180/Math.PI*e}export{e as n,n as r,t};

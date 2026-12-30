@@ -1,0 +1,1 @@
+var e=`world`;function t(e){return e?e.map(e=>e.frame?.referenceFrame??``).filter(e=>e!==``).toSorted((e,t)=>e.localeCompare(t)):[]}function n(n){return[e,...t(n).filter(t=>t!==e)]}export{t as n,n as r,e as t};

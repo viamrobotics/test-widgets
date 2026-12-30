@@ -1,0 +1,1 @@
+function e(e,t=document.documentElement){let n=getComputedStyle(t).getPropertyValue(e).trim();return n===``?void 0:n}export{e as t};

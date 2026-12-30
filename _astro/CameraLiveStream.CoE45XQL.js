@@ -1,0 +1,1 @@
+import{t as e}from"./create-stream-client.svelte.BDOMU8kq.js";import{Ht as t,Ut as n,vt as r,wt as i}from"./client.DrxX66W8.js";function a(a,o){n(o,!0);let s=e(()=>o.partID,()=>o.resourceName);i(()=>{let{mediaStream:e}=s;e&&r(()=>o.onstream(e))}),i(()=>{let{error:e}=s;e&&r(()=>o.onerror(e))}),t()}export{a as t};

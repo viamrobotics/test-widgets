@@ -1,0 +1,1 @@
+function e(e){if(e===void 0)return;let t=Number(e.seconds)*1e3+e.nanos/1e6;return new Date(t).toLocaleTimeString()}export{e as t};

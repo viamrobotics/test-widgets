@@ -1,0 +1,1 @@
+import{gt as e}from"./create-stream-client.svelte.BDOMU8kq.js";function t(t,n){let r=new e;return{target:e=>r.get(e)?.value??t(e),isEdited:e=>r.has(e),drift:e=>{let i=r.get(e);if(!i)return;let a=Math.abs(t(e)-i.baseline);return a>n(e)?a:void 0},edit:(e,n)=>{r.set(e,{value:n,baseline:t(e)})},reset:e=>{r.delete(e)},resetAll:()=>{r.clear()}}}export{t};

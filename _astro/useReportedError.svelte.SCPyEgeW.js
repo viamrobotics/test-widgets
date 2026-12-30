@@ -1,0 +1,1 @@
+import{It as e,mt as t,vt as n,wt as r}from"./client.DrxX66W8.js";import{d as i}from"./Section.BTmHIFjn.js";function a(a){let o=i(),s=e(()=>o?.());r(()=>{let e=t(s);return n(()=>e?.report(a))})}export{a as t};

@@ -1,0 +1,1 @@
+import{At as e,Mt as t,mt as n}from"./client.DrxX66W8.js";function r(){let r=t(!1);function i(t){if(!n(r))return e(r,!0),new Promise(e=>{e(t())}).then(()=>`succeeded`,()=>`failed`).finally(()=>{e(r,!1)})}return{get isBusy(){return n(r)},run:i}}export{r as t};

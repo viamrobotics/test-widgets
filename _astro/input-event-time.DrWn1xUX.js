@@ -1,0 +1,1 @@
+var e=1e3,t=1e6;function n(n){let r=Math.floor(n/e);return{seconds:BigInt(r),nanos:(n-r*e)*t}}export{t as n,n as r,e as t};

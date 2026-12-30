@@ -1,0 +1,1 @@
+import{wt as e}from"./client.DrxX66W8.js";var t=5e3;function n(n){e(()=>{if(!n.isError||n.data!==void 0||!n.isEnabled)return;let e=window.setTimeout(()=>{n.refetch({cancelRefetch:!1})},t);return()=>{window.clearTimeout(e)}})}export{n as t};
