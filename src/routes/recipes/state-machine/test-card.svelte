@@ -14,14 +14,15 @@
 		<div class="flex flex-col @2xl:flex-row-reverse">
 			<div
 				aria-label="At a glance"
-				class="border-light flex flex-wrap items-start gap-2 border-b p-2 *:grow-0 @2xl:min-w-36 @2xl:shrink-0 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch @2xl:border-b-0 @2xl:border-l"
+				class="border-light flex flex-wrap items-start gap-2 border-b p-2 *:grow-0 @2xl:min-w-30 @2xl:shrink-0 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch @2xl:border-b-0 @2xl:border-l"
 				role="group"
 			>
-				<!-- The rail's least width holds Stop with its failure text, so a failure never moves it. -->
-				<StateMachine.Stop
-					{partID}
-					{resourceName}
-				/>
+				<div class="ml-auto @2xl:ml-0">
+					<StateMachine.Stop
+						{partID}
+						{resourceName}
+					/>
+				</div>
 			</div>
 
 			<div class="divide-light @container flex min-w-0 grow flex-col divide-y">

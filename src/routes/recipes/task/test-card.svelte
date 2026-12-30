@@ -17,11 +17,13 @@
 				class="border-light flex flex-wrap items-start gap-2 border-b p-2 *:grow-0 @2xl:min-w-48 @2xl:shrink-0 @2xl:flex-col @2xl:flex-nowrap @2xl:items-stretch @2xl:border-b-0 @2xl:border-l"
 				role="group"
 			>
-				<!-- First, so Stop is the first control reached, and its status text never moves it. -->
-				<Task.Stop
-					{partID}
-					{resourceName}
-				/>
+				<!-- First, so Stop is the first control a keyboard or screen reader reaches. -->
+				<div class="order-last ml-auto @2xl:order-none @2xl:ml-0">
+					<Task.Stop
+						{partID}
+						{resourceName}
+					/>
+				</div>
 				<Task.Status
 					{partID}
 					{resourceName}

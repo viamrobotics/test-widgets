@@ -32,6 +32,7 @@ arrives without pushing the content around it.
 ## Status of an action
 
 - A failed action says so: "<Action> failed", in a `StatusLine`. It never clears silently.
+- A failed Stop is the exception. `StopRow` floats "Stop failed" under the button, because Stop sits in narrow cells where text in the row would move it. It stays until the next press, Escape, or a press elsewhere, and the heading keeps the error.
 - The status line sits on its button's row. A row of its own is blank most of the time. Only a widget whose buttons fill the row keeps one for the status.
 - Under input fields, the button is at the right and the status at its left. With no input fields, the button is at the left and the status at its right, unless a readout takes the left, as in `Gantry.Home`.
 - With no input fields, `progress-dots` in the button show the call running, and the status line speaks only on failure. What the machine did is a reading's to say. The line gives a success only when nothing else can: `Button.Push` has no reading, and `StateMachine.SendEvent` shows what its reply says.
@@ -69,7 +70,7 @@ arrives without pushing the content around it.
 ## Buttons
 
 - Every inline button is `button-compact`, as tall as a field. `button-xs` is not used.
-- An action under input fields sits at the right, and its right edge meets the fields' right edge. With no input fields to line up with, it sits at the left. A `StopRow` button also stays pressable while it sends. A layout puts Stop first and at the left, so its status text never moves it.
+- An action under input fields sits at the right, and its right edge meets the fields' right edge. With no input fields to line up with, it sits at the left. A `StopRow` button also stays pressable while it sends. A layout keeps Stop at the top right, in a row or a side rail. Two or more readings beside it share a wrapper of their own, so they wrap and Stop does not.
 - A Stop that stops the machine is `StopButton`, in capitals. It is the only button in capitals. A Stop that ends a stream, a capture, or a reply is `button-danger button-outline button-compact`, in sentence case.
 - The words for a press-and-hold button come before it and say what holding does, as in "Hold to move".
 - An action that cannot work yet stays drawn, held back, with what is missing in its tooltip. Hiding it leaves people looking for it. A copy button is the exception, and shows once there is something to copy.

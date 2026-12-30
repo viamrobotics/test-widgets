@@ -40,7 +40,7 @@ describe('StateMachine Stop widget', () => {
 		expect(mutationCalls()).toHaveLength(2)
 	})
 
-	it('announces Stop failed when the Stop fails', async () => {
+	it('shows and announces Stop failed when the Stop fails', async () => {
 		renderSubject()
 		await pressStop()
 
@@ -48,7 +48,7 @@ describe('StateMachine Stop widget', () => {
 
 		await vi.waitFor(() => {
 			expect(statusLine()).toHaveTextContent('Stop failed')
-			expect(statusLine()).toHaveClass('text-danger-dark')
+			expect(screen.getByRole('tooltip')).toHaveTextContent('Stop failed')
 		})
 	})
 })

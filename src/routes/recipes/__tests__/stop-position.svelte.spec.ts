@@ -2,12 +2,8 @@ import '../../../app.css'
 
 import type { Component } from 'svelte'
 
-import { fireEvent, render } from '@testing-library/svelte'
-import {
-	shownStatusText,
-	statusLineOf,
-	stopButton,
-} from '#lib/components/__tests__/fixtures/locators.js'
+import { fireEvent, render, screen } from '@testing-library/svelte'
+import { stopButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { mutationCall } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { describe, expect, it, vi } from 'vitest'
 import { page } from 'vitest/browser'
@@ -27,6 +23,7 @@ import ServoCard from '../servo/test-card.svelte'
 import StateMachineCard from '../state-machine/test-card.svelte'
 import TaskCard from '../task/test-card.svelte'
 
+const PANE_PX = 320
 const NARROW_PX = 400
 const WIDE_PX = 900
 
@@ -53,12 +50,25 @@ const recipes: Recipe[] = [
 ]
 
 const cases = recipes.flatMap(({ name, recipe }) =>
-	[NARROW_PX, WIDE_PX].map((width) => ({ name, recipe, width }))
+	[PANE_PX, NARROW_PX, WIDE_PX].map((width) => ({ name, recipe, width }))
 )
 
 function stopCorner() {
 	const { left, top } = stopButton().getBoundingClientRect()
 	return { left, top }
+}
+
+/** How far the Stop widget is from the top right corner inside the glance group's padding. */
+function offsetFromTopRight() {
+	const group = screen.getByRole('group', { name: 'At a glance' })
+	const stopBox = stopButton().closest('section')?.getBoundingClientRect()
+	if (stopBox === undefined) throw new Error('Stop is in no section')
+	const { paddingRight, paddingTop } = getComputedStyle(group)
+	const groupBox = group.getBoundingClientRect()
+	return {
+		right: groupBox.right - Number.parseFloat(paddingRight) - stopBox.right,
+		top: stopBox.top - groupBox.top - Number.parseFloat(paddingTop),
+	}
 }
 
 vi.mock('@viamrobotics/svelte-sdk', async (importOriginal) => ({
@@ -77,7 +87,18 @@ describe('Stop in a recipe', () => {
 		expect(stopCorner(), 'while sending').toEqual(idle)
 
 		await mutationCall('stop').reject(new Error('refused'))
-		await expect.poll(() => shownStatusText(statusLineOf(stopButton()))).toBe('Stop failed')
+		expect(await screen.findByRole('tooltip')).toHaveTextContent('Stop failed')
 		expect(stopCorner(), 'after a failure').toEqual(idle)
+	})
+
+	it.each(cases)('sits at the top right of the $name at $width px', async ({ recipe, width }) => {
+		await page.viewport(width, 1200)
+		render(recipe, { props: { partID: 'test-part', resourceName: 'test-resource' } })
+		await document.fonts.ready
+
+		const { right, top } = offsetFromTopRight()
+
+		expect(right).toBeCloseTo(0)
+		expect(top).toBeCloseTo(0)
 	})
 })

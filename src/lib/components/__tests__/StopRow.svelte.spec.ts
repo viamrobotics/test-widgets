@@ -1,12 +1,12 @@
 import '../../../app.css'
 
-import { fireEvent, render, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 
 import StopRow from '../StopRow.svelte'
 import { isShowingProgress } from './fixtures/is-showing-progress'
-import { isWholeRightOf } from './fixtures/is-whole-right-of'
-import { shownStatusText, statusLine, statusText, stopButton } from './fixtures/locators'
+import { shownStatusText, statusText, stopButton } from './fixtures/locators'
 
 async function failStop() {
 	await fireEvent.click(stopButton())
@@ -22,16 +22,48 @@ describe('<StopRow>', () => {
 		expect(stopButton().getBoundingClientRect().left).toBe(container.getBoundingClientRect().left)
 	})
 
-	it('shows a failed stop whole and in red, at the right of the button', async () => {
+	it('floats a failure under the button without changing the size of the row', async () => {
 		const { container } = render(StopRow, {
 			props: { onstop: vi.fn().mockRejectedValue(new Error('refused')) },
 		})
-		container.style.width = '20rem'
+		const idle = container.getBoundingClientRect()
 
 		await failStop()
 
-		expect(statusLine()).toHaveClass('text-danger-dark')
-		expect(isWholeRightOf(statusLine(), stopButton())).toBe(true)
+		const panel = await screen.findByRole('tooltip')
+		expect(panel).toHaveTextContent('Stop failed')
+		await waitFor(() => {
+			expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+				stopButton().getBoundingClientRect().bottom
+			)
+			expect(panel.getBoundingClientRect().left).toBeCloseTo(
+				stopButton().getBoundingClientRect().left,
+				0
+			)
+		})
+		expect(container.getBoundingClientRect()).toEqual(idle)
+	})
+
+	it('keeps the failure open when the pointer leaves the button', async () => {
+		render(StopRow, { props: { onstop: vi.fn().mockRejectedValue(new Error('refused')) } })
+		await userEvent.click(stopButton())
+		await screen.findByRole('tooltip')
+
+		await userEvent.unhover(stopButton())
+
+		expect(screen.getByRole('tooltip')).toHaveTextContent('Stop failed')
+	})
+
+	it('closes the failure on Escape', async () => {
+		render(StopRow, { props: { onstop: vi.fn().mockRejectedValue(new Error('refused')) } })
+		await failStop()
+		await screen.findByRole('tooltip')
+
+		await userEvent.keyboard('{Escape}')
+
+		await waitFor(() => {
+			expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+		})
 	})
 
 	it('shows progress until the stop succeeds, and tells only a screen reader it was sent', async () => {
@@ -70,7 +102,9 @@ describe('<StopRow>', () => {
 
 		await fireEvent.click(stopButton())
 
-		expect(shownStatusText()).toBe('')
+		await waitFor(() => {
+			expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+		})
 		expect(isShowingProgress(stopButton())).toBe(true)
 	})
 
@@ -97,7 +131,8 @@ describe('<StopRow>', () => {
 		first.reject(new Error('refused'))
 		await expect(first.promise).rejects.toThrow('refused')
 
-		expect(shownStatusText()).toBe('')
+		expect(statusText()).toBe('Stopping')
+		expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 		expect(isShowingProgress(stopButton())).toBe(true)
 	})
 })

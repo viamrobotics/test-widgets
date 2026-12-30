@@ -1,11 +1,4 @@
-import { screen, within } from '@testing-library/svelte'
-
-/** The status line in the same section as `button`, for a page that draws more than one. */
-export function statusLineOf(button: HTMLElement) {
-	const section = button.closest('section')
-	if (section === null) throw new Error('The button is in no section')
-	return within(section).getByTestId('status-line')
-}
+import { screen } from '@testing-library/svelte'
 
 /** The widget's status line. */
 export function statusLine() {

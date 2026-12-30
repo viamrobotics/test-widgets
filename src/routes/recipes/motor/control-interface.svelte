@@ -13,19 +13,20 @@
 	<div class="@container flex min-w-0 flex-col gap-2 p-2">
 		<div
 			aria-label="At a glance"
-			class="flex flex-wrap items-start gap-2 *:grow-0"
+			class="flex items-start gap-2 *:grow-0 *:last:ml-auto *:last:shrink-0"
 			role="group"
 		>
-			<!-- First, so Stop is the first control reached, and its status text never moves it. -->
+			<div class="flex min-w-0 flex-wrap items-start gap-2 *:grow-0">
+				<Motor.IsMoving
+					{partID}
+					{resourceName}
+				/>
+				<Motor.IsPowered
+					{partID}
+					{resourceName}
+				/>
+			</div>
 			<Motor.Stop
-				{partID}
-				{resourceName}
-			/>
-			<Motor.IsMoving
-				{partID}
-				{resourceName}
-			/>
-			<Motor.IsPowered
 				{partID}
 				{resourceName}
 			/>
