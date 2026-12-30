@@ -33,8 +33,13 @@ Sets the current position as the new zero position in one press, with `resetPosi
 	const resetGuard = encoderState.reset
 
 	const busyReason = $derived(resetGuard.isBusy ? RESET_IN_FLIGHT_REASON : undefined)
+	const isFailureShown = $derived(!resetGuard.isBusy && encoderState.lastResetOutcome === 'failed')
 	// Another widget for this encoder can send the reset, and it reads the same here.
-	const hasLastResetFailed = $derived(encoderState.lastResetOutcome === 'failed')
+	const statusText = $derived.by(() => {
+		if (resetGuard.isBusy) return 'Setting zero'
+		if (encoderState.lastResetOutcome === 'succeeded') return 'Zero set'
+		return isFailureShown ? 'Set as zero failed' : ''
+	})
 
 	function reset() {
 		void encoderState.runReset(() => resetMutation.mutateAsync([]))
@@ -69,8 +74,9 @@ Sets the current position as the new zero position in one press, with `resetPosi
 		</HeldBack>
 		<div class="min-w-0 flex-1">
 			<StatusLine
-				text={hasLastResetFailed ? 'Set as zero failed' : ''}
-				isFailure={hasLastResetFailed}
+				text={statusText}
+				isFailure={isFailureShown}
+				isSpokenOnly={!isFailureShown}
 			/>
 		</div>
 	</div>

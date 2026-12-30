@@ -74,6 +74,13 @@ Asks the discovery service which resources it can find, using `discoverResources
 	}
 
 	const countText = $derived(discoverQuery.data && String(configs.length))
+
+	const isFailureShown = $derived(!isBusy && hasLastDiscoveryFailed)
+	const statusText = $derived.by(() => {
+		if (isBusy) return 'Discovering.'
+		if (hasLastDiscoveryFailed) return 'Discovery failed'
+		return discoverQuery.data === undefined ? '' : 'Discovery finished.'
+	})
 </script>
 
 <ApiSection
@@ -103,8 +110,9 @@ Asks the discovery service which resources it can find, using `discoverResources
 		</HeldBack>
 		<div class="min-w-0 flex-1">
 			<StatusLine
-				text={hasLastDiscoveryFailed ? 'Discovery failed' : ''}
-				isFailure={hasLastDiscoveryFailed}
+				text={statusText}
+				isFailure={isFailureShown}
+				isSpokenOnly={!isFailureShown}
 			/>
 		</div>
 	</div>

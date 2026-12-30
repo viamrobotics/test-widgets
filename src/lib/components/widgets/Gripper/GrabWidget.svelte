@@ -31,18 +31,21 @@ Closes the gripper to grab, using `grab`. It shares the motion group with Open, 
 
 	// Only this widget's own call. The group is busy for any gripper move.
 	let isGrabbing = $state(false)
-	let hasLastGrabFailed = $state(false)
+	let status = $state({ text: '', isFailure: false })
 
 	async function grab() {
 		const outcome = await motion.run(() => {
 			isGrabbing = true
-			hasLastGrabFailed = false
+			status = { text: 'Grabbing', isFailure: false }
 			return grabMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
 		isGrabbing = false
-		hasLastGrabFailed = outcome === 'failed'
+		status = {
+			text: outcome === 'succeeded' ? 'Grab finished' : 'Grab failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 </script>
 
@@ -60,8 +63,9 @@ Closes the gripper to grab, using `grab`. It shares the motion group with Open, 
 		/>
 		<div class="min-w-0 flex-1">
 			<StatusLine
-				text={hasLastGrabFailed ? 'Grab failed' : ''}
-				isFailure={hasLastGrabFailed}
+				text={status.text}
+				isFailure={status.isFailure}
+				isSpokenOnly={!status.isFailure}
 			/>
 		</div>
 	</div>

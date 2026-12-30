@@ -39,6 +39,7 @@ Pushes the button, using `push`. It shares no state with another widget and join
 	// A button has no reading to check a push against, so a push that succeeded says so.
 	const STATUS_TEXT = {
 		idle: '',
+		pushing: 'Pushing',
 		succeeded: 'Pushed',
 		failed: 'Push failed',
 	}
@@ -50,7 +51,7 @@ Pushes the button, using `push`. It shares no state with another widget and join
 
 	async function push() {
 		const outcome = await guard.run(() => {
-			phase = 'idle'
+			phase = 'pushing'
 			return pushMutation.mutateAsync([])
 		})
 
@@ -88,6 +89,7 @@ Pushes the button, using `push`. It shares no state with another widget and join
 			<StatusLine
 				text={statusText}
 				isFailure={phase === 'failed'}
+				isSpokenOnly={phase === 'pushing'}
 			/>
 		</div>
 	</div>

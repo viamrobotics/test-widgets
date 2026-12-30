@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
 import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
-import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	shownStatusText,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -95,21 +99,25 @@ describe('Gripper Open / Grab control', () => {
 	})
 
 	it.each([
-		{ method: 'open', name: 'Open' },
-		{ method: 'grab', name: 'Grab' },
-	])('shows progress on $name until it succeeds, then says nothing', async ({ method, name }) => {
-		renderSubject()
-		const button = screen.getByRole('button', { name })
-		await userEvent.click(button)
-		expect(isShowingProgress(button)).toBe(true)
+		{ method: 'open', name: 'Open', done: 'Opened' },
+		{ method: 'grab', name: 'Grab', done: 'Grab finished' },
+	])(
+		'shows progress on $name until it succeeds, and tells only a screen reader it is done',
+		async ({ method, name, done }) => {
+			renderSubject()
+			const button = screen.getByRole('button', { name })
+			await userEvent.click(button)
+			expect(isShowingProgress(button)).toBe(true)
 
-		await mutationCall(method).resolve()
+			await mutationCall(method).resolve()
 
-		await vi.waitFor(() => {
-			expect(isShowingProgress(button)).toBe(false)
-		})
-		expect(statusText()).toBe('')
-	})
+			await vi.waitFor(() => {
+				expect(isShowingProgress(button)).toBe(false)
+			})
+			await expect.poll(statusText).toBe(done)
+			expect(shownStatusText()).toBe('')
+		}
+	)
 
 	it('sends nothing for a Grab press while Open is in flight, then or after', async () => {
 		renderSubject()
@@ -181,7 +189,7 @@ describe('Gripper Open / Grab control', () => {
 
 		await userEvent.click(open())
 
-		expect(statusText()).toBe('')
+		expect(shownStatusText()).toBe('')
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 

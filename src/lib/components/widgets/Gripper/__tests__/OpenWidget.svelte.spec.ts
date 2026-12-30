@@ -2,7 +2,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
 import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
-import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	shownStatusText,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -41,7 +45,7 @@ describe('Gripper Open widget', () => {
 		})
 	})
 
-	it('shows progress until Open returns, then says nothing', async () => {
+	it('shows progress until Open returns, and tells only a screen reader it is done', async () => {
 		renderSubject()
 		await fireEvent.click(open())
 		expect(isShowingProgress(open())).toBe(true)
@@ -49,7 +53,8 @@ describe('Gripper Open widget', () => {
 		await mutationCall('open').resolve()
 
 		await expect.poll(() => isShowingProgress(open())).toBe(false)
-		expect(statusText()).toBe('')
+		await expect.poll(statusText).toBe('Opened')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it('keeps its size while its call is in flight', async () => {

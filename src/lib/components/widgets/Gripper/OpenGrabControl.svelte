@@ -39,7 +39,7 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	}))
 
 	let activeAction = $state<GripperAction | undefined>()
-	let failedText = $state('')
+	let status = $state({ text: '', isFailure: false })
 
 	const isOpenBusy = $derived(motion.isBusy && activeAction === 'open')
 	const isGrabBusy = $derived(motion.isBusy && activeAction === 'grab')
@@ -48,25 +48,31 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 	async function open() {
 		const outcome = await motion.run(() => {
 			activeAction = 'open'
-			failedText = ''
+			status = { text: 'Opening', isFailure: false }
 			return openMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
 		activeAction = undefined
-		if (outcome === 'failed') failedText = 'Open failed'
+		status = {
+			text: outcome === 'succeeded' ? 'Opened' : 'Open failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 
 	async function grab() {
 		const outcome = await motion.run(() => {
 			activeAction = 'grab'
-			failedText = ''
+			status = { text: 'Grabbing', isFailure: false }
 			return grabMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
 		activeAction = undefined
-		if (outcome === 'failed') failedText = 'Grab failed'
+		status = {
+			text: outcome === 'succeeded' ? 'Grab finished' : 'Grab failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 </script>
 
@@ -128,8 +134,9 @@ Opens and closes the gripper from one section, using `open` and `grab`. It share
 			</div>
 			<div class="min-w-0 flex-1">
 				<StatusLine
-					text={failedText}
-					isFailure={failedText !== ''}
+					text={status.text}
+					isFailure={status.isFailure}
+					isSpokenOnly={!status.isFailure}
 				/>
 			</div>
 		</div>

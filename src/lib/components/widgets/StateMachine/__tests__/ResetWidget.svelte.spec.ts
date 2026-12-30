@@ -2,7 +2,11 @@ import { render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
 import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
-import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	shownStatusText,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import { renderInPane } from '#lib/components/__tests__/fixtures/render-in-pane.js'
 import {
 	mutationCall,
@@ -47,7 +51,7 @@ describe('StateMachine Reset widget', () => {
 		expect(button).toHaveAccessibleDescription('Wait for the reset in flight to finish.')
 	})
 
-	it('shows progress until the Reset succeeds, then says nothing', async () => {
+	it('shows progress until the Reset succeeds, and tells only a screen reader it is done', async () => {
 		renderSubject()
 		const button = await pressReset()
 		expect(isShowingProgress(button)).toBe(true)
@@ -57,7 +61,8 @@ describe('StateMachine Reset widget', () => {
 		await vi.waitFor(() => {
 			expect(isShowingProgress(button)).toBe(false)
 		})
-		expect(statusText()).toBe('')
+		await expect.poll(statusText).toBe('Reset')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it('announces Reset failed when the Reset fails', async () => {

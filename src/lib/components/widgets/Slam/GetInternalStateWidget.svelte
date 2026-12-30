@@ -81,6 +81,13 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 		saveInternalState(result.data)
 		lastDownloadBytes = result.data.byteLength
 	}
+
+	const isFailureShown = $derived(!internalStateQuery.isFetching && hasLastDownloadFailed)
+	const statusText = $derived.by(() => {
+		if (internalStateQuery.isFetching) return 'Downloading.'
+		if (hasLastDownloadFailed) return 'Download failed'
+		return lastDownloadBytes === undefined ? '' : 'Downloaded.'
+	})
 </script>
 
 <ApiSection
@@ -110,8 +117,9 @@ Downloads the SLAM service's internal state as a file, using `getInternalState`,
 		</HeldBack>
 		<div class="min-w-0 flex-1">
 			<StatusLine
-				text={hasLastDownloadFailed ? 'Download failed' : ''}
-				isFailure={hasLastDownloadFailed}
+				text={statusText}
+				isFailure={isFailureShown}
+				isSpokenOnly={!isFailureShown}
 			/>
 		</div>
 	</div>

@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
-import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	shownStatusText,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -66,7 +70,7 @@ describe('Button Push widget', () => {
 		await mutationCall('push').resolve()
 
 		await vi.waitFor(() => {
-			expect(statusLine()).toHaveTextContent('Pushed')
+			expect(shownStatusText()).toBe('Pushed')
 		})
 	})
 
@@ -83,7 +87,8 @@ describe('Button Push widget', () => {
 
 		await pressPush()
 
-		expect(statusText()).toBe('')
+		expect(statusText()).toBe('Pushing')
+		expect(shownStatusText()).toBe('')
 		expect(statusLine()).not.toHaveClass('text-danger-dark')
 	})
 

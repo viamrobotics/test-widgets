@@ -35,18 +35,21 @@ Resets the state machine to its initial state and starts a new job, using `reset
 
 	const guard = createInFlightGuard()
 
-	let hasLastResetFailed = $state(false)
+	let status = $state({ text: '', isFailure: false })
 
 	const busyReason = $derived(guard.isBusy ? BUSY_REASON : undefined)
 
 	async function reset() {
 		const outcome = await guard.run(() => {
-			hasLastResetFailed = false
+			status = { text: 'Resetting', isFailure: false }
 			return resetMutation.mutateAsync([])
 		})
 
 		if (outcome === undefined) return
-		hasLastResetFailed = outcome === 'failed'
+		status = {
+			text: outcome === 'succeeded' ? 'Reset' : 'Reset failed',
+			isFailure: outcome !== 'succeeded',
+		}
 	}
 </script>
 
@@ -77,8 +80,9 @@ Resets the state machine to its initial state and starts a new job, using `reset
 		</HeldBack>
 		<div class="min-w-0 flex-1">
 			<StatusLine
-				text={hasLastResetFailed ? 'Reset failed' : ''}
-				isFailure={hasLastResetFailed}
+				text={status.text}
+				isFailure={status.isFailure}
+				isSpokenOnly={!status.isFailure}
 			/>
 		</div>
 	</div>

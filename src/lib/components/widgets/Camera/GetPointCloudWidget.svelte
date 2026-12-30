@@ -75,6 +75,13 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 			isGettingPointCloud = false
 		}
 	}
+
+	const isFailureShown = $derived(!isGettingPointCloud && hasLastFetchFailed)
+	const statusText = $derived.by(() => {
+		if (isGettingPointCloud) return 'Getting point cloud.'
+		if (hasLastFetchFailed) return 'Get point cloud failed'
+		return pointCloud === undefined ? '' : 'Got point cloud.'
+	})
 </script>
 
 <ApiSection
@@ -104,8 +111,9 @@ Fetches one point cloud from the camera and previews it, using `getPointCloud`, 
 		</HeldBack>
 		<div class="min-w-0 flex-1">
 			<StatusLine
-				text={hasLastFetchFailed ? 'Get point cloud failed' : ''}
-				isFailure={hasLastFetchFailed}
+				text={statusText}
+				isFailure={isFailureShown}
+				isSpokenOnly={!isFailureShown}
 			/>
 		</div>
 	</div>

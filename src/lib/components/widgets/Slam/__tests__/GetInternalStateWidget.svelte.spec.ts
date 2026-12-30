@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { slamApi, SlamClient } from '@viamrobotics/sdk'
 import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
 import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
-import { statusLine } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	shownStatusText,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	holdRefetches,
 	queryRequest,
@@ -146,6 +150,8 @@ describe('SLAM GetInternalState widget', () => {
 
 		expect(queryRequest('getInternalState').fetches).toBe(2)
 		expect(isShowingProgress(downloadButton())).toBe(true)
+		expect(statusText()).toBe('Downloading.')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it.each([
@@ -173,7 +179,25 @@ describe('SLAM GetInternalState widget', () => {
 		expect(lastDownload()).toHaveTextContent('-')
 	})
 
+	it('tells only a screen reader that the download succeeded', async () => {
+		renderSubject()
+
+		await userEvent.click(downloadButton())
+
+		await expect.poll(statusText).toBe('Downloaded.')
+		expect(shownStatusText()).toBe('')
+	})
+
 	describe('after a failed refetch that follows a download', () => {
+		it('hides the failure while another widget downloads', async () => {
+			await downloadThenFail()
+
+			stageQuery(SlamClient, 'getInternalState', { data: new Uint8Array(1), refetching: true })
+
+			await expect.poll(() => isShowingProgress(downloadButton())).toBe(true)
+			expect(shownStatusText()).toBe('')
+		})
+
 		it('saves nothing more', async () => {
 			await downloadThenFail()
 

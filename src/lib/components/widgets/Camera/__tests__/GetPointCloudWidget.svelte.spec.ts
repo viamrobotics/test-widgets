@@ -167,7 +167,9 @@ describe('Camera GetPointCloud widget', () => {
 	it('shows progress on the button while a fetch is in flight', async () => {
 		await renderWithFetchInFlight()
 
-		expect(isShowingProgress(screen.getByRole('button', { name: 'Get point cloud' }))).toBe(true)
+		const button = screen.getByRole('button', { name: 'Get point cloud' })
+		expect(isShowingProgress(button)).toBe(true)
+		expect(screen.getByText('Getting point cloud.')).toHaveClass('sr-only')
 	})
 
 	it('releases Get point cloud once the fetch settles', async () => {
@@ -177,6 +179,7 @@ describe('Camera GetPointCloud widget', () => {
 
 		const button = screen.getByRole('button', { name: 'Get point cloud' })
 		await expect.poll(() => isShowingProgress(button)).toBe(false)
+		expect(screen.getByText('Got point cloud.')).toHaveClass('sr-only')
 		expect(button).not.toBeDisabled()
 	})
 

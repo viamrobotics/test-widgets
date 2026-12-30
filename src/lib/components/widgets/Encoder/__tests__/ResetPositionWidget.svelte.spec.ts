@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
 import { isShowingProgress } from '#lib/components/__tests__/fixtures/is-showing-progress.js'
 import { isWholeRightOf } from '#lib/components/__tests__/fixtures/is-whole-right-of.js'
-import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
+import {
+	shownStatusText,
+	statusLine,
+	statusText,
+} from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -51,7 +55,8 @@ describe('Encoder ResetPosition widget', () => {
 		await startReset()
 
 		expect(isShowingProgress(resetButton())).toBe(true)
-		expect(statusText()).toBe('')
+		expect(statusText()).toBe('Setting zero')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it('sends no second reset for a press made while one is in flight', async () => {
@@ -70,13 +75,14 @@ describe('Encoder ResetPosition widget', () => {
 		await expect.poll(statusText).toBe('Set as zero failed')
 	})
 
-	it('says nothing once the reset succeeds', async () => {
+	it('tells only a screen reader that the reset succeeded', async () => {
 		await startReset()
 
 		await mutationCall('resetPosition').resolve()
 
 		await expect.poll(() => isShowingProgress(resetButton())).toBe(false)
-		expect(statusText()).toBe('')
+		await expect.poll(statusText).toBe('Zero set')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it.each([

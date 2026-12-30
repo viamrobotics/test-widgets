@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import StopRow from '../StopRow.svelte'
 import { isShowingProgress } from './fixtures/is-showing-progress'
 import { isWholeRightOf } from './fixtures/is-whole-right-of'
-import { statusLine, statusText, stopButton } from './fixtures/locators'
+import { shownStatusText, statusLine, statusText, stopButton } from './fixtures/locators'
 
 async function failStop() {
 	await fireEvent.click(stopButton())
@@ -34,19 +34,22 @@ describe('<StopRow>', () => {
 		expect(isWholeRightOf(statusLine(), stopButton())).toBe(true)
 	})
 
-	it('shows progress until the stop succeeds, then says nothing', async () => {
+	it('shows progress until the stop succeeds, and tells only a screen reader it was sent', async () => {
 		const call = Promise.withResolvers<void>()
 		render(StopRow, { props: { onstop: () => call.promise } })
 		expect(isShowingProgress(stopButton())).toBe(false)
 
 		await fireEvent.click(stopButton())
 		expect(isShowingProgress(stopButton())).toBe(true)
+		expect(statusText()).toBe('Stopping')
+		expect(shownStatusText()).toBe('')
 
 		call.resolve()
 		await waitFor(() => {
 			expect(isShowingProgress(stopButton())).toBe(false)
 		})
-		expect(statusText()).toBe('')
+		expect(statusText()).toBe('Stop sent')
+		expect(shownStatusText()).toBe('')
 	})
 
 	it('drops the progress when the stop fails', async () => {
@@ -67,7 +70,7 @@ describe('<StopRow>', () => {
 
 		await fireEvent.click(stopButton())
 
-		expect(statusText()).toBe('')
+		expect(shownStatusText()).toBe('')
 		expect(isShowingProgress(stopButton())).toBe(true)
 	})
 
@@ -94,7 +97,7 @@ describe('<StopRow>', () => {
 		first.reject(new Error('refused'))
 		await expect(first.promise).rejects.toThrow('refused')
 
-		expect(statusText()).toBe('')
+		expect(shownStatusText()).toBe('')
 		expect(isShowingProgress(stopButton())).toBe(true)
 	})
 })

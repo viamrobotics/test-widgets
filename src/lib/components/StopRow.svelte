@@ -1,8 +1,8 @@
 <!--
 @component
 A resource's Stop button, with "Stop failed" at its right when the last press failed. The button
-shows a press being sent and still takes another, since a stop always sends. Presses can overlap, so
-only the newest one settles the row.
+shows a press being sent and still takes another, since a stop always sends. A screen reader hears
+each step. Presses can overlap, so only the newest one settles the row.
 
 ```svelte
 <StopRow onstop={() => stopMutation.mutateAsync([])} />
@@ -19,8 +19,15 @@ only the newest one settles the row.
 
 	const { onstop }: Props = $props()
 
+	const STATUS_TEXT = {
+		idle: '',
+		sending: 'Stopping',
+		sent: 'Stop sent',
+		failed: 'Stop failed',
+	}
+
 	let latestPress = 0
-	let phase = $state<'idle' | 'sending' | 'failed'>('idle')
+	let phase = $state<keyof typeof STATUS_TEXT>('idle')
 
 	const isFailure = $derived(phase === 'failed')
 
@@ -30,7 +37,7 @@ only the newest one settles the row.
 		phase = 'sending'
 		try {
 			await onstop()
-			if (press === latestPress) phase = 'idle'
+			if (press === latestPress) phase = 'sent'
 		} catch {
 			if (press === latestPress) phase = 'failed'
 		}
@@ -46,8 +53,9 @@ only the newest one settles the row.
 	/>
 	<div class="min-w-0 flex-1">
 		<StatusLine
-			text={isFailure ? 'Stop failed' : ''}
+			text={STATUS_TEXT[phase]}
 			{isFailure}
+			isSpokenOnly={!isFailure}
 		/>
 	</div>
 </div>

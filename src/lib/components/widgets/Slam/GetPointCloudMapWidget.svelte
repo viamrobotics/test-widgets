@@ -54,6 +54,13 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 		const { error } = await pointCloudMapQuery.refetch()
 		hasLastFetchFailed = Boolean(error)
 	}
+
+	const isFailureShown = $derived(!pointCloudMapQuery.isFetching && hasLastFetchFailed)
+	const statusText = $derived.by(() => {
+		if (pointCloudMapQuery.isFetching) return 'Getting point cloud map.'
+		if (hasLastFetchFailed) return 'Get point cloud map failed'
+		return pointCloudMapQuery.data === undefined ? '' : 'Got point cloud map.'
+	})
 </script>
 
 <ApiSection
@@ -88,8 +95,9 @@ Fetches the SLAM service's point cloud map and previews it, using `getPointCloud
 		</HeldBack>
 		<div class="min-w-0 flex-1">
 			<StatusLine
-				text={hasLastFetchFailed ? 'Get point cloud map failed' : ''}
-				isFailure={hasLastFetchFailed}
+				text={statusText}
+				isFailure={isFailureShown}
+				isSpokenOnly={!isFailureShown}
 			/>
 		</div>
 	</div>
