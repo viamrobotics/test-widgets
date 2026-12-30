@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
 import { GenericComponentClient } from '@viamrobotics/sdk'
 import { outputEditor } from '#lib/components/__tests__/fixtures/output-editor.js'
 import {
@@ -30,6 +31,21 @@ describe('GetStatus', () => {
 		render(Subject, { partID: 'part-id', resource: generic })
 
 		await expect.poll(() => outputEditor().textContent).toBe('{  "state": "ready"}')
+	})
+
+	it('polls once a second by default', () => {
+		render(Subject, { partID: 'part-id', resource: generic })
+
+		expect(queryRequest('getStatus').options.refetchInterval).toBe(1000)
+	})
+
+	it('stops polling after Pause', async () => {
+		const user = userEvent.setup()
+		render(Subject, { partID: 'part-id', resource: generic })
+
+		await user.click(screen.getByRole('button', { name: 'Pause' }))
+
+		expect(queryRequest('getStatus').options.refetchInterval).toBe(false)
 	})
 
 	it('sends a failed read to the section indicator', async () => {
