@@ -4,6 +4,7 @@ import type { ComponentProps } from 'svelte'
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { userEvent as browserUserEvent } from 'vitest/browser'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MoveToPosition.svelte'
@@ -190,6 +191,20 @@ describe('Arm move-to-position', () => {
 		await rerender({ endPosition: { ...defaultPose, x: 1.5 } })
 
 		expect(xInput).toHaveValue(42)
+	})
+
+	it('sends the typed number when a poll lands between selecting a field and typing', async () => {
+		const moveToPosition = vi.fn()
+		const { rerender } = renderSubject({ moveToPosition })
+		const zInput = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Z' })
+
+		await browserUserEvent.click(zInput)
+		zInput.select()
+		await rerender({ endPosition: { ...defaultPose, z: 3.03 } })
+		await browserUserEvent.keyboard('600')
+		await browserUserEvent.click(screen.getByRole('button', { name: 'Move arm' }))
+
+		expect(moveToPosition).toHaveBeenCalledWith({ ...defaultPose, z: 600 })
 	})
 
 	it('shows no drift message below the threshold', async () => {
