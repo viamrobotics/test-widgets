@@ -3,11 +3,12 @@ import type { ComponentProps } from 'svelte'
 
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { userEvent as browserUserEvent } from 'vitest/browser'
 
 import { renderInPane } from '../../../__tests__/fixtures/render-in-pane'
 import Subject from '../MoveToPosition.svelte'
+import { CAUTION_SETTLE_MS } from '../useArmMoveCaution.svelte'
 import { poseInputValues } from './fixtures/pose-input-values'
 
 const FIELD_NAMES = ['X', 'Y', 'Z', 'OX', 'OY', 'OZ', 'θ']
@@ -71,6 +72,31 @@ function paste(pose: Pose) {
 describe('Arm move-to-position', () => {
 	beforeEach(() => {
 		user = userEvent.setup()
+	})
+
+	describe('move estimate', () => {
+		beforeEach(() => {
+			vi.useFakeTimers()
+			user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+		})
+
+		afterEach(() => {
+			vi.useRealTimers()
+		})
+
+		it.each([
+			{ state: 'at rest', props: {}, estimates: 1 },
+			{ state: 'moving', props: { isMoving: true }, estimates: 0 },
+			{ state: 'not readable', props: { hasReadFailed: true }, estimates: 0 },
+		])('runs $estimates times for an edit with the arm $state', async ({ props, estimates }) => {
+			const estimate = vi.fn().mockReturnValue(undefined)
+			renderSubject({ jointPositions: [0], moveEstimator: { estimate }, ...props })
+
+			await user.click(screen.getByRole('button', { name: 'Set fields to 0' }))
+			await vi.advanceTimersByTimeAsync(CAUTION_SETTLE_MS)
+
+			expect(estimate).toHaveBeenCalledTimes(estimates)
+		})
 	})
 
 	it.each(FIELD_NAMES)('renders a spinbutton named %s', (name) => {

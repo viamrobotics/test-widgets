@@ -80,6 +80,7 @@ describe('Arm MoveToPosition widget in a 320 px pane', () => {
 
 		await userEvent.click(screen.getByRole('button', { name: 'Set fields to 0' }))
 
+		await screen.findByText(/could be out of reach/)
 		expect(moveArm).toHaveAccessibleDescription(expect.stringContaining('could be out of reach'))
 		const after = moveArm.getBoundingClientRect()
 		expect([after.x, after.y, after.height]).toEqual([before.x, before.y, before.height])

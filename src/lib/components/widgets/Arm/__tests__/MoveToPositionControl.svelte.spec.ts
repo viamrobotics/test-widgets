@@ -13,9 +13,10 @@ import {
 	stageRobotQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
 import { tick } from 'svelte'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveToPositionControl.svelte'
+import { CAUTION_SETTLE_MS } from '../useArmMoveCaution.svelte'
 import { poseInputValues } from './fixtures/pose-input-values'
 import { stageFrameSystem, stageWorldPose } from './fixtures/stage-robot-frames'
 
@@ -457,14 +458,27 @@ describe('MoveToPositionControl', () => {
 			],
 		})
 
+		async function settleCaution() {
+			await tick()
+			await vi.advanceTimersByTimeAsync(CAUTION_SETTLE_MS)
+			await tick()
+		}
+
 		async function editField(name: string, value: string) {
 			const input = screen.getByRole('spinbutton', { name })
 			await user.clear(input)
 			await user.type(input, value)
 			await user.tab()
+			await settleCaution()
 		}
 
+		afterEach(() => {
+			vi.useRealTimers()
+		})
+
 		beforeEach(() => {
+			vi.useFakeTimers()
+			user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 			stageQuery(ArmClient, 'getEndPosition', { data: straightUp })
 			stageQuery(ArmClient, 'getKinematicModel', { data: turntable })
 			stageQuery(ArmClient, 'getJointPositions', {
@@ -501,7 +515,7 @@ describe('MoveToPositionControl', () => {
 			stageQuery(ArmClient, 'getJointPositions', {
 				data: new armApi.JointPositions({ values: [100] }),
 			})
-			await tick()
+			await settleCaution()
 
 			expect(moveArmButton()).toHaveAccessibleDescription('Moves 0 mm, turns 20°')
 		})

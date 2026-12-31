@@ -237,7 +237,7 @@
 		"maplibre-gl": "^6",
 		"runed": ">=0.28",
 		"svelte": ">=5",
-		"three": ">=0.185",
+		"three": ">=0.187",
 		"threlte-uikit": ">=2"
 	},
 	"devDependencies": {
