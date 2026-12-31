@@ -17,6 +17,7 @@
 		useResourceStatuses,
 		useRobotClient,
 	} from '@viamrobotics/svelte-sdk'
+	import { createArmMoveEstimator } from '@viamrobotics/visualization/lib'
 	import ApiSection from '#lib/components/ApiSection.svelte'
 	import { ResourceTriplets } from '#lib/resource-triplet.js'
 	import { untrack } from 'svelte'
@@ -109,7 +110,10 @@
 	// A move from any widget in the motion group locks the editor, the same as this widget's own.
 	const motionTracking = useArmMotionTracking(armClient, {
 		isMovePending: () => motionGuard.isBusy,
-		refetchPosition: () => activeQuery.refetch(),
+		refetchPosition: () => {
+			if (moveEstimator !== undefined) void jointPositionsQuery.refetch()
+			return activeQuery.refetch()
+		},
 	})
 
 	const refetchInterval = $derived(motionTracking.refetchInterval)
@@ -124,6 +128,19 @@
 	const endPositionQuery = createResourceQuery(armClient, 'getEndPosition', () => ({
 		refetchInterval,
 		enabled: mode === 'direct',
+	}))
+
+	// The move caution's own reads. An arm that answers neither can still move, so a failure here only
+	// leaves the caution out.
+	const kinematicModelQuery = createResourceQuery(armClient, 'getKinematicModel', {
+		refetchInterval: false,
+	})
+	const moveEstimator = $derived(
+		kinematicModelQuery.data ? createArmMoveEstimator(kinematicModelQuery.data) : undefined
+	)
+	const jointPositionsQuery = createResourceQuery(armClient, 'getJointPositions', () => ({
+		refetchInterval,
+		enabled: moveEstimator !== undefined,
 	}))
 
 	const activeQuery = $derived(mode === 'motion' ? poseQuery : endPositionQuery)
@@ -240,6 +257,8 @@
 		{#if endPosition}
 			<MoveToPosition
 				{endPosition}
+				{moveEstimator}
+				jointPositions={jointPositionsQuery.isError ? undefined : jointPositionsQuery.data?.values}
 				{moveToPosition}
 				{hasFailed}
 				isMoving={motionTracking.isTracking}

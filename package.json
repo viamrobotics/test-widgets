@@ -232,12 +232,12 @@
 		"@viamrobotics/sdk": ">=0.81.1",
 		"@viamrobotics/svelte-sdk": ">=1.6.2",
 		"@viamrobotics/tailwind-config": ">=1.17",
-		"@viamrobotics/visualization": ">=4",
+		"@viamrobotics/visualization": ">=4.12",
 		"lodash-es": ">=4",
 		"maplibre-gl": "^6",
 		"runed": ">=0.28",
 		"svelte": ">=5",
-		"three": ">=0.185",
+		"three": ">=0.187",
 		"threlte-uikit": ">=2"
 	},
 	"devDependencies": {
@@ -280,7 +280,7 @@
 		"@viamrobotics/sdk": "^0.81.1",
 		"@viamrobotics/svelte-sdk": "^1.6.2",
 		"@viamrobotics/tailwind-config": "^1.17.0",
-		"@viamrobotics/visualization": "^4.0.0",
+		"@viamrobotics/visualization": "^4.12.0",
 		"@vitest/browser": "^5.0.5",
 		"@vitest/browser-playwright": "^5.0.1",
 		"@vitest/coverage-v8": "^5.0.1",
