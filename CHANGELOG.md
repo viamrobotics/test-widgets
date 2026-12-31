@@ -1,5 +1,15 @@
 # @viamrobotics/test-widgets
 
+## 1.6.2
+
+### Patch Changes
+
+- 293241c: Arm, gantry, gripper, servo and motion moves hold back while the position read fails, so no old position is sent.
+- e4960a7: Fix a live update dropping the selection in a focused number field. Requires `@viamrobotics/prime-controls` 0.14.2 as a peer.
+- 293241c: Jog sliders always finish a drag, so one let go while held back is never added to the next step.
+- 293241c: Motion.Move reads the current pose every 500 ms, so fields you have not edited follow the component.
+- 293241c: Arm.MoveToPosition says how far Move arm will take the arm, and how far it turns, before you press it.
+
 ## 1.6.1
 
 ### Patch Changes
