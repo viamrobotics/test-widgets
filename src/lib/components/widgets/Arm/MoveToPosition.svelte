@@ -21,7 +21,9 @@
 </script>
 
 <script lang="ts">
-	import { mdiPlayCircleOutline } from '@mdi/js'
+	import type { ArmMoveEstimator } from '@viamrobotics/visualization/lib'
+
+	import { mdiAlert, mdiPlayCircleOutline } from '@mdi/js'
 	import { Icon } from '@viamrobotics/prime-ui'
 	import HeldBack from '#lib/components/HeldBack.svelte'
 	import PoseEditor from '#lib/components/PoseEditor.svelte'
@@ -30,9 +32,13 @@
 
 	import { moveHeldBackReason } from './arm-widget-reasons'
 	import { describePoseTravel } from './pose-travel'
+	import { useArmMoveCaution } from './useArmMoveCaution.svelte'
 
 	interface Props {
 		endPosition: Pose
+		/** The joint positions at `endPosition`. The move caution needs them and `moveEstimator`. */
+		jointPositions?: number[]
+		moveEstimator?: ArmMoveEstimator
 		/** Names the frame the pose is in, such as "Pose in arm frame". */
 		poseHeading: string
 		isMoving?: boolean
@@ -45,6 +51,8 @@
 
 	const {
 		endPosition,
+		jointPositions,
+		moveEstimator,
 		moveToPosition,
 		isMoving = false,
 		hasReadFailed,
@@ -72,6 +80,14 @@
 	})
 
 	const heldBackReason = $derived(moveHeldBackReason({ isMoving, hasReadFailed }))
+
+	const hasEdits = $derived(POSE_KEYS.some((key) => targets.isEdited(key)))
+	const caution = useArmMoveCaution(() => ({
+		estimator: moveEstimator,
+		jointPositions,
+		currentPose: endPosition,
+		targetPose: hasEdits ? desiredPosition : undefined,
+	}))
 
 	// The editor names every field the change set, so a paste pins all of them, including one equal to
 	// the live value, and a typed edit pins only its own.
@@ -140,7 +156,8 @@
 			</button>
 		</div>
 	</div>
-	<div class="mt-auto flex items-center gap-2">
+	<!-- Tall enough for the caution line, so its arrival moves nothing. -->
+	<div class="mt-auto flex min-h-8 items-center gap-2">
 		<div class="shrink-0 grow">
 			<StatusLine
 				text={hasFailed ? 'Move failed' : ''}
@@ -153,12 +170,23 @@
 			{/if}
 		</span>
 		{#if heldBackReason === undefined}
-			<p
+			<div
 				id={travelId}
-				class="text-default min-w-0 text-right text-xs"
+				class="flex min-w-0 flex-col items-end text-right text-xs"
 			>
-				{describePoseTravel(endPosition, desiredPosition)}
-			</p>
+				<p class="text-default">{describePoseTravel(endPosition, desiredPosition)}</p>
+				{#if caution.current !== undefined}
+					<p class="text-default flex items-start gap-1">
+						<span class="text-warning-dark">
+							<Icon
+								icon={mdiAlert}
+								size="sm"
+							/>
+						</span>
+						{caution.current}
+					</p>
+				{/if}
+			</div>
 		{/if}
 		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}

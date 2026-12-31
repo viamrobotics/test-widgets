@@ -438,4 +438,93 @@ describe('MoveToPositionControl', () => {
 			'custom-motion'
 		)
 	})
+
+	describe('move caution', () => {
+		const straightUp = new commonApi.Pose({ oZ: 1 })
+
+		// One joint that turns the end of the arm in place, so a new theta is how far the joint turns.
+		const turntable = new commonApi.KinematicModel({
+			name: 'arm-1',
+			links: [{ id: 'flange', parent: 'waist' }],
+			joints: [
+				{
+					id: 'waist',
+					parent: 'world',
+					axis: { x: 0, y: 0, z: 1 },
+					type: commonApi.JointType.REVOLUTE,
+					limits: { min: -180, max: 180 },
+				},
+			],
+		})
+
+		async function editField(name: string, value: string) {
+			const input = screen.getByRole('spinbutton', { name })
+			await user.clear(input)
+			await user.type(input, value)
+			await user.tab()
+		}
+
+		beforeEach(() => {
+			stageQuery(ArmClient, 'getEndPosition', { data: straightUp })
+			stageQuery(ArmClient, 'getKinematicModel', { data: turntable })
+			stageQuery(ArmClient, 'getJointPositions', {
+				data: new armApi.JointPositions({ values: [0] }),
+			})
+		})
+
+		it.each([
+			{ field: 'θ', value: '120', caution: 'arm could swing widely' },
+			{ field: 'X', value: '500', caution: 'could be out of reach' },
+		])('says a move of $field to $value $caution', async ({ field, value, caution }) => {
+			renderSubject()
+
+			await editField(field, value)
+
+			expect(moveArmButton()).toHaveAccessibleDescription(expect.stringContaining(caution))
+		})
+
+		it('says nothing for a small turn', async () => {
+			renderSubject()
+
+			await editField('θ', '45')
+
+			expect(moveArmButton()).toHaveAccessibleDescription('Moves 0 mm, turns 45°')
+		})
+
+		it('drops the caution when the arm comes near the target', async () => {
+			renderSubject()
+			await editField('θ', '120')
+
+			stageQuery(ArmClient, 'getEndPosition', {
+				data: new commonApi.Pose({ oZ: 1, theta: 100 }),
+			})
+			stageQuery(ArmClient, 'getJointPositions', {
+				data: new armApi.JointPositions({ values: [100] }),
+			})
+			await tick()
+
+			expect(moveArmButton()).toHaveAccessibleDescription('Moves 0 mm, turns 20°')
+		})
+
+		it('still sends a move it cautions about', async () => {
+			renderSubject()
+			await editField('X', '500')
+
+			await user.click(moveArmButton())
+
+			expect(mutationCall('moveToPosition').args).toEqual([expect.objectContaining({ x: 500 })])
+		})
+
+		it.each([
+			{ read: 'the kinematic model', method: 'getKinematicModel' },
+			{ read: 'the joint positions', method: 'getJointPositions' },
+		] as const)('moves with no caution when $read cannot be read', async ({ method }) => {
+			stageQuery(ArmClient, method, { error: new Error('not supported') })
+			renderSubject()
+
+			await editField('X', '500')
+
+			expect(moveArmButton()).toHaveAccessibleDescription('Moves 500 mm')
+		})
+	})
 })

@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/svelte'
-import { ArmClient, commonApi } from '@viamrobotics/sdk'
+import userEvent from '@testing-library/user-event'
+import { armApi, ArmClient, commonApi } from '@viamrobotics/sdk'
 import {
 	resourceStatus,
 	stageQuery,
@@ -51,6 +52,37 @@ describe('Arm MoveToPosition widget in a 320 px pane', () => {
 			spinbuttons.length,
 		]).toEqual([2, 1, 7])
 
+		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
+		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
+	})
+
+	it('keeps Move arm in place and does not scroll when the caution arrives', async () => {
+		stageEveryControl()
+		stageQuery(ArmClient, 'getKinematicModel', {
+			data: new commonApi.KinematicModel({
+				links: [{ id: 'flange', parent: 'waist' }],
+				joints: [
+					{
+						id: 'waist',
+						parent: 'world',
+						axis: { x: 0, y: 0, z: 1 },
+						type: commonApi.JointType.REVOLUTE,
+					},
+				],
+			}),
+		})
+		stageQuery(ArmClient, 'getJointPositions', {
+			data: new armApi.JointPositions({ values: [0] }),
+		})
+		const { pane, root } = await renderInPane(Subject, { resourceName: 'test-arm' })
+		const moveArm = await screen.findByRole('button', { name: 'Move arm' })
+		const before = moveArm.getBoundingClientRect()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Set fields to 0' }))
+
+		expect(moveArm).toHaveAccessibleDescription(expect.stringContaining('could be out of reach'))
+		const after = moveArm.getBoundingClientRect()
+		expect([after.x, after.y, after.height]).toEqual([before.x, before.y, before.height])
 		expect(root.scrollWidth, 'widget root').toBeLessThanOrEqual(root.clientWidth)
 		expect(pane.scrollWidth, 'pane').toBeLessThanOrEqual(pane.clientWidth)
 	})
