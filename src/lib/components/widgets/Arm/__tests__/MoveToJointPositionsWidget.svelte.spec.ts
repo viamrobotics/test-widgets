@@ -4,8 +4,10 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import {
 	mutationCall,
+	mutationCalls,
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
@@ -26,6 +28,13 @@ function stageKinematics(result: GetKinematicsResult) {
 function renderSubject() {
 	render(InWidgetsProvider, {
 		props: { component: Subject, props: { partID: 'test-part', resourceName: 'test-arm' } },
+	})
+}
+
+function stageFailedRead(lastRead: number[]) {
+	stageQuery(ArmClient, 'getJointPositions', {
+		data: jointPositions(lastRead),
+		error: new Error('arm offline'),
 	})
 }
 
@@ -159,6 +168,43 @@ describe('Arm move-to-joint-positions widget', () => {
 		expect(screen.getByRole('button', { name: /move arm/iu })).toHaveAccessibleDescription(
 			'Wait for the arm to stop moving.'
 		)
+	})
+
+	describe('after a position read fails', () => {
+		it('holds Move arm back and sends nothing', async () => {
+			stageFailedRead([0, 10])
+			renderSubject()
+			await switchToJointPositions()
+			const moveArm = screen.getByRole('button', { name: 'Move arm' })
+
+			await userEvent.click(moveArm)
+
+			expectHeldBack(moveArm, "Can't read the arm's position.")
+			expect(mutationCalls()).toEqual([])
+		})
+
+		it('holds every jog button back', () => {
+			stageFailedRead([0, 10])
+			renderSubject()
+
+			expect(jogButtons()).toHaveLength(2)
+			for (const button of jogButtons()) {
+				expect(button, button.getAttribute('aria-label') ?? '').toHaveAccessibleDescription(
+					"Can't read the arm's position."
+				)
+			}
+		})
+
+		it('fails a jog that was queued before the read failed, and sends nothing', async () => {
+			stageQuery(ArmClient, 'getJointPositions', { data: jointPositions([0, 10]) })
+			renderSubject()
+			await userEvent.click(screen.getByRole('button', { name: '+5°, Joint 0' }))
+
+			stageFailedRead([0, 10])
+
+			expect(await screen.findByText('Move of joint 0 to 5.00° failed')).toBeInTheDocument()
+			expect(mutationCalls()).toEqual([])
+		})
 	})
 
 	it('lists the error when the joint positions fail to load', () => {

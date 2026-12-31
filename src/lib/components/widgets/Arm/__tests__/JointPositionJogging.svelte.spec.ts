@@ -22,6 +22,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
 		moveToJointPositions: vi.fn().mockResolvedValue(undefined),
 		useRadians: false,
 		isMoving: false,
+		hasReadFailed: false,
 		holdCancel: createHoldCancelSignal(),
 		...props,
 	})

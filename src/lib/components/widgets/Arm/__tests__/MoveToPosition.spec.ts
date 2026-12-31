@@ -42,6 +42,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 		endPosition: defaultPose,
 		moveToPosition: vi.fn(),
 		poseHeading: 'Pose in arm frame',
+		hasReadFailed: false,
 		...props,
 	})
 }
@@ -298,6 +299,7 @@ describe('Arm move-to-position', () => {
 			moveToPosition: vi.fn(),
 			poseHeading: 'Pose in arm frame',
 			isMoving: true,
+			hasReadFailed: false,
 			hasFailed: false,
 		}
 		const { root, rerenderWidget } = await renderInPane(Subject, { width: 302, props })
@@ -312,6 +314,64 @@ describe('Arm move-to-position', () => {
 		expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(move.top)
 		expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(move.bottom)
 		expect(root.getBoundingClientRect().height).toBe(heightBefore)
+	})
+
+	describe('the distance beside Move arm', () => {
+		const gripperUpPose: Pose = { x: 500, y: -300, z: 700, oX: 0, oY: 0, oZ: 1, theta: 0 }
+
+		it('describes the button with how far the typed pose is from the arm', async () => {
+			renderSubject({ endPosition: gripperUpPose })
+
+			await editField('Z', '600')
+
+			expect(screen.getByRole('button', { name: 'Move arm' })).toHaveAccessibleDescription(
+				'Moves 100 mm'
+			)
+		})
+
+		it('follows the arm once a field is edited', async () => {
+			const { rerender } = renderSubject({ endPosition: gripperUpPose })
+			await editField('Z', '600')
+
+			await rerender({ endPosition: { ...gripperUpPose, z: 650 } })
+
+			expect(screen.getByRole('button', { name: 'Move arm' })).toHaveAccessibleDescription(
+				'Moves 50 mm'
+			)
+		})
+
+		it.each([
+			{ state: 'the arm moves', props: { isMoving: true } },
+			{ state: 'the position cannot be read', props: { hasReadFailed: true } },
+		])('is not drawn while $state', ({ props }) => {
+			renderSubject({ endPosition: gripperUpPose, ...props })
+
+			expect(screen.queryByText(/^Moves/u)).toBeNull()
+		})
+
+		it('stays whole beside a failed move at card width', async () => {
+			const { root } = await renderInPane(Subject, {
+				width: 302,
+				props: {
+					endPosition: gripperUpPose,
+					moveToPosition: vi.fn(),
+					poseHeading: 'Pose in arm frame',
+					hasReadFailed: false,
+					hasFailed: true,
+				},
+			})
+
+			await user.click(screen.getByRole('button', { name: 'Set fields to 0' }))
+			await editField('θ', '180')
+
+			const distance = screen.getByText('Moves 911 mm, turns 180°')
+			const line = screen.getByTestId('status-line')
+			expect(line.scrollWidth, 'Move failed is not cut off').toBeLessThanOrEqual(line.clientWidth)
+			expect(distance.scrollWidth, 'the distance is not cut off').toBeLessThanOrEqual(
+				distance.clientWidth
+			)
+			expect(root.scrollWidth, 'the row fits the card').toBeLessThanOrEqual(root.clientWidth)
+		})
 	})
 
 	it('holds Move arm back with a reason while the arm moves', async () => {

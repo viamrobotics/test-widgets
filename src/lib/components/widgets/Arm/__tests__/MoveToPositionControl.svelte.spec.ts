@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient, commonApi } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import {
 	mutationCall,
 	mutationCalls,
@@ -9,7 +10,9 @@ import {
 	resourceStatus,
 	stageQuery,
 	stageResourceStatuses,
+	stageRobotQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveToPositionControl.svelte'
@@ -43,6 +46,10 @@ function stageCartesianSupport(isSupported: boolean) {
 async function chooseService(user: ReturnType<typeof userEvent.setup>, name: string) {
 	await user.click(screen.getByRole('combobox', { name: 'Motion service name' }))
 	await user.click(await screen.findByRole('option', { name }))
+}
+
+function moveArmButton() {
+	return screen.getByRole('button', { name: 'Move arm' })
 }
 
 vi.mock(
@@ -175,6 +182,44 @@ describe('MoveToPositionControl', () => {
 		const moveButton = screen.getByRole('button', { name: /move arm/iu })
 		expect(moveButton).toHaveAttribute('aria-disabled', 'true')
 		expect(moveButton).toHaveAccessibleDescription('Wait for the arm to stop moving.')
+	})
+
+	describe('after a position read fails', () => {
+		it('holds Move arm back and sends nothing in direct mode', async () => {
+			stageQuery(ArmClient, 'getEndPosition', { data: armPose, error: new Error('arm offline') })
+			renderSubject()
+
+			await user.click(moveArmButton())
+
+			expectHeldBack(moveArmButton(), "Can't read the arm's position.")
+			expect(mutationCalls()).toEqual([])
+		})
+
+		it('holds Move arm back and sends nothing in motion mode', async () => {
+			stageMotionServices(['builtin'])
+			stageRobotQuery('getPose', {
+				data: new commonApi.PoseInFrame({ referenceFrame: 'world', pose: worldPose }),
+				error: new Error('no transform'),
+			})
+			renderSubject()
+
+			await user.click(moveArmButton())
+
+			expectHeldBack(moveArmButton(), "Can't read the arm's position.")
+			expect(mutationCalls()).toEqual([])
+		})
+
+		it('sends the newly read pose once a read succeeds', async () => {
+			stageQuery(ArmClient, 'getEndPosition', { data: armPose, error: new Error('arm offline') })
+			renderSubject()
+			const movedPose = new commonApi.Pose({ ...armPose, x: 250 })
+
+			stageQuery(ArmClient, 'getEndPosition', { data: movedPose })
+			await tick()
+			await user.click(moveArmButton())
+
+			expect(mutationCall('moveToPosition').args).toEqual([movedPose])
+		})
 	})
 
 	it('says the arm is moving while a move is in flight', async () => {

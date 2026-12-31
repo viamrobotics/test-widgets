@@ -243,6 +243,7 @@
 				{moveToPosition}
 				{hasFailed}
 				isMoving={motionTracking.isTracking}
+				hasReadFailed={activeQuery.isError}
 				poseHeading={mode === 'motion' ? 'Pose in world frame' : 'Pose in arm frame'}
 			/>
 		{/if}

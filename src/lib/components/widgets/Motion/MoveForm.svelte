@@ -2,6 +2,7 @@
 	lang="ts"
 	module
 >
+	const POSE_REFETCH_INTERVAL_MS = 500
 	const MOVING = 'Moving'
 	const MOVE_FAILED = 'Move failed'
 </script>
@@ -61,7 +62,7 @@
 	let parseError = $state<Error>()
 	let status = $state({ text: '', isFailure: false })
 
-	// Pre-fill the editor with the frame's current pose in the destination frame.
+	// Fields that are not edited follow the frame's current pose in the destination frame, whatever moved it.
 	const poseArgs = $derived<Parameters<RobotClient['getPose']>>([frameName, destination, []])
 	// A mutation-shaped source, so a pose that fails to parse shows in the section's indicator.
 	const parseFailure = $derived({ error: parseError ?? null })
@@ -70,7 +71,7 @@
 		robotClient,
 		'getPose',
 		() => poseArgs,
-		() => ({ enabled: frameName !== '' })
+		() => ({ enabled: frameName !== '', refetchInterval: POSE_REFETCH_INTERVAL_MS })
 	)
 
 	const currentPose = $derived(poseQuery.data?.pose)
@@ -122,6 +123,7 @@
 			{destination}
 			{currentPose}
 			isPending={move.isPending}
+			hasReadFailed={poseQuery.isError}
 			statusText={status.text}
 			isFailure={status.isFailure}
 			storageKey={`${partID}/${resourceName}/motion-move`}

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GripperClient, GripperProperties } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
 import { statusLine, statusText, stopButton } from '#lib/components/__tests__/fixtures/locators.js'
@@ -200,6 +201,30 @@ describe('Gripper Percent open control', () => {
 		expect(statusText()).toBe('Set percent open failed')
 		expect(statusLine()).toHaveClass('text-danger-dark')
 		expect(mutationArgs()).toEqual([[0.8]])
+	})
+
+	describe('after a read fails', () => {
+		it('holds the stepper back with the reason, and sends nothing', async () => {
+			stageQuery(GripperClient, 'getPercentOpen', { data: 0.42, error: new Error('unreachable') })
+			renderSubject()
+
+			await user.click(increase())
+			await waitOutDebounce()
+
+			expectHeldBack(increase(), "Can't read how far the gripper is open.")
+			expect(mutationArgs()).toEqual([])
+		})
+
+		it('fails a step that was already queued, and sends nothing', async () => {
+			renderSubject()
+			await user.click(increase())
+
+			stageQuery(GripperClient, 'getPercentOpen', { data: 0.42, error: new Error('unreachable') })
+			await waitOutDebounce()
+
+			expect(statusLine()).toHaveTextContent('Set percent open failed')
+			expect(mutationArgs()).toEqual([])
+		})
 	})
 
 	it('names the failed call in the section error indicator', async () => {

@@ -49,7 +49,7 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 	import { READOUT_DECIMALS } from './arm-readout-decimals'
 	import { MANUAL_MODE_REFETCH_INTERVAL_MS } from './arm-refetch-intervals'
 	import { useArmState } from './arm-state'
-	import { MANUAL_MODE_TEXT } from './arm-widget-reasons'
+	import { MANUAL_MODE_TEXT, POSITION_UNREAD_REASON } from './arm-widget-reasons'
 	import ArmStepsFolder from './ArmStepsFolder.svelte'
 	import { collectJointPositionLimits, kinematicsOf } from './joint-position-limits'
 	import { jointGoalMoveArgs } from './motion-jog-request'
@@ -170,10 +170,12 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 	const currentPose: JogPose | undefined = $derived(poseQuery.data?.pose)
 	const heldControl = $derived(hold.phase === 'idle' ? undefined : pressedControl)
 
-	const isMoveBlocked = $derived(isManualMode || currentPose === undefined)
+	const isMoveBlocked = $derived(isManualMode || currentPose === undefined || poseQuery.isError)
+	// A failed read keeps its last value, and a jog sends every joint from it.
+	const hasReadFailed = $derived(jointPositionsQuery.isError || poseQuery.isError)
 	// A jog is clamped to the joint limits, so it waits until they are known.
 	const isLoadingLimits = $derived(kinematicsQuery.data === undefined)
-	const isJogBlocked = $derived(isMoveBlocked || isLoadingLimits)
+	const isJogBlocked = $derived(isMoveBlocked || isLoadingLimits || hasReadFailed)
 	const isGroupBusy = $derived(motionGuard.isBusy || isJogBlocked)
 
 	const jointEntries = $derived(
@@ -204,14 +206,19 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 
 	const status = $derived(newestAction === 'hold' ? holdStatus : jogStatus)
 
-	// Why the joint rows are held back, when a hint below says so. Otherwise the row says the move is busy.
+	// Why the joint rows are held back, other than a move in flight, which the row says by itself.
 	const jogBlockedReason = $derived.by(() => {
 		if (isManualMode) return MANUAL_MODE_TEXT
+		if (hasReadFailed) return POSITION_UNREAD_REASON
 		if (isLoadingLimits) return LOADING_LIMITS_TEXT
 		return undefined
 	})
 
-	const setHomeReason = $derived(jointDegrees === undefined ? NO_POSITIONS_REASON : undefined)
+	const setHomeReason = $derived.by(() => {
+		if (jointDegrees === undefined) return NO_POSITIONS_REASON
+		if (jointPositionsQuery.isError) return POSITION_UNREAD_REASON
+		return undefined
+	})
 
 	$effect(() => () => {
 		hold.release()
@@ -286,6 +293,9 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 
 	// Rows not in `targets` keep their live angle.
 	async function moveJointsTo(targets: ReadonlyMap<number, number>) {
+		// A jog waits in its queue before it is sent, so a read can fail after the press.
+		if (hasReadFailed) throw new Error(POSITION_UNREAD_REASON)
+
 		const start = jointDegrees
 		const pose = currentPose
 		if (start === undefined || pose === undefined) {
@@ -368,6 +378,8 @@ Moves one joint at a time, and offers moves to a zero position and to a saved ho
 
 	function goalReason(kind: HeldControl['kind']) {
 		if (isManualMode) return MANUAL_MODE_TEXT
+		// The control being held stays pressed, since its goal is fixed and letting go stops the arm.
+		if (poseQuery.isError && heldControl?.kind !== kind) return POSITION_UNREAD_REASON
 		if (kind === 'home' && armHome.jointDegrees === undefined) return NO_HOME_REASON
 		if (currentPose === undefined) return NO_POSE_REASON
 		if (motionGuard.isBusy && heldControl?.kind !== kind) return BUSY_REASON

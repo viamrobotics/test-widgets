@@ -12,6 +12,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 	return render(Subject, {
 		positions: [],
 		moveToPosition: vi.fn(),
+		hasReadFailed: false,
 		...props,
 	})
 }

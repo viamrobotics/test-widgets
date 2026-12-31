@@ -2,6 +2,7 @@ import type { ComponentProps } from 'svelte'
 
 import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -20,6 +21,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 		max: 180,
 		move,
 		isBusy: false,
+		hasReadFailed: false,
 		isMoving: false,
 		...props,
 	})
@@ -45,6 +47,34 @@ describe('Servo Move', () => {
 
 		expect(angleField()).toHaveValue(45)
 		expect(restoreButton()).toHaveAttribute('aria-disabled', 'true')
+	})
+
+	it('holds back the live angle after a read fails', async () => {
+		renderSubject({ currentPosition: 45, hasReadFailed: true })
+
+		await user.click(executeButton())
+
+		expectHeldBack(executeButton(), "Can't read the servo's position. Enter an angle.")
+		expect(move).not.toHaveBeenCalled()
+	})
+
+	it('sends a typed angle after a read fails', async () => {
+		renderSubject({ currentPosition: 45, hasReadFailed: true })
+		await typeAngle('120')
+
+		await user.click(executeButton())
+
+		expect(move).toHaveBeenCalledWith(120)
+	})
+
+	it('sends a typed angle equal to the last one read after a read fails', async () => {
+		renderSubject({ currentPosition: 5, hasReadFailed: true })
+		await user.tripleClick(angleField())
+		await user.keyboard('5')
+
+		await user.click(executeButton())
+
+		expect(move).toHaveBeenCalledWith(5)
 	})
 
 	it('keeps a typed angle when the live position changes', async () => {

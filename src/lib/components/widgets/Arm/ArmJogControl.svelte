@@ -44,7 +44,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 	import { READOUT_DECIMALS } from './arm-readout-decimals'
 	import { MANUAL_MODE_REFETCH_INTERVAL_MS } from './arm-refetch-intervals'
 	import { useArmState } from './arm-state'
-	import { MANUAL_MODE_TEXT } from './arm-widget-reasons'
+	import { MANUAL_MODE_TEXT, POSITION_UNREAD_REASON } from './arm-widget-reasons'
 	import ArmStepsFolder from './ArmStepsFolder.svelte'
 	import {
 		composeJogGoal,
@@ -183,8 +183,13 @@ Moves the end effector in small steps along or about one axis, in the world fram
 		return { text: hasFailed ? 'Move failed' : '', isFailure: hasFailed }
 	})
 
-	const isStepperBlocked = $derived(motionGuard.isBusy || isManualMode)
-	const jogBlockedReason = $derived(isManualMode ? MANUAL_MODE_TEXT : undefined)
+	const isStepperBlocked = $derived(motionGuard.isBusy || isManualMode || poseQuery.isError)
+
+	const jogBlockedReason = $derived.by(() => {
+		if (isManualMode) return MANUAL_MODE_TEXT
+		if (poseQuery.isError) return POSITION_UNREAD_REASON
+		return undefined
+	})
 
 	$effect(() => {
 		if (isManualMode) {
@@ -252,6 +257,9 @@ Moves the end effector in small steps along or about one axis, in the world fram
 	}
 
 	async function moveRow(key: string) {
+		// A jog waits in its queue before it is sent, so the read can fail after the press.
+		if (poseQuery.isError) throw new Error(POSITION_UNREAD_REASON)
+
 		const start = starts.get(key)
 		const entry = queue.entryFor(key)
 		if (start === undefined || entry === undefined) {
@@ -292,7 +300,7 @@ Moves the end effector in small steps along or about one axis, in the world fram
 		const pose = livePose
 		const key = rowKey(kind, row.axis)
 		const status = queue.entryFor(key)?.status
-		if (pose === undefined || isManualMode || status === 'sending') {
+		if (pose === undefined || jogBlockedReason !== undefined || status === 'sending') {
 			return
 		}
 

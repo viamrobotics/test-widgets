@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient, MotionClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
 import {
@@ -20,7 +21,7 @@ import Subject from '../ArmJointsControl.svelte'
 import Stop from '../StopWidget.svelte'
 import { stepper } from './fixtures/jog-locators'
 import { kinematics } from './fixtures/kinematics-data'
-import { stageWorldPose } from './fixtures/stage-robot-frames'
+import { stageFailedWorldPose, stageWorldPose } from './fixtures/stage-robot-frames'
 
 const callOptionsHeaders = { 'x-test-call-option': 'carried' }
 
@@ -115,6 +116,13 @@ function stageArm({
 
 	stageQuery(ArmClient, 'getManualMode', { data: isManualMode })
 	stageQuery(ArmClient, 'isMoving', { data: false })
+}
+
+function stageFailedJointRead() {
+	stageQuery(ArmClient, 'getJointPositions', {
+		data: new armApi.JointPositions({ values: jointDegrees }),
+		error: new Error('arm offline'),
+	})
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -484,6 +492,64 @@ describe('ArmJointsControl', () => {
 			await waitOutDebounce()
 
 			expect(recorded.moves).toEqual([])
+		})
+	})
+
+	describe('after a position read fails', () => {
+		it.each([
+			{ read: 'joint positions', stageFailure: stageFailedJointRead },
+			{ read: 'arm pose', stageFailure: () => stageFailedWorldPose({ x: 1, y: 2, z: 3, oZ: 1 }) },
+		])('holds a joint stepper back when the $read failed', async ({ stageFailure }) => {
+			stageFailure()
+			renderSubject()
+
+			await tapAndSend('+5°, Joint 0')
+
+			expectHeldBack(stepper('+5°, Joint 0'), "Can't read the arm's position.")
+			expect(recorded.moves).toEqual([])
+		})
+
+		it('fails a jog that was already queued, and sends nothing', async () => {
+			renderSubject()
+			await user.click(stepper('+5°, Joint 0'))
+
+			stageFailedJointRead()
+			await waitOutDebounce()
+
+			expect(screen.getByTestId('status-line')).toHaveTextContent('Move failed')
+			expect(recorded.moves).toEqual([])
+		})
+
+		it('does not save the old joint positions as home', async () => {
+			stageFailedJointRead()
+			renderSubject()
+
+			await user.click(stepper('Set current as home'))
+
+			expectHeldBack(stepper('Set current as home'), "Can't read the arm's position.")
+			expect(localStorage.getItem(HOME_STORAGE_KEY)).toBeNull()
+		})
+
+		it('holds Zero back when the arm pose failed', async () => {
+			stageFailedWorldPose({ x: 1, y: 2, z: 3, oZ: 1 })
+			renderSubject()
+
+			await pressAndHold('Zero')
+
+			expect(stepper('Zero')).toHaveAccessibleDescription(
+				"Hold to move to Can't read the arm's position."
+			)
+			expect(recorded.moves).toEqual([])
+		})
+
+		it('keeps a held Zero enabled when the arm pose fails during the hold', async () => {
+			renderSubject()
+			await pressAndHold('Zero')
+
+			stageFailedWorldPose({ x: 1, y: 2, z: 3, oZ: 1 })
+			await settle()
+
+			expect(stepper('Zero')).not.toHaveAttribute('aria-disabled', 'true')
 		})
 	})
 

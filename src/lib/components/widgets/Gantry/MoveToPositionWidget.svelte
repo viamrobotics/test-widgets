@@ -1,6 +1,6 @@
 <!--
 @component
-Moves every axis to the positions and speeds typed into a form, with `moveToPosition`. The form follows `getPosition`, read every 500 ms, and an edited field holds its value until it is reset. Reset fields drops every edit, so positions follow the gantry again and speeds return to 50 mm/s. It joins the motion conflict group with `Gantry.Home` and `Gantry.QuickMove`. Every move carries every axis, so two moves contradict. While one call is in flight the other members are disabled and a press is dropped, never queued. It takes no config props.
+Moves every axis to the positions and speeds typed into a form, with `moveToPosition`. The form follows `getPosition`, read every 500 ms, and an edited field holds its value until it is reset. Reset fields drops every edit, so positions follow the gantry again and speeds return to 50 mm/s. It joins the motion conflict group with `Gantry.Home` and `Gantry.QuickMove`. Every move carries every axis, so two moves contradict. While one call is in flight the other members are disabled and a press is dropped, never queued. Execute is held back while the last position read failed, because an unedited axis would be sent to an old position. It takes no config props.
 -->
 <script lang="ts">
 	import { GantryClient } from '@viamrobotics/sdk'
@@ -60,6 +60,7 @@ Moves every axis to the positions and speeds typed into a form, with `moveToPosi
 				void moveTo(newPos, speeds)
 			}}
 			isBusy={motion.isBusy}
+			hasReadFailed={positionQuery.isError}
 			{hasFailed}
 		/>
 	{/if}

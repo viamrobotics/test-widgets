@@ -22,6 +22,8 @@
 		positions: number[]
 		jointLimitsDegrees: JointLimit[]
 		isMoving?: boolean
+		/** The last position read failed, so the position can be out of date and no move is sent. */
+		hasReadFailed: boolean
 		/** Raised by the arm's Stop. A jog still waiting to be sent is dropped on it. */
 		holdCancel: HoldCancelSignal
 		/** Sends the move. Rejects when it fails. */
@@ -33,6 +35,7 @@
 		moveToJointPositions,
 		jointLimitsDegrees,
 		isMoving = false,
+		hasReadFailed,
 		holdCancel,
 	}: Props = $props()
 
@@ -118,6 +121,7 @@
 			{jointLimitsDegrees}
 			{useRadians}
 			{isMoving}
+			{hasReadFailed}
 		/>
 	{:else}
 		<JointPositionEditor
@@ -127,6 +131,7 @@
 			{useRadians}
 			{jointLimitsDegrees}
 			{isMoving}
+			{hasReadFailed}
 		/>
 	{/if}
 </div>

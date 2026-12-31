@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GripperClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { executeButton } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
@@ -67,6 +68,19 @@ describe('Gripper GoToInputs widget', () => {
 			'aria-disabled',
 			'true'
 		)
+	})
+
+	it('holds Execute back and sends nothing when a read fails after an earlier one', async () => {
+		stageQuery(GripperClient, 'getCurrentInputs', {
+			data: [0.62, 0.38],
+			error: new Error('gripper unreachable'),
+		})
+		renderSubject()
+
+		await userEvent.click(executeButton())
+
+		expectHeldBack(executeButton(), "Can't read the gripper's inputs.")
+		expect(mutationCalls()).toEqual([])
 	})
 
 	it.each([
