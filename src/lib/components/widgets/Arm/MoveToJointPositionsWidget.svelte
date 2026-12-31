@@ -1,6 +1,6 @@
 <!--
 @component
-Edits a set of joint angles and sends them with `moveToJointPositions`. It starts from the live angles read with `getJointPositions`, and it limits each field to the range from `getKinematics`, so it needs an arm that reports its kinematics. It is in the motion group, so while one move is in flight the other members are disabled and a press is dropped, never queued. A move from any member of the group locks the editor.
+Edits a set of joint angles and sends them with `moveToJointPositions`. It starts from the live angles read with `getJointPositions`, and it limits each field to the range from `getKinematics`, so it needs an arm that reports its kinematics. It is in the motion group, so while one move is in flight the other members are disabled and a press is dropped, never queued. A move from any member of the group locks the editor. Moves and jogs are held back while the last position read failed, because each one sends every joint and an unedited joint would send an old angle.
 -->
 <script lang="ts">
 	import { ArmClient } from '@viamrobotics/sdk'
@@ -15,6 +15,7 @@ Edits a set of joint angles and sends them with `moveToJointPositions`. It start
 	import { untrack } from 'svelte'
 
 	import { useArmState } from './arm-state'
+	import { POSITION_UNREAD_REASON } from './arm-widget-reasons'
 	import { collectJointPositionLimits, kinematicsOf } from './joint-position-limits'
 	import MoveToJointPositions from './MoveToJointPositions.svelte'
 	import { useArmMotionTracking } from './useArmMotionTracking.svelte'
@@ -53,6 +54,9 @@ Edits a set of joint angles and sends them with `moveToJointPositions`. It start
 
 	// The editors read a rejection as a failed move, except a `JogDroppedError`, which the jogging rows read as not sent.
 	async function moveToJointPositions(jointPositionsList: number[]) {
+		// A jog waits in its queue before it is sent, so the read can fail after the press.
+		if (jointPositionsQuery.isError) throw new Error(POSITION_UNREAD_REASON)
+
 		const outcome = await motionGuard.run(() =>
 			moveToJointPosMutation.mutateAsync([jointPositionsList])
 		)
@@ -82,6 +86,7 @@ Edits a set of joint angles and sends them with `moveToJointPositions`. It start
 			{jointLimitsDegrees}
 			{holdCancel}
 			isMoving={motionTracking.isTracking}
+			hasReadFailed={jointPositionsQuery.isError}
 		/>
 	{/if}
 </ApiSection>

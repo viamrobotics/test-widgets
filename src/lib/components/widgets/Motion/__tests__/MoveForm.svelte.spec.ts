@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { commonApi } from '@viamrobotics/sdk'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { executeButton, statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	type MutationCall,
@@ -9,6 +10,7 @@ import {
 	queryRequest,
 	stageRobotQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
+import { tick } from 'svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Subject from '../MoveForm.svelte'
@@ -47,6 +49,13 @@ interface Outcome {
 	settle: (call: MutationCall) => Promise<void>
 }
 
+function poseInBase(fields: ConstructorParameters<typeof commonApi.Pose>[0]) {
+	return new commonApi.PoseInFrame({
+		referenceFrame: 'base',
+		pose: new commonApi.Pose(fields),
+	})
+}
+
 function renderSubject(props: { frameName?: string; destination?: string } = {}) {
 	render(Subject, {
 		props: {
@@ -68,9 +77,7 @@ describe('Motion move form', () => {
 	beforeEach(() => {
 		localStorage.clear()
 		user = userEvent.setup()
-		stageRobotQuery('getPose', {
-			data: new commonApi.PoseInFrame({ referenceFrame: 'base', pose: new commonApi.Pose(pose) }),
-		})
+		stageRobotQuery('getPose', { data: poseInBase(pose) })
 	})
 
 	it('sends the move to the motion service resource', async () => {
@@ -115,13 +122,46 @@ describe('Motion move form', () => {
 	it('reads no pose while no frame is chosen', () => {
 		renderSubject({ frameName: '' })
 
-		expect(queryRequest('getPose').options).toEqual({ enabled: false })
+		expect(queryRequest('getPose').options).toMatchObject({ enabled: false })
 	})
 
 	it('pre-fills the pose editor from the pose it reads', () => {
 		renderSubject()
 
 		expect(screen.getByRole('spinbutton', { name: 'θ' })).toHaveValue(45)
+	})
+
+	it('polls the pose every 500 ms, since something else can move the frame', () => {
+		renderSubject()
+
+		expect(queryRequest('getPose').options).toEqual({ enabled: true, refetchInterval: 500 })
+	})
+
+	it('sends an unedited field from where the frame is now, after something else moved it', async () => {
+		renderSubject()
+		const x = screen.getByRole('spinbutton', { name: 'X' })
+		await user.clear(x)
+		await user.type(x, '77')
+		await user.tab()
+
+		stageRobotQuery('getPose', { data: poseInBase({ ...pose, z: 300 }) })
+		await tick()
+		await user.click(executeButton())
+
+		expect(mutationCall('move').args[0]).toEqual({
+			referenceFrame: 'world',
+			pose: { ...pose, x: 77, z: 300 },
+		})
+	})
+
+	it('holds Execute back and sends nothing after a pose read fails', async () => {
+		stageRobotQuery('getPose', { data: poseInBase(pose), error: new Error('unreachable') })
+		renderSubject()
+
+		await user.click(executeButton())
+
+		expectHeldBack(executeButton(), "Can't read the current pose.")
+		expect(mutationCalls()).toEqual([])
 	})
 
 	it('says it is moving while the move is in flight', async () => {

@@ -1,6 +1,6 @@
 <!--
 @component
-Moves the gripper to input values you enter, using `goToInputs`, and reads the current inputs with `getCurrentInputs` to fill the fields. It shares the motion group with Open, Grab, and OpenGrab, so while one call is in flight the others are disabled and a press is dropped, never queued. An edited field holds its value while the gripper moves and warns when the live value drifts from it. The gripper must report inputs, or there are no fields to edit.
+Moves the gripper to input values you enter, using `goToInputs`, and reads the current inputs with `getCurrentInputs` to fill the fields. It shares the motion group with Open, Grab, and OpenGrab, so while one call is in flight the others are disabled and a press is dropped, never queued. An edited field holds its value while the gripper moves and warns when the live value drifts from it. Execute is held back while the last read of the inputs failed. The gripper must report inputs, or there are no fields to edit.
 -->
 <script
 	module
@@ -69,7 +69,11 @@ Moves the gripper to input values you enter, using `goToInputs`, and reads the c
 			: `Enter a value for Input ${invalidInputIndex} to execute.`
 	)
 	const busyReason = $derived(motion.isBusy ? GRIPPER_BUSY_REASON : undefined)
-	const blockedReason = $derived(invalidReason ?? busyReason)
+	// A failed read keeps its last value, and an unedited input would be sent back to it.
+	const readFailedReason = $derived(
+		currentInputsQuery.isError ? "Can't read the gripper's inputs." : undefined
+	)
+	const blockedReason = $derived(invalidReason ?? busyReason ?? readFailedReason)
 
 	function fieldIndicator(index: number): StatusIndicator | undefined {
 		if (index === invalidInputIndex && invalidReason !== undefined) {

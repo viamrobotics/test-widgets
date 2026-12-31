@@ -103,6 +103,8 @@
 	const warningId = `${instanceId}-warning`
 
 	let heldDirection: JogDirection | undefined
+	// The caller took a drag target that no `onseekend` has ended yet.
+	let hasOpenSeek = false
 	let focusedDirection = $state<JogDirection>()
 
 	// A degree sign sits flush against its number. Every other unit takes a space.
@@ -202,16 +204,19 @@
 	function seekFromRange(event: InputElementEvent) {
 		const range = event.currentTarget
 		if (seekReason === undefined) {
+			hasOpenSeek = true
 			onseek?.(range.valueAsNumber)
 		}
 
 		range.value = String(shownValue ?? range.value)
 	}
 
+	// An accepted drag always ends, even when the row is held back before the release. Otherwise its target would
+	// stay queued, and the next press would add to it.
 	function endSeek() {
-		if (seekReason === undefined) {
-			onseekend?.()
-		}
+		if (!hasOpenSeek) return
+		hasOpenSeek = false
+		onseekend?.()
 	}
 
 	// The keys move by the stepper's step, not the range's continuous drag granularity.

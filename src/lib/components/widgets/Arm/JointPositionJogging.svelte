@@ -15,7 +15,7 @@
 
 	import type { JointLimit } from './joint-position-limits'
 
-	import { MOVING_REASON } from './arm-widget-reasons'
+	import { moveHeldBackReason } from './arm-widget-reasons'
 	import {
 		DEFAULT_JOG_STEP_DEGREES,
 		JOG_STEP_ITEMS,
@@ -29,6 +29,8 @@
 		jointLimitsDegrees: JointLimit[]
 		useRadians: boolean
 		isMoving: boolean
+		/** The last position read failed, so the position can be out of date and no move is sent. */
+		hasReadFailed: boolean
 		/** Raised by the arm's Stop. A jog still waiting to be sent is dropped on it. */
 		holdCancel: HoldCancelSignal
 		/** Sends the move. Rejects when it fails, and with a `JogDroppedError` when nothing was sent. */
@@ -40,6 +42,7 @@
 		jointLimitsDegrees,
 		useRadians,
 		isMoving,
+		hasReadFailed,
 		holdCancel,
 		moveToJointPositions,
 	}: Props = $props()
@@ -60,7 +63,8 @@
 	$effect(() => holdCancel.subscribe(queue.cancel))
 
 	function heldBackReason(jointIndex: number) {
-		if (isMoving) return MOVING_REASON
+		const armReason = moveHeldBackReason({ isMoving, hasReadFailed })
+		if (armReason !== undefined) return armReason
 		if (queue.entryFor(jointIndex)?.status === 'sending') {
 			return `Wait for the move of joint ${jointIndex} to finish.`
 		}

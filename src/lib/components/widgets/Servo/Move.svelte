@@ -3,6 +3,7 @@
 	lang="ts"
 >
 	const EMPTY_MESSAGE = 'Enter an angle'
+	const READ_FAILED_REASON = "Can't read the servo's position. Enter an angle."
 	// The Servo API takes a whole number of degrees.
 	const FRACTION_MESSAGE = 'Angle must be a whole number of degrees'
 </script>
@@ -31,12 +32,14 @@
 		 * angle outside `min` to `max` is set to the nearest limit.
 		 */
 		isBusy: boolean
+		/** True once the last read failed. The live angle can be out of date then, so Execute waits for a typed one. */
+		hasReadFailed: boolean
 		/** True while the move this widget sent is in flight, which draws progress dots on Execute. */
 		isMoving: boolean
 		move: (angle: number) => void
 	}
 
-	const { currentPosition, min, max, move, isBusy, isMoving }: Props = $props()
+	const { currentPosition, min, max, move, isBusy, hasReadFailed, isMoving }: Props = $props()
 
 	// Until the user edits, the field follows the live position. An emptied field is held as NaN,
 	// so it stays empty while typing and Execute waits.
@@ -63,7 +66,11 @@
 		if (!isEdited && currentPosition === undefined) return undefined
 		return blockedReason
 	})
-	const heldBackReason = $derived(isBusy ? MOVE_IN_FLIGHT_REASON : blockedReason)
+	const heldBackReason = $derived.by(() => {
+		if (isBusy) return MOVE_IN_FLIGHT_REASON
+		if (hasReadFailed && !isEdited) return READ_FAILED_REASON
+		return blockedReason
+	})
 
 	const fieldState = $derived<FieldState | undefined>(
 		fieldMessage === undefined ? undefined : 'error'
@@ -94,10 +101,11 @@
 		edited = clamp(value)
 	}
 
-	// A typed number that matches the stored one writes nothing, so the draft is read from the input.
-	function readDraft(event: InputElementEvent) {
+	// The field writes nothing for a typed number that matches the one it shows, so each one is stored from the input.
+	function storeDraft(event: InputElementEvent) {
 		const { valueAsNumber } = event.currentTarget
 		typed = Number.isNaN(valueAsNumber) ? undefined : valueAsNumber
+		setField(typed)
 	}
 
 	function clearDraft() {
@@ -132,10 +140,7 @@
 						},
 					}}
 					{...message}
-					oninput={(event) => {
-						readDraft(event)
-						if (event.currentTarget.value === '') setField(undefined)
-					}}
+					oninput={storeDraft}
 					onblur={clearDraft}
 				/>
 			{/snippet}

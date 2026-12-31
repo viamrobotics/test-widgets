@@ -25,6 +25,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>>) {
 		moveToJointPositions: vi.fn(),
 		holdCancel: createHoldCancelSignal(),
 		jointLimitsDegrees: jointLimitsForCount(positions.length),
+		hasReadFailed: false,
 		...props,
 	})
 }

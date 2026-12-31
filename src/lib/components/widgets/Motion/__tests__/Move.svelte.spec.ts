@@ -23,6 +23,7 @@ function renderSubject(props: Partial<ComponentProps<typeof Subject>> = {}) {
 		destination: 'world',
 		currentPose,
 		isPending: false,
+		hasReadFailed: false,
 		storageKey: STORAGE_KEY,
 		onexecute: vi.fn(),
 		...props,
@@ -255,6 +256,30 @@ describe('Motion move', () => {
 		expect(onexecute).toHaveBeenCalledWith(
 			expect.objectContaining({ pose: { ...currentPose, x: 1, y: 8 } })
 		)
+	})
+
+	it('keeps an edited field after the pose updates', async () => {
+		const { rerender } = renderSubject()
+		const x = screen.getByRole('spinbutton', { name: 'X' })
+		await user.clear(x)
+		await user.type(x, '9')
+		await user.tab()
+
+		await rerender({ currentPose: { ...currentPose, z: 300 } })
+
+		expect(x).toHaveValue(9)
+	})
+
+	it('keeps a pasted value equal to the live one when the frame moves', async () => {
+		const { rerender } = renderSubject()
+		vi.spyOn(navigator.clipboard, 'readText').mockResolvedValue(
+			JSON.stringify({ ...currentPose, x: 100 })
+		)
+		await user.click(screen.getByRole('button', { name: /paste from clipboard/iu }))
+
+		await rerender({ currentPose: { ...currentPose, z: 300 } })
+
+		expect(screen.getByRole('spinbutton', { name: 'Z' })).toHaveValue(3)
 	})
 
 	it('follows the live pose on a field that is not edited', async () => {

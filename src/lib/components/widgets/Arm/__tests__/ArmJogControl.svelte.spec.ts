@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { armApi, ArmClient, MotionClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { flush } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import {
 	mutationCalls,
@@ -16,7 +17,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Subject from '../ArmJogControl.svelte'
 import Stop from '../StopWidget.svelte'
 import { stepper } from './fixtures/jog-locators'
-import { stageFrameSystem, stageWorldPose } from './fixtures/stage-robot-frames'
+import {
+	stageFailedWorldPose,
+	stageFrameSystem,
+	stageWorldPose,
+} from './fixtures/stage-robot-frames'
 
 const moves: PendingCall<Parameters<MotionClient['move']>, boolean>[] = []
 
@@ -483,6 +488,30 @@ describe('ArmJogControl', () => {
 		await vi.advanceTimersByTimeAsync(SEND_DEBOUNCE_MS)
 
 		expect(moves).toEqual([])
+	})
+
+	describe('after a pose read fails', () => {
+		it('holds a stepper back with the reason, and sends nothing', async () => {
+			stageFailedWorldPose(startPose)
+			renderSubject()
+
+			await user.click(stepper('+10 mm, Z'))
+			await vi.advanceTimersByTimeAsync(SEND_DEBOUNCE_MS)
+
+			expectHeldBack(stepper('+10 mm, Z'), "Can't read the arm's position.")
+			expect(moves).toEqual([])
+		})
+
+		it('fails a jog that was already queued, and sends nothing', async () => {
+			renderSubject()
+			await user.click(stepper('+10 mm, Z'))
+
+			stageFailedWorldPose(startPose)
+			await vi.advanceTimersByTimeAsync(SEND_DEBOUNCE_MS)
+
+			expect(screen.getByTestId('status-line')).toHaveTextContent('Move failed')
+			expect(moves).toEqual([])
+		})
 	})
 
 	it('sends nothing after the control unmounts with a jog queued', async () => {

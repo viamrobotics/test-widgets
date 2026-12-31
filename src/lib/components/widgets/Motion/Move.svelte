@@ -6,8 +6,6 @@
 
 	type PoseKey = keyof Pose
 
-	const POSE_KEYS: PoseKey[] = ['x', 'y', 'z', 'oX', 'oY', 'oZ', 'theta']
-
 	// Tight enough to catch a real move, loose enough to ignore encoder noise. Theta is in degrees.
 	const DRIFT_THRESHOLDS: Record<PoseKey, number> = {
 		x: 1,
@@ -24,6 +22,7 @@
 	const NO_FRAME_REASON = 'Choose a component to move.'
 	const BUSY_REASON = 'Wait for the move in flight to finish.'
 	const NO_POSE_REASON = 'Wait for the current pose to load.'
+	const READ_FAILED_REASON = "Can't read the current pose."
 
 	function parseErrorOf(parse: (json: string) => unknown, json: string): string | undefined {
 		try {
@@ -55,6 +54,8 @@
 		/** The reference frame the destination pose is expressed in. */
 		destination: string
 		isPending: boolean
+		/** The last pose read failed, so the pose can be out of date and no move is sent. */
+		hasReadFailed: boolean
 		storageKey: string
 		currentPose?: Pose
 		/** The last move's result, or an empty string before the first one. */
@@ -69,6 +70,7 @@
 		destination,
 		currentPose,
 		isPending,
+		hasReadFailed,
 		statusText = '',
 		isFailure = false,
 		storageKey,
@@ -77,9 +79,12 @@
 
 	const livePose = $derived(currentPose ?? ZERO_POSE)
 
+	// A string of its own, so a props update that leaves both values the same does not drop the edits.
+	const editSessionKey = $derived(JSON.stringify([frameName, destination]))
+
 	// One set of edits per frame and destination, so choosing either starts from the live pose again.
 	const editSession = $derived({
-		key: JSON.stringify([frameName, destination]),
+		key: editSessionKey,
 		targets: useEditedTargets<PoseKey>(
 			(key) => livePose[key],
 			(key) => DRIFT_THRESHOLDS[key]
@@ -98,11 +103,10 @@
 		theta: targets.target('theta'),
 	})
 
-	function onposechange(next: Pose) {
-		for (const key of POSE_KEYS) {
-			if (next[key] !== pose[key]) {
-				targets.edit(key, next[key])
-			}
+	// A paste names every field, so it pins the ones equal to the live value too, and none of them follows the frame.
+	function onposechange(next: Pose, changedKeys: PoseKey[]) {
+		for (const key of changedKeys) {
+			targets.edit(key, next[key])
 		}
 	}
 
@@ -128,6 +132,7 @@
 	const heldBackReason = $derived.by(() => {
 		if (frameName === '') return NO_FRAME_REASON
 		if (isPending) return BUSY_REASON
+		if (hasReadFailed) return READ_FAILED_REASON
 		if (currentPose === undefined) return NO_POSE_REASON
 		return undefined
 	})

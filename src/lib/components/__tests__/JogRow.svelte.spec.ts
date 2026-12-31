@@ -399,6 +399,7 @@ describe('JogRow', () => {
 		it('ends the seek when the drag lets go', async () => {
 			const { onseekend } = renderRow()
 
+			await fireEvent.input(screen.getByRole('slider'), { target: { value: '600' } })
 			await fireEvent.change(querySlider(), { target: { value: '600' } })
 
 			expect(onseekend).toHaveBeenCalledOnce()
@@ -427,6 +428,16 @@ describe('JogRow', () => {
 			await fireEvent.keyDown(querySlider(), { key: 'ArrowRight' })
 
 			expect(onseek.mock.calls).toEqual([[1000]])
+		})
+
+		it('ends an accepted drag that is let go after the row turns busy', async () => {
+			const { rerender, onseekend } = renderRow()
+			await fireEvent.input(screen.getByRole('slider'), { target: { value: '600' } })
+
+			await rerender({ isBusy: true })
+			await fireEvent.change(screen.getByRole('slider'))
+
+			expect(onseekend).toHaveBeenCalledOnce()
 		})
 
 		it('seeks nothing from a drag or a key while busy', async () => {

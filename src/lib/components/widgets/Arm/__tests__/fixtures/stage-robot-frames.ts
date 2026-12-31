@@ -25,3 +25,14 @@ export function stageWorldPose(pose: ConstructorParameters<typeof commonApi.Pose
 		data: new commonApi.PoseInFrame({ referenceFrame: 'world', pose: new commonApi.Pose(pose) }),
 	})
 }
+
+/** Stages a pose read that failed after an earlier one answered `lastPose`, which the query keeps. */
+export function stageFailedWorldPose(lastPose: ConstructorParameters<typeof commonApi.Pose>[0]) {
+	stageRobotQuery('getPose', {
+		data: new commonApi.PoseInFrame({
+			referenceFrame: 'world',
+			pose: new commonApi.Pose(lastPose),
+		}),
+		error: new Error('arm offline'),
+	})
+}

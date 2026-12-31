@@ -1,6 +1,6 @@
 <!--
 @component
-Moves the gripper to an opening from 0% closed to 100% open, stepped while a direction button is held or chosen on a slider, using `setPercentOpen` with 0.0 for closed and 1.0 for open, sent once the row goes quiet. It shows the live opening from `getPercentOpen`, read every 500 ms. It reads `getProperties` once on mount and renders nothing until the gripper reports percent open support, so a gripper without it, or a viam-server too old to answer, shows only Open, Grab, and Stop. It joins the `motion` conflict group with Open, Grab, GoToInputs, and SetPercentOpen, so while one of their calls, or its own, is in flight the row is held back and a press is dropped, never queued. A `Gripper.Stop` anywhere on the page drops a target not yet sent.
+Moves the gripper to an opening from 0% closed to 100% open, stepped while a direction button is held or chosen on a slider, using `setPercentOpen` with 0.0 for closed and 1.0 for open, sent once the row goes quiet. It shows the live opening from `getPercentOpen`, read every 500 ms, and holds the row back while the last read failed. It reads `getProperties` once on mount and renders nothing until the gripper reports percent open support, so a gripper without it, or a viam-server too old to answer, shows only Open, Grab, and Stop. It joins the `motion` conflict group with Open, Grab, GoToInputs, and SetPercentOpen, so while one of their calls, or its own, is in flight the row is held back and a press is dropped, never queued. A `Gripper.Stop` anywhere on the page drops a target not yet sent.
 -->
 <script
 	module
@@ -12,6 +12,9 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 
 	// A press before the first read cannot be sent, so the row is held back with the reason.
 	const WAITING_REASON = 'Waiting for the first percent open read.'
+
+	// A failed read keeps its last value, and a step would count from that old opening.
+	const READ_FAILED_REASON = "Can't read how far the gripper is open."
 </script>
 
 <script lang="ts">
@@ -83,7 +86,11 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 		percentOpenQuery.data === undefined ? undefined : percentOpenQuery.data * PERCENT
 	)
 
-	const blockedReason = $derived(livePercent === undefined ? WAITING_REASON : undefined)
+	const blockedReason = $derived.by(() => {
+		if (livePercent === undefined) return WAITING_REASON
+		if (percentOpenQuery.isError) return READ_FAILED_REASON
+		return undefined
+	})
 
 	const entry = $derived(queue.entryFor(PERCENT_ROW))
 
@@ -99,6 +106,9 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 			throw new Error('The jog has no target.')
 		}
 
+		// A jog waits in its queue before it is sent, so the read can fail after the press.
+		if (percentOpenQuery.isError) throw new Error(READ_FAILED_REASON)
+
 		const outcome = await motion.run(() => setPercentOpenMutation.mutateAsync([target / PERCENT]))
 		if (outcome === undefined) throw new JogDroppedError('gripper')
 
@@ -113,14 +123,14 @@ Moves the gripper to an opening from 0% closed to 100% open, stepped while a dir
 
 	function press(direction: JogDirection) {
 		const from = rangeNow()
-		if (from === undefined) return
+		if (from === undefined || blockedReason !== undefined) return
 		queue.beginHold(PERCENT_ROW, direction === 'decrease' ? -STEP_PERCENT : STEP_PERCENT, from)
 	}
 
 	// The readout shows whole percents, so a drag snaps to them.
 	function seek(target: number) {
 		const from = rangeNow()
-		if (from === undefined) return
+		if (from === undefined || blockedReason !== undefined) return
 		queue.seek(PERCENT_ROW, Math.round(target), from)
 	}
 

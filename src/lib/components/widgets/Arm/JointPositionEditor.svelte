@@ -18,7 +18,7 @@
 
 	import type { StatusIndicator } from '../../status-indicator.ts'
 
-	import { MOVING_REASON } from './arm-widget-reasons'
+	import { moveHeldBackReason } from './arm-widget-reasons'
 	import { isOutsideJointLimit, type JointLimit } from './joint-position-limits'
 	import JointPositionSlider from './JointPositionSlider.svelte'
 
@@ -28,6 +28,8 @@
 		jointLimitsDegrees: JointLimit[]
 		useRadians: boolean
 		isMoving?: boolean
+		/** The last position read failed, so the position can be out of date and no move is sent. */
+		hasReadFailed: boolean
 		moveToJointPositions: (jointPositions: number[]) => Promise<void>
 	}
 
@@ -38,6 +40,7 @@
 		useRadians,
 		moveToJointPositions,
 		isMoving = false,
+		hasReadFailed,
 	}: Props = $props()
 
 	const instanceId = $props.id()
@@ -45,7 +48,7 @@
 
 	let hasFailed = $state(false)
 
-	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
+	const heldBackReason = $derived(moveHeldBackReason({ isMoving, hasReadFailed }))
 
 	function resolveSliderMin(index: number): number {
 		return jointLimitsDegrees[index]?.minDegrees ?? -DEFAULT_LIMIT_DEGREES
@@ -95,7 +98,7 @@
 	}
 
 	async function execute() {
-		if (movingReason !== undefined) return
+		if (heldBackReason !== undefined) return
 		hasFailed = false
 		try {
 			await moveToJointPositions(positions.map((_, index) => targets.target(index)))
@@ -196,7 +199,7 @@
 			<span class="badge badge-success">Arm is moving</span>
 		{/if}
 	</span>
-	<HeldBack reason={movingReason}>
+	<HeldBack reason={heldBackReason}>
 		{#snippet children(heldBack)}
 			<button
 				class="button button-dark button-compact"

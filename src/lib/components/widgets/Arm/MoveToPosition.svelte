@@ -28,13 +28,16 @@
 	import StatusLine from '#lib/components/StatusLine.svelte'
 	import { useEditedTargets } from '#lib/components/useEditedTargets.js'
 
-	import { MOVING_REASON } from './arm-widget-reasons'
+	import { moveHeldBackReason } from './arm-widget-reasons'
+	import { describePoseTravel } from './pose-travel'
 
 	interface Props {
 		endPosition: Pose
 		/** Names the frame the pose is in, such as "Pose in arm frame". */
 		poseHeading: string
 		isMoving?: boolean
+		/** The last position read failed, so the position can be out of date and no move is sent. */
+		hasReadFailed: boolean
 		/** The last move failed, and no new one has started. */
 		hasFailed?: boolean
 		moveToPosition: (position: Pose) => void
@@ -44,11 +47,14 @@
 		endPosition,
 		moveToPosition,
 		isMoving = false,
+		hasReadFailed,
 		hasFailed = false,
 		poseHeading,
 	}: Props = $props()
 
-	const quickSetId = $props.id()
+	const instanceId = $props.id()
+	const quickSetId = `${instanceId}-quick-set`
+	const travelId = `${instanceId}-travel`
 
 	const targets = useEditedTargets<PoseKey>(
 		(key) => endPosition[key],
@@ -65,7 +71,7 @@
 		theta: targets.target('theta'),
 	})
 
-	const movingReason = $derived(isMoving ? MOVING_REASON : undefined)
+	const heldBackReason = $derived(moveHeldBackReason({ isMoving, hasReadFailed }))
 
 	// The editor names every field the change set, so a paste pins all of them, including one equal to
 	// the live value, and a typed edit pins only its own.
@@ -76,7 +82,7 @@
 	}
 
 	function move() {
-		if (movingReason !== undefined) return
+		if (heldBackReason !== undefined) return
 		moveToPosition(desiredPosition)
 	}
 
@@ -135,7 +141,7 @@
 		</div>
 	</div>
 	<div class="mt-auto flex items-center gap-2">
-		<div class="min-w-0 flex-1">
+		<div class="shrink-0 grow">
 			<StatusLine
 				text={hasFailed ? 'Move failed' : ''}
 				isFailure={hasFailed}
@@ -146,12 +152,21 @@
 				<span class="badge badge-success">Arm is moving</span>
 			{/if}
 		</span>
-		<HeldBack reason={movingReason}>
+		{#if heldBackReason === undefined}
+			<p
+				id={travelId}
+				class="text-default min-w-0 text-right text-xs"
+			>
+				{describePoseTravel(endPosition, desiredPosition)}
+			</p>
+		{/if}
+		<HeldBack reason={heldBackReason}>
 			{#snippet children(heldBack)}
 				<button
 					class="button button-dark button-compact"
 					type="button"
 					{...heldBack}
+					aria-describedby={heldBack['aria-describedby'] ?? travelId}
 					onclick={move}
 				>
 					<Icon

@@ -1,6 +1,6 @@
 <!--
 @component
-Steps the servo by a chosen angle for as long as a direction button is held, or seeks along a slider, and sends the result with `move` once the row goes quiet. It reads `getPosition` to start from, and starts from the last commanded angle when there is one, since the polled position can be older than that move. It joins the `motion` conflict group, so a press while another move is in flight is dropped, never queued. A `Servo.Stop` anywhere on the page drops a target not yet sent. `minDegrees` and `maxDegrees` take the servo config's `min_angle_deg` and `max_angle_deg`. Without `maxDegrees`, the Max the user set in `Servo.MoveTo` caps the steps. It holds the stepper back until the first position read arrives.
+Steps the servo by a chosen angle for as long as a direction button is held, or seeks along a slider, and sends the result with `move` once the row goes quiet. It reads `getPosition` to start from, and starts from the last commanded angle when there is one, since the polled position can be older than that move. It joins the `motion` conflict group, so a press while another move is in flight is dropped, never queued. A `Servo.Stop` anywhere on the page drops a target not yet sent. `minDegrees` and `maxDegrees` take the servo config's `min_angle_deg` and `max_angle_deg`. Without `maxDegrees`, the Max the user set in `Servo.MoveTo` caps the steps. It holds the stepper back until the first position read arrives, and while the last read failed.
 -->
 <script
 	module
@@ -17,6 +17,9 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 
 	// A press before the first read cannot be sent, so the stepper is held back with the reason.
 	const WAITING_REASON = 'Waiting for the first position read.'
+
+	// A failed read keeps its last value, and a step would count from that old angle.
+	const READ_FAILED_REASON = "Can't read the servo's position."
 </script>
 
 <script lang="ts">
@@ -99,7 +102,11 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 	const lowest = $derived(range.min)
 	const highest = $derived(effectiveServoMax(range, limits.userMaxDegrees))
 
-	const blockedReason = $derived(positionQuery.data === undefined ? WAITING_REASON : undefined)
+	const blockedReason = $derived.by(() => {
+		if (positionQuery.data === undefined) return WAITING_REASON
+		if (positionQuery.isError) return READ_FAILED_REASON
+		return undefined
+	})
 
 	const entry = $derived(queue.entryFor(POSITION_ROW))
 
@@ -121,6 +128,9 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 			throw new Error('The jog has no target.')
 		}
 
+		// A jog waits in its queue before it is sent, so the read can fail after the press.
+		if (positionQuery.isError) throw new Error(READ_FAILED_REASON)
+
 		const outcome = await motion.run(() => moveMutation.mutateAsync([target]))
 		if (outcome === undefined) throw new JogDroppedError('servo')
 
@@ -138,14 +148,14 @@ Steps the servo by a chosen angle for as long as a direction button is held, or 
 
 	function press(direction: JogDirection) {
 		const from = rangeNow()
-		if (from === undefined) return
+		if (from === undefined || blockedReason !== undefined) return
 		queue.beginHold(POSITION_ROW, direction === 'decrease' ? -stepDegrees : stepDegrees, from)
 	}
 
 	// Move takes whole degrees, so a drag snaps to them.
 	function seek(target: number) {
 		const from = rangeNow()
-		if (from === undefined) return
+		if (from === undefined || blockedReason !== undefined) return
 		queue.seek(POSITION_ROW, Math.round(target), from)
 	}
 

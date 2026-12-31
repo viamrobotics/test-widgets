@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { ServoClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { settle } from '#lib/components/__tests__/fixtures/fake-timers.js'
 import { waitOutDebounce } from '#lib/components/__tests__/fixtures/jog-queue-timers.js'
 import { statusLine, statusText } from '#lib/components/__tests__/fixtures/locators.js'
@@ -170,6 +171,46 @@ describe('Servo Quick move widget', () => {
 
 		expect(increase()).toHaveAccessibleDescription('Waiting for the first position read.')
 		expect(mutationArgs()).toEqual([])
+	})
+
+	describe('after a read fails', () => {
+		it('holds the stepper back with the reason, and sends nothing', async () => {
+			stageQuery(ServoClient, 'getPosition', { data: 45, error: new Error('unreachable') })
+			renderSubject()
+
+			await user.click(increase())
+			await waitOutDebounce()
+
+			expectHeldBack(increase(), "Can't read the servo's position.")
+			expect(mutationArgs()).toEqual([])
+		})
+
+		it('does not add a later step to a drag that was let go while the read failed', async () => {
+			renderSubject()
+			await dragTo('120')
+			stageQuery(ServoClient, 'getPosition', { data: 45, error: new Error('unreachable') })
+			await settle()
+			await fireEvent.change(slider())
+			await waitOutDebounce()
+
+			stageQuery(ServoClient, 'getPosition', { data: 45 })
+			await settle()
+			await user.click(increase())
+			await waitOutDebounce()
+
+			expect(mutationArgs()).toEqual([[50]])
+		})
+
+		it('fails a step that was already queued, and sends nothing', async () => {
+			renderSubject()
+			await user.click(increase())
+
+			stageQuery(ServoClient, 'getPosition', { data: 45, error: new Error('unreachable') })
+			await waitOutDebounce()
+
+			expect(statusLine()).toHaveTextContent('Move failed')
+			expect(mutationArgs()).toEqual([])
+		})
 	})
 
 	it('names the move in flight on the status line', async () => {

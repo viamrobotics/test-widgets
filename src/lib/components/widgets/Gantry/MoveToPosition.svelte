@@ -32,6 +32,11 @@
 		 */
 		isBusy?: boolean
 		/**
+		 * True once the last position read failed. The positions can be out of date then, so Execute is
+		 * held back.
+		 */
+		hasReadFailed: boolean
+		/**
 		 * True once the last move failed, which says so beside Execute.
 		 * @default false
 		 */
@@ -39,7 +44,13 @@
 		moveToPosition: (newPos: number[], speeds: number[]) => void
 	}
 
-	const { positions, moveToPosition, isBusy = false, hasFailed = false }: Props = $props()
+	const {
+		positions,
+		moveToPosition,
+		isBusy = false,
+		hasReadFailed,
+		hasFailed = false,
+	}: Props = $props()
 
 	const editedSpeeds = new SvelteMap<number, number>()
 	const instanceId = $props.id()
@@ -71,7 +82,11 @@
 		return undefined
 	})
 
-	const heldBackReason = $derived(isBusy ? BUSY_REASON : blockedReason)
+	const heldBackReason = $derived.by(() => {
+		if (isBusy) return BUSY_REASON
+		if (hasReadFailed) return "Can't read the gantry's position."
+		return blockedReason
+	})
 
 	function driftMessage(index: number) {
 		const drift = targets.drift(index)

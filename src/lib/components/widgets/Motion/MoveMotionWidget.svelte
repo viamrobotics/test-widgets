@@ -1,6 +1,6 @@
 <!--
 @component
-Moves a component of the machine to a pose in a destination frame, using `move`. The Component menu lists every movable frame in the frame system config, and the destination frame defaults to `world`, which it returns to when the component changes. The pose editor fills with the component's current pose in the destination frame, and Refresh frames reads the frame system config again. It is the only mutation among the Motion widgets, so it shares no conflict group with another widget. It needs a machine with a frame system config. It takes `componentName`, the frame the Component menu starts on, which defaults to the first movable frame.
+Moves a component of the machine to a pose in a destination frame, using `move`. The Component menu lists every movable frame in the frame system config, and the destination frame defaults to `world`, which it returns to when the component changes. The pose editor follows the component's current pose in the destination frame, read every 500 ms, and an edited field holds its value. Execute is held back while the last pose read failed. Refresh frames reads the frame system config again. It is the only mutation among the Motion widgets, so it shares no conflict group with another widget. It needs a machine with a frame system config. It takes `componentName`, the frame the Component menu starts on, which defaults to the first movable frame.
 -->
 <script lang="ts">
 	import { createRobotQuery, useRobotClient } from '@viamrobotics/svelte-sdk'

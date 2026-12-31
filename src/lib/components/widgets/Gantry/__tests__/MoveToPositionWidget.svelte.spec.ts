@@ -2,9 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { GantryClient } from '@viamrobotics/sdk'
 import InWidgetsProvider from '#lib/__tests__/fixtures/InWidgetsProvider.svelte'
+import { expectHeldBack } from '#lib/components/__tests__/fixtures/expect-held-back.js'
 import { executeButton, statusLine } from '#lib/components/__tests__/fixtures/locators.js'
 import {
 	mutationCall,
+	mutationCalls,
 	queryRequest,
 	stageQuery,
 } from '#lib/components/__tests__/fixtures/svelte-sdk-fake.svelte.js'
@@ -72,6 +74,16 @@ describe('Gantry MoveToPosition widget', () => {
 
 		expect(queryRequest('getPosition').options).toEqual({ refetchInterval: 500 })
 		expect(mutationCall('moveToPosition').args[0]).toEqual([77, 200])
+	})
+
+	it('holds Execute back and sends nothing after a position read fails', async () => {
+		stageQuery(GantryClient, 'getPosition', { data: [11, 22], error: new Error('unreachable') })
+		renderSubject()
+
+		await userEvent.click(executeButton())
+
+		expectHeldBack(executeButton(), "Can't read the gantry's position.")
+		expect(mutationCalls()).toEqual([])
 	})
 
 	it('describes Execute with the busy reason while another motion call is in flight', async () => {
